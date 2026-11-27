@@ -35,8 +35,8 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 | 0.3 | Validación documental, `.gitignore`, política de Git, primer commit | Implementada. Documentos oficiales (FWD 01–07, anteproyecto, plan de producción, marca, mockups) **pendientes** de incorporar como referencia local |
 | 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
 | 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
-| 0.6 | Frontend mínimo: Vite + React + TypeScript, `config.ts`, `api.ts`, `AuthContext`, rutas por rol | Pendiente |
-| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint (`no-restricted-imports`), Prettier, `tsc --noEmit` | Pendiente |
+| 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
+| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint (`no-restricted-imports`), Prettier, `tsc --noEmit` | Pendiente. **Requisito previo:** base de datos independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
 | 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Pendiente |
 
 Criterios de aceptación de la fase 0:

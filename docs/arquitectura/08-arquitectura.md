@@ -174,7 +174,10 @@ frontend/src/
 - Access token en memoria; refresh token en cookie `HttpOnly` (nunca `localStorage`).
 - Respuestas de IA renderizadas como texto; citas como componentes enlazados.
 - Gráficos con Recharts; visualización de PDF con PDF.js.
-- Identidad visual: **libro de marca y mockups de Stitch pendientes de incorporar** (`docs/marca/`, `docs/mockups/`). No se inventan pantallas fuera del alcance.
+- Identidad visual: **libro de marca y mockups de Stitch pendientes de incorporar** (`docs/marca/`, `docs/mockups/`). No se inventan pantallas fuera del alcance. Los tokens de `src/styles/tokens.css` (paleta Ocean Breeze, Manrope, Inter) son **provisionales**.
+- Configuración: `src/config.ts` es el único archivo que lee `import.meta.env`. Las variables `VITE_*` son **públicas** (quedan en el bundle): nunca contienen secretos.
+- Comunicación con el backend: `src/services/api.ts` (fetch nativo, tiempo límite, cancelación, formato `{ error, message, detalles? }`). En desarrollo, el **proxy de Vite** reenvía `/api` a `http://127.0.0.1:3000`; no sustituye la configuración de CORS para staging y producción.
+- Portales: `/asegurado`, `/aseguradora` y `/admin` están **bloqueados** por `PrivateRoutes` hasta que exista autenticación.
 
 ---
 
