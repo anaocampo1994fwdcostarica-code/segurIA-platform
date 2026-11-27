@@ -1,0 +1,20 @@
+// Registro central de modelos (ADR 0004).
+// Los modelos viven en su módulo de dominio, pero se registran y asocian aquí
+// para evitar dependencias circulares entre módulos.
+const sequelize = require('./connection');
+
+const modelDefinitions = [
+  require('../modules/organizations/organization.model'),
+];
+
+const models = {};
+for (const define of modelDefinitions) {
+  const model = define(sequelize);
+  models[model.name] = model;
+}
+
+for (const model of Object.values(models)) {
+  if (typeof model.associate === 'function') model.associate(models);
+}
+
+module.exports = { sequelize, ...models };

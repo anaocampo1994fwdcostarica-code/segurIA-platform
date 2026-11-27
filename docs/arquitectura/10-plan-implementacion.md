@@ -33,8 +33,8 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 | 0.1 | Estructura de carpetas (47) | Implementada |
 | 0.2 | Documentación base: 08–10, ADR 0001–0013, gobernanza, `AGENTS.md`, `CLAUDE.md` | Implementada |
 | 0.3 | Validación documental, `.gitignore`, política de Git, primer commit | Implementada. Documentos oficiales (FWD 01–07, anteproyecto, plan de producción, marca, mockups) **pendientes** de incorporar como referencia local |
-| 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Pendiente |
-| 0.5 | PostgreSQL: base `seguria_dev`, usuarios de base de datos, primera migración reversible, seeder sintético | Pendiente |
+| 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
+| 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
 | 0.6 | Frontend mínimo: Vite + React + TypeScript, `config.ts`, `api.ts`, `AuthContext`, rutas por rol | Pendiente |
 | 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint (`no-restricted-imports`), Prettier, `tsc --noEmit` | Pendiente |
 | 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Pendiente |

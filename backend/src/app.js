@@ -3,6 +3,7 @@
 const express = require('express');
 const notFound = require('./middlewares/not-found');
 const errorHandler = require('./middlewares/error-handler');
+const { isDatabaseReady } = require('./database/readiness');
 
 const app = express();
 
@@ -14,9 +15,18 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 
 // 3. Rutas.
-//    Solo confirma que el proceso responde; NO verifica PostgreSQL (tarea 0.5).
+//    health: el proceso HTTP responde (no consulta dependencias).
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
+});
+
+//    ready: la aplicación puede atender peticiones porque PostgreSQL responde.
+app.get('/api/ready', async (req, res) => {
+  const databaseReady = await isDatabaseReady();
+  if (databaseReady) {
+    return res.status(200).json({ status: 'ready', database: 'ok' });
+  }
+  return res.status(503).json({ status: 'not_ready', database: 'unavailable' });
 });
 
 // 4. Ruta no encontrada (404).

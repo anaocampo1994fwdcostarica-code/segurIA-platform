@@ -33,7 +33,8 @@ Instrucciones específicas para Claude Code en este proyecto. Complementan (no r
 - Antes de cada tarea: leer documentación, revisar código, explicar el objetivo, proponer el plan y los archivos, esperar aprobación.
 - Después: explicar en español, ejecutar pruebas, reportar errores y limitaciones, mostrar archivos modificados, proponer commit.
 - La responsable está aprendiendo Full Stack: explicar cada paso, archivo, comando y decisión en español.
-- Entorno: Windows con PowerShell. `psql` no está en el PATH (`C:\Program Files\PostgreSQL\17\bin\psql.exe`).
+- Entorno: Windows con PowerShell. `psql` está en el PATH del usuario; si una terminal no lo encuentra: `C:\Program Files\PostgreSQL\17\bin\psql.exe`.
+- Base de datos: nunca leer ni mostrar `backend/.env` ni `backend/.env.migrations`; nunca pedir contraseñas en el chat (ADR 0014).
 
 ## Fuera del alcance
 

@@ -22,6 +22,7 @@
 | [0011](../adr/0011-n8n-solo-orquesta.md) | n8n solo orquesta | Aceptado | 2026-11-27 | SegurIA |
 | [0012](../adr/0012-monedas-sin-conversion.md) | CRC y USD sin conversión | Aceptado | 2026-11-27 | SegurIA |
 | [0013](../adr/0013-pdf-con-texto-y-ocr.md) | PDF con texto; OCR fuera del alcance inicial | Aceptado (sujeto al anteproyecto) | 2026-11-27 | SegurIA |
+| [0014](../adr/0014-usuarios-de-base-de-datos-y-credenciales.md) | Usuarios de base de datos y separación de credenciales | Aceptado | 2026-11-27 | Doc FWD 06 §13 + tarea 0.5 |
 
 ## Desviaciones respecto a los documentos de FWD
 
