@@ -1,0 +1,20 @@
+{
+  "name": "seguria-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "API REST de SegurIA: plataforma para comprender y dar seguimiento a seguros en Costa Rica",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/index.js",
+    "start": "node --env-file-if-exists=.env src/index.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "express": "^5.3.0",
+    "zod": "^4.6.7"
+  }
+}
