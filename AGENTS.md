@@ -1,0 +1,77 @@
+# AGENTS.md
+
+Reglas comunes para cualquier asistente de programación que trabaje en este repositorio.
+
+## Contexto
+
+SegurIA es una plataforma web para que asegurados en Costa Rica comprendan y den seguimiento a sus seguros (médico, automóvil, vida, viaje y hogar), con apoyo de IA. Proyecto final Full Stack de FWD Costa Rica, 2026. Responsable: Ana María Ocampo Esquivel.
+
+## Documentos de referencia (orden de autoridad)
+
+1. Requisitos oficiales de FWD y anteproyecto de SegurIA (`docs/anteproyecto/`).
+2. Documentos técnicos de FWD (`docs/fwd/01`–`07`). **No se modifican.**
+3. Arquitectura y plan de SegurIA (`docs/arquitectura/08`–`10`) y ADR (`docs/adr/`).
+4. `README.md`, este archivo y `CLAUDE.md`.
+
+Si un documento no está disponible, se informa antes de asumir su contenido. Si hay contradicción, se consulta antes de implementar.
+
+## Reglas
+
+- Seguir la arquitectura de `docs/arquitectura/08-arquitectura.md`: monolito modular, módulos por dominio, capas routes → middlewares → controllers → services → models.
+- Un módulo solo usa el `*.service.js` público de otro módulo.
+- Toda funcionalidad incluye sus pruebas.
+- Commits convencionales (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`).
+- Una funcionalidad a la vez, con aprobación previa.
+
+## Restricciones
+
+- No agregar dependencias sin seguir la política de `docs/arquitectura/10-plan-implementacion.md` §6.
+- Solo datos sintéticos. Nunca datos personales reales.
+- No registrar datos personales, tokens ni contraseñas en logs.
+- No crear endpoints que expongan `individual_policy` o `personal_private` a gestores o administradores.
+- No llamar a DeepSeek fuera de `deepseek.service.js`; no enviar correos fuera de `notifications.service`.
+- No guardar secretos en el código, en `platform_settings` ni en GitHub.
+- No borrar migraciones, datos ni archivos sin autorización.
+- No incorporar funcionalidades fuera del anteproyecto ni los 12 temas complementarios de investigación de FWD.
+- No versionar `docs/fwd/`, `docs/anteproyecto/`, `docs/marca/` ni `docs/mockups/` (referencia local). Nunca usar `git add -f` para evadir el `.gitignore`.
+
+## Política de Git
+
+Rama de trabajo: `Ana`. No modificar ni cambiar a `main`.
+
+### Antes de comenzar una tarea
+
+1. Verificar el repositorio.
+2. Verificar que la rama activa sea `Ana`.
+3. Ejecutar `git status`.
+4. Ejecutar `git fetch origin`.
+5. Revisar si hay cambios nuevos en `origin/main` o `origin/Ana`.
+6. Sincronizar solo cuando sea necesario y seguro, con el árbol de trabajo limpio.
+7. Ante conflictos, cambios ajenos a la tarea o divergencias inesperadas: **detenerse e informar**.
+
+No ejecutar `git pull origin main` automáticamente después de cada commit.
+
+### Al finalizar una tarea
+
+1. Ejecutar las pruebas y verificaciones correspondientes.
+2. Revisar `git status` y `git diff`.
+3. Verificar que no haya secretos, credenciales, documentos privados ni datos personales reales.
+4. Preparar con `git add` solo los archivos de la tarea. `git add .` solo si se comprobó que todo lo detectado pertenece a la tarea y puede versionarse.
+5. Revisar `git diff --cached`.
+6. Crear un commit convencional, corto y en español.
+7. Ejecutar `git push origin Ana` y verificar que fue exitoso.
+8. Informar hash, mensaje y estado final de Git.
+
+### Convenciones de commits
+
+`feat`, `fix`, `docs`, `chore`, `refactor`, `test`, `style`, `ci`, `perf`, `build`. Mensajes cortos, descriptivos y en español.
+
+### Prohibido
+
+- Commits vacíos, commits por archivo individual o de funcionalidades incompletas sin verificar.
+- Force push, reset destructivo, reescritura de historial, resolución automática de conflictos.
+- Merge o cambios en `main` sin autorización.
+
+## Objetivo actual
+
+Ver el estado en `docs/arquitectura/10-plan-implementacion.md`.

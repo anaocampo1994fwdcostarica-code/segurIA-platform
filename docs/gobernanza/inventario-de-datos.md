@@ -1,0 +1,39 @@
+# Inventario de datos
+
+> **Borrador académico** sujeto a revisión antes de usar datos personales reales.
+> En desarrollo, pruebas y demostraciones **solo se usan datos sintéticos**.
+> Base normativa considerada: Ley 8968 de Costa Rica (consentimiento, datos sensibles, acceso, rectificación y supresión).
+>
+> Responsable: Ana María Ocampo Esquivel · FWD Costa Rica · 2026
+
+| Dato | Categoría | Para qué | Base legal | Dónde vive | Viaja a | Retención | Acceso |
+|---|---|---|---|---|---|---|---|
+| Correo electrónico | Personal | Login y notificaciones | Consentimiento | `users` | Resend | Hasta la baja | Usuario; admin (gestión de cuenta) |
+| Nombre completo | Personal | Identificar la cuenta | Consentimiento | `users` | Ninguno | Hasta la baja | Usuario; admin |
+| Hash de contraseña | Credencial | Autenticación | Consentimiento | `users` (bcrypt) | Ninguno | Hasta la baja | Nadie (solo verificación) |
+| Consentimientos | Registro legal | Demostrar consentimiento | Obligación legal | `consents` | Ninguno | Pendiente de definir | Usuario; admin |
+| PDF de póliza individual | Personal / contractual | M02 | Consentimiento | Almacenamiento privado | Ninguno (el archivo no sale) | Hasta que el usuario lo elimine | Solo el usuario |
+| Número de póliza | Personal / contractual | Identificar la póliza | Consentimiento | `policies` (cifrado + hash HMAC) | Ninguno | Igual que la póliza | Solo el usuario |
+| Cláusulas extraídas de pólizas individuales | Personal / contractual | Explicaciones con citas | Consentimiento IA | `extracted_clauses` | DeepSeek (texto, sin identificadores) | Igual que la póliza | Solo el usuario |
+| Beneficiarios (vida) | Personal de terceros | Mostrar el dato contractual | Contrato | `policy_beneficiaries` (cifrado) | Ninguno | Igual que la póliza | Solo el usuario |
+| Documentos médicos | **Sensible** | M07 | Consentimiento expreso | Almacenamiento privado | **Ninguno** | Hasta que el usuario lo elimine | Solo el usuario |
+| Documentos financieros personales | Personal | M07, M08 | Consentimiento | Almacenamiento privado | Ninguno | Hasta que el usuario lo elimine | Solo el usuario |
+| Gastos personales | Personal / financiero | M08 | Consentimiento | `personal_expenses` | Agregados a DeepSeek (sin identificadores) | Hasta que el usuario los elimine | Solo el usuario |
+| Seguimiento de trámites | Personal | M07 | Consentimiento | `claim_trackings` y relacionadas | Ninguno | Hasta que el usuario lo elimine | Solo el usuario |
+| Mensajes de chat | Personal | M04 | Consentimiento IA | `chat_messages` (cifrado) | DeepSeek | **Propuesta: 90 días** (pendiente) | Solo el usuario |
+| Interacciones y citas de IA | Personal | Trazabilidad | Consentimiento IA | `ai_interactions`, `ai_citations` | Ninguno | Pendiente de definir | Usuario; admin (solo métricas) |
+| Contactos personales | Personal de terceros | M11 | Consentimiento | `personal_contacts` | Ninguno | Hasta que el usuario los elimine | Solo el usuario |
+| Documentos institucionales | Institucional | M14, Knowledge | Interés de la organización | Almacenamiento privado | DeepSeek (texto de cláusulas) | Mientras la organización esté activa | Gestor de la organización; asegurados según visibilidad |
+| Registros de auditoría | Técnico | Seguridad | Interés legítimo | `audit_logs` (sin datos personales) | Ninguno | Pendiente de definir | Admin |
+
+## Pendientes
+
+- Retención definitiva de conversaciones, interacciones de IA, auditoría, consentimientos y cuentas inactivas.
+- Revisión de los términos de DeepSeek sobre tratamiento, retención y transferencia internacional.
+- Revisión de la política de tratamiento de datos antes de cualquier uso con datos reales.
+
+## Borrador de consentimiento de IA
+
+> Borrador académico; requiere revisión.
+
+"Para explicarte tus pólizas, SegurIA envía fragmentos del texto de tus pólizas y tus preguntas a DeepSeek, un proveedor de inteligencia artificial ubicado fuera de Costa Rica. No enviamos tu nombre, cédula ni número de póliza. Las respuestas son orientativas: no aprueban coberturas, reclamos ni indemnizaciones y no constituyen diagnóstico médico. Conservamos tus conversaciones hasta 90 días y puedes eliminarlas antes. Puedes retirar este consentimiento cuando quieras; las funciones de IA quedarán desactivadas."

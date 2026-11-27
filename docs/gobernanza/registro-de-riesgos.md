@@ -1,0 +1,21 @@
+# Registro de riesgos
+
+> Responsable del proyecto y del seguimiento de riesgos: **Ana María Ocampo Esquivel** · FWD Costa Rica · 2026
+
+| # | Riesgo | Probabilidad | Impacto | Mitigación | Responsable | Estado |
+|---|---|---|---|---|---|---|
+| R01 | La IA inventa coberturas o exclusiones | Media | Alto | Citas obligatorias, validación de citas (existencia, autorización, versión, correspondencia), respuesta de información insuficiente, avisos en la interfaz. Estas medidas reducen pero no eliminan el riesgo | Ana María Ocampo Esquivel | Abierto |
+| R02 | Fuga de datos entre organizaciones | Baja | Crítico | `AccessContext` obligatorio, filtros en consultas, `404` para lo ajeno, pruebas de aislamiento en CI | Ana María Ocampo Esquivel | Abierto |
+| R03 | Gestor o administrador accede a documentos privados | Baja | Crítico | Tres clasificaciones con CHECK, ningún endpoint administrativo de contenido privado, pruebas de integración | Ana María Ocampo Esquivel | Abierto |
+| R04 | Transferencia de datos personales a DeepSeek fuera de Costa Rica | Media | Alto | Solo datos sintéticos; minimización; consentimiento; revisión de términos antes de datos reales | Ana María Ocampo Esquivel | Abierto |
+| R05 | Mala extracción de PDF | Media | Medio | Estado `needs_review`, confirmación del usuario, correcciones como datos derivados | Ana María Ocampo Esquivel | Abierto |
+| R06 | PDF escaneado sin texto | Media | Bajo | Aviso claro al usuario; OCR fuera del alcance inicial | Ana María Ocampo Esquivel | Abierto |
+| R07 | Correos duplicados entre Express y n8n | Media | Medio | Backend como único emisor; `dedupe_key` único | Ana María Ocampo Esquivel | Abierto |
+| R08 | Eliminación incompleta de archivos externos | Media | Alto | Procedimiento en dos fases, idempotente y reanudable | Ana María Ocampo Esquivel | Abierto |
+| R09 | Números de emergencia desactualizados | Baja | Alto | Solo números verificados con fuente y fecha; 911 primero en CR | Ana María Ocampo Esquivel | Abierto |
+| R10 | Filtración de secretos (API keys, JWT) | Baja | Alto | `.env` ignorado, `.env.example` sin valores, secretos fuera de `platform_settings`, rotación | Ana María Ocampo Esquivel | Abierto |
+| R11 | Costo o indisponibilidad de DeepSeek | Media | Medio | Rate limit por usuario, `max_tokens`, registro de uso, error `502` genérico | Ana María Ocampo Esquivel | Abierto |
+| R12 | Plazo insuficiente para los 16 módulos | Alta | Alto | Trabajo por bloques demostrables, estados honestos (implementado, parcial, pendiente) sin sacrificar seguridad | Ana María Ocampo Esquivel | Abierto |
+| R13 | Cronograma desalineado con los entregables oficiales | Media | Alto | Incorporar el plan de producción y el documento del proyecto final al repositorio y revalidar el plan | Ana María Ocampo Esquivel | Abierto |
+| R14 | Diferencias entre el diseño implementado y la identidad visual aprobada | Media | Medio | Incorporar libro de marca y mockups antes de construir la interfaz | Ana María Ocampo Esquivel | Abierto |
+| R15 | Rendimiento de bcrypt con factor 12 | Baja | Bajo | Medir el tiempo de hash; ajustar si fuera necesario mediante un ADR | Ana María Ocampo Esquivel | Abierto |

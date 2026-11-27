@@ -1,0 +1,92 @@
+# =========================================================
+# SegurIA · .gitignore
+# Nunca versionar secretos, datos reales ni archivos generados.
+# =========================================================
+
+# --- Dependencias (se reinstalan con npm ci) ---
+node_modules/
+
+# --- Variables de entorno y secretos ---
+.env
+.env.*
+!.env.example
+*.env
+!*.env.example
+
+# --- Credenciales y claves privadas ---
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+secrets/
+
+# --- Compilación y distribución ---
+dist/
+build/
+*.tsbuildinfo
+
+# --- Pruebas y cobertura ---
+coverage/
+.nyc_output/
+
+# --- Cachés y temporales ---
+.cache/
+.vite/
+.eslintcache
+.npm/
+tmp/
+temp/
+*.tmp
+
+# --- Logs ---
+logs/
+*.log
+npm-debug.log*
+
+# --- Sistema operativo ---
+Thumbs.db
+desktop.ini
+.DS_Store
+$RECYCLE.BIN/
+
+# --- IDE (configuración local) ---
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.antigravity/
+*.swp
+
+# --- Almacenamiento privado de documentos (ADR 0009) ---
+backend/storage/
+uploads/
+
+# --- Pólizas y documentos reales ---
+# Ningún PDF se versiona salvo las pólizas SINTÉTICAS de prueba.
+*.pdf
+!backend/src/database/seeders/fixtures/**/*.pdf
+
+# --- Copias de seguridad de bases de datos ---
+*.sql.gz
+*.dump
+*.backup
+*.bak
+backups/
+
+# --- Documentación de referencia local (terceros / privada) ---
+# No se versiona ni se fuerza con git add -f.
+/docs/fwd/
+/docs/anteproyecto/
+/docs/marca/
+/docs/mockups/
+
+# --- Exportaciones de n8n con secretos ---
+# Solo se versionan workflows sanitizados en automation/n8n-workflows/*.json
+automation/n8n-workflows/**/*credentials*.json
+automation/n8n-workflows/**/*.secret.json
+automation/n8n-workflows/raw/
+.n8n/

@@ -1,0 +1,40 @@
+# CLAUDE.md · SegurIA
+
+Instrucciones específicas para Claude Code en este proyecto. Complementan (no reemplazan) las instrucciones globales del usuario.
+
+## Leer antes de trabajar
+
+- `README.md`: presentación, alcance, roles, reglas de IA y del dominio, metodología.
+- `AGENTS.md`: reglas comunes y restricciones.
+- `docs/arquitectura/08-arquitectura.md`: arquitectura aprobada.
+- `docs/arquitectura/09-decisiones-arquitectonicas.md` y `docs/adr/`: decisiones.
+- `docs/arquitectura/10-plan-implementacion.md`: plan, estados y política de dependencias.
+- `docs/fwd/01`–`07`: patrones técnicos del curso, según la capa en la que se trabaje.
+
+## Stack definitivo
+
+- Backend: Node.js LTS, Express 5, **JavaScript CommonJS**, Sequelize + **PostgreSQL**, Zod, JWT, bcrypt (12), Swagger, Jest, Supertest.
+- Frontend: React + **TypeScript** + Vite, React Router, Context API, Recharts, PDF.js, Jest + Testing Library.
+- Integraciones: DeepSeek (único proveedor, `fetch` nativo), Resend (`fetch` nativo), n8n (3 workflows).
+
+## Reglas no negociables
+
+1. **Privacidad:** clasificaciones `institutional_document`, `individual_policy`, `personal_private`; `AccessContext` obligatorio; recurso ajeno → `404`.
+2. **IA:** solo mediante `deepseek.service.js`; prompts versionados; Zod; validación de citas; nunca aprueba, garantiza, diagnostica ni calcula montos.
+3. **Correo:** solo `notifications.service` envía con Resend.
+4. **Datos:** solo sintéticos; secretos solo en `.env`.
+5. **Dependencias:** una por una, con paquete, versión, propósito, compatibilidad y comando, esperando autorización.
+
+## Flujo de trabajo
+
+- Rama `Ana`. No modificar ni cambiar a `main`. Sin merge sin autorización.
+- La política de Git (antes y después de cada tarea, commits y push) está en `AGENTS.md` § "Política de Git" y es obligatoria.
+- Commit y push a `origin Ana` están autorizados al completar una tarea aprobada y verificada. Esa autorización **no** cubre instalar dependencias, tocar `main`, agregar funcionalidades ni acciones destructivas.
+- Antes de cada tarea: leer documentación, revisar código, explicar el objetivo, proponer el plan y los archivos, esperar aprobación.
+- Después: explicar en español, ejecutar pruebas, reportar errores y limitaciones, mostrar archivos modificados, proponer commit.
+- La responsable está aprendiendo Full Stack: explicar cada paso, archivo, comando y decisión en español.
+- Entorno: Windows con PowerShell. `psql` no está en el PATH (`C:\Program Files\PostgreSQL\17\bin\psql.exe`).
+
+## Fuera del alcance
+
+Los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, agentes persistentes, múltiples proveedores de IA, pagos, venta, cotización, intermediación y microservicios.
