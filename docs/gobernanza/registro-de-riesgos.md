@@ -25,7 +25,7 @@ resultados no obtenidos.
 | R27 | Tratamiento de datos de terceros o menores sin evaluación específica | Baja | Crítico | Revisión jurídica y controles de alcance antes de admitirlos | Abierto |
 | R28 | Exposición de documentos privados por autorización insuficiente | Baja | Crítico | `AccessContext`, pruebas de aislamiento y revisión de endpoints | Abierto |
 | R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes | Media | Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex | Abierto |
-| R30 | Workflow no ejecutado remotamente o referencias de acciones no fijadas por SHA | Media | Medio | Verificar GitHub Actions tras el push y fijar SHA verificable | Abierto |
+| R30 | Referencias de acciones no fijadas por SHA completo | Baja | Medio | La primera ejecución remota fue confirmada por la responsable; verificar y fijar SHA completo cuando exista conectividad | Mitigado parcialmente |
 | R31 | Preparación de PostgreSQL CI divergente de las guardas locales | Baja | Alto | Reutilizar configuración, marcador, roles mínimos y pruebas de identidad | Abierto |
 
 > Responsable del proyecto y del seguimiento de riesgos: **Ana María Ocampo Esquivel** · FWD Costa Rica · 2026

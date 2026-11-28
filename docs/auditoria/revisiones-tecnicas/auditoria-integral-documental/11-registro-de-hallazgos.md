@@ -7,7 +7,7 @@ jurídica y técnica antes de registro.
 | ID | Severidad | Hallazgo | Bloquea 0.8 | Estado |
 |---|---|---|---|---|
 | AUD-001 | Medio | Anteproyecto PDF no contrastado internamente | No | Abierto |
-| AUD-002 | Informativo | CI pendiente y debe conservar stack | No | Abierto |
+| AUD-002 | Informativo | CI pendiente y debe conservar stack | No | Cerrado con evidencia remota proporcionada |
 | AUD-003 | Medio | Especificación de agentes y evaluación incompleta | No | Abierto |
 | AUD-004 | Alto | Autorización endpoint por endpoint aún no implementada | No para CI; sí para módulos privados | Abierto |
 | AUD-005 | Informativo | Mockups usan datos demostrativos | No | Monitoreo |

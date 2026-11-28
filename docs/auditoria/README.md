@@ -28,3 +28,5 @@ implementación y registro de riesgos.
 
 La evidencia específica de la tarea 0.8 se conserva en `calidad/`. La ejecución
 local no se presenta como evidencia de una ejecución remota de GitHub Actions.
+La primera ejecución remota exitosa fue informada mediante evidencia visual por
+la responsable; no se afirma inspección directa de sus logs ni artefactos.

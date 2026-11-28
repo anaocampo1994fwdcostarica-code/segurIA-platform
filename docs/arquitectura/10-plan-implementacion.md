@@ -37,7 +37,7 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 | 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
 | 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
 | 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada en código y pruebas; auditoría npm pendiente de conectividad al registry. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
-| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Pendiente |
+| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Parcial: CI implementada y ejecutada remotamente; Swagger y auditoría npm pendientes |
 
 Criterios de aceptación de la fase 0:
 

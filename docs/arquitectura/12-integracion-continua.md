@@ -37,3 +37,8 @@ La CI publica únicamente directorios de cobertura con retención de siete días
 No publica el repositorio, variables de entorno, bases de datos, documentos
 privados ni referencias locales. La ejecución remota y la fijación SHA deben
 verificarse en GitHub antes de declarar la tarea completada.
+
+La primera ejecución remota fue informada como exitosa por la responsable
+(ejecución 1, commit `d34de81`, rama `Ana`, tres trabajos aprobados y dos
+artefactos). No se inspeccionaron directamente sus logs ni sus artefactos desde
+este entorno.
