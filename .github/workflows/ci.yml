@@ -1,0 +1,147 @@
+name: CI SegurIA
+
+on:
+  push:
+    branches: [Ana, main]
+  pull_request:
+    branches: [Ana, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24.x'
+
+jobs:
+  backend-unit:
+    name: Backend · lint, formato y unitarias
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout sin persistencia de credenciales
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Instalar dependencias reproducibles
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Formato
+        run: npm run format:check
+      - name: Pruebas unitarias y cobertura
+        run: npm run test:unit -- --coverage
+      - name: Publicar cobertura backend
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend-unit
+          path: backend/coverage/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  backend-integration:
+    name: Backend · PostgreSQL y pruebas de integración
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ci_admin_ephemeral
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      CI_DB_ADMIN_PASSWORD: ci_admin_ephemeral
+      CI_DB_MIGRATOR_PASSWORD: ci_migrator_ephemeral
+      CI_DB_APP_PASSWORD: ci_app_ephemeral
+    steps:
+      - name: Checkout sin persistencia de credenciales
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Instalar dependencias reproducibles
+        run: npm ci
+      - name: Preparar PostgreSQL efímero y entorno de pruebas
+        shell: bash
+        run: bash scripts/ci-prepare-test-db.sh
+      - name: Migraciones y seeders sintéticos
+        run: npm run db:test:migrate && npm run db:test:seed
+      - name: Pruebas de integración
+        run: npm run test:integration
+      - name: Publicar cobertura backend de integración
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend-integration
+          path: backend/coverage/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  frontend:
+    name: Frontend · calidad, pruebas y build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout sin persistencia de credenciales
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias reproducibles
+        run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Formato
+        run: npm run format:check
+      - name: TypeScript
+        run: npm run typecheck
+      - name: Pruebas y cobertura
+        run: npm run test:coverage
+      - name: Build de producción
+        run: npm run build
+      - name: Publicar cobertura frontend
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-frontend
+          path: frontend/coverage/
+          if-no-files-found: ignore
+          retention-days: 7

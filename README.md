@@ -310,3 +310,7 @@ aceptación de términos no constituye por sí sola autorización general para
 datos sensibles; la IA y proveedores externos requieren condiciones específicas.
 Los borradores legales están en `docs/legal/` y pendientes de validación.
 
+La integración continua está definida en `.github/workflows/ci.yml` y
+documentada en `docs/arquitectura/12-integracion-continua.md`. Ejecuta calidad,
+pruebas, cobertura, tipado y build sin despliegue automático.
+

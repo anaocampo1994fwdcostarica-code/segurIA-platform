@@ -18,6 +18,9 @@ Arquitectura: `docs/arquitectura/08-arquitectura.md` §8.
 
 ## Desarrollo
 
+La CI ejecuta `lint`, `format:check`, `typecheck`, `test:coverage` y `build`
+con `npm ci` y el lockfile del frontend. No requiere que el backend esté activo.
+
 ```powershell
 npm ci
 npm run dev        # http://127.0.0.1:5173 (requiere el backend en 127.0.0.1:3000)

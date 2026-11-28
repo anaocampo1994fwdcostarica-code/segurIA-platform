@@ -35,6 +35,10 @@ npm run dev
 
 ## Scripts
 
+En CI se reutilizan `lint`, `format:check`, `test:unit`, `test:integration`,
+`db:test:migrate` y `db:test:seed` contra un PostgreSQL 17 efímero. El job no
+usa las credenciales ni los archivos de entorno locales.
+
 | Script                                                         | Qué hace                                                 |
 | -------------------------------------------------------------- | -------------------------------------------------------- |
 | `npm run dev`                                                  | Servidor con recarga automática (`node --watch`)         |

@@ -25,3 +25,6 @@ tokens, datos personales, dumps ni reportes brutos de coverage.
 
 La persona responsable mantiene la evidencia y su trazabilidad con ADR, plan de
 implementación y registro de riesgos.
+
+La evidencia específica de la tarea 0.8 se conserva en `calidad/`. La ejecución
+local no se presenta como evidencia de una ejecución remota de GitHub Actions.

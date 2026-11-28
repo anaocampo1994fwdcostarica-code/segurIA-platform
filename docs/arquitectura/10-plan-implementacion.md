@@ -146,6 +146,6 @@ contratos de proveedores. La aceptación de términos no sustituye el
 consentimiento específico cuando corresponda.
 
 La implementación actual y las demostraciones continúan limitadas a datos
-sintéticos. No se inicia la tarea 0.8 ni se autoriza tratamiento real por esta
-actualización documental.
+sintéticos. La tarea 0.8 añade únicamente CI; no se autoriza tratamiento real
+ni se inicia la fase 1.
 

@@ -1,0 +1,39 @@
+# 12 · Integración continua
+
+La CI de SegurIA valida backend y frontend en trabajos independientes mediante
+GitHub Actions. No implementa despliegue continuo ni modifica `main`.
+
+## Eventos y controles
+
+- Push a `Ana` y `main`, pull requests hacia esas ramas y ejecución manual.
+- `contents: read`, cancelación de ejecuciones obsoletas y límites de tiempo.
+- Node.js 24.x, `npm ci` y los lockfiles existentes.
+- Checkout sin persistencia de credenciales.
+
+Las referencias de acciones usan versiones mayores oficiales (`checkout@v4`,
+`setup-node@v4`, `upload-artifact@v4`). La fijación por SHA completo queda
+pendiente de verificación remota porque el entorno de implementación no tiene
+acceso a GitHub.
+
+## Trabajos
+
+`backend-unit` ejecuta ESLint, Prettier, pruebas unitarias y cobertura.
+`backend-integration` crea PostgreSQL 17 efímero, prepara los usuarios mínimos,
+valida el marcador `seguria:test`, ejecuta migraciones, seeders sintéticos y
+pruebas de integración. `frontend` ejecuta ESLint, Prettier, TypeScript,
+cobertura y build.
+
+## PostgreSQL y privacidad
+
+El script `backend/scripts/ci-prepare-test-db.sh` solo opera contra el servicio
+efímero del job. Usa credenciales temporales del job, crea `seguria_test` y los
+roles `seguria_test_migrator` y `seguria_test_app`, sin superusuario para ellos.
+No lee `.env` locales, no conecta a `seguria_dev`, no usa proveedores externos
+y no contiene datos reales.
+
+## Evidencias y límites
+
+La CI publica únicamente directorios de cobertura con retención de siete días.
+No publica el repositorio, variables de entorno, bases de datos, documentos
+privados ni referencias locales. La ejecución remota y la fijación SHA deben
+verificarse en GitHub antes de declarar la tarea completada.
