@@ -22,11 +22,16 @@ Instrucciones específicas para Claude Code en este proyecto. Complementan (no r
 
 ## Reglas no negociables
 
+0. **Gobernanza de privacidad:** privacidad y seguridad por diseño y por defecto; desarrollo, pruebas, CI y demostraciones académicas usan exclusivamente datos sintéticos. Los datos reales requieren validaciones jurídica, técnica, contractual y operativa verificables.
+
 1. **Privacidad:** clasificaciones `institutional_document`, `individual_policy`, `personal_private`; `AccessContext` obligatorio; recurso ajeno → `404`.
 2. **IA:** solo mediante `deepseek.service.js`; prompts versionados; Zod; validación de citas; nunca aprueba, garantiza, diagnostica ni calcula montos.
 3. **Correo:** solo `notifications.service` envía con Resend.
 4. **Datos:** solo sintéticos; secretos solo en `.env`.
 5. **Dependencias:** una por una, con paquete, versión, propósito, compatibilidad y comando, esperando autorización.
+
+6. **Consentimiento y datos sensibles:** aceptar términos no equivale a autorización general; consentimiento, revocación, acceso, rectificación, supresión, exportación, conservación y eliminación deben documentarse y validarse antes de implementarse.
+7. **Continuidad:** registrar decisiones y contradicciones en ADR; conservar la procedencia de auditorías y coordinar el estado entre Claude Code y Codex.
 
 ## Flujo de trabajo
 

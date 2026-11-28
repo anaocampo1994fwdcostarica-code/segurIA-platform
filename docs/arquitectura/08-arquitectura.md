@@ -423,3 +423,16 @@ exclusivamente `seguria_test`. Los umbrales de cobertura son 80% para
 statements, branches, functions y lines (ADR 0016).
 
 Fuera del alcance: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (inicialmente), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios.
+# Alineación de privacidad y tratamiento de datos
+
+La plataforma aplica privacidad y seguridad por diseño y por defecto. En
+desarrollo, pruebas, CI y demostraciones académicas solo se usan datos
+sintéticos. El tratamiento de datos reales queda condicionado a validaciones
+jurídicas, técnicas, contractuales y operativas verificables, conforme al ADR
+0017 y a los documentos preliminares de `docs/legal/`.
+
+El Centro de Privacidad se mantiene como propuesta dentro de M13; no crea un
+módulo 17. Las entidades `legal_documents`, `legal_document_versions`,
+`user_consents` y `privacy_requests` son propuestas pendientes de diseño,
+revisión jurídica y autorización de implementación.
+

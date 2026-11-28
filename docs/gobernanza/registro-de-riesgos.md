@@ -14,6 +14,18 @@ La falta de conectividad al endpoint de advisories de npm queda registrada como
 limitación pendiente; no se declara mitigada ninguna vulnerabilidad con base en
 resultados no obtenidos.
 
+## Riesgos incorporados en la consolidación documental
+
+| # | Riesgo | Probabilidad | Impacto | Mitigación | Estado |
+|---|---|---:|---:|---|---|
+| R23 | Tratar datos sensibles sin validación jurídica y consentimiento aplicable | Media | Crítico | Solo datos sintéticos; documentos preliminares; validación jurídica antes de datos reales | Abierto |
+| R24 | Evidencia insuficiente de consentimiento, revocación o solicitudes de derechos | Media | Alto | Diseñar trazabilidad y centro de privacidad antes de implementar | Abierto |
+| R25 | Transferencia internacional o uso de IA sin condiciones verificables | Media | Alto | Revisar proveedor, contrato, minimización y controles técnicos antes de habilitarlo | Abierto |
+| R26 | Conservación o eliminación incompatible con la finalidad | Media | Alto | Definir plazos y eliminación verificable con validación jurídica | Abierto |
+| R27 | Tratamiento de datos de terceros o menores sin evaluación específica | Baja | Crítico | Revisión jurídica y controles de alcance antes de admitirlos | Abierto |
+| R28 | Exposición de documentos privados por autorización insuficiente | Baja | Crítico | `AccessContext`, pruebas de aislamiento y revisión de endpoints | Abierto |
+| R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes | Media | Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex | Abierto |
+
 > Responsable del proyecto y del seguimiento de riesgos: **Ana María Ocampo Esquivel** · FWD Costa Rica · 2026
 
 | # | Riesgo | Probabilidad | Impacto | Mitigación | Responsable | Estado |

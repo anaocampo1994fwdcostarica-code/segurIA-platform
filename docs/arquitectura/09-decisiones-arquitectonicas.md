@@ -25,6 +25,7 @@
 | [0014](../adr/0014-usuarios-de-base-de-datos-y-credenciales.md) | Usuarios de base de datos y separación de credenciales | Aceptado | 2026-11-27 | Doc FWD 06 §13 + tarea 0.5 |
 | [0016](../adr/0016-calidad-y-pruebas-automatizadas.md) | Calidad de código y pruebas automatizadas | Aceptado | 2026-11-28 | Tarea 0.7 |
 | [0015](../adr/0015-version-de-typescript.md) | Versión de TypeScript del frontend (6.0.3) | Aceptado | 2026-11-27 | Tarea 0.6 |
+| [0017](../adr/0017-politica-tratamiento-datos.md) | Política de tratamiento de datos y privacidad | Aceptado como gobernanza; implementación pendiente | 2026-11-28 | Consolidación documental |
 
 ## Desviaciones respecto a los documentos de FWD
 

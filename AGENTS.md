@@ -25,6 +25,13 @@ Si un documento no está disponible, se informa antes de asumir su contenido. Si
 
 ## Restricciones
 
+- Aplicar privacidad por diseño y por defecto: durante desarrollo, pruebas, CI y demostraciones académicas usar exclusivamente datos sintéticos.
+- El tratamiento de datos reales requiere validación jurídica, técnica, contractual y operativa verificable. La aceptación de términos no autoriza por sí sola el tratamiento general de datos sensibles.
+- El uso de IA o proveedores externos requiere condiciones jurídicas, contractuales y técnicas verificables, minimización y trazabilidad.
+- Consultar selectivamente las fuentes del proyecto según la tarea; no asumir contenido no revisado. Registrar decisiones en ADR y detenerse ante contradicciones relevantes.
+- Proteger documentos privados, secretos y referencias locales; no leer ni versionar secretos, `.env`, datos reales ni referencias excluidas.
+- Mantener continuidad entre Claude Code y Codex mediante evidencia documental, estado de Git y decisiones registradas.
+
 - No agregar dependencias sin seguir la política de `docs/arquitectura/10-plan-implementacion.md` §6.
 - Solo datos sintéticos. Nunca datos personales reales.
 - No registrar datos personales, tokens ni contraseñas en logs.

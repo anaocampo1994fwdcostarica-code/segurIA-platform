@@ -137,3 +137,15 @@ No se instalan todas a la vez. No se agregan SDK de DeepSeek ni de Resend si `fe
 | Módulo | Estado |
 |---|---|
 | M01–M16 | Pendiente |
+# Condiciones de privacidad para la implementación
+
+Antes de habilitar registro, autenticación, módulos privados o capacidades de
+IA con datos de usuarios deben definirse y validarse los avisos, consentimientos,
+revocación, solicitudes de derechos, conservación, eliminación, trazabilidad y
+contratos de proveedores. La aceptación de términos no sustituye el
+consentimiento específico cuando corresponda.
+
+La implementación actual y las demostraciones continúan limitadas a datos
+sintéticos. No se inicia la tarea 0.8 ni se autoriza tratamiento real por esta
+actualización documental.
+

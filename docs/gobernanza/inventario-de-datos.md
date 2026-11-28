@@ -28,6 +28,18 @@
 
 ## Pendientes
 
+## Política consolidada
+
+El inventario se interpreta bajo privacidad por diseño y por defecto. Los
+datos reales no están autorizados durante desarrollo, pruebas, CI ni demostración
+académica. Antes de producción deben validarse base jurídica, consentimiento
+cuando corresponda, derechos de las personas, minimización, accesos,
+conservación, eliminación, incidentes y proveedores externos.
+
+Se proponen, sin implementación, `legal_documents`, `legal_document_versions`,
+`user_consents` y `privacy_requests`. La retención indicada como propuesta
+permanece pendiente de validación jurídica; no es una obligación implementada.
+
 - Retención definitiva de conversaciones, interacciones de IA, auditoría, consentimientos y cuentas inactivas.
 - Revisión de los términos de DeepSeek sobre tratamiento, retención y transferencia internacional.
 - Revisión de la política de tratamiento de datos antes de cualquier uso con datos reales.

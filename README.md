@@ -301,3 +301,12 @@ El objetivo es construir una aplicación funcional,
 segura y profesional que pueda comprender, mantener,
 explicar y defender académicamente.
 
+# Gobernanza de privacidad
+
+SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,
+CI y demostraciones académicas. El tratamiento de datos reales requiere
+validaciones jurídica, técnica, contractual y operativa verificables. La
+aceptación de términos no constituye por sí sola autorización general para
+datos sensibles; la IA y proveedores externos requieren condiciones específicas.
+Los borradores legales están en `docs/legal/` y pendientes de validación.
+

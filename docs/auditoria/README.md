@@ -5,6 +5,11 @@
 Conservar evidencia reproducible de calidad, seguridad, dependencias, aislamiento
 de bases de datos y revisiones técnicas del desarrollo de SegurIA.
 
+La gobernanza de privacidad se consolida en `docs/legal/`, el ADR 0017 y el
+registro de riesgos. Los documentos legales son borradores preliminares y no
+constituyen validación jurídica. La evidencia de auditoría conserva sus
+limitaciones y no cierra automáticamente los hallazgos AUD-001 a AUD-008.
+
 ## Organización y evidencia
 
 - `dependencias/`: auditorías npm y cadenas de dependencias.
