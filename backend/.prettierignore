@@ -1,0 +1,16 @@
+# Dependencias y artefactos generados
+node_modules/
+coverage/
+storage/
+package-lock.json
+
+# Archivos privados de entorno (nunca se leen ni se formatean)
+.env
+.env.*
+*.env
+# Las plantillas tampoco se reformatean (son texto plano comentado)
+*.example
+
+# Scripts SQL administrativos y logs
+*.sql
+*.log

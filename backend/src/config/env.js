@@ -2,6 +2,7 @@
 // Si alguna falta o es inválida, el servidor NO inicia (doc FWD 01 §6).
 // Las credenciales de migraciones NO se validan aquí: la aplicación no las necesita.
 const { z } = require('zod');
+const { checkEnvironmentTarget } = require('./environment-guard');
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -34,10 +35,21 @@ const result = envSchema.safeParse(process.env);
 
 if (!result.success) {
   // Solo se muestran los nombres de las variables con problemas, nunca sus valores.
-  const problems = result.error.issues
-    .map((issue) => `- ${issue.path.join('.')}: ${issue.message}`)
-    .join('\n');
+  const problems = result.error.issues.map((issue) => `- ${issue.path.join('.')}: ${issue.message}`).join('\n');
   console.error(`Configuración de entorno inválida:\n${problems}`);
+  process.exit(1);
+}
+
+// Barrera de entorno (ADR 0016): test solo con seguria_test y su usuario; fuera de test,
+// nunca la base ni los usuarios de pruebas; en producción, nunca la base de desarrollo.
+const targetProblems = checkEnvironmentTarget({
+  nodeEnv: result.data.NODE_ENV,
+  database: result.data.DB_NAME,
+  user: result.data.DB_APP_USER,
+  role: 'app',
+});
+if (targetProblems.length > 0) {
+  console.error(`Configuración de entorno insegura:\n${targetProblems.map((p) => `- ${p}`).join('\n')}`);
   process.exit(1);
 }
 

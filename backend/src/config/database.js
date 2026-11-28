@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { z } = require('zod');
+const { checkEnvironmentTarget } = require('./environment-guard');
 
 // sequelize-cli no recibe --env-file: los archivos se cargan de forma nativa (sin dotenv), si existen.
 //   .env             → conexión común (DB_HOST, DB_PORT, DB_NAME)
@@ -30,6 +31,18 @@ if (!result.success) {
 }
 const env = result.data;
 
+// Barreras (ADR 0016): esta configuración es SOLO de desarrollo/producción.
+// Las pruebas usan src/config/database.test.js (npm run db:test:*).
+const nodeEnv = process.env.NODE_ENV ?? 'development';
+const targetProblems =
+  nodeEnv === 'test'
+    ? ['NODE_ENV=test no está permitido aquí: use npm run db:test:* (src/config/database.test.js)']
+    : checkEnvironmentTarget({ nodeEnv, database: env.DB_NAME, user: env.DB_MIGRATOR_USER, role: 'migrator' });
+if (targetProblems.length > 0) {
+  console.error(`Configuración de migraciones insegura:\n${targetProblems.map((p) => `- ${p}`).join('\n')}`);
+  process.exit(1);
+}
+
 const config = {
   username: env.DB_MIGRATOR_USER,
   password: env.DB_MIGRATOR_PASSWORD,
@@ -45,7 +58,6 @@ const config = {
   seederStorageTableSchema: 'seguria_meta',
 };
 
-// Cada entorno (development, staging, production) tiene su propio .env,
-// por lo que la misma configuración sirve para todos.
-// Pendiente: cuando existan pruebas de integración, "test" debe usar su propia base (seguria_test).
-module.exports = { development: config, test: config, production: config };
+// Cada entorno (development, staging, production) tiene su propio .env, por lo que la
+// misma configuración sirve para todos. "test" NO existe aquí: ver database.test.js.
+module.exports = { development: config, production: config };

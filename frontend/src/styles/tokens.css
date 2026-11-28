@@ -27,8 +27,10 @@
   --color-error: #b3261e;
 
   /* Tipografía */
-  --font-heading: 'Manrope', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-heading:
+    "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body:
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
   /* Espaciado y forma */
   --space-1: 0.25rem;

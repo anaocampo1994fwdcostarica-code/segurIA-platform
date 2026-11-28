@@ -3,6 +3,7 @@
 const express = require('express');
 const notFound = require('./middlewares/not-found');
 const errorHandler = require('./middlewares/error-handler');
+const requireJsonBody = require('./middlewares/require-json-body');
 const { isDatabaseReady } = require('./database/readiness');
 
 const app = express();
@@ -11,10 +12,14 @@ const app = express();
 //    helmet, cors y rate limit se agregan en la tarea de seguridad perimetral.
 app.disable('x-powered-by');
 
-// 2. Parseo: JSON con límite de tamaño (peticiones mayores → 413).
-app.use(express.json({ limit: '100kb' }));
+// 2. Contrato JSON: un cuerpo con otro tipo de contenido → 415 (decisión D1).
+//    Las futuras rutas multipart (carga de documentos) se registrarán ANTES de esta línea.
+app.use(requireJsonBody());
 
-// 3. Rutas.
+// 3. Parseo: JSON (incluidos los tipos +json) con límite de tamaño (peticiones mayores → 413).
+app.use(express.json({ limit: '100kb', type: ['application/json', 'application/*+json'] }));
+
+// 4. Rutas.
 //    health: el proceso HTTP responde (no consulta dependencias).
 app.get('/api/health', (req, res) => {
   res.status(200).json({ status: 'ok' });
@@ -29,10 +34,10 @@ app.get('/api/ready', async (req, res) => {
   return res.status(503).json({ status: 'not_ready', database: 'unavailable' });
 });
 
-// 4. Ruta no encontrada (404).
+// 5. Ruta no encontrada (404).
 app.use(notFound);
 
-// 5. Manejador de errores: siempre el último.
+// 6. Manejador de errores: siempre el último.
 app.use(errorHandler);
 
 module.exports = app;

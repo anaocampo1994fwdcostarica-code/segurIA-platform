@@ -25,13 +25,13 @@ module.exports = {
     await queryInterface.addConstraint('organizations', {
       type: 'check',
       fields: ['name'],
-      where: Sequelize.literal("char_length(btrim(name)) >= 2"),
+      where: Sequelize.literal('char_length(btrim(name)) >= 2'),
       name: 'organizations_name_not_blank_ck',
     });
     await queryInterface.addConstraint('organizations', {
       type: 'check',
       fields: ['legal_id'],
-      where: Sequelize.literal("char_length(btrim(legal_id)) >= 1"),
+      where: Sequelize.literal('char_length(btrim(legal_id)) >= 1'),
       name: 'organizations_legal_id_not_blank_ck',
     });
   },

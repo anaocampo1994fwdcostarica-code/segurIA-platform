@@ -1,33 +1,39 @@
 // Página TEMPORAL y técnica: comprueba la comunicación frontend → backend → PostgreSQL.
 // No es el dashboard de SegurIA ni el módulo M01.
-import { useSystemStatus, type SystemStatus } from '../../hooks/useSystemStatus';
+import {
+  useSystemStatus,
+  type SystemStatus,
+} from "../../hooks/useSystemStatus";
 
-const MESSAGES: Record<Exclude<SystemStatus['state'], 'loading'>, { title: string; text: string; tone: 'ok' | 'warning' | 'error' }> = {
+const MESSAGES: Record<
+  Exclude<SystemStatus["state"], "loading">,
+  { title: string; text: string; tone: "ok" | "warning" | "error" }
+> = {
   ready: {
-    title: 'Sistema disponible',
-    text: 'El servidor y la base de datos responden correctamente.',
-    tone: 'ok',
+    title: "Sistema disponible",
+    text: "El servidor y la base de datos responden correctamente.",
+    tone: "ok",
   },
   database_unavailable: {
-    title: 'Base de datos no disponible',
-    text: 'El servidor responde, pero la base de datos no está disponible en este momento.',
-    tone: 'warning',
+    title: "Base de datos no disponible",
+    text: "El servidor responde, pero la base de datos no está disponible en este momento.",
+    tone: "warning",
   },
   backend_unavailable: {
-    title: 'Servidor no disponible',
-    text: 'No se pudo establecer conexión con el servidor de SegurIA.',
-    tone: 'error',
+    title: "Servidor no disponible",
+    text: "No se pudo establecer conexión con el servidor de SegurIA.",
+    tone: "error",
   },
   unexpected_error: {
-    title: 'Error inesperado',
-    text: 'Ocurrió un error al consultar el estado del sistema.',
-    tone: 'error',
+    title: "Error inesperado",
+    text: "Ocurrió un error al consultar el estado del sistema.",
+    tone: "error",
   },
 };
 
 function SystemStatusPage() {
   const { status, retry } = useSystemStatus();
-  const isLoading = status.state === 'loading';
+  const isLoading = status.state === "loading";
   const message = isLoading ? null : MESSAGES[status.state];
 
   return (
@@ -45,7 +51,9 @@ function SystemStatusPage() {
 
         <div role="status" aria-live="polite" aria-busy={isLoading}>
           {isLoading ? (
-            <p className="status status--loading">Comprobando el estado del sistema…</p>
+            <p className="status status--loading">
+              Comprobando el estado del sistema…
+            </p>
           ) : (
             message && (
               <div className={`status status--${message.tone}`}>

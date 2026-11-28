@@ -7,14 +7,14 @@ Arquitectura: `docs/arquitectura/08-arquitectura.md` §8.
 
 ## Versiones instaladas
 
-| Paquete | Versión |
-|---|---|
-| react, react-dom | 19.3.1 |
-| react-router-dom | 7.18.7 |
-| vite | 8.4.0 |
-| @vitejs/plugin-react | 6.3.0 |
-| typescript | 6.0.3 (fijada con `~6.0.3`) |
-| @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 24.19.4 |
+| Paquete                                       | Versión                     |
+| --------------------------------------------- | --------------------------- |
+| react, react-dom                              | 19.3.1                      |
+| react-router-dom                              | 7.18.7                      |
+| vite                                          | 8.4.0                       |
+| @vitejs/plugin-react                          | 6.3.0                       |
+| typescript                                    | 6.0.3 (fijada con `~6.0.3`) |
+| @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 24.19.4   |
 
 ## Desarrollo
 
@@ -30,9 +30,9 @@ npm run preview    # sirve dist/ en http://127.0.0.1:4173
 
 Ver `.env.example`. **Toda variable `VITE_*` es pública**: Vite la incrusta en el JavaScript del navegador. Nunca contiene contraseñas, claves de IA, tokens ni credenciales de PostgreSQL.
 
-| Variable | Valor en desarrollo | Uso |
-|---|---|---|
-| `VITE_API_URL` | vacía | Rutas relativas `/api/...` atendidas por el proxy de Vite |
+| Variable       | Valor en desarrollo | Uso                                                       |
+| -------------- | ------------------- | --------------------------------------------------------- |
+| `VITE_API_URL` | vacía               | Rutas relativas `/api/...` atendidas por el proxy de Vite |
 
 ## Proxy de desarrollo
 
@@ -56,11 +56,11 @@ Las demás carpetas aprobadas (`components/*`, `pages/insured|insurer|admin`, `c
 
 ## Rutas
 
-| Ruta | Estado |
-|---|---|
-| `/` | Página **técnica temporal** de diagnóstico (`/api/health` y `/api/ready`). No es el dashboard ni el módulo M01 |
-| `/asegurado/*`, `/aseguradora/*`, `/admin/*` | **Bloqueadas**: muestran "Acceso restringido" hasta que exista autenticación |
-| Cualquier otra | Página no encontrada |
+| Ruta                                         | Estado                                                                                                         |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `/`                                          | Página **técnica temporal** de diagnóstico (`/api/health` y `/api/ready`). No es el dashboard ni el módulo M01 |
+| `/asegurado/*`, `/aseguradora/*`, `/admin/*` | **Bloqueadas**: muestran "Acceso restringido" hasta que exista autenticación                                   |
+| Cualquier otra                               | Página no encontrada                                                                                           |
 
 La protección de rutas del frontend es solo de experiencia de usuario: **la autorización real siempre la decide el backend**.
 
@@ -69,4 +69,4 @@ La protección de rutas del frontend es solo de experiencia de usuario: **la aut
 - Sin autenticación, sesión ni `AuthContext`.
 - Identidad visual provisional: paleta Ocean Breeze y tipografías (Manrope, Inter) pendientes de verificar con el libro de marca (`docs/marca/`) y los mockups (`docs/mockups/`). Las fuentes no se descargan; se usan las del sistema como respaldo.
 - Sin favicon ni logotipo hasta incorporar el libro de marca.
-- Sin pruebas automatizadas (tarea 0.7).
+- Las pruebas automatizadas de la aplicación se ejecutan con Jest y Testing Library.

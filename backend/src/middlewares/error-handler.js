@@ -5,8 +5,16 @@ const AppError = require('../shared/errors/AppError');
 
 // Errores conocidos que lanza express.json() (body-parser) al leer el cuerpo.
 const BODY_PARSER_ERRORS = {
-  'entity.parse.failed': { status: 400, error: 'INVALID_JSON', message: 'El cuerpo de la petición no es un JSON válido' },
-  'entity.too.large': { status: 413, error: 'PAYLOAD_TOO_LARGE', message: 'El cuerpo de la petición es demasiado grande' },
+  'entity.parse.failed': {
+    status: 400,
+    error: 'INVALID_JSON',
+    message: 'El cuerpo de la petición no es un JSON válido',
+  },
+  'entity.too.large': {
+    status: 413,
+    error: 'PAYLOAD_TOO_LARGE',
+    message: 'El cuerpo de la petición es demasiado grande',
+  },
 };
 
 // eslint-disable-next-line no-unused-vars -- Express identifica este middleware por sus 4 parámetros

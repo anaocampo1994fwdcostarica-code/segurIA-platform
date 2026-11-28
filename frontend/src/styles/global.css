@@ -1,5 +1,5 @@
 /* Estilos base mínimos. No es el diseño definitivo de los portales. */
-@import './tokens.css';
+@import "./tokens.css";
 
 *,
 *::before,
@@ -109,7 +109,7 @@ h2,
   cursor: pointer;
 }
 
-.button[aria-disabled='true'] {
+.button[aria-disabled="true"] {
   opacity: 0.6;
   cursor: not-allowed;
 }

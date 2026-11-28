@@ -17,10 +17,10 @@ Crea `seguria_dev`, `seguria_migrator` (estructura), `seguria_app` (solo datos) 
 
 ### 2. Variables de entorno (archivos privados, excluidos de Git)
 
-| Archivo | Plantilla | Lo usa |
-|---|---|---|
-| `.env` | `.env.example` | Servidor y sequelize-cli |
-| `.env.migrations` | `.env.migrations.example` | Solo sequelize-cli |
+| Archivo           | Plantilla                 | Lo usa                   |
+| ----------------- | ------------------------- | ------------------------ |
+| `.env`            | `.env.example`            | Servidor y sequelize-cli |
+| `.env.migrations` | `.env.migrations.example` | Solo sequelize-cli       |
 
 El servidor **no arranca** si recibe `DB_MIGRATOR_USER` o `DB_MIGRATOR_PASSWORD`.
 
@@ -35,20 +35,20 @@ npm run dev
 
 ## Scripts
 
-| Script | Qué hace |
-|---|---|
-| `npm run dev` | Servidor con recarga automática (`node --watch`) |
-| `npm start` | Servidor |
+| Script                                                         | Qué hace                                                 |
+| -------------------------------------------------------------- | -------------------------------------------------------- |
+| `npm run dev`                                                  | Servidor con recarga automática (`node --watch`)         |
+| `npm start`                                                    | Servidor                                                 |
 | `npm run db:migrate` / `db:migrate:undo` / `db:migrate:status` | Aplicar / revertir la última / ver estado de migraciones |
-| `npm run db:seed` / `db:seed:undo` | Ejecutar / revertir seeders sintéticos |
+| `npm run db:seed` / `db:seed:undo`                             | Ejecutar / revertir seeders sintéticos                   |
 
 Nunca se usa `sequelize.sync()` (ni `force` ni `alter`): el esquema solo cambia mediante migraciones reversibles.
 
 ## Endpoints
 
-| Endpoint | 200 | 503 |
-|---|---|---|
-| `GET /api/health` | `{"status":"ok"}`: el proceso HTTP responde (no consulta PostgreSQL) | — |
-| `GET /api/ready` | `{"status":"ready","database":"ok"}` | `{"status":"not_ready","database":"unavailable"}` (tiempo límite 3 s) |
+| Endpoint          | 200                                                                  | 503                                                                   |
+| ----------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `GET /api/health` | `{"status":"ok"}`: el proceso HTTP responde (no consulta PostgreSQL) | —                                                                     |
+| `GET /api/ready`  | `{"status":"ready","database":"ok"}`                                 | `{"status":"not_ready","database":"unavailable"}` (tiempo límite 3 s) |
 
 Ninguna respuesta expone errores internos ni credenciales. El servidor solo escucha en `127.0.0.1` durante la fase local.

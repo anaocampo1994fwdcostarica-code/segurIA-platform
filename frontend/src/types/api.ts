@@ -10,11 +10,11 @@ export interface ApiErrorBody {
 
 /** GET /api/health → 200 */
 export interface HealthResponse {
-  status: 'ok';
+  status: "ok";
 }
 
 /** GET /api/ready → 200 (ready) o 503 (not_ready) */
 export interface ReadinessResponse {
-  status: 'ready' | 'not_ready';
-  database: 'ok' | 'unavailable';
+  status: "ready" | "not_ready";
+  database: "ok" | "unavailable";
 }
