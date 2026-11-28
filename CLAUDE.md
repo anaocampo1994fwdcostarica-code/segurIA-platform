@@ -1,5 +1,8 @@
 # CLAUDE.md · SegurIA
 
+La evidencia de calidad y auditoría de la tarea 0.7 se conserva en
+`docs/auditoria/`; los resultados de npm audit deben conservar su procedencia.
+
 Instrucciones específicas para Claude Code en este proyecto. Complementan (no reemplazan) las instrucciones globales del usuario.
 
 ## Leer antes de trabajar

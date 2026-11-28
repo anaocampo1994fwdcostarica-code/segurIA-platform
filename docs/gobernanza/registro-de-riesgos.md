@@ -1,5 +1,19 @@
 # Registro de riesgos
 
+## Seguimiento correctivo de la tarea 0.7
+
+- **R16:** se mantiene en monitoreo. La auditoría npm actual no pudo consultar el registry; no se confirma ni se descarta el antecedente histórico sin una auditoría ejecutada correctamente.
+- **R17:** se mantiene en monitoreo. Las vulnerabilidades de herramientas de desarrollo tampoco pudieron verificarse con npm audit en este entorno.
+- **R18:** se mantiene mitigado parcialmente. La separación de archivos no aísla credenciales frente al mismo usuario de Windows y OneDrive puede sincronizar archivos privados.
+- **R19:** se mantiene abierto. Las pruebas verifican identidad efectiva, marcador `seguria:test`, usuario, base y aislamiento de `seguria_meta`; no se ejecutaron cambios sobre `seguria_dev`.
+- **R20:** se mantiene mitigado. TypeScript está fijado mediante lockfile y las verificaciones de typecheck/build pasan.
+- **R21:** abierto. No se investigaron ni modificaron privilegios `PUBLIC` de otras bases de la instancia compartida.
+- **R22:** abierto en monitoreo. Babel 7 y ESLint 9 pasan las verificaciones actuales, pero requieren mantenimiento al actualizar Jest, React o TypeScript.
+
+La falta de conectividad al endpoint de advisories de npm queda registrada como
+limitación pendiente; no se declara mitigada ninguna vulnerabilidad con base en
+resultados no obtenidos.
+
 > Responsable del proyecto y del seguimiento de riesgos: **Ana María Ocampo Esquivel** · FWD Costa Rica · 2026
 
 | # | Riesgo | Probabilidad | Impacto | Mitigación | Responsable | Estado |

@@ -69,4 +69,4 @@ La protección de rutas del frontend es solo de experiencia de usuario: **la aut
 - Sin autenticación, sesión ni `AuthContext`.
 - Identidad visual provisional: paleta Ocean Breeze y tipografías (Manrope, Inter) pendientes de verificar con el libro de marca (`docs/marca/`) y los mockups (`docs/mockups/`). Las fuentes no se descargan; se usan las del sistema como respaldo.
 - Sin favicon ni logotipo hasta incorporar el libro de marca.
-- Las pruebas automatizadas de la aplicación se ejecutan con Jest y Testing Library.
+- Las pruebas automatizadas de la aplicación se ejecutan con Jest, Babel y Testing Library; cubren cliente HTTP, servicios, hook, páginas y rutas.

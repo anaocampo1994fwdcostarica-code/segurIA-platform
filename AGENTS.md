@@ -75,3 +75,7 @@ No ejecutar `git pull origin main` automáticamente después de cada commit.
 ## Objetivo actual
 
 Ver el estado en `docs/arquitectura/10-plan-implementacion.md`.
+
+La tarea 0.7 incluye pruebas frontend, cobertura, auditoría de dependencias y
+actualización de ADR/gobernanza. La auditoría npm requiere conectividad al
+registry y no debe sustituirse por resultados históricos.

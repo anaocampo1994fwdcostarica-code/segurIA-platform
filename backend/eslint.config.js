@@ -6,6 +6,7 @@ const prettier = require('eslint-config-prettier');
 const moduleBoundaries = require('./eslint-rules/module-boundaries');
 
 module.exports = [
+  { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   { ignores: ['node_modules/', 'coverage/', 'storage/'] },
 
   js.configs.recommended,

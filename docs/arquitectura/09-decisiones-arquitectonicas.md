@@ -23,6 +23,7 @@
 | [0012](../adr/0012-monedas-sin-conversion.md) | CRC y USD sin conversión | Aceptado | 2026-11-27 | SegurIA |
 | [0013](../adr/0013-pdf-con-texto-y-ocr.md) | PDF con texto; OCR fuera del alcance inicial | Aceptado (sujeto al anteproyecto) | 2026-11-27 | SegurIA |
 | [0014](../adr/0014-usuarios-de-base-de-datos-y-credenciales.md) | Usuarios de base de datos y separación de credenciales | Aceptado | 2026-11-27 | Doc FWD 06 §13 + tarea 0.5 |
+| [0016](../adr/0016-calidad-y-pruebas-automatizadas.md) | Calidad de código y pruebas automatizadas | Aceptado | 2026-11-28 | Tarea 0.7 |
 | [0015](../adr/0015-version-de-typescript.md) | Versión de TypeScript del frontend (6.0.3) | Aceptado | 2026-11-27 | Tarea 0.6 |
 
 ## Desviaciones respecto a los documentos de FWD

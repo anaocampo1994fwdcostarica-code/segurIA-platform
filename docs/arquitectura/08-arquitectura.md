@@ -414,4 +414,12 @@ Un archivo externo no se recupera con un `ROLLBACK` de PostgreSQL. Procedimiento
 
 ## 14. Exclusiones explícitas
 
+## 15. Calidad y pruebas
+
+La calidad transversal se valida con Jest, Supertest, React Testing Library,
+Babel 7, ESLint 9 y Prettier. Las pruebas unitarias no usan PostgreSQL ni
+credenciales privadas; las pruebas de integración se ejecutan en serie y usan
+exclusivamente `seguria_test`. Los umbrales de cobertura son 80% para
+statements, branches, functions y lines (ADR 0016).
+
 Fuera del alcance: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (inicialmente), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios.

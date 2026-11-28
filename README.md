@@ -1,6 +1,9 @@
 
 # SegurIA — Instrucciones del proyecto
 
+La evidencia de calidad y auditoría de la tarea 0.7 se conserva en
+`docs/auditoria/` y se relaciona con ADR 0014, ADR 0016 y el registro de riesgos.
+
 ## 1. Descripción del proyecto
 
 SegurIA es una plataforma web Full Stack InsurTech de

@@ -36,7 +36,7 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 | 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
 | 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
 | 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
-| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint (`no-restricted-imports`), Prettier, `tsc --noEmit` | Pendiente. **Requisito previo:** base de datos independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
+| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada en código y pruebas; auditoría npm pendiente de conectividad al registry. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
 | 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Pendiente |
 
 Criterios de aceptación de la fase 0:
@@ -116,7 +116,7 @@ No se instalan todas a la vez. No se agregan SDK de DeepSeek ni de Resend si `fe
 - [ ] Rutas con Zod, `require-auth`, rol y propiedad; recurso ajeno → `404`.
 - [ ] Prueba de aislamiento: otro asegurado, un gestor y el administrador **no** leen recursos privados.
 - [ ] Jest en verde; lint y `tsc` en verde en CI.
-- [ ] Frontend: cobertura mínima del **80 % de líneas** (doc FWD 04 §14). No se escriben pruebas artificiales para subir el porcentaje: se priorizan pruebas de comportamiento, seguridad y funcionalidades críticas.
+- [x] Frontend: cobertura mínima del **80 %** en statements, branches, functions y lines (doc FWD 04 §14). Se priorizan pruebas de comportamiento, seguridad y funcionalidades críticas.
 - [ ] OpenAPI del endpoint actualizado.
 - [ ] Logs sin datos personales; solo datos sintéticos.
 - [ ] IA: salida validada con Zod, citas validadas (existencia, autorización, versión, correspondencia), ruta de información insuficiente, cifras solo desde finance, lenguaje prohibido bloqueado.

@@ -37,6 +37,23 @@ La separación de archivos **reduce la exposición** de la credencial del migrad
 
 ## Consecuencias
 
+## Addendum de pruebas (tarea 0.7)
+
+El entorno de pruebas usa `seguria_test`, propiedad de `postgres`, con
+`seguria_test_migrator` para migraciones y `seguria_test_app` para la aplicación.
+La base conserva el marcador `seguria:test`. El migrador tiene `CREATE` sobre
+la base para permitir el comportamiento de sequelize-cli; este privilegio también
+puede permitir crear publicaciones e instalar extensiones de confianza cuando
+corresponda, por lo que no se describe como limitado a esquemas.
+
+`seguria_meta` queda reservado al migrador. Las barreras validan la identidad
+efectiva mediante `current_database()`, `current_user`, `session_user` y el
+marcador antes de migrar, sembrar o limpiar. La recuperación se realiza con
+`setup-test-recovery.sql` bajo comprobaciones fail-closed.
+
+Invocar `sequelize-cli` directamente con `--url` puede evitar la configuración
+protegida; esa práctica está prohibida en el proyecto.
+
 + Un compromiso del servidor no entrega permisos de estructura sobre la base de datos.
 + La aplicación no puede alterar el historial de migraciones.
 − Dos archivos de entorno que mantener en local.
