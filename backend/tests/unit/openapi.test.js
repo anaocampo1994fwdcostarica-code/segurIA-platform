@@ -1,0 +1,58 @@
+const fs = require('node:fs');
+const path = require('node:path');
+
+jest.mock('../../src/database/readiness', () => ({ isDatabaseReady: jest.fn() }));
+
+const request = require('supertest');
+const app = require('../../src/app');
+const { isDatabaseReady } = require('../../src/database/readiness');
+
+const contractPath = path.resolve(__dirname, '../../openapi/seguria.openapi.json');
+
+function readContract() {
+  return JSON.parse(fs.readFileSync(contractPath, 'utf8'));
+}
+
+describe('contrato OpenAPI inicial', () => {
+  test('es JSON válido y contiene la estructura OpenAPI 3.1 básica', () => {
+    const contract = readContract();
+    expect(contract.openapi).toBe('3.1.0');
+    expect(contract.info.title).toBe('SegurIA API');
+    expect(contract.paths).toEqual(
+      expect.objectContaining({ '/api/health': expect.any(Object), '/api/ready': expect.any(Object) }),
+    );
+    expect(contract.components.schemas).toEqual(
+      expect.objectContaining({
+        HealthResponse: expect.any(Object),
+        ReadyResponse: expect.any(Object),
+        NotReadyResponse: expect.any(Object),
+      }),
+    );
+  });
+
+  test('documenta exactamente los endpoints existentes de salud', () => {
+    const contract = readContract();
+    expect(Object.keys(contract.paths).sort()).toEqual(['/api/health', '/api/ready']);
+    expect(Object.keys(contract.paths['/api/health'])).toEqual(['get']);
+    expect(Object.keys(contract.paths['/api/ready'])).toEqual(['get']);
+  });
+
+  test('las respuestas documentadas coinciden con la aplicación', async () => {
+    const contract = readContract();
+    const health = await request(app).get('/api/health');
+    expect(health.status).toBe(200);
+    expect(health.body).toEqual(contract.paths['/api/health'].get.responses['200'].content['application/json'].example);
+
+    isDatabaseReady.mockResolvedValueOnce(true);
+    const ready = await request(app).get('/api/ready');
+    expect(ready.status).toBe(200);
+    expect(ready.body).toEqual(contract.paths['/api/ready'].get.responses['200'].content['application/json'].example);
+
+    isDatabaseReady.mockResolvedValueOnce(false);
+    const notReady = await request(app).get('/api/ready');
+    expect(notReady.status).toBe(503);
+    expect(notReady.body).toEqual(
+      contract.paths['/api/ready'].get.responses['503'].content['application/json'].example,
+    );
+  });
+});

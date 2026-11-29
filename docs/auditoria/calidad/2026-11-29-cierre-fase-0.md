@@ -24,5 +24,14 @@ responsable. Codex no recibió ni inspeccionó los ZIP ni sus HTML.
 
 AUD-002 permanece cerrado con la evidencia remota comunicada. R30 permanece
 mitigado parcialmente por la falta de SHA completos verificados. Swagger/OpenAPI
-no está implementado y requiere autorización de dependencias. La auditoría npm
-se conserva como evidencia manual de la responsable.
+manual está implementado y probado; Swagger UI no está implementado y requiere
+autorización de dependencias. La auditoría npm se conserva como evidencia manual
+de la responsable.
+
+## Validación local del contrato
+
+La suite unitaria del backend pasó con 12 suites y 124 pruebas. La integración
+pasó con 1 suite y 6 pruebas contra `seguria_test`. ESLint y Prettier pasaron.
+La cobertura backend fue 99,58 % statements, 98,23 % branches, 100 % functions
+y 100 % lines. Estas comprobaciones no sustituyen una validación completa de
+OpenAPI con un validador especializado.

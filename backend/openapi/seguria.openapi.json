@@ -1,0 +1,95 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SegurIA API",
+    "version": "0.1.0",
+    "description": "Contrato inicial de los endpoints existentes de salud y disponibilidad."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:3000",
+      "description": "Desarrollo local"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Comprueba que el proceso HTTP responde",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Proceso disponible",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/HealthResponse" },
+                "example": { "status": "ok" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/ready": {
+      "get": {
+        "summary": "Comprueba la disponibilidad de PostgreSQL",
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "Aplicación y base disponibles",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ReadyResponse" },
+                "example": { "status": "ready", "database": "ok" }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de datos no disponible",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/NotReadyResponse" },
+                "example": { "status": "not_ready", "database": "unavailable" }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "HealthResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status"],
+        "properties": { "status": { "const": "ok" } }
+      },
+      "ReadyResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "database"],
+        "properties": {
+          "status": { "const": "ready" },
+          "database": { "const": "ok" }
+        }
+      },
+      "NotReadyResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["status", "database"],
+        "properties": {
+          "status": { "const": "not_ready" },
+          "database": { "const": "unavailable" }
+        }
+      },
+      "ErrorResponse": {
+        "type": "object",
+        "required": ["error", "message"],
+        "properties": {
+          "error": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    }
+  }
+}
