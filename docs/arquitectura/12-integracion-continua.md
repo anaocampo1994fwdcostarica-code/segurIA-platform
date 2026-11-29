@@ -10,10 +10,11 @@ GitHub Actions. No implementa despliegue continuo ni modifica `main`.
 - Node.js 24.x, `npm ci` y los lockfiles existentes.
 - Checkout sin persistencia de credenciales.
 
-Las referencias de acciones usan versiones mayores oficiales (`checkout@v4`,
-`setup-node@v4`, `upload-artifact@v4`). La fijación por SHA completo queda
-pendiente de verificación remota porque el entorno de implementación no tiene
-acceso a GitHub.
+Las acciones están fijadas a commits completos proporcionados y verificados
+externamente por la responsable: `checkout` v5.1.0,
+`setup-node` v6.5.0 y `upload-artifact` v6.0.0. La ejecución remota actualizada
+debe confirmar compatibilidad y ausencia de advertencias antes del cierre
+definitivo.
 
 ## Trabajos
 
@@ -44,5 +45,6 @@ artefactos). No se inspeccionaron directamente sus logs ni sus artefactos desde
 este entorno.
 
 También se informó una segunda ejecución exitosa para el commit `74e40be`, en
-33 segundos, con los tres trabajos aprobados. Las acciones continúan pendientes
-de fijación por SHA completo hasta disponer de verificación oficial accesible.
+33 segundos, con los tres trabajos aprobados. Esa evidencia corresponde a las
+referencias anteriores; la ejecución posterior a la fijación SHA queda
+pendiente.
