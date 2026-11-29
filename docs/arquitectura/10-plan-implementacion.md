@@ -149,3 +149,109 @@ La implementación actual y las demostraciones continúan limitadas a datos
 sintéticos. La tarea 0.8 añade únicamente CI; no se autoriza tratamiento real
 ni se inicia la fase 1.
 
+## 10. Plan definitivo de diez fases
+
+La numeración formal del proyecto comprende las fases 0 a 9. No se asignan
+fechas sin evidencia oficial del cronograma de FWD.
+
+| Fase | Objetivo | Tareas principales | Estado |
+|---|---|---|---|
+| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Parcial: Swagger, npm audit y SHA pendientes |
+| 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Pendiente |
+| 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Pendiente |
+| 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
+| 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Pendiente |
+| 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento, ClaimAssistant, DocumentCheck, estados, requisitos y recordatorios | Pendiente |
+| 6 | Finanzas | 6.1–6.7: Finance, CostAdvisor, FinancialInsights, gastos, deducibles, monedas y cálculos deterministas | Pendiente |
+| 7 | Asistencia y proveedores | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías | Pendiente |
+| 8 | Dashboards, Business y administración | 8.1–8.8: dashboard, Business, gestor, administración, métricas, usuarios, auditoría y notificaciones | Pendiente |
+| 9 | Validación integral y defensa | 9.1–9.9: funcionalidad, integración, E2E, IA, seguridad, privacidad, accesibilidad, staging y defensa | Pendiente |
+
+Cada fase exige objetivo, alcance, dependencias, tareas numeradas, módulos,
+roles, entregables, criterios de aceptación, pruebas, riesgos, evidencias,
+documentación, criterio de cierre y estado. Las fases posteriores conservan la
+restricción de datos sintéticos y no autorizan tratamiento real por sí mismas.
+
+## 10.1 Fase 1 propuesta de ejecución
+
+### 1.1 Sistema de diseño e identidad visual
+
+Consultar `docs/marca/`, `docs/mockups/`, `docs/anteproyecto/` y `docs/fwd/`.
+Validar el libro de marca definitivo y preparar logotipo, isotipo, favicon,
+tokens, colores, tipografías, espaciado, botones, formularios, estados,
+navegación, responsive y accesibilidad. No copiar código de Stitch ni incluir
+los 89 mockups en el bundle.
+
+### 1.2 Página pública de inicio
+
+Construir la primera página pública definitiva con navegación pública y
+contenido sintético aprobado. Esta tarea permitirá visualizar por primera vez la
+interfaz definitiva de SegurIA; no sustituirá la página técnica de diagnóstico.
+
+### 1.3 Componentes públicos reutilizables
+
+Implementar layout, navegación, mensajes, formularios, carga, error y estados
+vacíos conforme al sistema de diseño. Validar teclado, contraste, responsive y
+consistencia visual.
+
+### 1.4 Registro y consentimiento
+
+Diseñar el flujo de registro con datos sintéticos, presentación de documentos
+legales preliminares, versiones y consentimiento específico cuando corresponda.
+La validación jurídica definitiva continúa pendiente.
+
+### 1.5 Inicio de sesión y recuperación
+
+Implementar inicio de sesión, recuperación y verificación de correo mediante
+los mecanismos aprobados, sin exponer credenciales y sin datos reales.
+
+### 1.6 Sesiones, roles y organizaciones
+
+Configurar sesiones seguras, roles de asegurado, gestor y administrador,
+organizaciones y límites institucionales. La autorización real permanecerá en
+backend.
+
+### 1.7 AccessContext y privacidad
+
+Aplicar `AccessContext`, separación de recursos, Centro de Privacidad inicial,
+consentimientos versionados, revocación y solicitudes de derechos como alcance
+documental y técnico previamente autorizado.
+
+### 1.8 Pruebas de aislamiento y cierre
+
+Probar acceso entre usuarios y organizaciones, documentos privados, roles,
+sesiones, consentimientos y errores `404`. Actualizar evidencias, riesgos,
+OpenAPI y criterios de cierre.
+
+Dependencias de la fase 1: fase 0 estable, decisiones de privacidad, revisión
+de marca y mockups pertinentes, diseño de contratos HTTP, autorización de
+dependencias y datos exclusivamente sintéticos.
+
+Entregables: sistema de diseño, página pública, flujos de acceso, controles de
+organización, Centro de Privacidad inicial, pruebas y documentación.
+
+## 10.2 Matriz de trazabilidad de módulos
+
+| Módulo | Contexto | Inicio | Consolidación | Roles | Dependencias | Pruebas |
+|---|---|---:|---:|---|---|---|
+| M01 Dashboard inteligente | Experiencia asegurado | 1 | 8 | Asegurado | acceso, seguros, datos agregados | UI, autorización, integración |
+| M02 Mis seguros y pólizas | Pólizas | 2 | 8 | Asegurado, gestor según alcance | documentos, aislamiento | acceso, PDF, integración |
+| M03 SegurIA Intelligence | IA seguros | 4 | 8 | Asegurado | Knowledge, citas, proveedor | evaluación, seguridad |
+| M04 SegurIA Copilot | Asistencia contextual | 4 | 8 | Asegurado | IA, fuentes | comportamiento, prompt injection |
+| M05 Agentes IA | Orquestación | 3 | 9 | Asegurado, sistema | contratos, trazabilidad | evaluación, límites |
+| M06 SegurIA Asistencia | Orientación | 7 | 8 | Asegurado | fuentes verificadas | contenido, seguridad |
+| M07 Reembolsos e indemnizaciones | Trámites personales | 5 | 8 | Asegurado | documentos, seguimiento | aislamiento, flujo |
+| M08 SegurIA Finance | Finanzas personales | 6 | 8 | Asegurado | cálculos, monedas | determinismo, integración |
+| M09 Gestión documental | Documentos | 2 | 3 | Asegurado, gestor según alcance | almacenamiento, acceso | archivos, seguridad |
+| M10 SegurIA Knowledge | Conocimiento | 3 | 4 | Asegurado, sistema | extracción, fuentes | citas, evaluación |
+| M11 Red proveedores/contactos | Proveedores | 7 | 8 | Asegurado, gestor | fuentes, organizaciones | permisos, vigencia |
+| M12 Notificaciones | Comunicación | 3 | 8 | Todos según evento | Resend, n8n | deduplicación, privacidad |
+| M13 Seguridad y privacidad | Transversal | 1 | 9 | Todos | ADR 0017, consentimiento | aislamiento, derechos, auditoría |
+| M14 SegurIA Business | Institucional | 8 | 8 | Gestor | organizaciones, métricas | segregación, agregación |
+| M15 Administración del sistema | Administración | 8 | 8 | Administrador | roles, auditoría | autorización, trazabilidad |
+| M16 Integraciones y automatizaciones | Plataforma | 3 | 9 | Sistema | n8n, Resend, CI | contratos, fallos, observabilidad |
+
+Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
+CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
+SeguroChat mantiene su decisión arquitectónica pendiente como ReAct acotado.
+
