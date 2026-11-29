@@ -6,6 +6,7 @@ jest.mock('../../src/database/readiness', () => ({ isDatabaseReady: jest.fn() })
 const request = require('supertest');
 const app = require('../../src/app');
 const { isDatabaseReady } = require('../../src/database/readiness');
+const { isDocumentationEnabled } = require('../../src/routes/docs');
 
 const contractPath = path.resolve(__dirname, '../../openapi/seguria.openapi.json');
 
@@ -54,5 +55,19 @@ describe('contrato OpenAPI inicial', () => {
     expect(notReady.body).toEqual(
       contract.paths['/api/ready'].get.responses['503'].content['application/json'].example,
     );
+  });
+});
+
+describe('Swagger UI por entorno', () => {
+  test('habilitado en desarrollo y pruebas, deshabilitado en producción', () => {
+    expect(isDocumentationEnabled('development')).toBe(true);
+    expect(isDocumentationEnabled('test')).toBe(true);
+    expect(isDocumentationEnabled('production')).toBe(false);
+  });
+
+  test('la configuración no usa validador remoto ni persistencia de autorización', () => {
+    const docsSource = require('node:fs').readFileSync(require.resolve('../../src/routes/docs'), 'utf8');
+    expect(docsSource).toContain('validatorUrl: null');
+    expect(docsSource).toContain('persistAuthorization: false');
   });
 });

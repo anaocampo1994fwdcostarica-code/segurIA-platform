@@ -27,6 +27,10 @@ resultados no obtenidos.
 | R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes | Media | Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex | Abierto |
 | R30 | Referencias de acciones no fijadas por SHA completo | Baja | Medio | La primera ejecución remota fue confirmada por la responsable; verificar y fijar SHA completo cuando exista conectividad | Mitigado parcialmente |
 | R31 | Preparación de PostgreSQL CI divergente de las guardas locales | Baja | Alto | Reutilizar configuración, marcador, roles mínimos y pruebas de identidad | Abierto |
+| R32 | Mantenimiento limitado de `swagger-ui-express` y dependencia transitiva de `swagger-ui-dist` | Media | Medio | Mantener versión exacta, revisar avisos y actualizar solo con validación | Abierto |
+| R33 | Telemetría de instalación de Scarf activada accidentalmente | Baja | Medio | `scarfSettings.enabled=false`, `SCARF_ANALYTICS=false` y revisión del lockfile | Mitigado |
+| R34 | Exposición accidental de documentación técnica | Baja | Alto | Habilitar solo en desarrollo/pruebas; producción deshabilitada por defecto y pruebas de regresión | Mitigado parcialmente |
+| R35 | Integración futura de Swagger UI con CSP/Helmet no implementados | Media | Medio | No afirmar controles inexistentes; revisar seguridad perimetral antes de staging | Abierto |
 
 > Responsable del proyecto y del seguimiento de riesgos: **Ana María Ocampo Esquivel** · FWD Costa Rica · 2026
 

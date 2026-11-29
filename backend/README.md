@@ -48,6 +48,14 @@ usa las credenciales ni los archivos de entorno locales.
 
 Nunca se usa `sequelize.sync()` (ni `force` ni `alter`): el esquema solo cambia mediante migraciones reversibles.
 
+## Documentación de API
+
+En desarrollo y pruebas, Swagger UI está disponible en
+`http://127.0.0.1:3000/api/docs` y el contrato JSON en
+`/api/docs/openapi.json`. Las rutas se deshabilitan automáticamente en
+producción. El contrato fuente es `backend/openapi/seguria.openapi.json` y no
+contiene credenciales ni datos reales.
+
 ## Endpoints
 
 | Endpoint          | 200                                                                  | 503                                                                   |

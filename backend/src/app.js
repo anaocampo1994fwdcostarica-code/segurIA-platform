@@ -5,6 +5,7 @@ const notFound = require('./middlewares/not-found');
 const errorHandler = require('./middlewares/error-handler');
 const requireJsonBody = require('./middlewares/require-json-body');
 const { isDatabaseReady } = require('./database/readiness');
+const { registerDocumentation } = require('./routes/docs');
 
 const app = express();
 
@@ -33,6 +34,9 @@ app.get('/api/ready', async (req, res) => {
   }
   return res.status(503).json({ status: 'not_ready', database: 'unavailable' });
 });
+
+// Documentación técnica: solo desarrollo y pruebas; producción queda cerrada.
+registerDocumentation(app);
 
 // 5. Ruta no encontrada (404).
 app.use(notFound);

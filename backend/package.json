@@ -31,11 +31,15 @@
     "format:check": "prettier --check ."
   },
   "license": "UNLICENSED",
+  "scarfSettings": {
+    "enabled": false
+  },
   "dependencies": {
     "express": "^5.3.0",
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.8",
+    "swagger-ui-express": "5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

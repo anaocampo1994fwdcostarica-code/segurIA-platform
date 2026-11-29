@@ -2,12 +2,16 @@
 
 ## Estado
 
-Evaluación preliminar. No se instaló ninguna dependencia y Swagger/OpenAPI no
-está implementado.
+Contrato OpenAPI manual implementado y Swagger UI incorporado con
+`swagger-ui-express@5.0.1`. La disponibilidad está restringida a desarrollo y
+pruebas; no se habilita en producción.
 
 El contrato manual implementado se encuentra en
 `backend/openapi/seguria.openapi.json` y utiliza OpenAPI 3.1. Las pruebas
 asociadas están en `backend/tests/unit/openapi.test.js`.
+
+Swagger UI se sirve únicamente en desarrollo y pruebas mediante
+`backend/src/routes/docs.js`, en `/api/docs` y `/api/docs/openapi.json`.
 
 ## Superficie actual
 
@@ -54,3 +58,7 @@ La documentación deberá estar habilitada en desarrollo, controlada en staging
 y protegida o deshabilitada en producción. No incluirá credenciales, datos
 privados ni endpoints internos innecesarios. Cualquier futura ruta de
 documentación deberá respetar Helmet, CSP y las políticas de autorización.
+
+Actualmente Helmet y CSP no están implementados globalmente en el backend; no
+se afirmó su existencia ni se modificaron para Swagger UI. Tampoco se amplió
+CORS. La interfaz usa recursos locales y `validatorUrl: null`.

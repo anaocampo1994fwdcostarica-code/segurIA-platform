@@ -9,6 +9,8 @@ GitHub Actions. No implementa despliegue continuo ni modifica `main`.
 - `contents: read`, cancelación de ejecuciones obsoletas y límites de tiempo.
 - Node.js 24.x, `npm ci` y los lockfiles existentes.
 - Checkout sin persistencia de credenciales.
+- `SCARF_ANALYTICS=false` durante instalaciones de npm; el proyecto también
+  conserva `scarfSettings.enabled=false` en el backend.
 
 Las acciones están fijadas a commits completos proporcionados y verificados
 externamente por la responsable: `checkout` v5.1.0,

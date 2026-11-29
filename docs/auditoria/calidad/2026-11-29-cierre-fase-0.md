@@ -35,3 +35,7 @@ pasó con 1 suite y 6 pruebas contra `seguria_test`. ESLint y Prettier pasaron.
 La cobertura backend fue 99,58 % statements, 98,23 % branches, 100 % functions
 y 100 % lines. Estas comprobaciones no sustituyen una validación completa de
 OpenAPI con un validador especializado.
+
+Swagger UI se probó con Supertest: contrato JSON, redirección de `/api/docs`,
+HTML, recurso CSS local y deshabilitación completa en producción. No se realizó
+validación visual con navegador en este entorno.

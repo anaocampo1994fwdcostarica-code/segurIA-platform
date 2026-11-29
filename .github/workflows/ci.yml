@@ -16,6 +16,7 @@ concurrency:
 
 env:
   NODE_VERSION: '24.x'
+  SCARF_ANALYTICS: 'false'
 
 jobs:
   backend-unit:
