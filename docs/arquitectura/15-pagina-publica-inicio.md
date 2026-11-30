@@ -47,6 +47,22 @@ con menú colapsable y distribución de una, dos o cinco columnas según el
 espacio. La validación visual manual en esos tamaños queda pendiente si no se
 dispone de navegador automatizado en el entorno de ejecución.
 
+## Refinamiento LP-001 a LP-008
+
+- LP-001: las tarjetas del hero pasaron de posicionamiento absoluto a Grid en
+  flujo normal; nunca se superponen.
+- LP-002: se eliminaron alturas artificiales y se redujo el espacio vertical
+  móvil.
+- LP-003: el encabezado conserva el logotipo oficial y reduce su altura útil.
+- LP-004: el control móvil usa etiqueta sin salto, mantiene ARIA y cierra con
+  Escape.
+- LP-005: el estado técnico queda como enlace discreto únicamente en el pie;
+  `/system-status` permanece operativo.
+- LP-006: las llamadas usan las clases visuales del sistema como enlaces
+  semánticos, sin subrayado ni funciones no implementadas.
+- LP-007: las categorías usan SVG lineal local, consistente y decorativo.
+- LP-008: se ajustaron alineación, proporciones, fondos, sombras y espaciado.
+
 ## Limitaciones y riesgos residuales
 
 La página es informativa: no habilita cuentas, sesiones, seguros reales,

@@ -23,8 +23,10 @@ describe("HomePage", () => {
       ).toBeInTheDocument();
     }
     expect(
-      screen.getAllByRole("link", { name: "Estado técnico" }),
-    ).toHaveLength(2);
+      screen.getByRole("link", { name: "Estado técnico" }),
+    ).toHaveAttribute("href", "/system-status");
+    expect(screen.getAllByText("Información clara")).toHaveLength(1);
+    expect(screen.getAllByText("Orientación responsable")).toHaveLength(1);
     expect(screen.getByText(/únicamente datos sintéticos/)).toBeInTheDocument();
   });
 
@@ -39,6 +41,17 @@ describe("HomePage", () => {
       "true",
     );
     await user.click(screen.getByRole("link", { name: "Confianza" }));
+    expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+
+  it("cierra el menú móvil mediante Escape", async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.click(screen.getByRole("button", { name: "Abrir menú" }));
+    await user.keyboard("{Escape}");
     expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveAttribute(
       "aria-expanded",
       "false",

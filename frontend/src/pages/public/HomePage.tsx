@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge, Card, Logo } from "../../components/design-system";
 
 const categories = [
@@ -8,6 +8,49 @@ const categories = [
   ["Viaje", "Encuentre orientación y contactos útiles cuando los necesite."],
   ["Hogar", "Mantenga sus documentos y referencias organizados."],
 ] as const;
+
+const categoryIcons = {
+  Médico: (
+    <path d="M12 20s-7-4.35-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.65 12 20 12 20Z" />
+  ),
+  Automóvil: (
+    <>
+      <path d="m3 15 1.5-5h15L21 15" />
+      <path d="M4 15h16v4H4zM7 19v1m10-1v1M6 13h2m8 0h2" />
+    </>
+  ),
+  Vida: (
+    <>
+      <path d="M12 21s8-4 8-10V5l-8-3-8 3v6c0 6 8 10 8 10Z" />
+      <path d="M12 8v6m-3-3h6" />
+    </>
+  ),
+  Viaje: (
+    <>
+      <path d="m3 12 18-6-6 18-3-8-9-4Z" />
+      <path d="m12 16 4-4" />
+    </>
+  ),
+  Hogar: (
+    <>
+      <path d="m3 11 9-8 9 8v9H3z" />
+      <path d="M9 20v-6h6v6" />
+    </>
+  ),
+} as const;
+
+function CategoryIcon({ name }: { name: keyof typeof categoryIcons }) {
+  return (
+    <svg
+      className="home-category__icon"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {categoryIcons[name]}
+    </svg>
+  );
+}
 const benefits = [
   [
     "01",
@@ -29,6 +72,13 @@ const benefits = [
 function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
+  useEffect(() => {
+    const closeWithEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") closeMenu();
+    };
+    window.addEventListener("keydown", closeWithEscape);
+    return () => window.removeEventListener("keydown", closeWithEscape);
+  }, []);
   return (
     <div className="home-page">
       <a className="skip-link" href="#contenido">
@@ -70,13 +120,6 @@ function HomePage() {
             </a>
             <a href="#categorias" onClick={closeMenu}>
               Seguros
-            </a>
-            <a
-              className="home-navigation__status"
-              href="/system-status"
-              onClick={closeMenu}
-            >
-              Estado técnico
             </a>
           </nav>
         </div>
@@ -167,9 +210,7 @@ function HomePage() {
             <div className="home-categories">
               {categories.map(([title, text]) => (
                 <Card key={title} className="home-category">
-                  <span className="home-category__icon" aria-hidden="true">
-                    +
-                  </span>
+                  <CategoryIcon name={title} />
                   <h3>Seguro {title.toLowerCase()}</h3>
                   <p>{text}</p>
                 </Card>

@@ -23,6 +23,20 @@ si no está disponible en el entorno de ejecución.
 
 ## Riesgos residuales
 
+## Refinamiento visual
+
+LP-001 fue causado por tarjetas absolutamente posicionadas dentro del hero;
+se sustituyeron por Grid en flujo normal. LP-002 se resolvió eliminando la
+altura mínima visual en móvil. LP-003 y LP-004 se atendieron con un encabezado
+más compacto, `white-space: nowrap` y cierre Escape. LP-005 dejó el diagnóstico
+como enlace discreto del pie. LP-006 unificó enlaces CTA con estilos del sistema
+y LP-007 sustituyó el símbolo repetido por SVG lineal local. LP-008 consolidó
+la jerarquía y el espaciado sin cambiar el alcance.
+
+Las pruebas automatizadas no permiten demostrar ausencia de superposición real;
+esa validación requiere navegador. No se declara aprobación visual de viewport
+alguno sin evidencia directa del entorno.
+
 No se cierran riesgos generales de privacidad, seguridad, autenticación,
 autorización, validación jurídica ni tratamiento de datos reales. No se declara
 conformidad integral WCAG ni resultados de Lighthouse sin evidencia.
