@@ -1,0 +1,74 @@
+// ESLint 9 (configuración plana) del backend: JavaScript CommonJS en Node.js 24.
+const path = require('node:path');
+const js = require('@eslint/js');
+const globals = require('globals');
+const prettier = require('eslint-config-prettier');
+const moduleBoundaries = require('./eslint-rules/module-boundaries');
+
+module.exports = [
+  { linterOptions: { reportUnusedDisableDirectives: 'off' } },
+  { ignores: ['node_modules/', 'coverage/', 'storage/'] },
+
+  js.configs.recommended,
+
+  {
+    files: ['**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2024,
+      sourceType: 'commonjs',
+      globals: globals.node,
+    },
+    plugins: { seguria: { rules: { 'module-boundaries': moduleBoundaries } } },
+    rules: {
+      eqeqeq: ['error', 'always'],
+      'no-var': 'error',
+      'prefer-const': 'error',
+      'seguria/module-boundaries': [
+        'error',
+        {
+          srcDir: path.join(__dirname, 'src'),
+          modelRegistry: 'database/models.js',
+          // Módulo propietario de cada modelo del registro central.
+          modelOwners: { Organization: 'organizations' },
+        },
+      ],
+    },
+  },
+
+  {
+    // Código de la aplicación: prohibido sincronizar el esquema desde Sequelize.
+    // La estructura de la base SOLO cambia mediante migraciones versionadas.
+    files: ['src/**/*.js'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='sync']",
+          message: 'Prohibido sequelize.sync(): use migraciones (ADR 0005).',
+        },
+        {
+          selector: "Property[key.name='force'][value.value=true]",
+          message: 'Prohibido force: true (destructivo).',
+        },
+        {
+          selector: "Property[key.name='alter'][value.value=true]",
+          message: 'Prohibido alter: true (cambia el esquema sin migración).',
+        },
+      ],
+    },
+  },
+
+  {
+    // Los módulos de dominio no escriben en consola (los datos pueden ser personales).
+    files: ['src/modules/**/*.js'],
+    rules: { 'no-console': 'error' },
+  },
+
+  {
+    files: ['tests/**/*.js'],
+    languageOptions: { globals: { ...globals.node, ...globals.jest } },
+  },
+
+  // Siempre al final: desactiva las reglas de estilo que corresponden a Prettier.
+  prettier,
+];

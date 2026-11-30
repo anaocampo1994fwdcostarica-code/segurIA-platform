@@ -1,0 +1,12 @@
+// Indica a sequelize-cli dónde están la configuración, los modelos,
+// las migraciones y los seeders (doc FWD 02 §8, adaptado a src/database/).
+// Rutas relativas a este archivo: funcionan aunque el CLI se ejecute desde otra carpeta.
+const path = require('node:path');
+
+module.exports = {
+  config: path.resolve(__dirname, 'src', 'config', 'database.js'),
+  // Los modelos viven en su módulo de dominio y se registran en src/database/models.js.
+  'models-path': path.resolve(__dirname, 'src', 'modules'),
+  'migrations-path': path.resolve(__dirname, 'src', 'database', 'migrations'),
+  'seeders-path': path.resolve(__dirname, 'src', 'database', 'seeders'),
+};

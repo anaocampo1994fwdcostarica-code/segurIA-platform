@@ -1,0 +1,32 @@
+# Auditoría técnica del desarrollo
+
+## Propósito
+
+Conservar evidencia reproducible de calidad, seguridad, dependencias, aislamiento
+de bases de datos y revisiones técnicas del desarrollo de SegurIA.
+
+La gobernanza de privacidad se consolida en `docs/legal/`, el ADR 0017 y el
+registro de riesgos. Los documentos legales son borradores preliminares y no
+constituyen validación jurídica. La evidencia de auditoría conserva sus
+limitaciones y no cierra automáticamente los hallazgos AUD-001 a AUD-008.
+
+## Organización y evidencia
+
+- `dependencias/`: auditorías npm y cadenas de dependencias.
+- `calidad/`: pruebas, cobertura y herramientas de calidad.
+- `seguridad/`: criterios y limitaciones de seguridad documental.
+- `base-de-datos/`: aislamiento y controles PostgreSQL.
+- `revisiones-tecnicas/`: revisiones de arquitectura y código.
+
+Los nombres usan `AAAA-MM-DD-descripcion.md`. Cada informe registra fecha,
+alcance, procedencia, comandos, resultados, hallazgos, decisiones, mitigaciones,
+riesgos residuales, limitaciones y referencias. No se almacenan secretos, `.env`,
+tokens, datos personales, dumps ni reportes brutos de coverage.
+
+La persona responsable mantiene la evidencia y su trazabilidad con ADR, plan de
+implementación y registro de riesgos.
+
+La evidencia específica de la tarea 0.8 se conserva en `calidad/`. La ejecución
+local no se presenta como evidencia de una ejecución remota de GitHub Actions.
+La primera ejecución remota exitosa fue informada mediante evidencia visual por
+la responsable; no se afirma inspección directa de sus logs ni artefactos.

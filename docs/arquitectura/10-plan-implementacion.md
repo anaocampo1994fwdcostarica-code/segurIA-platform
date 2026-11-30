@@ -1,0 +1,257 @@
+# 10 · Plan de implementación
+
+> Plan incremental de SegurIA. Arquitectura: `08-arquitectura.md`. Decisiones: `09-decisiones-arquitectonicas.md`.
+>
+> Responsable: Ana María Ocampo Esquivel · FWD Costa Rica · 2026
+
+---
+
+## 1. Supuestos y estado de validación
+
+- Fechas de entrega de FWD: **3 de diciembre de 2026** y **9 de diciembre de 2026**.
+- **El cronograma es PROVISIONAL.** Los documentos oficiales del proyecto final y del plan de producción **no están en el repositorio**, por lo que no se ha asignado qué entregable corresponde a cada fecha.
+- Rama de trabajo: `Ana`. No se trabaja en `main`.
+- Solo datos sintéticos.
+
+## 2. Estados de una funcionalidad
+
+| Estado | Significado |
+|---|---|
+| **Implementada** | Funciona de punta a punta con datos sintéticos, con autorización, pruebas en verde y documentación OpenAPI |
+| **Parcial** | Parte del flujo funciona; se indica exactamente qué falta |
+| **Pendiente** | No iniciada |
+| **Mejora opcional** | No forma parte del alcance obligatorio |
+
+Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no** cuentan como módulo implementado.
+
+**Nunca** se sacrifican seguridad, privacidad ni requisitos obligatorios para cumplir una fecha.
+
+## 3. Fase 0 · Cimientos
+
+| Tarea | Contenido | Estado |
+|---|---|---|
+| 0.1 | Estructura de carpetas (47) | Implementada |
+| 0.2 | Documentación base: 08–10, ADR 0001–0013, gobernanza, `AGENTS.md`, `CLAUDE.md` | Implementada |
+| 0.3 | Validación documental, `.gitignore`, política de Git, primer commit | Implementada. Documentos oficiales (FWD 01–07, anteproyecto, plan de producción, marca, mockups) **pendientes** de incorporar como referencia local |
+| 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
+| 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
+| 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
+| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada en código y pruebas; auditoría npm pendiente de conectividad al registry. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
+| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Parcial: CI implementada y ejecutada remotamente; Swagger y auditoría npm pendientes |
+
+Criterios de aceptación de la fase 0:
+
+- `/api/health` responde 200 con la base de datos disponible y 503 sin ella.
+- `db:migrate` y `db:migrate:undo` funcionan.
+- `npm test`, `npm run lint` y `tsc --noEmit` en verde, local y en CI.
+- `.env` ignorado; `.env.example` sin valores.
+
+## 4. Bloques funcionales (cronograma provisional)
+
+| Bloque | Fechas tentativas | Contenido | Demostración esperada |
+|---|---|---|---|
+| 1 | 27–29 nov | Fase 0 + identity-access + organizations + pruebas de aislamiento | Login con 3 roles; un gestor no ve datos de otra organización ni datos privados |
+| 2 | 30 nov–3 dic | document-management + insurance-policies + PolicyReader + WF1 + notificaciones por correo + Dashboard inicial | Subir póliza sintética → extraer → revisar y confirmar → correo |
+| 3 | 4–6 dic | knowledge + CoverageAI / ExclusionAI / SeguroChat · claims-tracking + ClaimAssistant + DocumentCheck + WF2 | Preguntas con citas verificables; seguimiento de un reembolso |
+| 4 | 7–9 dic | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | 16 módulos funcionales y desplegados con HTTPS |
+
+Este cronograma es exigente. Si el tiempo no alcanza, se informa con honestidad el estado de cada módulo (implementado, parcial o pendiente) en lugar de presentar pantallas sin funcionalidad.
+
+## 5. Obligatorio frente a opcional
+
+| Obligatorio | Mejora opcional |
+|---|---|
+| 16 módulos, 3 roles, 5 tipos de seguro, 8 agentes, 3 workflows, DeepSeek, Resend | Supabase Storage en producción (alternativa en evaluación) |
+| Entorno de staging (doc FWD 07) | — |
+| Aislamiento institucional y privacidad documental; Ley 8968 | Streaming de respuestas en SeguroChat |
+| Checklists de los docs FWD 01–07 (capas, Zod, AppError, JWT y refresh, helmet, CORS, rate limit, migraciones, Jest, ESLint, CI, health check, HTTPS) | Docker Compose, Husky |
+| Governance Pack y ADR 0001–0003 | Funciones avanzadas del visor PDF |
+| Solo datos sintéticos | — |
+
+**Staging es obligatorio.** El doc FWD 07 (§2 y checklist §12) establece que lo que llega a producción ya pasó por staging, con la misma configuración y versiones. Se requiere una base de datos por entorno (desarrollo, staging, producción) y datos de staging sintéticos o anonimizados.
+
+## 6. Política de dependencias
+
+Ninguna dependencia se instala sin seguir estos pasos:
+
+1. Indicar paquete y versión.
+2. Explicar su propósito.
+3. Verificar compatibilidad (Node.js LTS, Express 5, CommonJS o TypeScript según el caso).
+4. Presentar el comando.
+5. Esperar autorización.
+
+No se instalan todas a la vez. No se agregan SDK de DeepSeek ni de Resend si `fetch` nativo cubre la necesidad.
+
+### Backend (aprobadas conceptualmente)
+
+| Paquete | Propósito |
+|---|---|
+| express (v5) | API REST |
+| sequelize, pg, pg-hstore | ORM con PostgreSQL |
+| sequelize-cli (dev) | Migraciones y seeders |
+| zod | Validación de entradas, entorno y salidas de IA |
+| jsonwebtoken | JWT |
+| bcrypt | Hash de contraseñas (factor 12) |
+| helmet, cors, express-rate-limit | Seguridad perimetral |
+| cookie-parser | Leer la cookie del refresh token |
+| Librería CSRF (por seleccionar) | Protección CSRF probada |
+| multer | Carga de PDF con límites |
+| pdfjs-dist | Extracción de texto (compatibilidad CommonJS por verificar) |
+| swagger-ui-express | Documentación de la API |
+| dotenv, morgan (dev), nodemon (dev) | Entorno, logs, recarga |
+| jest, supertest, eslint, prettier (dev) | Calidad y pruebas |
+
+### Frontend (aprobadas conceptualmente)
+
+| Paquete | Propósito |
+|---|---|
+| react, react-dom, react-router-dom | Interfaz y rutas |
+| typescript, vite, @vitejs/plugin-react | Tipado y build |
+| recharts | Gráficos (Dashboard, Finance, Business) |
+| pdfjs-dist | Visualización de PDF |
+| jest, jest-environment-jsdom, @testing-library/react, @testing-library/jest-dom, @testing-library/user-event, babel-jest, @babel/preset-env, @babel/preset-react, @babel/preset-typescript, identity-obj-proxy (dev) | Pruebas |
+
+## 7. Definition of Done
+
+- [ ] Rutas con Zod, `require-auth`, rol y propiedad; recurso ajeno → `404`.
+- [ ] Prueba de aislamiento: otro asegurado, un gestor y el administrador **no** leen recursos privados.
+- [ ] Jest en verde; lint y `tsc` en verde en CI.
+- [x] Frontend: cobertura mínima del **80 %** en statements, branches, functions y lines (doc FWD 04 §14). Se priorizan pruebas de comportamiento, seguridad y funcionalidades críticas.
+- [ ] OpenAPI del endpoint actualizado.
+- [ ] Logs sin datos personales; solo datos sintéticos.
+- [ ] IA: salida validada con Zod, citas validadas (existencia, autorización, versión, correspondencia), ruta de información insuficiente, cifras solo desde finance, lenguaje prohibido bloqueado.
+- [ ] Base de datos: migración reversible probada con `undo`.
+- [ ] Estado del módulo actualizado en este documento.
+
+## 8. Criterios de aceptación clave
+
+1. Un gestor nunca obtiene un `individual_policy` ni un `personal_private` (API ni descarga), demostrado con una prueba.
+2. Un PDF sin texto extraíble produce un aviso claro; un PDF con texto genera cláusulas en `needs_review` hasta confirmación.
+3. CoverageAI y SeguroChat devuelven citas válidas o el mensaje de información insuficiente.
+4. WF2 y WF3 no envían correos duplicados (`dedupe_key`); solo el backend envía correos.
+5. En emergencias en Costa Rica, el 911 aparece primero.
+6. Finance calcula por moneda, sin conversión y sin contar dos veces un gasto.
+
+## 9. Estado de los módulos
+
+| Módulo | Estado |
+|---|---|
+| M01–M16 | Pendiente |
+# Condiciones de privacidad para la implementación
+
+Antes de habilitar registro, autenticación, módulos privados o capacidades de
+IA con datos de usuarios deben definirse y validarse los avisos, consentimientos,
+revocación, solicitudes de derechos, conservación, eliminación, trazabilidad y
+contratos de proveedores. La aceptación de términos no sustituye el
+consentimiento específico cuando corresponda.
+
+La implementación actual y las demostraciones continúan limitadas a datos
+sintéticos. La tarea 0.8 añade únicamente CI; no se autoriza tratamiento real
+ni se inicia la fase 1.
+
+## 10. Plan definitivo de diez fases
+
+La numeración formal del proyecto comprende las fases 0 a 9. No se asignan
+fechas sin evidencia oficial del cronograma de FWD.
+
+| Fase | Objetivo | Tareas principales | Estado |
+|---|---|---|---|
+| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Implementación técnica completada; validación remota final pendiente |
+| 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Pendiente |
+| 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Pendiente |
+| 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
+| 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Pendiente |
+| 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento, ClaimAssistant, DocumentCheck, estados, requisitos y recordatorios | Pendiente |
+| 6 | Finanzas | 6.1–6.7: Finance, CostAdvisor, FinancialInsights, gastos, deducibles, monedas y cálculos deterministas | Pendiente |
+| 7 | Asistencia y proveedores | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías | Pendiente |
+| 8 | Dashboards, Business y administración | 8.1–8.8: dashboard, Business, gestor, administración, métricas, usuarios, auditoría y notificaciones | Pendiente |
+| 9 | Validación integral y defensa | 9.1–9.9: funcionalidad, integración, E2E, IA, seguridad, privacidad, accesibilidad, staging y defensa | Pendiente |
+
+Cada fase exige objetivo, alcance, dependencias, tareas numeradas, módulos,
+roles, entregables, criterios de aceptación, pruebas, riesgos, evidencias,
+documentación, criterio de cierre y estado. Las fases posteriores conservan la
+restricción de datos sintéticos y no autorizan tratamiento real por sí mismas.
+
+## 10.1 Fase 1 propuesta de ejecución
+
+### 1.1 Sistema de diseño e identidad visual
+
+Consultar `docs/marca/`, `docs/mockups/`, `docs/anteproyecto/` y `docs/fwd/`.
+Validar el libro de marca definitivo y preparar logotipo, isotipo, favicon,
+tokens, colores, tipografías, espaciado, botones, formularios, estados,
+navegación, responsive y accesibilidad. No copiar código de Stitch ni incluir
+los 89 mockups en el bundle.
+
+### 1.2 Página pública de inicio
+
+Construir la primera página pública definitiva con navegación pública y
+contenido sintético aprobado. Esta tarea permitirá visualizar por primera vez la
+interfaz definitiva de SegurIA; no sustituirá la página técnica de diagnóstico.
+
+### 1.3 Componentes públicos reutilizables
+
+Implementar layout, navegación, mensajes, formularios, carga, error y estados
+vacíos conforme al sistema de diseño. Validar teclado, contraste, responsive y
+consistencia visual.
+
+### 1.4 Registro y consentimiento
+
+Diseñar el flujo de registro con datos sintéticos, presentación de documentos
+legales preliminares, versiones y consentimiento específico cuando corresponda.
+La validación jurídica definitiva continúa pendiente.
+
+### 1.5 Inicio de sesión y recuperación
+
+Implementar inicio de sesión, recuperación y verificación de correo mediante
+los mecanismos aprobados, sin exponer credenciales y sin datos reales.
+
+### 1.6 Sesiones, roles y organizaciones
+
+Configurar sesiones seguras, roles de asegurado, gestor y administrador,
+organizaciones y límites institucionales. La autorización real permanecerá en
+backend.
+
+### 1.7 AccessContext y privacidad
+
+Aplicar `AccessContext`, separación de recursos, Centro de Privacidad inicial,
+consentimientos versionados, revocación y solicitudes de derechos como alcance
+documental y técnico previamente autorizado.
+
+### 1.8 Pruebas de aislamiento y cierre
+
+Probar acceso entre usuarios y organizaciones, documentos privados, roles,
+sesiones, consentimientos y errores `404`. Actualizar evidencias, riesgos,
+OpenAPI y criterios de cierre.
+
+Dependencias de la fase 1: fase 0 estable, decisiones de privacidad, revisión
+de marca y mockups pertinentes, diseño de contratos HTTP, autorización de
+dependencias y datos exclusivamente sintéticos.
+
+Entregables: sistema de diseño, página pública, flujos de acceso, controles de
+organización, Centro de Privacidad inicial, pruebas y documentación.
+
+## 10.2 Matriz de trazabilidad de módulos
+
+| Módulo | Contexto | Inicio | Consolidación | Roles | Dependencias | Pruebas |
+|---|---|---:|---:|---|---|---|
+| M01 Dashboard inteligente | Experiencia asegurado | 1 | 8 | Asegurado | acceso, seguros, datos agregados | UI, autorización, integración |
+| M02 Mis seguros y pólizas | Pólizas | 2 | 8 | Asegurado, gestor según alcance | documentos, aislamiento | acceso, PDF, integración |
+| M03 SegurIA Intelligence | IA seguros | 4 | 8 | Asegurado | Knowledge, citas, proveedor | evaluación, seguridad |
+| M04 SegurIA Copilot | Asistencia contextual | 4 | 8 | Asegurado | IA, fuentes | comportamiento, prompt injection |
+| M05 Agentes IA | Orquestación | 3 | 9 | Asegurado, sistema | contratos, trazabilidad | evaluación, límites |
+| M06 SegurIA Asistencia | Orientación | 7 | 8 | Asegurado | fuentes verificadas | contenido, seguridad |
+| M07 Reembolsos e indemnizaciones | Trámites personales | 5 | 8 | Asegurado | documentos, seguimiento | aislamiento, flujo |
+| M08 SegurIA Finance | Finanzas personales | 6 | 8 | Asegurado | cálculos, monedas | determinismo, integración |
+| M09 Gestión documental | Documentos | 2 | 3 | Asegurado, gestor según alcance | almacenamiento, acceso | archivos, seguridad |
+| M10 SegurIA Knowledge | Conocimiento | 3 | 4 | Asegurado, sistema | extracción, fuentes | citas, evaluación |
+| M11 Red proveedores/contactos | Proveedores | 7 | 8 | Asegurado, gestor | fuentes, organizaciones | permisos, vigencia |
+| M12 Notificaciones | Comunicación | 3 | 8 | Todos según evento | Resend, n8n | deduplicación, privacidad |
+| M13 Seguridad y privacidad | Transversal | 1 | 9 | Todos | ADR 0017, consentimiento | aislamiento, derechos, auditoría |
+| M14 SegurIA Business | Institucional | 8 | 8 | Gestor | organizaciones, métricas | segregación, agregación |
+| M15 Administración del sistema | Administración | 8 | 8 | Administrador | roles, auditoría | autorización, trazabilidad |
+| M16 Integraciones y automatizaciones | Plataforma | 3 | 9 | Sistema | n8n, Resend, CI | contratos, fallos, observabilidad |
+
+Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
+CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
+SeguroChat mantiene su decisión arquitectónica pendiente como ReAct acotado.
+

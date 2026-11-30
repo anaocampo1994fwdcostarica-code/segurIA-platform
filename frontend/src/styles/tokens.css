@@ -1,0 +1,42 @@
+/*
+ * Tokens de diseño de SegurIA — PROVISIONALES.
+ * Paleta Ocean Breeze y tipografías de referencia, pendientes de verificar
+ * contra el libro de marca oficial (docs/marca/). No es la identidad visual definitiva.
+ * Las fuentes no se descargan: se usan si están instaladas, con respaldo del sistema.
+ */
+:root {
+  /* Paleta de referencia */
+  --ocean-900: #07075c;
+  --ocean-700: #0077aa;
+  --ocean-500: #00b4d4;
+  --ocean-300: #90e0ef;
+  --ocean-100: #caf0f8;
+  --white: #ffffff;
+
+  /* Tokens semánticos */
+  --color-text: var(--ocean-900);
+  --color-background: var(--ocean-100);
+  --color-surface: var(--white);
+  --color-primary: var(--ocean-700);
+  --color-primary-contrast: var(--white);
+  --color-accent: var(--ocean-500);
+  --color-border: var(--ocean-300);
+  --color-focus: var(--ocean-900);
+  --color-success: #1b6e3a;
+  --color-warning: #8a5a00;
+  --color-error: #b3261e;
+
+  /* Tipografía */
+  --font-heading:
+    "Manrope", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-body:
+    "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  /* Espaciado y forma */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --space-5: 2rem;
+  --radius: 12px;
+}

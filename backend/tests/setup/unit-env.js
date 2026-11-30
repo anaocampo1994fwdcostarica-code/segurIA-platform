@@ -1,0 +1,22 @@
+// Entorno SINTÉTICO de las pruebas unitarias (ADR 0016).
+// - No carga ningún archivo .env (ni de desarrollo ni de pruebas).
+// - Sobrescribe SIEMPRE las variables: una variable heredada de la terminal no puede
+//   redirigir las pruebas unitarias a otra base.
+// - DB_PORT=1 (puerto cerrado): si una prueba unitaria intentara usar PostgreSQL por
+//   error, fallaría de inmediato en lugar de conectarse a una base real.
+const SYNTHETIC_ENV = {
+  NODE_ENV: 'test',
+  HOST: '127.0.0.1',
+  PORT: '3001',
+  DB_HOST: '127.0.0.1',
+  DB_PORT: '1',
+  DB_NAME: 'seguria_test',
+  DB_APP_USER: 'seguria_test_app',
+  DB_APP_PASSWORD: 'unit-test-synthetic-value',
+  DB_POOL_MAX: '1',
+};
+
+for (const name of Object.keys(process.env)) {
+  if (name.startsWith('DB_')) delete process.env[name];
+}
+Object.assign(process.env, SYNTHETIC_ENV);

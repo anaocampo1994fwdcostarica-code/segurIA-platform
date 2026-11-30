@@ -1,0 +1,18 @@
+# Saltos de línea consistentes en todos los sistemas operativos.
+# En el repositorio siempre se guarda LF.
+* text=auto eol=lf
+
+# Scripts propios de Windows conservan CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Archivos binarios: Git no los modifica.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
