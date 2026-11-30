@@ -202,6 +202,12 @@ Implementar layout, navegación, mensajes, formularios, carga, error y estados
 vacíos conforme al sistema de diseño. Validar teclado, contraste, responsive y
 consistencia visual.
 
+### Estado de la tarea 1.3
+
+En implementación. Se extraen componentes públicos institucionales reutilizables
+sin iniciar la tarea 1.4. El estado visual definitivo queda pendiente de
+validación de la responsable.
+
 ### 1.4 Registro y consentimiento
 
 Diseñar el flujo de registro con datos sintéticos, presentación de documentos

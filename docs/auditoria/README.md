@@ -17,6 +17,9 @@ base `4f1571d`. La responsable aportó aprobación visual y evidencia externa de
 CI #17 y 17 ejecuciones exitosas; no se afirma inspección directa de logs o
 artefactos. La tarea 1.3 permanece sin iniciar.
 
+La evidencia de la tarea 1.3 se registra en
+`calidad/2026-11-30-tarea-1-3-componentes-publicos.md`.
+
 ## Organización y evidencia
 
 - `dependencias/`: auditorías npm y cadenas de dependencias.

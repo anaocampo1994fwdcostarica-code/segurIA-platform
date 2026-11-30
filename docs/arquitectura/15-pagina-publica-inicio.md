@@ -99,6 +99,10 @@ No se declara certificación integral WCAG ni se cierran riesgos generales de
 privacidad, seguridad, accesibilidad futura o validación jurídica. La siguiente
 actividad es la tarea 1.3 — Componentes públicos reutilizables; no se inicia.
 
+La extracción de componentes institucionales de la tarea 1.3 se documenta en
+`docs/arquitectura/16-componentes-publicos-reutilizables.md` y conserva esta
+página como referencia visual aprobada.
+
 ## Limitaciones y riesgos residuales
 
 La página es informativa: no habilita cuentas, sesiones, seguros reales,

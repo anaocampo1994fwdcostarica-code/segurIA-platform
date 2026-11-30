@@ -1,70 +1,24 @@
-import { useEffect, useRef, useState } from "react";
-import { Badge, Card, Logo } from "../../components/design-system";
+import { Badge, Card } from "../../components/design-system";
+import PublicIcon, {
+  type PublicIconName,
+} from "../../components/public/PublicIcon";
+import PublicLayout from "../../components/public/PublicLayout";
 
-const categories = [
-  ["Médico", "Comprenda coberturas, condiciones y exclusiones de su seguro."],
-  ["Automóvil", "Organice la información relevante para sus gestiones."],
-  ["Vida", "Consulte información clara sobre su protección personal."],
-  ["Viaje", "Encuentre orientación y contactos útiles cuando los necesite."],
-  ["Hogar", "Mantenga sus documentos y referencias organizados."],
-] as const;
-
-const categoryIcons = {
-  Médico: (
-    <path d="M12 20s-7-4.35-7-9.2A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.8C19 15.65 12 20 12 20Z" />
-  ),
-  Automóvil: (
-    <>
-      <path d="m3 15 1.5-5h15L21 15" />
-      <path d="M4 15h16v4H4zM7 19v1m10-1v1M6 13h2m8 0h2" />
-    </>
-  ),
-  Vida: (
-    <>
-      <path d="M12 21s8-4 8-10V5l-8-3-8 3v6c0 6 8 10 8 10Z" />
-      <path d="M12 8v6m-3-3h6" />
-    </>
-  ),
-  Viaje: (
-    <>
-      <path d="m3 12 18-6-6 18-3-8-9-4Z" />
-      <path d="m12 16 4-4" />
-    </>
-  ),
-  Hogar: (
-    <>
-      <path d="m3 11 9-8 9 8v9H3z" />
-      <path d="M9 20v-6h6v6" />
-    </>
-  ),
-} as const;
-
-function CategoryIcon({ name }: { name: keyof typeof categoryIcons }) {
-  return (
-    <svg
-      className="home-category__icon"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {categoryIcons[name]}
-    </svg>
-  );
-}
-
-function CompassIcon() {
-  return (
-    <svg
-      className="home-visual-mark"
-      viewBox="0 0 24 24"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="12" cy="12" r="8" />
-      <path d="m15 9-2 4-4 2 2-4 4-2Z" />
-    </svg>
-  );
-}
+const categories: Array<[string, string, PublicIconName]> = [
+  [
+    "Médico",
+    "Comprenda coberturas, condiciones y exclusiones de su seguro.",
+    "medical",
+  ],
+  ["Automóvil", "Organice la información relevante para sus gestiones.", "car"],
+  ["Vida", "Consulte información clara sobre su protección personal.", "life"],
+  [
+    "Viaje",
+    "Encuentre orientación y contactos útiles cuando los necesite.",
+    "travel",
+  ],
+  ["Hogar", "Mantenga sus documentos y referencias organizados.", "home"],
+];
 const benefits = [
   [
     "01",
@@ -84,65 +38,8 @@ const benefits = [
 ] as const;
 
 function HomePage() {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const closeMenu = () => setMenuOpen(false);
-  useEffect(() => {
-    const closeWithEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && menuOpen) {
-        closeMenu();
-        menuButtonRef.current?.focus();
-      }
-    };
-    window.addEventListener("keydown", closeWithEscape);
-    return () => window.removeEventListener("keydown", closeWithEscape);
-  }, [menuOpen]);
   return (
-    <div className="home-page">
-      <a className="skip-link" href="#contenido">
-        Saltar al contenido principal
-      </a>
-      <header className="home-header">
-        <div className="home-header__inner">
-          <a
-            href="#inicio"
-            className="home-brand"
-            onClick={closeMenu}
-            aria-label="SegurIA, inicio"
-          >
-            <Logo />
-          </a>
-          <button
-            type="button"
-            className="home-menu-button"
-            ref={menuButtonRef}
-            aria-expanded={menuOpen}
-            aria-controls="public-navigation"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <span aria-hidden="true">{menuOpen ? "×" : "☰"}</span>
-            <span>{menuOpen ? "Cerrar menú" : "Abrir menú"}</span>
-          </button>
-          <nav
-            id="public-navigation"
-            className={`home-navigation ${menuOpen ? "home-navigation--open" : ""}`}
-            aria-label="Navegación principal"
-          >
-            <a href="#como-funciona" onClick={closeMenu}>
-              Cómo funciona
-            </a>
-            <a href="#capacidades" onClick={closeMenu}>
-              Capacidades
-            </a>
-            <a href="#confianza" onClick={closeMenu}>
-              Confianza
-            </a>
-            <a href="#categorias" onClick={closeMenu}>
-              Seguros
-            </a>
-          </nav>
-        </div>
-      </header>
+    <PublicLayout>
       <main id="contenido">
         <section id="inicio" className="home-hero" aria-labelledby="home-title">
           <div className="home-container home-hero__grid">
@@ -186,7 +83,7 @@ function HomePage() {
                 </span>
               </div>
               <div className="home-visual-card home-visual-card--secondary">
-                <CompassIcon />
+                <PublicIcon name="compass" className="home-visual-mark" />
                 <strong>Orientación responsable</strong>
                 <span>Basada en la información disponible.</span>
               </div>
@@ -225,9 +122,9 @@ function HomePage() {
               Cinco tipos de seguros en una experiencia ordenada.
             </h2>
             <div className="home-categories">
-              {categories.map(([title, text]) => (
+              {categories.map(([title, text, icon]) => (
                 <Card key={title} className="home-category">
-                  <CategoryIcon name={title} />
+                  <PublicIcon name={icon} className="home-category__icon" />
                   <h3>Seguro {title.toLowerCase()}</h3>
                   <p>{text}</p>
                 </Card>
@@ -325,22 +222,7 @@ function HomePage() {
           </div>
         </section>
       </main>
-      <footer className="home-footer">
-        <div className="home-container home-footer__inner">
-          <div>
-            <Logo />
-            <p>Tu guía inteligente en seguros.</p>
-          </div>
-          <div>
-            <p>SegurIA · Costa Rica</p>
-            <p className="home-footer__note">
-              Página pública informativa con contenido sintético.
-            </p>
-          </div>
-          <a href="/system-status">Estado técnico</a>
-        </div>
-      </footer>
-    </div>
+    </PublicLayout>
   );
 }
 export default HomePage;

@@ -320,6 +320,11 @@ técnica `4f1571d`. La responsable aprobó visualmente el refinamiento mediante
 Chrome y reportó CI #17 exitoso y 17 ejecuciones remotas consecutivas. La
 siguiente actividad es la tarea 1.3, que permanece sin iniciar.
 
+# Estado de la tarea 1.3
+
+La tarea 1.3 se encuentra en implementación: consolida componentes públicos
+reutilizables sin iniciar registro, autenticación ni la tarea 1.4.
+
 # Gobernanza de privacidad
 
 SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,
