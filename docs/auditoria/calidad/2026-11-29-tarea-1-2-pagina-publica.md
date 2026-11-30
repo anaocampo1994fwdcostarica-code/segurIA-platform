@@ -21,6 +21,18 @@ cobertura y build. La inspección visual mediante navegador en los viewports
 320, 375, 390, 768, 796, 1024 y 1440 px debe registrarse como evidencia manual
 si no está disponible en el entorno de ejecución.
 
+## LP-009 a LP-019
+
+Se corrigieron la protección y altura del encabezado, la distribución Grid del
+hero, el espaciado móvil, los márgenes de contenedor, la brújula SVG, la
+agrupación de pasos, los CTA, el pie, el `scroll-margin-top` y la gestión de
+foco del menú móvil. Se añadieron regresiones para Escape, retorno de foco,
+contenido de tarjetas y navegación técnica discreta.
+
+La ausencia de superposición, el desbordamiento horizontal y la validación de
+los nueve viewports requieren navegador real. Este entorno no dispone de uno;
+no se declaran comprobaciones visuales ejecutadas.
+
 ## Riesgos residuales
 
 ## Refinamiento visual

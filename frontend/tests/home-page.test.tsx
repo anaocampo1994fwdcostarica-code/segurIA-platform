@@ -27,6 +27,11 @@ describe("HomePage", () => {
     ).toHaveAttribute("href", "/system-status");
     expect(screen.getAllByText("Información clara")).toHaveLength(1);
     expect(screen.getAllByText("Orientación responsable")).toHaveLength(1);
+    expect(screen.getByText("Organice")).toBeInTheDocument();
+    expect(screen.getByText("Sus seguros y referencias.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Orientación responsable").previousElementSibling,
+    ).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText(/únicamente datos sintéticos/)).toBeInTheDocument();
   });
 
@@ -56,5 +61,6 @@ describe("HomePage", () => {
       "aria-expanded",
       "false",
     );
+    expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveFocus();
   });
 });

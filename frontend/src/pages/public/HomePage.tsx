@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, Card, Logo } from "../../components/design-system";
 
 const categories = [
@@ -51,6 +51,20 @@ function CategoryIcon({ name }: { name: keyof typeof categoryIcons }) {
     </svg>
   );
 }
+
+function CompassIcon() {
+  return (
+    <svg
+      className="home-visual-mark"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="12" r="8" />
+      <path d="m15 9-2 4-4 2 2-4 4-2Z" />
+    </svg>
+  );
+}
 const benefits = [
   [
     "01",
@@ -71,14 +85,18 @@ const benefits = [
 
 function HomePage() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const closeMenu = () => setMenuOpen(false);
   useEffect(() => {
     const closeWithEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") closeMenu();
+      if (event.key === "Escape" && menuOpen) {
+        closeMenu();
+        menuButtonRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", closeWithEscape);
     return () => window.removeEventListener("keydown", closeWithEscape);
-  }, []);
+  }, [menuOpen]);
   return (
     <div className="home-page">
       <a className="skip-link" href="#contenido">
@@ -97,6 +115,7 @@ function HomePage() {
           <button
             type="button"
             className="home-menu-button"
+            ref={menuButtonRef}
             aria-expanded={menuOpen}
             aria-controls="public-navigation"
             onClick={() => setMenuOpen((open) => !open)}
@@ -167,9 +186,7 @@ function HomePage() {
                 </span>
               </div>
               <div className="home-visual-card home-visual-card--secondary">
-                <span className="home-visual-mark" aria-hidden="true">
-                  +
-                </span>
+                <CompassIcon />
                 <strong>Orientación responsable</strong>
                 <span>Basada en la información disponible.</span>
               </div>
@@ -237,16 +254,25 @@ function HomePage() {
             </div>
             <ol className="home-steps">
               <li>
-                <strong>Organice</strong>
-                <span>sus seguros y referencias.</span>
+                <span className="home-step-number">01</span>
+                <div>
+                  <strong>Organice</strong>
+                  <span>Sus seguros y referencias.</span>
+                </div>
               </li>
               <li>
-                <strong>Comprenda</strong>
-                <span>la información de sus pólizas.</span>
+                <span className="home-step-number">02</span>
+                <div>
+                  <strong>Comprenda</strong>
+                  <span>La información de sus pólizas.</span>
+                </div>
               </li>
               <li>
-                <strong>Consulte</strong>
-                <span>orientación y seguimiento personal.</span>
+                <span className="home-step-number">03</span>
+                <div>
+                  <strong>Consulte</strong>
+                  <span>Orientación y seguimiento personal.</span>
+                </div>
               </li>
             </ol>
           </div>

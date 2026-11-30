@@ -63,6 +63,23 @@ dispone de navegador automatizado en el entorno de ejecución.
 - LP-007: las categorías usan SVG lineal local, consistente y decorativo.
 - LP-008: se ajustaron alineación, proporciones, fondos, sombras y espaciado.
 
+## Refinamiento LP-009 a LP-019
+
+- LP-009/LP-010: encabezado compacto con padding de protección y centrado
+  vertical del logotipo oficial.
+- LP-011/LP-012: tarjetas del hero equilibradas en Grid, con separación del
+  sistema y sin alturas artificiales.
+- LP-013: contenedores unificados y márgenes laterales adaptables.
+- LP-014: la tarjeta de orientación utiliza una brújula SVG lineal decorativa.
+- LP-015: cada paso agrupa número, título y descripción en una fila responsive.
+- LP-016: los CTA visuales usan tratamiento de botón conservando semántica de
+  enlace y foco.
+- LP-017: pie alineado, con logotipo protegido, Costa Rica, contenido sintético
+  y diagnóstico técnico discreto.
+- LP-018: las secciones usan `scroll-margin-top` para no quedar bajo el header.
+- LP-019: menú móvil con áreas de 44 px, Escape, retorno de foco y cierre por
+  selección; permanece no modal y sin tabulación cuando está cerrado.
+
 ## Limitaciones y riesgos residuales
 
 La página es informativa: no habilita cuentas, sesiones, seguros reales,

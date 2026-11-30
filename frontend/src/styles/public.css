@@ -33,7 +33,8 @@
   justify-content: space-between;
   gap: var(--space-4);
   width: min(100% - 2rem, 75rem);
-  min-height: 5rem;
+  min-height: 4.5rem;
+  padding: var(--space-2) 0;
   margin: 0 auto;
 }
 .home-brand {
@@ -42,7 +43,7 @@
   min-width: 0;
 }
 .home-brand .ds-logo {
-  width: min(100%, 11rem);
+  width: min(100%, 10rem);
 }
 .home-navigation {
   display: flex;
@@ -129,7 +130,7 @@
 .home-visual-card {
   display: grid;
   gap: 0.45rem;
-  padding: var(--space-5);
+  padding: var(--space-4);
   background: rgb(255 255 255 / 0.94);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -144,11 +145,11 @@
   color: var(--color-text-muted);
 }
 .home-visual-card--primary {
-  width: min(100%, 26rem);
+  width: min(100%, 24rem);
   justify-self: end;
 }
 .home-visual-card--secondary {
-  width: min(100%, 22rem);
+  width: min(100%, 20rem);
   justify-self: start;
   border-left: 0.35rem solid var(--ocean-500);
 }
@@ -171,6 +172,13 @@
   border-radius: 50%;
   fill: none;
   stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.75;
+}
+.home-visual-mark {
+  fill: none;
+  stroke: var(--ocean-900);
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.75;
@@ -237,17 +245,20 @@
 }
 .home-steps li {
   display: grid;
-  grid-template-columns: 1fr 1.3fr;
+  grid-template-columns: 3rem 1fr;
   gap: var(--space-3);
   padding: var(--space-4);
   border-bottom: 1px solid var(--color-border);
-  counter-increment: step;
 }
-.home-steps li::before {
-  content: "0" counter(step);
-  grid-column: 1 / -1;
+.home-step-number {
   color: var(--ocean-700);
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
   font-weight: 700;
+}
+.home-steps li > div {
+  display: grid;
+  gap: var(--space-1);
 }
 .home-steps strong {
   color: var(--ocean-900);
@@ -255,6 +266,16 @@
 }
 .home-steps span {
   color: var(--color-text-muted);
+}
+.ds-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height);
+  text-decoration: none !important;
+}
+section[id] {
+  scroll-margin-top: 5rem;
 }
 .home-section--deep {
   color: var(--white);
@@ -329,10 +350,12 @@
 @media (max-width: 48rem) {
   .home-header__inner {
     min-height: 4.5rem;
+    width: min(100% - 1rem, 75rem);
   }
   .home-menu-button {
     display: inline-flex;
     align-items: center;
+    flex-shrink: 0;
   }
   .home-navigation {
     display: none;
@@ -353,6 +376,7 @@
     display: flex;
   }
   .home-navigation a {
+    min-height: 2.75rem;
     padding: 0.8rem;
   }
   .home-hero__grid,
@@ -377,6 +401,12 @@
   }
   .home-hero h1 {
     font-size: clamp(2.35rem, 12vw, 3.5rem);
+  }
+  .home-brand {
+    flex: 1 1 auto;
+  }
+  .home-brand .ds-logo {
+    width: min(100%, 8.5rem);
   }
   .home-cta {
     align-items: flex-start;
