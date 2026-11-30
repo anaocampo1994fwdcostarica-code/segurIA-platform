@@ -34,3 +34,7 @@ la responsable; no se afirma inspección directa de sus logs ni artefactos.
 El cierre formal de la fase 0 se registra con línea base `691afbb`. Sus
 pendientes residuales no constituyen autorización de producción ni inicio de la
 fase 1.
+
+El informe `calidad/2026-11-29-cierre-tipografico-tarea-1-1.md` registra la
+incorporación local de Manrope e Inter, sus licencias, hashes, tamaños y las
+limitaciones de verificación de navegador y conectividad remota.

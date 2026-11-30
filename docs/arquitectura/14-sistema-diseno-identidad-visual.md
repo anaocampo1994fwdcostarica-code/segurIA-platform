@@ -47,6 +47,35 @@ autenticación, dashboard ni tarea 1.2. No se instalaron dependencias ni se
 incorporaron fuentes externas. Las familias tipográficas usan respaldo del
 sistema hasta disponer de archivos locales con licencia verificada.
 
+## Incorporación tipográfica definitiva
+
+Se incorporaron fuentes WOFF2 variables locales desde la distribución oficial
+de Google Fonts: Manrope web `v23` (eje 200–800) e Inter web `v20` (eje
+100–900). Se descargaron los subconjuntos `latin` y `latin-ext` para cubrir
+español, signos monetarios y el símbolo `₡`. Las licencias SIL Open Font
+License 1.1 se conservan junto a cada familia en `frontend/src/assets/fonts/`.
+
+Archivos y hashes SHA-256:
+
+| Archivo | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `manrope/manrope-latin.woff2` | 24532 | `8C2DEF024C1BF31AACF3624AE3C4D701269B4EC3DC765C04830839F0D36B2D9E` |
+| `manrope/manrope-latin-ext.woff2` | 15160 | `2F7335119075B2079F1D882530BBC18728461612BF90743203D73A74A48F4D9B` |
+| `inter/inter-latin.woff2` | 48256 | `3100E775E8616CD2611BEECFA23A4263D7037586789B43F035236A2E6FBD4C62` |
+| `inter/inter-latin-ext.woff2` | 85068 | `34B9C504CAB7A73E37B746343A449132E56CF7B5481AF2CB81DC74DCFF25C956` |
+
+El hash completo de `manrope/manrope-latin.woff2` y los hashes de las licencias
+se conservan en el informe de auditoría de calidad de esta ejecución. La hoja
+`frontend/src/styles/fonts.css` declara `font-display: swap`, los rangos
+efectivamente soportados y `unicode-range`; los tokens existentes continúan
+centralizando Manrope para títulos e Inter para contenido y controles.
+
+La verificación de archivos descargados fue exitosa: los cuatro archivos son
+WOFF2 y Vite los procesa como activos locales. No se pudo realizar una
+inspección de DevTools/FontFaceSet en este entorno, por lo que queda pendiente
+la confirmación visual manual de fuente renderizada, pesos y solicitudes de
+red. El build confirma que los activos están disponibles en producción.
+
 ## Refinamiento DS-001 a DS-012
 
 | Hallazgo | Estado | Resolución o pendiente |

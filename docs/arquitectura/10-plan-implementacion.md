@@ -255,6 +255,14 @@ Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
 CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
 SeguroChat mantiene su decisión arquitectónica pendiente como ReAct acotado.
 
+### Estado actual de la tarea 1.1
+
+La implementación del sistema de diseño y la incorporación tipográfica local
+están realizadas en la rama `Ana`. Las pruebas locales y el build pasan. Queda
+pendiente la verificación manual de `FontFaceSet`/DevTools y la evidencia remota
+de GitHub Actions cuando exista conectividad; por ello la tarea 1.1 no se
+declara cerrada definitivamente en este documento.
+
 ## 10.3 Cierre formal de la fase 0
 
 La fase 0 queda formalmente **COMPLETADA** con línea base técnica en el commit
