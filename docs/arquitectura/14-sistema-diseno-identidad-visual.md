@@ -83,6 +83,26 @@ catálogo en escritorio, tablet y móvil. También se informan 12 ejecuciones
 exitosas de GitHub Actions, incluidas #10, #11 y #12. No se afirma inspección
 directa de esas capturas, logs o artefactos desde este entorno.
 
+## Cierre definitivo de la tarea 1.1
+
+La tarea 1.1 queda **COMPLETADA** con línea base `c0cef37`. La evidencia
+externa proporcionada por la responsable confirma en Chrome las fuentes locales
+HTTP 200, el renderizado efectivo de Manrope e Inter, la ausencia de solicitudes
+tipográficas externas, el responsive, el contraste corregido y la etiqueta
+«Solo desarrollo» en una línea a 796 px. También confirma la ejecución remota
+CI #13 y trece ejecuciones consecutivas exitosas. Esta evidencia no fue
+inspeccionada directamente desde este entorno.
+
+La incorporación tipográfica y el refinamiento final sustituyen los pendientes
+históricos de DS-002 y DS-012. Se mantienen las limitaciones: no constituye
+certificación integral WCAG ni cierre de riesgos generales del proyecto.
+
+Estado definitivo de hallazgos: DS-001, DS-002, DS-003, DS-004, DS-005,
+DS-006, DS-007, DS-008, DS-009, DS-010, DS-011 y DS-012 quedan atendidos para
+el alcance de la tarea 1.1. DS-009 conserva la limitación de no ser una
+certificación WCAG integral; DS-012 se sustenta en evidencia remota aportada
+por la responsable, no inspeccionada directamente en este entorno.
+
 ## Refinamiento DS-001 a DS-012
 
 | Hallazgo | Estado | Resolución o pendiente |

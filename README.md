@@ -301,6 +301,14 @@ El objetivo es construir una aplicación funcional,
 segura y profesional que pueda comprender, mantener,
 explicar y defender académicamente.
 
+# Estado actualizado de la tarea 1.1
+
+La tarea 1.1 — sistema de diseño e identidad visual — está **COMPLETADA**.
+La línea base técnica es `c0cef37`. La responsable aportó evidencia manual de
+Chrome y de 13 ejecuciones exitosas de GitHub Actions, incluida la ejecución
+#13 para este commit. La siguiente actividad autorizada es la tarea 1.2, que
+no se inicia en este cierre.
+
 # Gobernanza de privacidad
 
 SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,

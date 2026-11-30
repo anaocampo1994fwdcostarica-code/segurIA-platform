@@ -35,6 +35,10 @@ El cierre formal de la fase 0 se registra con línea base `691afbb`. Sus
 pendientes residuales no constituyen autorización de producción ni inicio de la
 fase 1.
 
+El cierre documental de la tarea 1.1 se formaliza con línea base `c0cef37` y
+la evidencia externa aportada de la ejecución CI #13. La tarea 1.2 permanece
+sin iniciar.
+
 El informe `calidad/2026-11-29-cierre-tipografico-tarea-1-1.md` registra la
 incorporación local de Manrope e Inter, sus licencias, hashes, tamaños y las
 limitaciones de verificación de navegador y conectividad remota.

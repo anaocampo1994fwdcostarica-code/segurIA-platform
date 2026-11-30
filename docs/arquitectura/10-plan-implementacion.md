@@ -255,7 +255,15 @@ Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
 CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
 SeguroChat mantiene su decisión arquitectónica pendiente como ReAct acotado.
 
-### Estado actual de la tarea 1.1
+### Cierre documental de la tarea 1.1
+
+La tarea 1.1 queda **COMPLETADA** con línea base técnica `c0cef37`. La
+responsable confirmó manualmente en Chrome la carga y renderizado de Manrope e
+Inter, la revisión responsive, el contraste y la etiqueta de desarrollo; también
+aportó evidencia de 13 ejecuciones exitosas de GitHub Actions, incluida #13.
+La siguiente actividad autorizada es 1.2, que permanece sin iniciar.
+
+### Estado histórico previo de la tarea 1.1
 
 La implementación del sistema de diseño y la incorporación tipográfica local
 están realizadas en la rama `Ana`. Las pruebas locales y el build pasan. Queda

@@ -43,6 +43,18 @@ ejecuciones exitosas de GitHub Actions (#10 `deac32c`, #11 `bffd47d`, #12
 `b509d5d`). Esta evidencia se registra como proporcionada por la responsable;
 no se inspeccionaron directamente capturas, logs ni artefactos.
 
+## Cierre definitivo
+
+La responsable confirmó posteriormente la evidencia manual de Chrome y la
+ejecución remota CI #13 para `c0cef37`, además de trece ejecuciones consecutivas
+exitosas de GitHub Actions. Por tratarse de evidencia aportada externamente,
+no se afirma inspección directa de sus capturas, logs o artefactos.
+
+Con esa evidencia y las validaciones locales consolidadas, la tarea 1.1 queda
+**COMPLETADA**. La siguiente actividad es la tarea 1.2, que no se inicia en
+este cierre. Los riesgos generales, la certificación WCAG integral y las
+validaciones jurídicas/operativas permanecen abiertos.
+
 ## Resultado
 
 Los cuatro archivos tienen firma `wOF2` y Vite los incorpora como activos
