@@ -1,0 +1,47 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import HomePage from "../src/pages/public/HomePage";
+
+describe("HomePage", () => {
+  it("presenta la propuesta pública y las cinco categorías oficiales", () => {
+    render(<HomePage />);
+    expect(
+      screen.getByRole("heading", { name: "Tu guía inteligente en seguros." }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Inteligencia que genera confianza"),
+    ).toBeInTheDocument();
+    for (const category of [
+      "Seguro médico",
+      "Seguro automóvil",
+      "Seguro vida",
+      "Seguro viaje",
+      "Seguro hogar",
+    ]) {
+      expect(
+        screen.getByRole("heading", { name: category }),
+      ).toBeInTheDocument();
+    }
+    expect(
+      screen.getAllByRole("link", { name: "Estado técnico" }),
+    ).toHaveLength(2);
+    expect(screen.getByText(/únicamente datos sintéticos/)).toBeInTheDocument();
+  });
+
+  it("gestiona el menú móvil con estado accesible", async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    const menu = screen.getByRole("button", { name: "Abrir menú" });
+    expect(menu).toHaveAttribute("aria-expanded", "false");
+    await user.click(menu);
+    expect(screen.getByRole("button", { name: "Cerrar menú" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    await user.click(screen.getByRole("link", { name: "Confianza" }));
+    expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
+});

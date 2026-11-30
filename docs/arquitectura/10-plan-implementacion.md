@@ -188,6 +188,11 @@ Construir la primera página pública definitiva con navegación pública y
 contenido sintético aprobado. Esta tarea permitirá visualizar por primera vez la
 interfaz definitiva de SegurIA; no sustituirá la página técnica de diagnóstico.
 
+### Estado de la tarea 1.2
+
+La tarea 1.2 está en implementación y se limita a la página pública
+informativa. No se inicia la tarea 1.3.
+
 ### 1.3 Componentes públicos reutilizables
 
 Implementar layout, navegación, mensajes, formularios, carga, error y estados

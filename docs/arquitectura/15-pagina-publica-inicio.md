@@ -1,0 +1,55 @@
+# 15 · Página pública de inicio
+
+## Alcance
+
+La tarea 1.2 implementa la página pública informativa de SegurIA en `/`.
+Presenta capacidades previstas con lenguaje responsable, datos sintéticos y sin
+registro, autenticación, carga de documentos ni procesamiento de IA.
+
+## Referencias utilizadas
+
+Se inspeccionaron `ST-021-landing-cuatro-portales` y `ST-042-landing-variante`
+en `docs/mockups/organizados/01-publico/`, incluyendo `screen.png`,
+`code.html` y `DESIGN.md`. Se adoptaron la composición institucional, el hero,
+la navegación, las secciones de beneficios, categorías, proceso, confianza y
+pie. No se copió HTML ni se ejecutaron scripts de Stitch. Se descartaron
+formularios de demostración, nombres de aseguradoras, claims operativos,
+registro y enlaces externos de los mockups por estar fuera del alcance o no
+estar implementados.
+
+## Estructura y rutas
+
+- `/`: `HomePage`, página pública independiente del backend.
+- `/system-status`: diagnóstico técnico existente.
+- `/design-system`: catálogo exclusivamente de desarrollo.
+- Rutas privadas: permanecen bloqueadas.
+
+`HomePage` contiene encabezado responsive con menú móvil, hero, capacidades,
+cinco categorías oficiales, proceso, confianza/privacidad, llamada informativa
+y pie institucional. Reutiliza `Logo`, `Badge` y `Card`; los enlaces usan los
+estilos de `Button` sin incorporar nuevas dependencias.
+
+## Accesibilidad, seguridad y rendimiento
+
+Incluye enlace para saltar al contenido, un único H1, regiones semánticas,
+etiquetas de navegación, control móvil con `aria-expanded`/`aria-controls`,
+foco visible, objetivos táctiles, `prefers-reduced-motion`, texto alternativo y
+sin recopilación de datos. No contiene cookies, analytics, servicios externos,
+credenciales ni datos personales.
+
+La página utiliza activos oficiales y fuentes locales existentes. No se afirma
+haber ejecutado Lighthouse ni una auditoría WCAG integral.
+
+## Responsive y validación
+
+El CSS define comportamiento para 320, 375, 390, 768, 796, 1024 y 1440 px,
+con menú colapsable y distribución de una, dos o cinco columnas según el
+espacio. La validación visual manual en esos tamaños queda pendiente si no se
+dispone de navegador automatizado en el entorno de ejecución.
+
+## Limitaciones y riesgos residuales
+
+La página es informativa: no habilita cuentas, sesiones, seguros reales,
+documentos, IA ni integraciones con aseguradoras. Permanecen vigentes los
+riesgos generales de privacidad, validación jurídica, autenticación,
+autorización, seguridad y tratamiento de datos reales.

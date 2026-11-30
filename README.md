@@ -309,6 +309,12 @@ Chrome y de 13 ejecuciones exitosas de GitHub Actions, incluida la ejecución
 #13 para este commit. La siguiente actividad autorizada es la tarea 1.2, que
 no se inicia en este cierre.
 
+# Estado actual de la tarea 1.2
+
+La tarea 1.2 implementa la página pública informativa en `/` con contenido
+sintético. El diagnóstico técnico permanece en `/system-status`; no se habilitan
+registro, autenticación, carga documental ni procesamiento de IA.
+
 # Gobernanza de privacidad
 
 SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,

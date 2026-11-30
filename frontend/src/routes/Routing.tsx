@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import PrivateRoutes from "./PrivateRoutes";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
+import HomePage from "../pages/public/HomePage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -15,7 +16,8 @@ function Routing() {
     <BrowserRouter>
       <Routes>
         {/* Área pública. Temporal: diagnóstico técnico (no es la página de inicio definitiva). */}
-        <Route path="/" element={<SystemStatusPage />} />
+        <Route path="/" element={<HomePage />} />
+        <Route path="/system-status" element={<SystemStatusPage />} />
 
         {import.meta.env.DEV && DesignSystemPage && (
           <Route
