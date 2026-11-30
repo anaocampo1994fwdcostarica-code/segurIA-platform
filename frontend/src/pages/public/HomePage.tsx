@@ -3,21 +3,44 @@ import PublicIcon, {
   type PublicIconName,
 } from "../../components/public/PublicIcon";
 import PublicLayout from "../../components/public/PublicLayout";
+import PublicHeroCarousel from "../../components/public/PublicHeroCarousel";
+import familyImage from "../../assets/imagenes/img familia.png";
+import autoImage from "../../assets/imagenes/img seguro auto.png";
+import lifeImage from "../../assets/imagenes/img vida.jpg";
+import travelImage from "../../assets/imagenes/img viaje.jpg";
+import homeImage from "../../assets/imagenes/img hogar.jpg";
 
-const categories: Array<[string, string, PublicIconName]> = [
+const categories: Array<[string, string, PublicIconName, string]> = [
   [
     "Médico",
     "Comprenda coberturas, condiciones y exclusiones de su seguro.",
     "medical",
+    familyImage,
   ],
-  ["Automóvil", "Organice la información relevante para sus gestiones.", "car"],
-  ["Vida", "Consulte información clara sobre su protección personal.", "life"],
+  [
+    "Automóvil",
+    "Organice la información relevante para sus gestiones.",
+    "car",
+    autoImage,
+  ],
+  [
+    "Vida",
+    "Consulte información clara sobre su protección personal.",
+    "life",
+    lifeImage,
+  ],
   [
     "Viaje",
     "Encuentre orientación y contactos útiles cuando los necesite.",
     "travel",
+    travelImage,
   ],
-  ["Hogar", "Mantenga sus documentos y referencias organizados.", "home"],
+  [
+    "Hogar",
+    "Mantenga sus documentos y referencias organizados.",
+    "home",
+    homeImage,
+  ],
 ];
 const benefits = [
   [
@@ -70,24 +93,7 @@ function HomePage() {
                 con su aseguradora.
               </p>
             </div>
-            <div
-              className="home-hero__visual"
-              aria-label="Representación ilustrativa de información de seguros sintética"
-              role="img"
-            >
-              <div className="home-visual-card home-visual-card--primary">
-                <span className="home-visual-label">Resumen ilustrativo</span>
-                <strong>Información clara</strong>
-                <span>
-                  Una vista ordenada para comprender mejor sus seguros.
-                </span>
-              </div>
-              <div className="home-visual-card home-visual-card--secondary">
-                <PublicIcon name="compass" className="home-visual-mark" />
-                <strong>Orientación responsable</strong>
-                <span>Basada en la información disponible.</span>
-              </div>
-            </div>
+            <PublicHeroCarousel />
           </div>
         </section>
         <section
@@ -122,8 +128,14 @@ function HomePage() {
               Cinco tipos de seguros en una experiencia ordenada.
             </h2>
             <div className="home-categories">
-              {categories.map(([title, text, icon]) => (
+              {categories.map(([title, text, icon, image]) => (
                 <Card key={title} className="home-category">
+                  <img
+                    className="home-category__image"
+                    src={image}
+                    alt=""
+                    loading="lazy"
+                  />
                   <PublicIcon name={icon} className="home-category__icon" />
                   <h3>Seguro {title.toLowerCase()}</h3>
                   <p>{text}</p>

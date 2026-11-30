@@ -3,7 +3,9 @@ module.exports = {
   transform: { "^.+\\.[tj]sx?$": "babel-jest" },
   setupFilesAfterEnv: ["<rootDir>/tests/setup.ts"],
   moduleFileExtensions: ["ts", "tsx", "js", "jsx"],
-  moduleNameMapper: { "\\.(png|ico)$": "<rootDir>/tests/mocks/fileMock.js" },
+  moduleNameMapper: {
+    "\\.(png|jpe?g|webp|ico)$": "<rootDir>/tests/mocks/fileMock.js",
+  },
   testMatch: ["<rootDir>/tests/**/*.test.ts?(x)"],
   collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/vite-env.d.ts"],
   coverageThreshold: {
