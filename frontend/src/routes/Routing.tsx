@@ -1,9 +1,12 @@
 // Mapa de rutas de SegurIA.
 // Los tres portales están preparados pero bloqueados: no son módulos implementados.
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import PrivateRoutes from "./PrivateRoutes";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
+
+const DesignSystemPage = lazy(() => import("../pages/DesignSystemPage"));
 
 function Routing() {
   return (
@@ -11,6 +14,17 @@ function Routing() {
       <Routes>
         {/* Área pública. Temporal: diagnóstico técnico (no es la página de inicio definitiva). */}
         <Route path="/" element={<SystemStatusPage />} />
+
+        {import.meta.env.DEV && (
+          <Route
+            path="/design-system"
+            element={
+              <Suspense fallback={<p>Cargando sistema de diseño…</p>}>
+                <DesignSystemPage />
+              </Suspense>
+            }
+          />
+        )}
 
         {/* Portales privados (bloqueados hasta implementar autenticación). */}
         <Route

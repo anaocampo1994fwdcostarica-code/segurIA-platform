@@ -1,11 +1,6 @@
-/*
- * Tokens de diseño de SegurIA — PROVISIONALES.
- * Paleta Ocean Breeze y tipografías de referencia, pendientes de verificar
- * contra el libro de marca oficial (docs/marca/). No es la identidad visual definitiva.
- * Las fuentes no se descargan: se usan si están instaladas, con respaldo del sistema.
- */
+/* Tokens verificados en el Libro de Marca Rev. 3, páginas 23-24. */
 :root {
-  /* Paleta de referencia */
+  /* Tokens primitivos: paleta Ocean Breeze. */
   --ocean-900: #07075c;
   --ocean-700: #0077aa;
   --ocean-500: #00b4d4;
@@ -13,18 +8,26 @@
   --ocean-100: #caf0f8;
   --white: #ffffff;
 
-  /* Tokens semánticos */
-  --color-text: var(--ocean-900);
-  --color-background: var(--ocean-100);
+  --neutral-950: #172033;
+  --neutral-700: #435066;
+  --neutral-200: #d7e1ea;
+  --neutral-100: #f5f8fa;
+
+  /* Tokens semánticos. */
+  --color-text: var(--neutral-950);
+  --color-text-muted: var(--neutral-700);
+  --color-background: var(--neutral-100);
   --color-surface: var(--white);
-  --color-primary: var(--ocean-700);
+  --color-primary: var(--ocean-900);
   --color-primary-contrast: var(--white);
+  --color-secondary: var(--ocean-700);
   --color-accent: var(--ocean-500);
-  --color-border: var(--ocean-300);
-  --color-focus: var(--ocean-900);
-  --color-success: #1b6e3a;
-  --color-warning: #8a5a00;
-  --color-error: #b3261e;
+  --color-border: var(--neutral-200);
+  --color-focus: var(--ocean-700);
+  --color-success: #176b43;
+  --color-warning: #7a5000;
+  --color-error: #a32929;
+  --color-info: var(--ocean-700);
 
   /* Tipografía */
   --font-heading:
@@ -32,11 +35,16 @@
   --font-body:
     "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 
-  /* Espaciado y forma */
+  /* Espaciado, forma y elevación. */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 1rem;
   --space-4: 1.5rem;
   --space-5: 2rem;
-  --radius: 12px;
+  --space-6: 3rem;
+  --radius-sm: 0.5rem;
+  --radius: 0.75rem;
+  --radius-lg: 1rem;
+  --shadow-card: 0 0.5rem 1.5rem rgb(7 7 92 / 0.08);
+  --control-height: 2.75rem;
 }
