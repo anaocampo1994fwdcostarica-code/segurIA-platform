@@ -10,7 +10,7 @@
 
   --neutral-950: #172033;
   --neutral-700: #435066;
-  --neutral-200: #d7e1ea;
+  --neutral-200: #7d8c9c;
   --neutral-100: #f5f8fa;
 
   /* Tokens semánticos. */
@@ -28,6 +28,10 @@
   --color-warning: #7a5000;
   --color-error: #a32929;
   --color-info: var(--ocean-700);
+  --color-info-surface: var(--ocean-100);
+  --color-success-surface: #e2f4e9;
+  --color-warning-surface: #fff2d6;
+  --color-error-surface: #fde8e8;
 
   /* Tipografía */
   --font-heading:

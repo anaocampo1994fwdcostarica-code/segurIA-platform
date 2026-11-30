@@ -46,3 +46,38 @@ producción no registra la ruta. No se inició la página pública definitiva,
 autenticación, dashboard ni tarea 1.2. No se instalaron dependencias ni se
 incorporaron fuentes externas. Las familias tipográficas usan respaldo del
 sistema hasta disponer de archivos locales con licencia verificada.
+
+## Refinamiento DS-001 a DS-012
+
+| Hallazgo | Estado | Resolución o pendiente |
+| --- | --- | --- |
+| DS-001 Contraste | Corregido | Cian y celeste usan texto `#07075C`; el borde usa `#7D8C9C`. |
+| DS-002 Tipografías | Pendiente autorizado | No hay archivos locales ni `@font-face`; se mantienen respaldos del sistema. |
+| DS-003 Formularios | Corregido | Borde visible, asociaciones ARIA, foco y estado deshabilitado. |
+| DS-004 Alertas y estados | Corregido | Fondos semánticos, roles `status`/`alert` y texto contrastado. |
+| DS-005 Isotipo | Verificado | Activo oficial conservado sin modificarlo. |
+| DS-006/DS-007 Encabezado y etiquetas | Corregido | Distribución flexible sin desbordamiento. |
+| DS-008 Iconografía | Verificado | Sin bibliotecas nuevas; nombres accesibles y spinner consistente. |
+| DS-009 Accesibilidad | Corregido parcialmente | Pruebas y semántica mejoradas; no es auditoría WCAG completa. |
+| DS-010 Responsive | Corregido | Tres columnas, dos hasta `64rem` y una hasta `40rem`. |
+| DS-011 Catálogo | Corregido | Producción no genera el chunk `DesignSystemPage`. |
+| DS-012 CI | Pendiente externo | GitHub no fue accesible; workflow sin cambios. |
+
+### Contraste, tipografías y validación
+
+Las relaciones WCAG calculadas fueron: blanco sobre `#00B4D4`, `2.48:1`;
+blanco sobre `#90E0EF`, `1.49:1`; azul profundo sobre esos fondos, `7.10:1` y
+`11.80:1`; `#0077AA` sobre blanco, `4.98:1`; azul profundo sobre blanco,
+`17.59:1`; y borde `#7D8C9C` sobre blanco, `3.44:1`.
+
+No se encontraron WOFF, WOFF2, TTF u OTF, declaraciones `@font-face` ni
+solicitudes externas. La propuesta pendiente es alojar Manrope e Inter en
+WOFF2, pesos 400, 500, 600 y 700, con licencias oficiales, cobertura de
+español, `font-display: swap` y carga selectiva. Requiere autorización; no se
+usó Google Fonts ni CDN.
+
+La validación responsive fue estática y automatizada; no hubo navegador para
+capturas en 320, 375, 768, 796, 1024 y 1440 px. El build final no generó
+`DesignSystemPage`, por lo que el catálogo no está en el bundle productivo.
+Pasaron ESLint, Prettier, TypeScript, 5 suites y 22 pruebas. Cobertura global:
+85.60% statements, 83.87% branches, 91.66% functions y 87.70% lines.

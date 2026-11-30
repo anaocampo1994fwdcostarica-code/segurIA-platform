@@ -55,6 +55,28 @@ describe("sistema de diseño", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Mensaje");
     expect(screen.getByText("Campo obligatorio")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Tarjeta" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Nombre")).toHaveAttribute(
+      "aria-describedby",
+      "nombre-error",
+    );
     await user.click(screen.getByRole("button", { name: "Cerrar" }));
+  });
+
+  it("asocia la ayuda de los campos", () => {
+    render(
+      <FormField
+        label="Correo"
+        hint="No comparta credenciales."
+        type="email"
+      />,
+    );
+    expect(screen.getByLabelText("Correo")).toHaveAttribute(
+      "aria-describedby",
+      "correo-hint",
+    );
+    expect(screen.getByText("No comparta credenciales.")).toHaveAttribute(
+      "id",
+      "correo-hint",
+    );
   });
 });

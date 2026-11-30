@@ -29,7 +29,7 @@
 }
 .ds-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-4);
 }
 .ds-row {
@@ -143,15 +143,15 @@
 }
 .ds-badge--success {
   color: var(--color-success);
-  background: #e2f4e9;
+  background: var(--color-success-surface);
 }
 .ds-badge--warning {
   color: var(--color-warning);
-  background: #fff2d6;
+  background: var(--color-warning-surface);
 }
 .ds-badge--error {
   color: var(--color-error);
-  background: #fde8e8;
+  background: var(--color-error-surface);
 }
 .ds-alert {
   display: flex;
@@ -163,19 +163,19 @@
 }
 .ds-alert--info {
   color: var(--color-info);
-  background: var(--ocean-100);
+  background: var(--color-info-surface);
 }
 .ds-alert--success {
   color: var(--color-success);
-  background: #e2f4e9;
+  background: var(--color-success-surface);
 }
 .ds-alert--warning {
   color: var(--color-warning);
-  background: #fff2d6;
+  background: var(--color-warning-surface);
 }
 .ds-alert--error {
   color: var(--color-error);
-  background: #fde8e8;
+  background: var(--color-error-surface);
 }
 .ds-input {
   width: 100%;
@@ -188,6 +188,11 @@
 }
 .ds-input[aria-invalid="true"] {
   border-color: var(--color-error);
+}
+.ds-input:disabled {
+  color: var(--color-text-muted);
+  background: var(--neutral-100);
+  cursor: not-allowed;
 }
 .ds-error {
   color: var(--color-error);
@@ -222,6 +227,16 @@
   .ds-header {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+@media (max-width: 64rem) {
+  .ds-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 40rem) {
+  .ds-grid {
+    grid-template-columns: 1fr;
   }
 }
 @media (prefers-reduced-motion: reduce) {
