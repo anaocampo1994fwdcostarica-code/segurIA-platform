@@ -10,6 +10,13 @@ registro de riesgos. Los documentos legales son borradores preliminares y no
 constituyen validación jurídica. La evidencia de auditoría conserva sus
 limitaciones y no cierra automáticamente los hallazgos AUD-001 a AUD-008.
 
+## Cierre documental de la tarea 1.2
+
+La tarea 1.2 queda documentada como completada dentro de su alcance con línea
+base `4f1571d`. La responsable aportó aprobación visual y evidencia externa de
+CI #17 y 17 ejecuciones exitosas; no se afirma inspección directa de logs o
+artefactos. La tarea 1.3 permanece sin iniciar.
+
 ## Organización y evidencia
 
 - `dependencias/`: auditorías npm y cadenas de dependencias.

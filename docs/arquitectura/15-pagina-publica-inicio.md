@@ -80,6 +80,25 @@ dispone de navegador automatizado en el entorno de ejecución.
 - LP-019: menú móvil con áreas de 44 px, Escape, retorno de foco y cierre por
   selección; permanece no modal y sin tabulación cuando está cerrado.
 
+## Cierre documental definitivo
+
+La tarea 1.2 queda **COMPLETADA dentro de su alcance aprobado** con línea base
+técnica `4f1571d`. La responsable aportó evidencia visual aprobada en Chrome:
+logotipo protegido, encabezado responsive, hero sin superposición en escritorio
+y tarjetas completas y legibles a 320 × 780 px, iconografía SVG local, brújula,
+menú móvil, pasos visibles en tablet de 768 px, CTA consistentes, pie responsive
+y ausencia de desbordamiento horizontal visible.
+
+La evidencia técnica consolidada es: 6 suites, 25 pruebas, 87.66% statements,
+84.04% branches, 93.61% functions, 89.36% lines, ESLint, Prettier, TypeScript,
+build y `git diff --check` aprobados. La responsable reportó CI #17 exitoso y
+17 ejecuciones consecutivas exitosas, además de push manual exitoso. No se
+afirma inspección directa de capturas, logs o artefactos desde este entorno.
+
+No se declara certificación integral WCAG ni se cierran riesgos generales de
+privacidad, seguridad, accesibilidad futura o validación jurídica. La siguiente
+actividad es la tarea 1.3 — Componentes públicos reutilizables; no se inicia.
+
 ## Limitaciones y riesgos residuales
 
 La página es informativa: no habilita cuentas, sesiones, seguros reales,

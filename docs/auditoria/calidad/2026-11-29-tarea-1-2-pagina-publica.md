@@ -33,6 +33,21 @@ La ausencia de superposición, el desbordamiento horizontal y la validación de
 los nueve viewports requieren navegador real. Este entorno no dispone de uno;
 no se declaran comprobaciones visuales ejecutadas.
 
+## Cierre definitivo
+
+La tarea 1.2 queda **COMPLETADA dentro de su alcance aprobado** con línea base
+`4f1571d`. La responsable aprobó mediante Chrome el logotipo, protección,
+responsive, hero, tarjetas a 320 × 780 px, iconografía, brújula, menú móvil,
+pasos en 768 px, CTA, pie y ausencia de desbordamiento visible.
+
+También reportó CI #17 exitoso, 17 ejecuciones consecutivas exitosas y push
+manual exitoso. Se registra como evidencia externa aportada; no se afirma
+inspección directa de capturas, logs o artefactos.
+
+Se mantienen abiertos los riesgos generales de privacidad, seguridad,
+autenticación, autorización, accesibilidad integral y validación jurídica. La
+siguiente actividad es 1.3, sin iniciar.
+
 ## Riesgos residuales
 
 ## Refinamiento visual

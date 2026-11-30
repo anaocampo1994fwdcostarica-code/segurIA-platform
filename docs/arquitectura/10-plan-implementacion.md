@@ -190,8 +190,11 @@ interfaz definitiva de SegurIA; no sustituirá la página técnica de diagnósti
 
 ### Estado de la tarea 1.2
 
-La tarea 1.2 está en implementación y se limita a la página pública
-informativa. No se inicia la tarea 1.3.
+La tarea 1.2 está **COMPLETADA dentro de su alcance aprobado**, con línea base
+técnica `4f1571d`. La responsable aportó aprobación visual manual y evidencia
+externa de CI #17 exitoso; no se presenta como inspección directa de capturas,
+logs o artefactos. La siguiente actividad es la tarea 1.3, que no se inicia en
+este cierre.
 
 ### 1.3 Componentes públicos reutilizables
 

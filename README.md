@@ -315,6 +315,11 @@ La tarea 1.2 implementa la página pública informativa en `/` con contenido
 sintético. El diagnóstico técnico permanece en `/system-status`; no se habilitan
 registro, autenticación, carga documental ni procesamiento de IA.
 
+La tarea 1.2 está **COMPLETADA dentro de su alcance aprobado**, con línea base
+técnica `4f1571d`. La responsable aprobó visualmente el refinamiento mediante
+Chrome y reportó CI #17 exitoso y 17 ejecuciones remotas consecutivas. La
+siguiente actividad es la tarea 1.3, que permanece sin iniciar.
+
 # Gobernanza de privacidad
 
 SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,
