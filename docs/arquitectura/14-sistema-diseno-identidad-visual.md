@@ -76,6 +76,13 @@ inspección de DevTools/FontFaceSet en este entorno, por lo que queda pendiente
 la confirmación visual manual de fuente renderizada, pesos y solicitudes de
 red. El build confirma que los activos están disponibles en producción.
 
+La evidencia manual proporcionada por la responsable confirma en Chrome la
+carga HTTP 200 de las fuentes locales, la ausencia de solicitudes externas,
+Manrope renderizada en encabezado e Inter en el eslogan, y la revisión del
+catálogo en escritorio, tablet y móvil. También se informan 12 ejecuciones
+exitosas de GitHub Actions, incluidas #10, #11 y #12. No se afirma inspección
+directa de esas capturas, logs o artefactos desde este entorno.
+
 ## Refinamiento DS-001 a DS-012
 
 | Hallazgo | Estado | Resolución o pendiente |

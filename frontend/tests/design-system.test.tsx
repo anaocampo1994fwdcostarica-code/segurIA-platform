@@ -20,6 +20,12 @@ describe("sistema de diseño", () => {
     ).toBeInTheDocument();
     expect(screen.getAllByAltText("SegurIA")).toHaveLength(2);
     expect(screen.getByText("Paleta Ocean Breeze")).toBeInTheDocument();
+    for (const name of ["Cian", "Celeste", "Azul hielo", "Blanco"]) {
+      expect(screen.getByText(name).closest("div")).toHaveClass(
+        "ds-swatch--light",
+      );
+    }
+    expect(screen.getByText("Solo desarrollo")).toHaveClass("ds-badge");
     expect(screen.getByText("#07075C · --ocean-900")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeEnabled();
     expect(

@@ -45,7 +45,7 @@ function DesignSystemPage() {
             {colors.map(([name, hex, token]) => (
               <div
                 key={token}
-                className={`ds-swatch ${token === "ocean-100" || token === "white" ? "ds-swatch--light" : ""}`}
+                className={`ds-swatch ${["ocean-500", "ocean-300", "ocean-100", "white"].includes(token) ? "ds-swatch--light" : ""}`}
                 style={{ backgroundColor: hex }}
               >
                 <strong>{name}</strong>

@@ -25,6 +25,24 @@ dependencias, backend, PostgreSQL, GitHub Actions ni fuentes originales.
 | `frontend/src/assets/fonts/inter/inter-latin.woff2` | 48256 | `3100E775E8616CD2611BEECFA23A4263D7037586789B43F035236A2E6FBD4C62` |
 | `frontend/src/assets/fonts/inter/inter-latin-ext.woff2` | 85068 | `34B9C504CAB7A73E37B746343A449132E56CF7B5481AF2CB81DC74DCFF25C956` |
 
+## Refinamiento final
+
+La causa del hallazgo de contraste fue una condición incompleta en
+`DesignSystemPage.tsx`: solo `ocean-100` y blanco recibían texto oscuro,
+mientras `ocean-500` y `ocean-300` heredaban texto blanco. Se corrigió la
+selección para que cian, celeste, azul hielo y blanco utilicen `#07075C`, y se
+añadió una prueba de regresión sobre las clases de muestra.
+
+La etiqueta `Solo desarrollo` ahora usa `white-space: nowrap` y no puede
+encogerse; en móvil se reorganiza con el encabezado sin ancho fijo.
+
+La responsable proporcionó evidencia externa de Chrome: fuentes locales con
+HTTP 200, sin solicitudes externas, Manrope renderizada en encabezado con peso
+700 a 24 px, Inter renderizada en el eslogan, revisión responsive y 12
+ejecuciones exitosas de GitHub Actions (#10 `deac32c`, #11 `bffd47d`, #12
+`b509d5d`). Esta evidencia se registra como proporcionada por la responsable;
+no se inspeccionaron directamente capturas, logs ni artefactos.
+
 ## Resultado
 
 Los cuatro archivos tienen firma `wOF2` y Vite los incorpora como activos
