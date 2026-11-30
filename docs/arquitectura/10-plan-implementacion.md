@@ -36,8 +36,8 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 | 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
 | 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
 | 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
-| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada en código y pruebas; auditoría npm pendiente de conectividad al registry. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
-| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Parcial: CI implementada y ejecutada remotamente; Swagger y auditoría npm pendientes |
+| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada; auditoría npm registrada y riesgos moderados conservados. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
+| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Implementada; CI, Swagger UI, contrato OpenAPI, pruebas y auditorías registradas |
 
 Criterios de aceptación de la fase 0:
 
@@ -156,7 +156,7 @@ fechas sin evidencia oficial del cronograma de FWD.
 
 | Fase | Objetivo | Tareas principales | Estado |
 |---|---|---|---|
-| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Implementación técnica completada; validación remota final pendiente |
+| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Completada; línea base `691afbb` |
 | 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Pendiente |
 | 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Pendiente |
 | 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
@@ -254,4 +254,22 @@ organización, Centro de Privacidad inicial, pruebas y documentación.
 Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
 CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
 SeguroChat mantiene su decisión arquitectónica pendiente como ReAct acotado.
+
+## 10.3 Cierre formal de la fase 0
+
+La fase 0 queda formalmente **COMPLETADA** con línea base técnica en el commit
+`691afbb`, integrado mediante el Pull Request #1. La ejecución remota #8 de
+GitHub Actions fue informada como exitosa en `main` y `Ana`, con los tres
+trabajos aprobados, artefactos generados y acciones fijadas por SHA completo.
+
+Este cierre no constituye certificación de seguridad ni autorización de
+producción. Permanecen como trabajo posterior: Helmet/CSP, autenticación,
+autorización por roles y propietarios, aislamiento institucional, validación
+jurídica, consentimientos, derechos de privacidad, vulnerabilidades moderadas,
+trazabilidad académica, revisión visual de marca/mockups y tratamiento de datos
+reales condicionado a validaciones jurídicas, técnicas, contractuales y
+operativas.
+
+La siguiente actividad autorizada es la tarea 1.1, sistema de diseño e
+identidad visual de SegurIA. No se inicia en este cierre.
 

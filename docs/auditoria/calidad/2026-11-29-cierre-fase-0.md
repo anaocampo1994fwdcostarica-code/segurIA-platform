@@ -22,11 +22,14 @@ responsable. Codex no recibió ni inspeccionó los ZIP ni sus HTML.
 
 ## Cierre y pendientes
 
-AUD-002 permanece cerrado con la evidencia remota comunicada. R30 permanece
-mitigado parcialmente por la falta de SHA completos verificados. Swagger/OpenAPI
-manual está implementado y probado; Swagger UI no está implementado y requiere
-autorización de dependencias. La auditoría npm se conserva como evidencia manual
-de la responsable.
+AUD-002 permanece cerrado con la evidencia remota comunicada. R30 queda
+mitigado: la fijación SHA, la ejecución remota y la ausencia de advertencias
+anteriores fueron informadas por la responsable. Swagger/OpenAPI manual y
+Swagger UI están implementados y probados. La auditoría npm se conserva como
+evidencia manual y local posterior a la instalación.
+
+La fase 0 queda formalmente COMPLETADA con línea base técnica `691afbb`, sin
+constituir certificación de seguridad ni autorización para producción.
 
 ## Validación local del contrato
 

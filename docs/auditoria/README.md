@@ -30,3 +30,7 @@ La evidencia específica de la tarea 0.8 se conserva en `calidad/`. La ejecució
 local no se presenta como evidencia de una ejecución remota de GitHub Actions.
 La primera ejecución remota exitosa fue informada mediante evidencia visual por
 la responsable; no se afirma inspección directa de sus logs ni artefactos.
+
+El cierre formal de la fase 0 se registra con línea base `691afbb`. Sus
+pendientes residuales no constituyen autorización de producción ni inicio de la
+fase 1.

@@ -310,6 +310,10 @@ aceptación de términos no constituye por sí sola autorización general para
 datos sensibles; la IA y proveedores externos requieren condiciones específicas.
 Los borradores legales están en `docs/legal/` y pendientes de validación.
 
+La fase 0 está formalmente completada con línea base técnica `691afbb`. La
+siguiente actividad autorizada es la tarea 1.1, sistema de diseño e identidad
+visual; su implementación aún no se ha iniciado.
+
 La integración continua está definida en `.github/workflows/ci.yml` y
 documentada en `docs/arquitectura/12-integracion-continua.md`. Ejecuta calidad,
 pruebas, cobertura, tipado y build sin despliegue automático.
