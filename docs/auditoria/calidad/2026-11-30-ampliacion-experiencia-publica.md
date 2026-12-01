@@ -29,3 +29,7 @@ Las páginas son informativas y no representan coberturas garantizadas. Se manti
 La revisión identificó cuatro causas raíz: el overlay del hero no tenía una capa de contraste uniforme; el caption mezclaba contador, icono y texto dentro de una caja; el autoplay de categorías dependía de `scrollBy` y controles visibles; y el footer conservaba un logotipo y enlaces con contraste insuficiente. Se corrigió con un degradado pseudo-elemento independiente, frases breves sin recuadro, temporizadores autónomos con pausa por foco/hover/movimiento reducido y footer textual con enlaces celestes y estados visibles.
 
 El hero inicia automáticamente cada 5 segundos y el carrusel de categorías avanza continuamente aproximadamente cada 35 ms. La aprobación visual definitiva continúa pendiente de la responsable.
+
+## Refinamiento institucional posterior
+
+Se integraron los mensajes dinámicos de cada diapositiva dentro del contenido principal del hero, con H1 blanco, degradado horizontal, tipografía oficial y CTA estable. Se retiraron captions y controles visualmente invasivos. El carrusel de categorías conserva flechas laterales discretas, pausa accesible y avance automático continuo; el footer mantiene cuatro columnas textuales sin logotipo. La sección de confianza y el CTA final fueron reformulados sin prometer capacidades, certificaciones ni seguridad absoluta. La automatización se validó mediante pruebas y cobertura; la revisión visual de todos los viewports permanece pendiente.

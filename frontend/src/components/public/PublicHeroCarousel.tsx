@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import familyImage from "../../assets/imagenes/confianza img.png";
 import homeImage from "../../assets/imagenes/img hogar.jpg";
 import travelImage from "../../assets/imagenes/img viaje 1.png";
@@ -8,26 +8,26 @@ type Slide = { title: string; text: string; src: string; alt: string };
 
 const slides: Slide[] = [
   {
-    title: "Información clara",
-    text: "",
+    title: "Tu guía inteligente en seguros.",
+    text: "SegurIA le ayuda a comprender, organizar y consultar la información de sus seguros con claridad, responsabilidad y tecnología.",
     src: familyImage,
     alt: "Familia caminando en un parque",
   },
   {
-    title: "Protección para su hogar",
-    text: "",
+    title: "La tranquilidad comienza en casa.",
+    text: "Mantenga organizada la información de su seguro de hogar y comprenda mejor sus condiciones.",
     src: homeImage,
     alt: "Casa moderna al atardecer",
   },
   {
-    title: "Tranquilidad en cada viaje",
-    text: "",
+    title: "Viaje con mayor tranquilidad.",
+    text: "Consulte información relevante y orientación relacionada con su seguro de viaje.",
     src: travelImage,
     alt: "Pareja viajera en un aeropuerto",
   },
   {
-    title: "Muévase con confianza",
-    text: "",
+    title: "Muévase con confianza.",
+    text: "Comprenda la información de su seguro de automóvil y encuentre orientación para sus gestiones.",
     src: autoImage,
     alt: "Vehículo azul en una carretera",
   },
@@ -58,7 +58,7 @@ function PublicHeroCarousel() {
       if (document.visibilityState === "visible") {
         setCurrent((value) => (value + 1) % slides.length);
       }
-    }, 7000);
+    }, 5000);
     return () => window.clearInterval(timer);
   }, [playing, reducedMotion]);
 
@@ -87,8 +87,24 @@ function PublicHeroCarousel() {
           src={active.src}
           alt={active.alt}
         />
-        <div className="public-carousel__caption">
-          <strong>{active.title}</strong>
+        <div className="public-carousel__content">
+          <span className="home-eyebrow home-eyebrow--light">
+            Inteligencia que genera confianza
+          </span>
+          <h1 id="home-title">{active.title}</h1>
+          <p>{active.text}</p>
+          <div className="home-actions">
+            <a className="ds-button ds-button--primary" href="#como-funciona">
+              Conozca cómo funciona
+            </a>
+            <a className="ds-button ds-button--secondary" href="#capacidades">
+              Ver capacidades
+            </a>
+          </div>
+          <p className="home-disclaimer">
+            Información orientativa. Confirme las decisiones de cobertura con su
+            aseguradora.
+          </p>
         </div>
       </div>
       <div className="public-carousel__controls">

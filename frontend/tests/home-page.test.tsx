@@ -25,10 +25,11 @@ describe("HomePage", () => {
     expect(
       screen.getByRole("link", { name: "Estado técnico" }),
     ).toHaveAttribute("href", "/system-status");
-    expect(screen.getAllByText("Información clara")).toHaveLength(1);
+    expect(
+      screen.getAllByText("Tu guía inteligente en seguros.").length,
+    ).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Organice")).toBeInTheDocument();
     expect(screen.getByText("Sus seguros y referencias.")).toBeInTheDocument();
-    expect(screen.getByText(/únicamente datos sintéticos/)).toBeInTheDocument();
   });
 
   it("gestiona el menú móvil con estado accesible", async () => {
@@ -64,9 +65,6 @@ describe("HomePage", () => {
     const user = userEvent.setup();
     render(<HomePage />);
     await user.click(screen.getByRole("button", { name: "Imagen siguiente" }));
-    await user.click(
-      screen.getByRole("button", { name: "Reproducir carrusel" }),
-    );
     await user.click(screen.getByRole("button", { name: "Pausar categorías" }));
     const faq = screen.getByRole("button", {
       name: "¿SegurIA es una compañía aseguradora?",

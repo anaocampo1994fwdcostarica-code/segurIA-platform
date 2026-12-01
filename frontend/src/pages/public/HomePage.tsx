@@ -1,4 +1,4 @@
-import { Badge, Card } from "../../components/design-system";
+import { Card } from "../../components/design-system";
 import PublicLayout from "../../components/public/PublicLayout";
 import PublicHeroCarousel from "../../components/public/PublicHeroCarousel";
 import InsuranceCategoryCarousel from "../../components/public/InsuranceCategoryCarousel";
@@ -27,33 +27,6 @@ function HomePage() {
       <main id="contenido">
         <section id="inicio" className="home-hero" aria-labelledby="home-title">
           <div className="home-container home-hero__grid">
-            <div className="home-hero__content">
-              <Badge tone="info">Inteligencia que genera confianza</Badge>
-              <h1 id="home-title">Tu guía inteligente en seguros.</h1>
-              <p className="home-hero__lead">
-                SegurIA le ayuda a comprender, organizar y consultar la
-                información de sus seguros con claridad, responsabilidad y
-                tecnología.
-              </p>
-              <div className="home-actions">
-                <a
-                  className="ds-button ds-button--primary"
-                  href="#como-funciona"
-                >
-                  Conozca cómo funciona
-                </a>
-                <a
-                  className="ds-button ds-button--secondary"
-                  href="#capacidades"
-                >
-                  Ver capacidades
-                </a>
-              </div>
-              <p className="home-disclaimer">
-                Información orientativa. Confirme las decisiones de cobertura
-                con su aseguradora.
-              </p>
-            </div>
             <PublicHeroCarousel />
           </div>
         </section>
@@ -145,22 +118,27 @@ function HomePage() {
                 Confianza y responsabilidad
               </p>
               <h2 id="trust-title">
-                Tecnología al servicio de una comprensión más responsable.
+                Tecnología al servicio de su tranquilidad
               </h2>
+              <p>
+                En SegurIA, la tecnología y la claridad se unen para ofrecer una
+                experiencia centrada en las personas.
+              </p>
             </div>
             <div className="home-trust__points">
               <p>
-                <strong>Privacidad por diseño.</strong> Durante el desarrollo y
-                las demostraciones se utilizan únicamente datos sintéticos.
+                <strong>Su información, bajo su control.</strong> Un espacio
+                diseñado para respetar su privacidad y facilitar la gestión
+                responsable.
               </p>
               <p>
-                <strong>IA con límites claros.</strong> La orientación depende
-                de la información disponible y no constituye una garantía de
-                cobertura.
+                <strong>Inteligencia que simplifica.</strong> Tecnología
+                orientada a transformar información compleja en explicaciones
+                claras.
               </p>
               <p>
-                <strong>Decisiones informadas.</strong> Confirme siempre las
-                condiciones con su aseguradora antes de actuar.
+                <strong>Confianza en cada decisión.</strong> Confirme siempre
+                las condiciones con su aseguradora antes de actuar.
               </p>
             </div>
           </div>
@@ -171,13 +149,16 @@ function HomePage() {
         >
           <div className="home-container home-cta">
             <div>
-              <p className="home-eyebrow">Próximamente</p>
               <h2 id="cta-title">
-                Un nuevo punto de partida para comprender sus seguros.
+                Comprender sus seguros nunca debería ser complicado.
               </h2>
+              <p>
+                Descubra una nueva manera de organizar su información,
+                comprender sus pólizas y tomar decisiones con mayor claridad.
+              </p>
             </div>
             <a className="ds-button ds-button--secondary" href="#inicio">
-              Volver al inicio
+              Explore SegurIA
             </a>
           </div>
         </section>

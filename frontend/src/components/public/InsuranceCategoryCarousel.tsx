@@ -25,7 +25,7 @@ function InsuranceCategoryCarousel() {
       track.scrollLeft += 1;
       if (track.scrollLeft >= track.scrollWidth - track.clientWidth)
         track.scrollLeft = 0;
-    }, 35);
+    }, 100);
     return () => window.clearInterval(t);
   }, [paused, reduced]);
   return (
