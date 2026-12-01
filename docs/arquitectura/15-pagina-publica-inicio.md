@@ -109,3 +109,6 @@ La página es informativa: no habilita cuentas, sesiones, seguros reales,
 documentos, IA ni integraciones con aseguradoras. Permanecen vigentes los
 riesgos generales de privacidad, validación jurídica, autenticación,
 autorización, seguridad y tratamiento de datos reales.
+# Ampliación visual y navegación pública
+
+La página pública mantiene un hero fotográfico con controles accesibles, carrusel horizontal de categorías, cinco rutas informativas, FAQ y footer institucional. Los datos son sintéticos y las páginas no ofrecen contratación, cotización ni confirmación de coberturas.

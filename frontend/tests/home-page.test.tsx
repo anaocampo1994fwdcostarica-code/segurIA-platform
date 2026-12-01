@@ -63,4 +63,27 @@ describe("HomePage", () => {
     );
     expect(screen.getByRole("button", { name: "Abrir menú" })).toHaveFocus();
   });
+
+  it("permite controlar categorías y preguntas frecuentes", async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.click(screen.getByRole("button", { name: "Imagen siguiente" }));
+    await user.click(
+      screen.getByRole("button", { name: "Reproducir carrusel" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Categoría siguiente" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Reproducir categorías" }),
+    );
+    const faq = screen.getByRole("button", {
+      name: "¿SegurIA es una compañía aseguradora?",
+    });
+    await user.click(faq);
+    expect(faq).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText(/No\. SegurIA no comercializa seguros/),
+    ).toBeVisible();
+  });
 });

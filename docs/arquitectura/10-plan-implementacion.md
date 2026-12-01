@@ -113,6 +113,10 @@ No se instalan todas a la vez. No se agregan SDK de DeepSeek ni de Resend si `fe
 
 ## 7. Definition of Done
 
+### Ampliación pública posterior a la tarea 1.3
+
+La experiencia pública incorpora hero fotográfico panorámico, carrusel de las cinco categorías, páginas informativas públicas, FAQ y footer institucional. La aprobación visual permanece pendiente; la tarea 1.4 no se inicia.
+
 - [ ] Rutas con Zod, `require-auth`, rol y propiedad; recurso ajeno → `404`.
 - [ ] Prueba de aislamiento: otro asegurado, un gestor y el administrador **no** leen recursos privados.
 - [ ] Jest en verde; lint y `tsc` en verde en CI.

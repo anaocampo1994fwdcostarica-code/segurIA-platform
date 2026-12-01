@@ -1,47 +1,8 @@
 import { Badge, Card } from "../../components/design-system";
-import PublicIcon, {
-  type PublicIconName,
-} from "../../components/public/PublicIcon";
 import PublicLayout from "../../components/public/PublicLayout";
 import PublicHeroCarousel from "../../components/public/PublicHeroCarousel";
-import familyImage from "../../assets/imagenes/img familia.png";
-import autoImage from "../../assets/imagenes/img seguro auto.png";
-import lifeImage from "../../assets/imagenes/img vida.jpg";
-import travelImage from "../../assets/imagenes/img viaje.jpg";
-import homeImage from "../../assets/imagenes/img hogar.jpg";
-
-const categories: Array<[string, string, PublicIconName, string]> = [
-  [
-    "Médico",
-    "Comprenda coberturas, condiciones y exclusiones de su seguro.",
-    "medical",
-    familyImage,
-  ],
-  [
-    "Automóvil",
-    "Organice la información relevante para sus gestiones.",
-    "car",
-    autoImage,
-  ],
-  [
-    "Vida",
-    "Consulte información clara sobre su protección personal.",
-    "life",
-    lifeImage,
-  ],
-  [
-    "Viaje",
-    "Encuentre orientación y contactos útiles cuando los necesite.",
-    "travel",
-    travelImage,
-  ],
-  [
-    "Hogar",
-    "Mantenga sus documentos y referencias organizados.",
-    "home",
-    homeImage,
-  ],
-];
+import InsuranceCategoryCarousel from "../../components/public/InsuranceCategoryCarousel";
+import PublicFAQ from "../../components/public/PublicFAQ";
 const benefits = [
   [
     "01",
@@ -127,23 +88,10 @@ function HomePage() {
             <h2 id="categories-title">
               Cinco tipos de seguros en una experiencia ordenada.
             </h2>
-            <div className="home-categories">
-              {categories.map(([title, text, icon, image]) => (
-                <Card key={title} className="home-category">
-                  <img
-                    className="home-category__image"
-                    src={image}
-                    alt=""
-                    loading="lazy"
-                  />
-                  <PublicIcon name={icon} className="home-category__icon" />
-                  <h3>Seguro {title.toLowerCase()}</h3>
-                  <p>{text}</p>
-                </Card>
-              ))}
-            </div>
+            <InsuranceCategoryCarousel />
           </div>
         </section>
+        <PublicFAQ />
         <section
           id="como-funciona"
           className="home-section"

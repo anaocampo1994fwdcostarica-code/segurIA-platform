@@ -56,3 +56,6 @@ La cobertura final fue 88.05% statements, 84.14% branches, 94.11% functions y
 89.72% lines. JSDOM valida comportamiento y semántica, no geometría real. La
 revisión visual manual y remota de la responsable queda pendiente para el cierre
 definitivo de esta tarea.
+# Ampliación de componentes públicos
+
+Se añadieron `InsuranceCategoryCarousel`, `PublicFAQ`, `InsuranceInformationPage` y la estructura tipada `insuranceCategories`, reutilizando layout, navegación, footer e iconografía existentes.

@@ -6,6 +6,7 @@ import PrivateRoutes from "./PrivateRoutes";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
 import HomePage from "../pages/public/HomePage";
+import InsuranceInformationPage from "../pages/public/InsuranceInformationPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -18,6 +19,7 @@ function Routing() {
         {/* Área pública. Temporal: diagnóstico técnico (no es la página de inicio definitiva). */}
         <Route path="/" element={<HomePage />} />
         <Route path="/system-status" element={<SystemStatusPage />} />
+        <Route path="/seguros/:slug" element={<InsuranceInformationPage />} />
 
         {import.meta.env.DEV && DesignSystemPage && (
           <Route
