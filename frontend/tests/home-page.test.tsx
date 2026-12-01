@@ -26,12 +26,8 @@ describe("HomePage", () => {
       screen.getByRole("link", { name: "Estado técnico" }),
     ).toHaveAttribute("href", "/system-status");
     expect(screen.getAllByText("Información clara")).toHaveLength(1);
-    expect(screen.getAllByText("Orientación responsable")).toHaveLength(1);
     expect(screen.getByText("Organice")).toBeInTheDocument();
     expect(screen.getByText("Sus seguros y referencias.")).toBeInTheDocument();
-    expect(
-      screen.getByText("Orientación responsable").previousElementSibling,
-    ).toHaveAttribute("aria-hidden", "true");
     expect(screen.getByText(/únicamente datos sintéticos/)).toBeInTheDocument();
   });
 
@@ -71,12 +67,7 @@ describe("HomePage", () => {
     await user.click(
       screen.getByRole("button", { name: "Reproducir carrusel" }),
     );
-    await user.click(
-      screen.getByRole("button", { name: "Categoría siguiente" }),
-    );
-    await user.click(
-      screen.getByRole("button", { name: "Reproducir categorías" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Pausar categorías" }));
     const faq = screen.getByRole("button", {
       name: "¿SegurIA es una compañía aseguradora?",
     });

@@ -23,3 +23,9 @@ TypeScript, Jest, ESLint, Prettier, build y `git diff --check` deben conservarse
 ## Riesgos y límites
 
 Las páginas son informativas y no representan coberturas garantizadas. Se mantienen abiertos los riesgos generales de privacidad, seguridad, accesibilidad, autorización de imágenes y validación jurídica. La tarea 1.4 no se inicia.
+
+## Corrección posterior
+
+La revisión identificó cuatro causas raíz: el overlay del hero no tenía una capa de contraste uniforme; el caption mezclaba contador, icono y texto dentro de una caja; el autoplay de categorías dependía de `scrollBy` y controles visibles; y el footer conservaba un logotipo y enlaces con contraste insuficiente. Se corrigió con un degradado pseudo-elemento independiente, frases breves sin recuadro, temporizadores autónomos con pausa por foco/hover/movimiento reducido y footer textual con enlaces celestes y estados visibles.
+
+El hero inicia automáticamente cada 5 segundos y el carrusel de categorías avanza continuamente aproximadamente cada 35 ms. La aprobación visual definitiva continúa pendiente de la responsable.

@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Card } from "../design-system";
 import PublicIcon from "./PublicIcon";
 import { insuranceCategories } from "../../data/insuranceCategories";
 
 function InsuranceCategoryCarousel() {
   const [paused, setPaused] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
   const [reduced, setReduced] = useState(
     () =>
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
@@ -18,50 +19,33 @@ function InsuranceCategoryCarousel() {
   }, []);
   useEffect(() => {
     if (paused || reduced) return;
-    const t = window.setInterval(
-      () =>
-        document
-          .querySelector<HTMLElement>(".insurance-carousel__track")
-          ?.scrollBy({ left: 320, behavior: "smooth" }),
-      7000,
-    );
+    const t = window.setInterval(() => {
+      const track = trackRef.current;
+      if (!track) return;
+      track.scrollLeft += 1;
+      if (track.scrollLeft >= track.scrollWidth - track.clientWidth)
+        track.scrollLeft = 0;
+    }, 35);
     return () => window.clearInterval(t);
   }, [paused, reduced]);
-  const move = (amount: number) =>
-    document
-      .querySelector<HTMLElement>(".insurance-carousel__track")
-      ?.scrollBy?.({ left: amount, behavior: reduced ? "auto" : "smooth" });
   return (
     <div
       className="insurance-carousel"
       onMouseEnter={() => setPaused(true)}
       onFocus={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
     >
       <div className="insurance-carousel__controls">
         <button
           type="button"
-          aria-label="Categoría anterior"
-          onClick={() => move(-320)}
-        >
-          ‹
-        </button>
-        <button
-          type="button"
           aria-label={paused ? "Reproducir categorías" : "Pausar categorías"}
           aria-pressed={paused}
-          onClick={() => setPaused((v) => !v)}
+          onClick={() => setPaused((value) => !value)}
         >
           {paused ? "▶" : "Ⅱ"}
         </button>
-        <button
-          type="button"
-          aria-label="Categoría siguiente"
-          onClick={() => move(320)}
-        >
-          ›
-        </button>
       </div>
-      <div className="insurance-carousel__track" tabIndex={0}>
+      <div ref={trackRef} className="insurance-carousel__track" tabIndex={0}>
         {insuranceCategories.map((category) => (
           <Card key={category.slug} className="insurance-card">
             <img src={category.image} alt={category.alt} loading="lazy" />

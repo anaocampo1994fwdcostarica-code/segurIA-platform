@@ -159,6 +159,28 @@
   background: var(--ocean-900);
   box-shadow: var(--shadow-card);
 }
+.public-carousel__image-wrap::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(7 7 92 / 0.92) 0%,
+    rgb(7 7 92 / 0.78) 30%,
+    rgb(7 7 92 / 0.4) 60%,
+    rgb(7 7 92 / 0.05) 100%
+  );
+}
+.public-carousel__image {
+  position: relative;
+  z-index: 0;
+}
+.public-carousel__caption,
+.public-carousel__controls {
+  z-index: 2;
+}
 .public-carousel__image {
   display: block;
   width: 100%;
@@ -174,25 +196,20 @@
 }
 .public-carousel__caption {
   position: absolute;
-  right: 1rem;
-  bottom: 1rem;
+  right: 2rem;
+  bottom: 2rem;
   left: 1rem;
-  display: grid;
-  gap: 0.35rem;
-  padding: 1rem 1.25rem;
+  display: block;
+  padding: 0.5rem;
   color: var(--white);
-  background: linear-gradient(90deg, rgb(4 38 70 / 0.9), transparent);
+  background: linear-gradient(90deg, transparent, rgb(4 38 70 / 0.5));
   border-radius: 0;
   border-radius: var(--radius);
 }
-.public-carousel__caption span {
-  color: var(--ocean-300);
-  font-size: 0.75rem;
-  font-weight: 700;
-}
 .public-carousel__caption strong {
   font-family: var(--font-heading);
-  font-size: 1.45rem;
+  color: var(--white);
+  font-size: 1rem;
 }
 .public-carousel__caption p {
   margin: 0;
@@ -229,6 +246,9 @@
 .public-carousel__controls button:nth-child(2) {
   min-width: 2rem;
   font-size: 0;
+}
+.public-carousel__controls button:nth-child(2)::after {
+  content: none;
 }
 .public-carousel__controls button:nth-child(2)::after {
   content: "Ⅱ";
@@ -613,6 +633,14 @@ section[id] {
   margin: 0.55rem 0;
   color: var(--ocean-300);
   text-decoration: none;
+}
+.home-footer__columns a,
+.home-footer__columns a:visited {
+  color: var(--ocean-300);
+}
+.home-footer__columns a:hover,
+.home-footer__columns a:focus-visible {
+  color: var(--white);
 }
 .home-footer__columns p {
   color: var(--ocean-300);

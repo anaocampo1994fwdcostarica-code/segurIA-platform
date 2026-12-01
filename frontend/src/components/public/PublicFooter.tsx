@@ -1,4 +1,3 @@
-import Logo from "../design-system/Logo";
 import { insuranceCategories } from "../../data/insuranceCategories";
 
 function PublicFooter() {
@@ -6,9 +5,10 @@ function PublicFooter() {
     <footer className="home-footer">
       <div className="home-container home-footer__columns">
         <div>
-          <Logo />
+          <h2>SegurIA</h2>
           <p>Tu guía inteligente en seguros.</p>
           <p>Inteligencia que genera confianza.</p>
+          <p>Costa Rica.</p>
         </div>
         <div>
           <h2>Explore sus seguros</h2>

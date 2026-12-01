@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import PublicIcon from "./PublicIcon";
+import { useEffect, useState } from "react";
 import familyImage from "../../assets/imagenes/confianza img.png";
 import homeImage from "../../assets/imagenes/img hogar.jpg";
 import travelImage from "../../assets/imagenes/img viaje 1.png";
@@ -10,25 +9,25 @@ type Slide = { title: string; text: string; src: string; alt: string };
 const slides: Slide[] = [
   {
     title: "Información clara",
-    text: "Orientación responsable",
+    text: "",
     src: familyImage,
     alt: "Familia caminando en un parque",
   },
   {
-    title: "Su hogar, siempre presente",
-    text: "Encuentre sus referencias con una visión ordenada y responsable.",
+    title: "Protección para su hogar",
+    text: "",
     src: homeImage,
     alt: "Casa moderna al atardecer",
   },
   {
-    title: "Viaje con más tranquilidad",
-    text: "Orientación accesible para consultar la información que necesita.",
+    title: "Tranquilidad en cada viaje",
+    text: "",
     src: travelImage,
     alt: "Pareja viajera en un aeropuerto",
   },
   {
     title: "Muévase con confianza",
-    text: "Información comprensible para sus decisiones de movilidad.",
+    text: "",
     src: autoImage,
     alt: "Vehículo azul en una carretera",
   },
@@ -37,9 +36,9 @@ const slides: Slide[] = [
 function PublicHeroCarousel() {
   const [current, setCurrent] = useState(0);
   const [playing, setPlaying] = useState(true);
+  const [userPaused, setUserPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const active = slides[current] ?? slides[0]!;
-  const status = useMemo(() => `${current + 1} de ${slides.length}`, [current]);
 
   useEffect(() => {
     const media = window.matchMedia?.("(prefers-reduced-motion: reduce)") ?? {
@@ -72,8 +71,15 @@ function PublicHeroCarousel() {
     <div
       className={`public-carousel${reducedMotion ? " public-carousel--reduced" : ""}`}
       aria-label="Historias de protección de SegurIA"
-      onFocus={() => setPlaying(false)}
-      onMouseEnter={() => setPlaying(false)}
+      onFocus={() => {
+        if (!userPaused) setPlaying(false);
+      }}
+      onMouseEnter={() => {
+        if (!userPaused) setPlaying(false);
+      }}
+      onMouseLeave={() => {
+        if (!userPaused && !reducedMotion) setPlaying(true);
+      }}
     >
       <div className="public-carousel__image-wrap">
         <img
@@ -82,10 +88,7 @@ function PublicHeroCarousel() {
           alt={active.alt}
         />
         <div className="public-carousel__caption">
-          <span>{status}</span>
-          <span>{active.title}</span>
-          <PublicIcon name="compass" className="public-carousel__icon" />
-          <strong>{active.text}</strong>
+          <strong>{active.title}</strong>
         </div>
       </div>
       <div className="public-carousel__controls">
@@ -98,11 +101,14 @@ function PublicHeroCarousel() {
         </button>
         <button
           type="button"
-          onClick={() => setPlaying((value) => !value)}
+          onClick={() => {
+            setUserPaused((value) => !value);
+            setPlaying((value) => !value);
+          }}
           aria-pressed={!playing}
           aria-label={playing ? "Pausar carrusel" : "Reproducir carrusel"}
         >
-          {playing ? "Pausa" : "Reproducir"}
+          {playing ? "Ⅱ" : "▶"}
         </button>
         <button
           type="button"
