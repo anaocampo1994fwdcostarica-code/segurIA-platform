@@ -35,7 +35,6 @@ const slides: Slide[] = [
 
 function PublicHeroCarousel() {
   const [current, setCurrent] = useState(0);
-  const [playing, setPlaying] = useState(true);
   const [userPaused, setUserPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const active = slides[current] ?? slides[0]!;
@@ -53,37 +52,24 @@ function PublicHeroCarousel() {
   }, []);
 
   useEffect(() => {
-    if (!playing || reducedMotion) return undefined;
+    if (userPaused || reducedMotion) return undefined;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         setCurrent((value) => (value + 1) % slides.length);
       }
-    }, 5000);
+    }, 6000);
     return () => window.clearInterval(timer);
-  }, [playing, reducedMotion]);
-
-  const goTo = (index: number) => {
-    setCurrent((index + slides.length) % slides.length);
-    setPlaying(false);
-  };
+  }, [userPaused, reducedMotion]);
 
   return (
     <div
       className={`public-carousel${reducedMotion ? " public-carousel--reduced" : ""}`}
       aria-label="Historias de protección de SegurIA"
-      onFocus={() => {
-        if (!userPaused) setPlaying(false);
-      }}
-      onMouseEnter={() => {
-        if (!userPaused) setPlaying(false);
-      }}
-      onMouseLeave={() => {
-        if (!userPaused && !reducedMotion) setPlaying(true);
-      }}
     >
       <div className="public-carousel__image-wrap">
         <img
-          className="public-carousel__image"
+          key={active.src}
+          className={`public-carousel__image public-carousel__image--${current}`}
           src={active.src}
           alt={active.alt}
         />
@@ -103,48 +89,15 @@ function PublicHeroCarousel() {
           </div>
         </div>
       </div>
-      <div className="public-carousel__controls">
+      {!reducedMotion && (
         <button
+          className="public-carousel__pause"
           type="button"
-          onClick={() => goTo(current - 1)}
-          aria-label="Imagen anterior"
+          onClick={() => setUserPaused((value) => !value)}
         >
-          ‹
+          {userPaused ? "Reanudar imágenes" : "Pausar imágenes"}
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setUserPaused((value) => !value);
-            setPlaying((value) => !value);
-          }}
-          aria-pressed={!playing}
-          aria-label={playing ? "Pausar carrusel" : "Reproducir carrusel"}
-        >
-          {playing ? "Ⅱ" : "▶"}
-        </button>
-        <button
-          type="button"
-          onClick={() => goTo(current + 1)}
-          aria-label="Imagen siguiente"
-        >
-          ›
-        </button>
-        <div
-          className="public-carousel__indicators"
-          aria-label="Seleccionar imagen"
-        >
-          {slides.map((slide, index) => (
-            <button
-              key={slide.title}
-              type="button"
-              className={index === current ? "is-active" : ""}
-              onClick={() => goTo(index)}
-              aria-label={`Mostrar imagen ${index + 1}`}
-              aria-current={index === current ? "true" : undefined}
-            />
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }

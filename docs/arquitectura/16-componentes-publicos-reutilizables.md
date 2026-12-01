@@ -59,3 +59,5 @@ definitivo de esta tarea.
 # Ampliación de componentes públicos
 
 Se añadieron `InsuranceCategoryCarousel`, `PublicFAQ`, `InsuranceInformationPage` y la estructura tipada `insuranceCategories`, reutilizando layout, navegación, footer e iconografía existentes.
+\n+## ConsolidaciÃ³n empresarial
+\n+Se incorporaron `BusinessPromotion` y `BusinessSolutionsPage` reutilizando `PublicLayout`, `PublicHeader` y `PublicFooter`. La propuesta empresarial es informativa y no crea roles, permisos, autenticaciÃ³n, pagos ni tratamiento de datos reales. La validaciÃ³n local registra 8 suites, 29 pruebas, 84.8 % statements, 82.24 % branches, 85.71 % functions y 86.93 % lines. La validaciÃ³n visual manual permanece pendiente.

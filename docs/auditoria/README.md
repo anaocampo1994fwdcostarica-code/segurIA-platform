@@ -52,3 +52,5 @@ sin iniciar.
 El informe `calidad/2026-11-29-cierre-tipografico-tarea-1-1.md` registra la
 incorporación local de Manrope e Inter, sus licencias, hashes, tamaños y las
 limitaciones de verificación de navegador y conectividad remota.
+\n+## ConsolidaciÃ³n de la interfaz pÃºblica
+\n+La landing y `/soluciones-empresariales` quedaron consolidadas con evidencia local de 8 suites y 29 pruebas, cobertura de 84.8 % statements, 82.24 % branches, 85.71 % functions y 86.93 % lines. TypeScript, ESLint, Prettier, build y `git diff --check` fueron aprobados. No se declara validaciÃ³n visual integral ni certificaciÃ³n WCAG.

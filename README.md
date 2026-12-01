@@ -342,3 +342,4 @@ La integración continua está definida en `.github/workflows/ci.yml` y
 documentada en `docs/arquitectura/12-integracion-continua.md`. Ejecuta calidad,
 pruebas, cobertura, tipado y build sin despliegue automático.
 
+\n+La interfaz pÃºblica en `/` conserva el banner fotogrÃ¡fico automÃ¡tico, la identidad oficial, beneficios, cinco categorÃ­as, pÃ¡ginas informativas, preguntas frecuentes, navegaciÃ³n responsive y pie institucional. Se incorporÃ³ tambiÃ©n la tarjeta de SegurIA Business y `/soluciones-empresariales` con el contacto comercial `+506 8422-9991`. No se habilitan venta, pagos, contrataciÃ³n, roles nuevos ni datos reales. Las tareas 1.2 y 1.3 quedan consolidadas dentro de su alcance; la tarea 1.4 permanece pendiente.

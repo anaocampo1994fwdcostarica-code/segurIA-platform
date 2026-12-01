@@ -4,6 +4,7 @@ import PublicHeroCarousel from "../../components/public/PublicHeroCarousel";
 import InsuranceCategoryCarousel from "../../components/public/InsuranceCategoryCarousel";
 import PublicFAQ from "../../components/public/PublicFAQ";
 import benefitsImage from "../../assets/imagenes/img familia.png";
+import BusinessPromotion from "../../components/public/BusinessPromotion";
 const benefits = [
   [
     "01",
@@ -119,6 +120,7 @@ function HomePage() {
             <InsuranceCategoryCarousel />
           </div>
         </section>
+        <BusinessPromotion />
         <PublicFAQ />
         <section
           id="como-funciona"
@@ -212,9 +214,6 @@ function HomePage() {
                 comprender sus pólizas y tomar decisiones con mayor claridad.
               </p>
             </div>
-            <a className="ds-button ds-button--secondary" href="#inicio">
-              Explore SegurIA
-            </a>
           </div>
         </section>
       </main>

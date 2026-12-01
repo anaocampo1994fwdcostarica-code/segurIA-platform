@@ -56,3 +56,5 @@ resultados no obtenidos.
 | R19 | Pruebas de integración que alteren datos de desarrollo | Media | Medio | Antes de la tarea 0.7 se crea `seguria_test`; la configuración de pruebas nunca apunta a `seguria_dev` | Ana María Ocampo Esquivel | Abierto |
 | R20 | Actualización accidental a TypeScript 7 o 6.1 rompe ESLint | Baja | Medio | Versión fijada con `~6.0.3` y `package-lock.json` versionado (ADR 0015) | Ana María Ocampo Esquivel | Mitigado |
 | R18 | Credencial del migrador legible en el equipo local | Media | Medio | Separada en `.env.migrations`; el servidor se niega a arrancar si la recibe (ADR 0014). No es aislamiento del sistema operativo; en staging/producción, solo en la plataforma de despliegue | Ana María Ocampo Esquivel | Mitigado parcialmente |
+\n+## R36 — validaciÃ³n visual integral pendiente
+\n+La revisiÃ³n manual de la landing y de la nueva pÃ¡gina empresarial en los viewports definidos permanece pendiente antes de una publicaciÃ³n comercial.

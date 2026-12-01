@@ -68,8 +68,12 @@ describe("HomePage", () => {
   it("permite controlar categorías y preguntas frecuentes", async () => {
     const user = userEvent.setup();
     render(<HomePage />);
-    await user.click(screen.getByRole("button", { name: "Imagen siguiente" }));
+    await user.click(screen.getByRole("button", { name: "Pausar imágenes" }));
+    expect(
+      screen.getByRole("button", { name: "Reanudar imágenes" }),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pausar categorías" }));
+    await user.click(screen.getAllByRole("button", { name: /Categor/ })[1]!);
     const faq = screen.getByRole("button", {
       name: "¿SegurIA es una compañía aseguradora?",
     });
