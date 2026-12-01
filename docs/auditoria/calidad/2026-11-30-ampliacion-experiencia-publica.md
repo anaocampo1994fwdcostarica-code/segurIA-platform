@@ -43,3 +43,7 @@ El carrusel de categorías dejó de depender del desplazamiento nativo: ahora us
 ## Decisión posterior: cuadrícula estática
 
 Por solicitud expresa de la responsable, el carrusel de categorías fue eliminado completamente. Las cinco categorías ahora se presentan simultáneamente mediante CSS Grid: tres tarjetas en la primera fila y dos centradas en la segunda en escritorio, dos por fila en tablet y una por fila en móvil. Se retiraron temporizadores, flechas, indicadores, scroll horizontal, pista transformada y controles asociados. El hero conserva su cambio automático independiente.
+
+## Restauración y beneficios puntuales
+
+El rediseño integral posterior fue restaurado desde `72e5121`, inmediatamente anterior a `c7894c9`, conservando el encabezado, banner, categorías, FAQ, páginas informativas, footer, tipografías y logotipo de esa versión. Se añadieron únicamente fondos sólidos blancos/azul grisáceo y una sección estática de Beneficios de SegurIA con fotografía local, cuatro capacidades previstas e iconos de verificación. No se afirma que todas esas capacidades estén operativas. La aprobación visual permanece pendiente.

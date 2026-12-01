@@ -30,6 +30,10 @@ describe("HomePage", () => {
     ).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("Organice")).toBeInTheDocument();
     expect(screen.getByText("Sus seguros y referencias.")).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Beneficios de SegurIA" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Información centralizada")).toBeInTheDocument();
   });
 
   it("gestiona el menú móvil con estado accesible", async () => {
@@ -65,6 +69,7 @@ describe("HomePage", () => {
     const user = userEvent.setup();
     render(<HomePage />);
     await user.click(screen.getByRole("button", { name: "Imagen siguiente" }));
+    await user.click(screen.getByRole("button", { name: "Pausar categorías" }));
     const faq = screen.getByRole("button", {
       name: "¿SegurIA es una compañía aseguradora?",
     });

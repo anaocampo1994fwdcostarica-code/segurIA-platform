@@ -1,8 +1,9 @@
 import { Card } from "../../components/design-system";
 import PublicLayout from "../../components/public/PublicLayout";
 import PublicHeroCarousel from "../../components/public/PublicHeroCarousel";
-import InsuranceCategoryGrid from "../../components/public/InsuranceCategoryGrid";
+import InsuranceCategoryCarousel from "../../components/public/InsuranceCategoryCarousel";
 import PublicFAQ from "../../components/public/PublicFAQ";
+import benefitsImage from "../../assets/imagenes/img familia.png";
 const benefits = [
   [
     "01",
@@ -28,6 +29,60 @@ function HomePage() {
         <section id="inicio" className="home-hero" aria-labelledby="home-title">
           <div className="home-container home-hero__grid">
             <PublicHeroCarousel />
+          </div>
+        </section>
+        <section
+          className="home-section home-benefits-feature"
+          aria-labelledby="benefits-feature-title"
+        >
+          <div className="home-container home-benefits-feature__layout">
+            <img
+              src={benefitsImage}
+              alt="Familia compartiendo en un espacio al aire libre"
+            />
+            <div>
+              <p className="home-eyebrow">Una experiencia más clara</p>
+              <h2 id="benefits-feature-title">Beneficios de SegurIA</h2>
+              <p className="home-benefits-feature__intro">
+                Una experiencia inteligente para comprender y gestionar la
+                información de sus seguros con mayor claridad.
+              </p>
+              <div className="home-benefits-feature__items">
+                <div>
+                  <span aria-hidden="true">✓</span>
+                  <h3>Comprensión de sus seguros</h3>
+                  <p>
+                    Consulte y comprenda las condiciones, coberturas y
+                    exclusiones de sus pólizas mediante información más clara y
+                    accesible.
+                  </p>
+                </div>
+                <div>
+                  <span aria-hidden="true">✓</span>
+                  <h3>Información centralizada</h3>
+                  <p>
+                    Organice sus seguros, documentos y referencias importantes
+                    en un mismo espacio.
+                  </p>
+                </div>
+                <div>
+                  <span aria-hidden="true">✓</span>
+                  <h3>Orientación inteligente</h3>
+                  <p>
+                    Encuentre información relevante para resolver sus dudas y
+                    comprender procedimientos relacionados con sus seguros.
+                  </p>
+                </div>
+                <div>
+                  <span aria-hidden="true">✓</span>
+                  <h3>Seguimiento organizado</h3>
+                  <p>
+                    Mantenga un mejor control de sus gastos, reembolsos,
+                    indemnizaciones y fechas importantes.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
         <section
@@ -61,7 +116,7 @@ function HomePage() {
             <h2 id="categories-title">
               Cinco tipos de seguros en una experiencia ordenada.
             </h2>
-            <InsuranceCategoryGrid />
+            <InsuranceCategoryCarousel />
           </div>
         </section>
         <PublicFAQ />
