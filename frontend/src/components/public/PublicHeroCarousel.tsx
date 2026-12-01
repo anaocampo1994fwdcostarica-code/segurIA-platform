@@ -101,10 +101,6 @@ function PublicHeroCarousel() {
               Ver capacidades
             </a>
           </div>
-          <p className="home-disclaimer">
-            Información orientativa. Confirme las decisiones de cobertura con su
-            aseguradora.
-          </p>
         </div>
       </div>
       <div className="public-carousel__controls">
