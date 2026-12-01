@@ -1,7 +1,7 @@
 import { Card } from "../../components/design-system";
 import PublicLayout from "../../components/public/PublicLayout";
 import PublicHeroCarousel from "../../components/public/PublicHeroCarousel";
-import InsuranceCategoryCarousel from "../../components/public/InsuranceCategoryCarousel";
+import InsuranceCategoryGrid from "../../components/public/InsuranceCategoryGrid";
 import PublicFAQ from "../../components/public/PublicFAQ";
 const benefits = [
   [
@@ -61,7 +61,7 @@ function HomePage() {
             <h2 id="categories-title">
               Cinco tipos de seguros en una experiencia ordenada.
             </h2>
-            <InsuranceCategoryCarousel />
+            <InsuranceCategoryGrid />
           </div>
         </section>
         <PublicFAQ />

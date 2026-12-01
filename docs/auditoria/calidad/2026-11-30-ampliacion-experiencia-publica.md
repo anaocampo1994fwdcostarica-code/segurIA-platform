@@ -39,3 +39,7 @@ Se integraron los mensajes dinámicos de cada diapositiva dentro del contenido p
 La causa de las rayas interiores era la combinación de `-webkit-text-stroke` con el renderizado de las fuentes sobre fotografías en transición. Se eliminó el trazo, se fijó `-webkit-text-fill-color: var(--white)`, `opacity: 1`, `mix-blend-mode: normal` y una sombra exterior discreta.
 
 El carrusel de categorías dejó de depender del desplazamiento nativo: ahora usa una pista transformada, ventana con overflow controlado, tres tarjetas en escritorio, dos en tablet y una en móvil. Avanza cada tres segundos, permite flechas, indicadores y pausa accesible, y respeta movimiento reducido. El aviso inferior del hero fue eliminado por completo. La validación visual definitiva continúa pendiente.
+
+## Decisión posterior: cuadrícula estática
+
+Por solicitud expresa de la responsable, el carrusel de categorías fue eliminado completamente. Las cinco categorías ahora se presentan simultáneamente mediante CSS Grid: tres tarjetas en la primera fila y dos centradas en la segunda en escritorio, dos por fila en tablet y una por fila en móvil. Se retiraron temporizadores, flechas, indicadores, scroll horizontal, pista transformada y controles asociados. El hero conserva su cambio automático independiente.

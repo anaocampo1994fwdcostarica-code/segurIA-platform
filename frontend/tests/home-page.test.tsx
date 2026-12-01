@@ -65,7 +65,6 @@ describe("HomePage", () => {
     const user = userEvent.setup();
     render(<HomePage />);
     await user.click(screen.getByRole("button", { name: "Imagen siguiente" }));
-    await user.click(screen.getByRole("button", { name: "Pausar categorías" }));
     const faq = screen.getByRole("button", {
       name: "¿SegurIA es una compañía aseguradora?",
     });
