@@ -1,5 +1,12 @@
 # Registro de riesgos
 
+## Riesgo de registro público
+
+- **R37:** enumeración o abuso del registro público. Mitigación parcial:
+  respuesta `202` genérica para solicitudes válidas, restricción única de correo,
+  validación estricta y máximo de cinco intentos por IP cada quince minutos. La
+  equivalencia temporal es razonable, no absoluta.
+
 ## Seguimiento correctivo de la tarea 0.7
 
 - **R16:** se mantiene en monitoreo. La auditoría npm actual no pudo consultar el registry; no se confirma ni se descarta el antecedente histórico sin una auditoría ejecutada correctamente.

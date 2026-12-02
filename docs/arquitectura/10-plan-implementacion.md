@@ -304,6 +304,15 @@ trazabilidad académica, revisión visual de marca/mockups y tratamiento de dato
 reales condicionado a validaciones jurídicas, técnicas, contractuales y
 operativas.
 
+## Estado de la tarea 1.4.3
+
+La tarea 1.4.3 implementa el backend de registro público de asegurados:
+consulta de versiones legales sintéticas vigentes, validación Zod estricta,
+creación transaccional, rol y estado fijados por servidor, respuesta `202` no
+enumeradora, límite específico y contrato OpenAPI. No incorpora correo, tokens,
+sesiones, JWT ni frontend; esos alcances permanecen en 1.4.4 y 1.4.5. El diseño
+se documenta en `docs/arquitectura/18-registro-backend-asegurados.md`.
+
 ## Estado consolidado posterior al commit 6a45dab
 
 La tarea 1.3 queda **COMPLETADA dentro del alcance aprobado**. La validación

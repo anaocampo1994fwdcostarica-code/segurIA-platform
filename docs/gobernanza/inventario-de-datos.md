@@ -26,6 +26,13 @@
 | Documentos institucionales | Institucional | M14, Knowledge | Interés de la organización | Almacenamiento privado | DeepSeek (texto de cláusulas) | Mientras la organización esté activa | Gestor de la organización; asegurados según visibilidad |
 | Registros de auditoría | Técnico | Seguridad | Interés legítimo | `audit_logs` (sin datos personales) | Ninguno | Pendiente de definir | Admin |
 
+## Corrección de nomenclatura
+
+La tabla implementada para evidencias legales es `user_consents`; las menciones
+históricas a `consents` se interpretan como alias documental y no describen una
+tabla adicional. Las evidencias del registro se asocian a una versión legal y
+no convierten el aviso de privacidad en consentimiento general.
+
 ## Pendientes
 
 ## Política consolidada
