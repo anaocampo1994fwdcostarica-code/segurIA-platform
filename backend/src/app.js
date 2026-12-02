@@ -8,6 +8,7 @@ const { isDatabaseReady } = require('./database/readiness');
 const { registerDocumentation } = require('./routes/docs');
 const { createSecurityMiddleware } = require('./middlewares/security');
 const security = require('./config/security');
+const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/registration.routes');
 
 const app = express();
 
@@ -44,6 +45,9 @@ app.get('/api/ready', async (req, res) => {
 });
 
 // Documentación técnica: solo desarrollo y pruebas; producción queda cerrada.
+app.use('/api/legal-documents', legalDocumentsRouter);
+app.use('/api/auth', authRouter);
+
 registerDocumentation(app);
 
 // 5. Ruta no encontrada (404).
