@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const request = require('supertest');
 const app = require('../../src/app');
 const { sequelize, LegalDocument, LegalDocumentVersion, User, UserConsent } = require('../../src/database/models');
+const { registerInsured } = require('../../src/modules/identity-access/registration.service');
 
 const password = 'contraseña suficientemente larga';
 const hash = (content) => crypto.createHash('sha256').update(content, 'utf8').digest('hex');
@@ -128,6 +129,22 @@ describe('registro público de asegurados', () => {
     expect(await User.count()).toBe(0);
   });
 
+  test('mantiene una sola cuenta ante duplicados concurrentes', async () => {
+    const { terms, privacy } = await legalFixtures();
+    const payload = {
+      fullName: 'Persona Sintética',
+      email: 'concurrente@example.test',
+      password,
+      legalDecisions: [
+        { legalDocumentVersionId: terms.id, decision: 'granted' },
+        { legalDocumentVersionId: privacy.id, decision: 'acknowledged' },
+      ],
+    };
+    const responses = await Promise.all([registerInsured(payload), registerInsured(payload)]);
+    expect(responses[0]).toEqual(responses[1]);
+    expect(await User.count({ where: { email: payload.email } })).toBe(1);
+  });
+
   test('falla de forma controlada cuando faltan documentos legales aplicables', async () => {
     await request(app).get('/api/legal-documents/registration').expect(503, {
       error: 'LEGAL_DOCUMENTS_UNAVAILABLE',
@@ -136,6 +153,7 @@ describe('registro público de asegurados', () => {
   });
 
   test('aplica un límite específico antes de procesar más registros', async () => {
+    for (let index = 0; index < 5; index += 1) await request(app).post('/api/auth/register').send({});
     const response = await request(app).post('/api/auth/register').send({});
     expect(response.status).toBe(429);
     expect(response.body).toEqual({
