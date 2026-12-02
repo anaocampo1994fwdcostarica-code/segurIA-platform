@@ -6,6 +6,8 @@ const {
   findRegistrationVersions,
   validateDecisions,
 } = require('./legal-document.service');
+const { createVerificationToken } = require('./email-verification.service');
+const { sendVerificationEmail } = require('../notifications/notifications.service');
 
 const GENERIC_REGISTRATION_RESPONSE = Object.freeze({
   message: 'Si la solicitud puede procesarse, se continuará con el registro de la cuenta.',
@@ -17,7 +19,7 @@ const PERSISTED_DECISIONS = Object.freeze({
 });
 
 async function registerInsured({ fullName, email, password, legalDecisions }) {
-  return sequelize.transaction(async (transaction) => {
+  const outcome = await sequelize.transaction(async (transaction) => {
     const versions = evaluateRegistrationVersions(await findRegistrationVersions({ transaction, lock: true }));
     const decisions = validateDecisions(legalDecisions, versions);
     const passwordHash = await hashPassword(password);
@@ -28,7 +30,7 @@ async function registerInsured({ fullName, email, password, legalDecisions }) {
         { transaction },
       );
     } catch (error) {
-      if (error instanceof UniqueConstraintError) return GENERIC_REGISTRATION_RESPONSE;
+      if (error instanceof UniqueConstraintError) return { response: GENERIC_REGISTRATION_RESPONSE };
       throw error;
     }
     const acceptedAt = new Date();
@@ -42,8 +44,11 @@ async function registerInsured({ fullName, email, password, legalDecisions }) {
       })),
       { transaction },
     );
-    return GENERIC_REGISTRATION_RESPONSE;
+    const verification = await createVerificationToken(user.id, { transaction });
+    return { response: GENERIC_REGISTRATION_RESPONSE, delivery: { to: user.email, userId: user.id, ...verification } };
   });
+  if (outcome.delivery) void sendVerificationEmail(outcome.delivery).catch(() => {});
+  return outcome.response;
 }
 
 module.exports = { GENERIC_REGISTRATION_RESPONSE, registerInsured };

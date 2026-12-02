@@ -1,7 +1,14 @@
 const crypto = require('node:crypto');
 const request = require('supertest');
 const app = require('../../src/app');
-const { sequelize, LegalDocument, LegalDocumentVersion, User, UserConsent } = require('../../src/database/models');
+const {
+  sequelize,
+  LegalDocument,
+  LegalDocumentVersion,
+  User,
+  UserConsent,
+  EmailVerificationToken,
+} = require('../../src/database/models');
 const { registerInsured } = require('../../src/modules/identity-access/registration.service');
 
 const password = 'contraseña suficientemente larga';
@@ -31,6 +38,7 @@ async function legalFixtures() {
 }
 
 async function clearIdentityFixtures() {
+  await EmailVerificationToken.destroy({ where: {} });
   await UserConsent.destroy({ where: {} });
   await User.destroy({ where: {} });
   await LegalDocumentVersion.destroy({ where: {} });

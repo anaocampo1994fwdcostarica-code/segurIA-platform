@@ -9,11 +9,17 @@ jest.mock('../../src/modules/identity-access/legal-document.service', () => ({
   findRegistrationVersions: jest.fn(),
   validateDecisions: jest.fn(),
 }));
+jest.mock('../../src/modules/identity-access/email-verification.service', () => ({
+  createVerificationToken: jest.fn(),
+}));
+jest.mock('../../src/modules/notifications/notifications.service', () => ({ sendVerificationEmail: jest.fn() }));
 
 const { UniqueConstraintError } = require('sequelize');
 const { sequelize, User, UserConsent } = require('../../src/database/models');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const legal = require('../../src/modules/identity-access/legal-document.service');
+const { createVerificationToken } = require('../../src/modules/identity-access/email-verification.service');
+const { sendVerificationEmail } = require('../../src/modules/notifications/notifications.service');
 const {
   GENERIC_REGISTRATION_RESPONSE,
   registerInsured,
@@ -41,6 +47,8 @@ describe('registration service', () => {
     hashPassword.mockResolvedValue('bcrypt-hash');
     User.create.mockResolvedValue({ id: 'user-id' });
     UserConsent.bulkCreate.mockResolvedValue([]);
+    createVerificationToken.mockResolvedValue({ token: 'x'.repeat(43), expiresAt: new Date() });
+    sendVerificationEmail.mockResolvedValue({ disabled: true });
   });
 
   test('persiste solo el rol, estado y evidencias que fija el servidor', async () => {

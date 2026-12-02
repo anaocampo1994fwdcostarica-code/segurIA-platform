@@ -10,8 +10,15 @@ module.exports = (sequelize) => {
       expiresAt: { type: DataTypes.DATE, allowNull: false },
       usedAt: { type: DataTypes.DATE, allowNull: true },
       invalidatedAt: { type: DataTypes.DATE, allowNull: true },
+      createdAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     },
-    { sequelize, modelName: 'EmailVerificationToken', tableName: 'email_verification_tokens', underscored: true },
+    {
+      sequelize,
+      modelName: 'EmailVerificationToken',
+      tableName: 'email_verification_tokens',
+      underscored: true,
+      timestamps: false,
+    },
   );
   EmailVerificationToken.associate = (models) => {
     EmailVerificationToken.belongsTo(models.User, { foreignKey: 'userId', as: 'user' });
