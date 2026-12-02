@@ -33,6 +33,12 @@ históricas a `consents` se interpretan como alias documental y no describen una
 tabla adicional. Las evidencias del registro se asocian a una versión legal y
 no convierten el aviso de privacidad en consentimiento general.
 
+La verificación de correo trata el correo electrónico y un secreto temporal de
+verificación. El hash vive en `email_verification_tokens`; el token original
+solo se incluye temporalmente en el mensaje transaccional. Resend procesará el
+destinatario y el contenido del enlace cuando se habilite, sujeto a revisión
+jurídica, contractual y de transferencia internacional.
+
 ## Pendientes
 
 ## Política consolidada

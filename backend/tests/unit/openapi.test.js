@@ -35,6 +35,8 @@ describe('contrato OpenAPI inicial', () => {
     const contract = readContract();
     expect(Object.keys(contract.paths).sort()).toEqual([
       '/api/auth/register',
+      '/api/auth/resend-verification',
+      '/api/auth/verify-email',
       '/api/health',
       '/api/legal-documents/registration',
       '/api/ready',
@@ -43,6 +45,8 @@ describe('contrato OpenAPI inicial', () => {
     expect(Object.keys(contract.paths['/api/ready'])).toEqual(['get']);
     expect(Object.keys(contract.paths['/api/auth/register'])).toEqual(['post']);
     expect(Object.keys(contract.paths['/api/legal-documents/registration'])).toEqual(['get']);
+    expect(Object.keys(contract.paths['/api/auth/verify-email'])).toEqual(['post']);
+    expect(Object.keys(contract.paths['/api/auth/resend-verification'])).toEqual(['post']);
   });
 
   test('las respuestas documentadas coinciden con la aplicación', async () => {

@@ -313,6 +313,13 @@ enumeradora, límite específico y contrato OpenAPI. No incorpora correo, tokens
 sesiones, JWT ni frontend; esos alcances permanecen en 1.4.4 y 1.4.5. El diseño
 se documenta en `docs/arquitectura/18-registro-backend-asegurados.md`.
 
+## Estado de la tarea 1.4.4
+
+La verificación segura de correo, el reenvío genérico, la activación de cuentas,
+los tokens hash y el módulo notifications están implementados para pruebas
+sintéticas. La prueba real de Resend, el dominio/remitente y la validación
+remota de CI permanecen pendientes. No se inicia 1.4.5.
+
 ## Estado consolidado posterior al commit 6a45dab
 
 La tarea 1.3 queda **COMPLETADA dentro del alcance aprobado**. La validación
