@@ -10,6 +10,7 @@ const {
   EmailVerificationToken,
 } = require('../../src/database/models');
 const { tokenHash } = require('../../src/modules/identity-access/email-verification.service');
+const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const hash = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const password = 'contraseña suficientemente larga';
 async function clear() {
@@ -108,5 +109,38 @@ describe('verificación de correo', () => {
       .post('/api/auth/verify-email')
       .send({ token: 'c'.repeat(43) })
       .expect(400);
+  });
+  test('bloqueos consistentes impiden doble verificación y múltiples tokens utilizables', async () => {
+    await register('race@example.test');
+    const user = await User.findOne({ where: { email: 'race@example.test' } });
+    const token = await EmailVerificationToken.findOne({ where: { userId: user.id } });
+    const raw = 'e'.repeat(43);
+    await token.update({ tokenHash: tokenHash(raw) });
+    const results = await Promise.all([
+      request(app).post('/api/auth/verify-email').send({ token: raw }),
+      request(app).post('/api/auth/verify-email').send({ token: raw }),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([200, 400]);
+    await user.reload();
+    expect(user.status).toBe('active');
+    await clear();
+    await docs();
+    await User.create({
+      fullName: 'Persona Sintética',
+      email: 'resend-race@example.test',
+      passwordHash: await hashPassword(password),
+      role: 'insured',
+      status: 'pending_email_verification',
+      emailVerifiedAt: null,
+    });
+    const resend = await Promise.all([
+      request(app).post('/api/auth/resend-verification').send({ email: 'resend-race@example.test' }),
+      request(app).post('/api/auth/resend-verification').send({ email: 'resend-race@example.test' }),
+    ]);
+    expect(resend.map((result) => result.status)).toEqual([202, 202]);
+    const again = await User.findOne({ where: { email: 'resend-race@example.test' } });
+    expect(await EmailVerificationToken.count({ where: { userId: again.id, invalidatedAt: null, usedAt: null } })).toBe(
+      1,
+    );
   });
 });
