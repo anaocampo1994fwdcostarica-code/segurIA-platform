@@ -87,6 +87,7 @@ describe('verificación de correo', () => {
     await register('resend@example.test');
     const u = await User.findOne({ where: { email: 'resend@example.test' } });
     const old = await EmailVerificationToken.findOne({ where: { userId: u.id } });
+    await old.update({ createdAt: new Date(Date.now() - 61 * 1000) });
     const response = await request(app)
       .post('/api/auth/resend-verification')
       .send({ email: 'resend@example.test' })

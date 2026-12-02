@@ -20,6 +20,10 @@ const envSchema = z.object({
   EMAIL_PROVIDER: z.enum(['disabled', 'simulated', 'resend']).default('disabled'),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('SegurIA <no-reply@localhost>'),
+  EMAIL_TEST_RECIPIENT: z.preprocess(
+    (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
+    z.string().trim().email().optional(),
+  ),
   APP_PUBLIC_URL: z.string().url().default('http://127.0.0.1:5173'),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(1440),
   EMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
@@ -47,6 +51,10 @@ if (!result.success) {
 }
 if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.RESEND_API_KEY) {
   console.error('Configuración de correo inválida: falta RESEND_API_KEY.');
+  process.exit(1);
+}
+if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.EMAIL_TEST_RECIPIENT) {
+  console.error('EMAIL_TEST_RECIPIENT is required when EMAIL_PROVIDER=resend.');
   process.exit(1);
 }
 

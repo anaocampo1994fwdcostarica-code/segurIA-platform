@@ -18,6 +18,9 @@ async function sendVerificationEmail({ to, token, expiresAt, userId }) {
   const message = verificationMessage({ token, expiresAt });
   if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated')
     return { accepted: env.EMAIL_PROVIDER === 'simulated', disabled: env.EMAIL_PROVIDER === 'disabled' };
+  const recipient = typeof to === 'string' ? to.trim().toLowerCase() : '';
+  const allowed = typeof env.EMAIL_TEST_RECIPIENT === 'string' ? env.EMAIL_TEST_RECIPIENT.trim().toLowerCase() : '';
+  if (!allowed || recipient !== allowed) return { accepted: false, blocked: true };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.EMAIL_REQUEST_TIMEOUT_MS);
   try {

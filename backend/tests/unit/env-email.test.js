@@ -15,7 +15,17 @@ test('modo Resend requiere clave y acepta una configuración explícita', () => 
   expect(() => load({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: undefined })).toThrow('exit');
   expect(log.mock.calls.flat().join(' ')).toContain('RESEND_API_KEY');
   process.env = { ...original };
-  expect(load({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'synthetic-key' }).EMAIL_PROVIDER).toBe('resend');
+  expect(() => load({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'synthetic-key' })).toThrow('exit');
+  expect(log.mock.calls.flat().join(' ')).toContain('EMAIL_TEST_RECIPIENT');
+  process.env = { ...original };
+  expect(() =>
+    load({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'synthetic-key', EMAIL_TEST_RECIPIENT: 'invalid' }),
+  ).toThrow('exit');
+  process.env = { ...original };
+  expect(
+    load({ EMAIL_PROVIDER: 'resend', RESEND_API_KEY: 'synthetic-key', EMAIL_TEST_RECIPIENT: 'test@example.test' })
+      .EMAIL_PROVIDER,
+  ).toBe('resend');
   exit.mockRestore();
   log.mockRestore();
   process.env = original;

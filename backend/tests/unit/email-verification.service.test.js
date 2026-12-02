@@ -1,6 +1,6 @@
 jest.mock('../../src/database/models', () => ({
   sequelize: { transaction: jest.fn() },
-  EmailVerificationToken: { update: jest.fn(), create: jest.fn(), findOne: jest.fn() },
+  EmailVerificationToken: { update: jest.fn(), create: jest.fn(), findOne: jest.fn(), count: jest.fn() },
   User: { findByPk: jest.fn(), findOne: jest.fn() },
 }));
 const models = require('../../src/database/models');
@@ -11,6 +11,8 @@ describe('tokens de verificación', () => {
     models.sequelize.transaction.mockImplementation((cb) => cb(tx));
     models.EmailVerificationToken.update.mockResolvedValue([]);
     models.EmailVerificationToken.create.mockResolvedValue({});
+    models.EmailVerificationToken.findOne.mockResolvedValue(undefined);
+    models.EmailVerificationToken.count.mockResolvedValue(0);
   });
   test('genera secreto base64url de 256 bits y solo persiste hash', async () => {
     const r = await service.createVerificationToken('u', { transaction: tx });
@@ -61,5 +63,17 @@ describe('tokens de verificación', () => {
     );
     models.User.findOne.mockResolvedValue({ status: 'active' });
     await expect(service.resendVerification('x@example.test')).resolves.toBeNull();
+    models.User.findOne.mockResolvedValue({ id: 'u', email: 'x@example.test', status: 'pending_email_verification' });
+    models.EmailVerificationToken.findOne.mockResolvedValue({ createdAt: new Date() });
+    models.EmailVerificationToken.create.mockClear();
+    await expect(service.resendVerification('x@example.test')).resolves.toBeNull();
+    expect(models.EmailVerificationToken.create).not.toHaveBeenCalled();
+    models.EmailVerificationToken.findOne.mockResolvedValue(undefined);
+    models.EmailVerificationToken.count.mockResolvedValue(5);
+    await expect(service.resendVerification('x@example.test')).resolves.toBeNull();
+    models.EmailVerificationToken.count.mockResolvedValue(0);
+    await expect(service.resendVerification('x@example.test')).resolves.toEqual(
+      expect.objectContaining({ email: 'x@example.test', token: expect.any(String) }),
+    );
   });
 });

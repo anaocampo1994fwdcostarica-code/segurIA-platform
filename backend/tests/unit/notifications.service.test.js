@@ -30,6 +30,7 @@ test('adaptador Resend usa Bearer e Idempotency-Key sin red real', async () => {
     ...base,
     EMAIL_PROVIDER: 'resend',
     RESEND_API_KEY: 'synthetic',
+    EMAIL_TEST_RECIPIENT: 'x@example.test',
     EMAIL_FROM: 'SegurIA <no-reply@example.test>',
     APP_PUBLIC_URL: 'https://seguria.example',
   });
@@ -53,6 +54,7 @@ test('adaptador Resend distingue rechazo HTTP y error de red sin registrar cuerp
     ...base,
     EMAIL_PROVIDER: 'resend',
     RESEND_API_KEY: 'synthetic',
+    EMAIL_TEST_RECIPIENT: 'x@example.test',
     EMAIL_FROM: 'SegurIA <no-reply@example.test>',
     APP_PUBLIC_URL: 'https://seguria.example',
   });
@@ -64,11 +66,30 @@ test('adaptador Resend distingue rechazo HTTP y error de red sin registrar cuerp
     ...base,
     EMAIL_PROVIDER: 'resend',
     RESEND_API_KEY: 'synthetic',
+    EMAIL_TEST_RECIPIENT: 'x@example.test',
     EMAIL_FROM: 'SegurIA <no-reply@example.test>',
     APP_PUBLIC_URL: 'https://seguria.example',
   });
   await expect(
     service.sendVerificationEmail({ to: 'x@example.test', token: 'd'.repeat(43), userId: 'u' }),
   ).rejects.toThrow('network timeout');
+  delete global.fetch;
+});
+test('bloquea destinatarios no autorizados sin llamar a Resend', async () => {
+  const fetch = jest.fn();
+  global.fetch = fetch;
+  const service = loadService({
+    ...base,
+    EMAIL_PROVIDER: 'resend',
+    RESEND_API_KEY: 'synthetic',
+    EMAIL_TEST_RECIPIENT: 'allowed@example.test',
+  });
+  await expect(
+    service.sendVerificationEmail({ to: 'other@example.test', token: 'a'.repeat(43), userId: 'u' }),
+  ).resolves.toEqual({
+    accepted: false,
+    blocked: true,
+  });
+  expect(fetch).not.toHaveBeenCalled();
   delete global.fetch;
 });
