@@ -39,3 +39,25 @@ mediante índices, checks y validación transaccional pendiente de endpoint. No
 se instaló `btree_gist` ni se modificaron extensiones PostgreSQL. La lógica de
 consumo atómico de tokens y el proveedor de correo corresponden a 1.4.4.
 Las cinco imágenes locales no rastreadas quedaron fuera de los cambios.
+
+## Corrección de GHSA-ghv9-86vm-4v8m
+
+La versión afectada confirmada fue `cross-spawn@7.0.6`. La consulta oficial de
+npm mostró que no existen `7.0.7` ni `7.0.8`; la primera versión 7.x posterior
+disponible es `7.1.2`, publicada bajo MIT, con Node `>=8` y procedencia del
+repositorio `moxystudio/node-cross-spawn`. Su integridad publicada fue
+`sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==`.
+
+En backend, `npm update cross-spawn` produjo únicamente el cambio transitivo
+`7.0.6 → 7.1.2`; la auditoría pasó de 24 vulnerabilidades (23 moderadas, 1
+crítica) a 23 moderadas y 0 críticas. Producción conserva 2 moderadas de
+`sequelize`/`uuid`.
+
+Frontend también contiene el árbol afectado, pero npm propuso 131 cambios
+transitivos adicionales al actualizar el lockfile, además de un fallo `EPERM`
+por un binario nativo en uso durante `npm ci`. Esos cambios fueron descartados
+y `frontend/package-lock.json` quedó sin modificaciones. Frontend sigue
+pendiente de una actualización acotada reproducible.
+
+No se aplicaron migraciones nuevas en `seguria_dev` porque la solicitud exige
+resolver la vulnerabilidad en ambos proyectos antes de tocar esa base.
