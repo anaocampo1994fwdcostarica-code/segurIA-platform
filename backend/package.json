@@ -35,7 +35,11 @@
     "enabled": false
   },
   "dependencies": {
+    "bcrypt": "6.0.0",
+    "cors": "2.8.6",
     "express": "^5.3.0",
+    "express-rate-limit": "8.7.5",
+    "helmet": "8.3.0",
     "pg": "^8.23.1",
     "pg-hstore": "^2.3.4",
     "sequelize": "^6.37.8",
