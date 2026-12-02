@@ -23,6 +23,28 @@ usuario. La verificación bloquea el token encontrado antes de consumirlo. Esto
 evita activaciones dobles y permite invalidar tokens anteriores sin cambiar
 roles, membresías, contraseñas o consentimientos.
 
+## Cierre de desarrollo
+
+Dictamen: **CERRADA EN ALCANCE DE DESARROLLO — VALIDACIÓN INTEGRAL DE ENVÍO REAL DIFERIDA A DESPLIEGUE.**
+
+La responsable informó CI #28 exitosa y una prueba externa, inocua y fuera del
+backend, que confirmó conectividad con Resend, aceptación del remitente de
+pruebas y recepción en Gmail. No se enviaron tokens válidos, no se configuró la
+API key en SegurIA y no se modificó PostgreSQL. El enlace ficticio fue reescrito
+por `us-east-1.resend-clicks.com`, incluyendo el fragmento en la URL de
+seguimiento. Por ese motivo no se habilitarán tokens válidos con el remitente de
+pruebas.
+
+Durante el desarrollo se conserva `EMAIL_PROVIDER=disabled` como predeterminado,
+`simulated` para pruebas y `EMAIL_TEST_RECIPIENT` como barrera fail-closed. La
+validación jurídica, contractual, de privacidad, tracking y dominio propio queda
+pendiente para despliegue.
+
+Pendientes trasladados a fase 9: dominio y remitente autorizados, desactivación
+verificada de open/click tracking, prueba de enlace sin reescritura, entorno
+aislado, credenciales seguras, flujo integral real, revisión jurídica y
+contractual, entregabilidad y manejo de errores.
+
 ## Endpoints
 
 - `POST /api/auth/verify-email`: consume el token mediante POST, activa una

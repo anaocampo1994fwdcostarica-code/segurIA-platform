@@ -28,6 +28,18 @@
   proveedor y no se verifica desde el adaptador. MitigaciÃ³n: confirmarlo
   manualmente en Resend antes de cualquier prueba real. Estado abierto.
 
+## Riesgos trasladados a fase 9
+
+- **R43:** Resend reescribe enlaces con el remitente de pruebas y conserva el
+  fragmento dentro de la URL de tracking. No se enviarÃ¡n tokens vÃ¡lidos con
+  `onboarding@resend.dev`; requiere dominio propio, tracking controlado y prueba
+  inocua. Estado abierto.
+- **R44:** open tracking no confirmado para la cuenta y remitente de pruebas.
+  MitigaciÃ³n: confirmaciÃ³n en panel, configuraciÃ³n de dominio y validaciÃ³n
+  contractual antes del despliegue. Estado abierto.
+- **R45:** no existe entorno manual sandbox independiente. MitigaciÃ³n: diseÃ±ar y
+  autorizar aislamiento antes de la prueba integral. Estado abierto.
+
 ## Seguimiento correctivo de la tarea 0.7
 
 - **R16:** se mantiene en monitoreo. La auditoría npm actual no pudo consultar el registry; no se confirma ni se descarta el antecedente histórico sin una auditoría ejecutada correctamente.

@@ -16,6 +16,21 @@ realizaron envÃ­os reales ni se modificÃ³ `seguria_dev`.
 
 ## Alcance validado
 
+## Cierre documental
+
+Dictamen: **CERRADA EN ALCANCE DE DESARROLLO — VALIDACIÓN INTEGRAL DE ENVÍO REAL DIFERIDA A DESPLIEGUE.**
+
+La responsable informó CI #28 exitosa y una prueba externa de conectividad y
+recepción realizada directamente contra Resend. El remitente de pruebas fue
+aceptado y el mensaje llegó a Gmail, pero el enlace ficticio fue reescrito por
+`us-east-1.resend-clicks.com`, incluyendo su fragmento. No se usaron tokens
+válidos, no se configuró la credencial en el backend y no se tocó PostgreSQL.
+
+El desarrollo conserva `EMAIL_PROVIDER=disabled` por defecto y el proveedor
+simulado para pruebas. La prueba integral real, el dominio propio, el tracking,
+el sandbox manual y las revisiones jurídica, contractual y de privacidad se
+trasladan a fase 9.
+
 Tokens criptográficos, persistencia hash, expiración, consumo único,
 invalidación, activación, reenvío, proveedor simulado/deshabilitado, adaptador
 Resend con `fetch`, plantillas HTML/texto, OpenAPI y regresión del registro.

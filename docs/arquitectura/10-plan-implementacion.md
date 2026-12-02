@@ -315,10 +315,21 @@ se documenta en `docs/arquitectura/18-registro-backend-asegurados.md`.
 
 ## Estado de la tarea 1.4.4
 
+La tarea 1.4.4 queda **CERRADA EN ALCANCE DE DESARROLLO**. La validaciÃ³n
+integral de envÃ­o real se difiere a la fase 9 por la reescritura de enlaces del
+remitente de pruebas. CI #28 y la prueba externa inocua fueron informadas como
+exitosas. `EMAIL_PROVIDER=disabled` permanece predeterminado.
+
+La tarea 1.4.5 queda preparada documentalmente en
+`docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`. No se
+implementan pantallas, rutas funcionales ni cambios de frontend en este cierre.
+
 La verificación segura de correo, el reenvío genérico, la activación de cuentas,
 los tokens hash y el módulo notifications están implementados para pruebas
 sintéticas. La prueba real de Resend, el dominio/remitente y la validación
-remota de CI permanecen pendientes. No se inicia 1.4.5.
+remota de CI permanecen pendientes. La preparaciÃ³n documental de 1.4.5 se
+encuentra en `docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`;
+su implementaciÃ³n permanece pendiente de autorizaciÃ³n.
 
 ## Estado consolidado posterior al commit 6a45dab
 
