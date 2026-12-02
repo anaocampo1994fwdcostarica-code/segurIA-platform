@@ -64,7 +64,8 @@ cerrar la tarea.
 |---|---|---|
 | `GET /api/legal-documents/registration` | Público | Versiones vigentes para registro |
 | `POST /api/auth/register` | Público, rate limit | `201` genérico; `400` validación |
-| `GET /api/auth/verify-email?token=...` | Público, rate limit | `200` confirmado; `400` inválido/expirado/usado |
+| `GET /api/auth/verify-email` | Público | Presenta la pantalla; no consume ni modifica el token |
+| `POST /api/auth/verify-email` | Público, rate limit | Consume atómicamente; `200` confirmado; `400` inválido/expirado/usado |
 | `POST /api/auth/resend-verification` | Público, rate limit estricto | Respuesta genérica, sin enumeración |
 
 Los esquemas se documentarán en OpenAPI y usarán `AppError`. Ninguna ruta
@@ -96,3 +97,93 @@ prevista en ADR 0010.
 Bloqueos: validación jurídica de documentos, retención y eliminación, política
 final de correo y autorización de dependencias. No se habilita registro real
 en producción.
+
+## Tarea 1.4.1 — Fundamentos de identidad y seguridad
+
+### Estado real de identidad
+
+La entidad `users` está documentada, pero no implementada. No existe migración,
+tabla comprobada en esta sesión, modelo Sequelize, servicio de identidad,
+registro central, roles ejecutables ni estados de cuenta. La única migración y
+modelo actuales corresponden a `organizations`. Esta distinción impide tratar
+la documentación como evidencia de una capacidad funcional.
+
+Los roles aprobados son `insured`, `insurer_manager` y `platform_admin`. El
+registro público solo podrá crear `insured` desde backend. Estados propuestos:
+`pending_email_verification` → `active`; restricciones `suspended`,
+`locked` y `pending_deletion` deben tener transiciones explícitas y nunca ser
+aceptadas desde frontend. No se implementan JWT ni sesiones en 1.4.1.
+
+### Seguridad de verificación y registro
+
+El token se genera con CSPRNG, se almacena únicamente como hash, expira, es de
+uso único y sustituye tokens anteriores. El consumo debe ocurrir en una
+transacción con actualización condicionada (`used_at IS NULL` y expiración),
+de modo que solicitudes concurrentes solo puedan activar una vez la cuenta.
+El token no debe aparecer en logs, URLs persistidas, analytics ni encabezados
+`Referer`; la respuesta debe aplicar política de `Referrer-Policy` y el
+frontend debe limpiar la URL inmediatamente. GET solo renderiza la pantalla;
+los escáneres de enlaces no pueden activar cuentas.
+
+Registro válido y registro para correo existente deben devolver `202 Accepted`
+con el mismo cuerpo genérico, encabezados relevantes y comportamiento temporal
+razonablemente comparable. Las solicitudes malformadas sí devuelven errores de
+validación sin revelar existencia. La unicidad de correo y el manejo de
+conflictos concurrentes quedan respaldados por una restricción de base de datos.
+No se crea sesión automáticamente.
+
+### Consentimiento y evidencia histórica
+
+`user_consents` no sobrescribe la aceptación original. La fila de concesión es
+inmutable; una revocación se registra como evento posterior o, si se conserva
+`revoked_at` por compatibilidad, mediante una nueva versión de evidencia que
+referencie la concesión original. La decisión final entre evento separado y
+append-only debe aprobarse antes de migrar. Esto permite rectificación o
+eliminación de la cuenta sin alterar la prueba histórica mínima exigible; la
+retención exacta y excepciones legales siguen pendientes de validación.
+
+Cada aceptación debe referenciar una versión vigente sin intervalos
+superpuestos. La base debe imponer unicidad por documento/audiencia/intervalo
+mediante validación transaccional y, cuando corresponda, una restricción de
+exclusión PostgreSQL. El backend vuelve a comprobar vigencia durante el
+registro; el frontend nunca decide qué versión es válida.
+
+### Dependencias evaluadas el 2026-12-02
+
+| Paquete | Versión observada | Licencia/fuente | Compatibilidad y destino | Estado |
+|---|---:|---|---|---|
+| `bcrypt` | 6.0.0 | MIT; npm y `kelektiv/node.bcrypt.js` | CommonJS; Node 24 requiere validar binario/prebuild; tarea 1.4.3 | Candidato, no instalado |
+| `helmet` | 8.3.0 | MIT; npm y `helmetjs/helmet` | Middleware Express; CommonJS debe validarse con Node 24; tarea 1.4.1/1.4.6 | Candidato, no instalado |
+| `cors` | 2.8.6 | MIT; npm y `expressjs/cors` | Middleware Express/CommonJS; tarea 1.4.1 | Candidato, no instalado |
+| `express-rate-limit` | 8.7.5 | MIT; npm y `express-rate-limit/express-rate-limit` | Middleware Express; Express >=4.11 según documentación; tarea 1.4.1 | Candidato, no instalado |
+| `resend` | 6.41.0 | MIT; npm y `resend/resend-node` | SDK Node con declaraciones; se prefiere `fetch` nativo según arquitectura; tarea 1.4.4 | No decidido |
+| `jsonwebtoken` | 9.0.3 | MIT; npm y `auth0/node-jsonwebtoken` | CommonJS; tarea 1.5, no instalar ahora | Posterior |
+| `csrf-csrf` | 4.1.0 | ISC; npm y `Psifi-Solutions/csrf-csrf` | Requiere evaluar cookies, `cookie-parser`, Origin y mantenimiento; tarea 1.5 | Candidato no aprobado |
+
+Las versiones son observaciones de fuentes públicas, no cambios aprobados de
+lockfile. No se pudo completar `npm view` desde el entorno local ni ejecutar
+una auditoría nueva del proyecto; por ello no se afirma ausencia de
+vulnerabilidades. Antes de instalar se debe verificar el lockfile, advisories,
+dependencias transitivas, Node 24, CommonJS y licencia en la sesión de cambio.
+
+### Configuración propuesta, sin modificar `app.js`
+
+El orden previsto es: proxy confiable explícito por entorno, Helmet, límites
+de tamaño, CORS con allowlist exacta y credenciales solo donde corresponda,
+rate limits globales y específicos, parser JSON, rutas, `not-found` y
+`error-handler`. `trust proxy` solo se habilita con número/IPs de proxies
+conocidos en staging/producción; local y pruebas lo mantienen desactivado.
+Registro, verificación y reenvío tendrán límites distintos. Los logs deben
+redactar correo cuando sea necesario y nunca incluir contraseñas, tokens,
+headers de autorización ni contenido legal privado.
+
+### Subtareas de 1.4
+
+| Subtarea | Entregable | Dependencias | Criterio de aceptación |
+|---|---|---|---|
+| 1.4.1 | Contratos, decisiones, dependencias y seguridad | ADR 0010/0017, plan | Propuesta aprobada; ningún paquete o código sin autorización |
+| 1.4.2 | Migraciones reversibles y modelos legales/usuarios | 1.4.1 | Migrar/deshacer en base de prueba independiente; restricciones y UUID verificados |
+| 1.4.3 | Registro backend | 1.4.2; bcrypt autorizado | Zod, transacción, `202` genérico, rol fijo y pruebas de concurrencia |
+| 1.4.4 | Verificación y reenvío | 1.4.3; correo simulado | POST atómico, token hash/único, rate limit y sin enumeración |
+| 1.4.5 | Formulario frontend | Contratos 1.4.3/1.4.4 | Accesible, responsive, sin secretos en almacenamiento del navegador |
+| 1.4.6 | Validación y cierre | 1.4.2–1.4.5 | Pruebas, cobertura mínima, lint, tipos, build, auditoría y documentación |

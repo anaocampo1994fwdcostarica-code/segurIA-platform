@@ -315,6 +315,9 @@ directamente los logs remotos.
 
 La tarea 1.4 permanece pendiente de implementación. Su preparación técnica se
 documenta en `docs/arquitectura/17-preparacion-tarea-1-4-registro-consentimiento.md`.
+La ejecución se divide en 1.4.1 fundamentos de identidad y dependencias, 1.4.2
+base de datos y migraciones, 1.4.3 backend de registro, 1.4.4 verificación de
+correo, 1.4.5 frontend de registro y 1.4.6 validación integral y cierre.
 
 La siguiente actividad autorizada es la tarea 1.1, sistema de diseño e
 identidad visual de SegurIA. No se inicia en este cierre.
