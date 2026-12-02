@@ -61,3 +61,23 @@ pendiente de una actualización acotada reproducible.
 
 No se aplicaron migraciones nuevas en `seguria_dev` porque la solicitud exige
 resolver la vulnerabilidad en ambos proyectos antes de tocar esa base.
+
+## Corrección final de frontend y cierre técnico
+
+Se añadió en `frontend/package.json` el override explícito de
+`cross-spawn` a `7.1.2`. La regeneración acotada del lockfile actualizó el
+paquete afectado y su integridad, sin actualización masiva de dependencias.
+La instalación normal con `npm ci` finalizó correctamente en frontend y
+backend.
+
+La verificación final de frontend quedó en `cross-spawn@7.1.2`, con 8 suites
+y 29 pruebas aprobadas, lint, Prettier, typecheck y build aprobados. La
+auditoría no conserva vulnerabilidades críticas; la auditoría de producción
+no reporta vulnerabilidades. Persisten advertencias moderadas de dependencias
+transitivas de desarrollo y avisos de mantenimiento/deprecación durante la
+instalación.
+
+Tras las validaciones, las cinco migraciones de identidad y consentimiento se
+aplicaron correctamente en `seguria_dev`; el estado de migraciones quedó
+completamente `up`. No se modificaron las cinco imágenes locales no
+rastreadas.
