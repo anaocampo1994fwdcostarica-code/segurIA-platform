@@ -17,6 +17,12 @@ const envSchema = z.object({
   DB_APP_USER: z.string().min(1),
   DB_APP_PASSWORD: z.string().min(1),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  EMAIL_PROVIDER: z.enum(['disabled', 'simulated', 'resend']).default('disabled'),
+  RESEND_API_KEY: z.string().optional(),
+  EMAIL_FROM: z.string().default('SegurIA <no-reply@localhost>'),
+  APP_PUBLIC_URL: z.string().url().default('http://127.0.0.1:5173'),
+  EMAIL_VERIFICATION_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(1440),
+  EMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
 });
 
 // Defensa: el servidor nunca debe recibir las credenciales del migrador (ADR 0005).
@@ -37,6 +43,10 @@ if (!result.success) {
   // Solo se muestran los nombres de las variables con problemas, nunca sus valores.
   const problems = result.error.issues.map((issue) => `- ${issue.path.join('.')}: ${issue.message}`).join('\n');
   console.error(`Configuración de entorno inválida:\n${problems}`);
+  process.exit(1);
+}
+if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.RESEND_API_KEY) {
+  console.error('Configuración de correo inválida: falta RESEND_API_KEY.');
   process.exit(1);
 }
 
