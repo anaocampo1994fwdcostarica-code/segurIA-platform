@@ -3,7 +3,14 @@
 // para evitar dependencias circulares entre módulos.
 const sequelize = require('./connection');
 
-const modelDefinitions = [require('../modules/organizations/organization.model')];
+const modelDefinitions = [
+  require('../modules/organizations/organization.model'),
+  require('../modules/identity-access/user.model'),
+  require('../modules/identity-access/legal-document.model'),
+  require('../modules/identity-access/legal-document-version.model'),
+  require('../modules/identity-access/user-consent.model'),
+  require('../modules/identity-access/email-verification-token.model'),
+];
 
 const models = {};
 for (const define of modelDefinitions) {

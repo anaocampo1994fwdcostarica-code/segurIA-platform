@@ -319,6 +319,11 @@ La ejecución se divide en 1.4.1 fundamentos de identidad y dependencias, 1.4.2
 base de datos y migraciones, 1.4.3 backend de registro, 1.4.4 verificación de
 correo, 1.4.5 frontend de registro y 1.4.6 validación integral y cierre.
 
+La subtarea 1.4.2 queda implementada localmente en el commit de modelo de datos
+y migraciones, con `seguria_test` validada y `seguria_dev` deliberadamente sin
+aplicar. Su evidencia se conserva en
+`docs/auditoria/calidad/2026-12-02-tarea-1-4-2-fundamentos.md`.
+
 La siguiente actividad autorizada es la tarea 1.1, sistema de diseño e
 identidad visual de SegurIA. No se inicia en este cierre.
 
