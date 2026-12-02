@@ -71,7 +71,7 @@ Ninguna respuesta expone errores internos ni credenciales. El servidor solo escu
 explícita POST y activa cuentas pendientes elegibles. `POST
 /api/auth/resend-verification` responde `202` de forma genérica y aplica un
 límite específico. El proveedor de correo está deshabilitado por defecto;
-`simulated` es exclusivo de pruebas y `resend` exige `RESEND_API_KEY`, un
+`simulated` es exclusivo de pruebas y `resend` exige `RESEND_API_KEY`, `EMAIL_TEST_RECIPIENT`, un
 remitente y un dominio autorizados. No se realizan envíos reales con la
 configuración predeterminada. El contrato detallado está en
 `docs/arquitectura/19-verificacion-correo-electronico.md`.

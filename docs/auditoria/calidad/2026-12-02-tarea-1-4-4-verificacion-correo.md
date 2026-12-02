@@ -1,5 +1,19 @@
 # Evidencia de calidad — tarea 1.4.4
 
+## Endurecimiento posterior
+
+Se agregÃ³ `EMAIL_TEST_RECIPIENT` como barrera fail-closed del adaptador Resend.
+La comparaciÃ³n es exacta y normalizada; no hay envÃ­o a destinatarios distintos.
+TambiÃ©n se implementÃ³ un cooldown de 60 segundos y un lÃ­mite de cinco
+emisiones totales por cuenta en 24 horas, incluyendo el token inicial. Ambos
+controles se evalÃºan bajo el bloqueo transaccional del usuario y conservan el
+token vigente cuando rechazan el reenvÃ­o.
+
+La prueba manual sigue bloqueada hasta disponer de un entorno de base de datos
+independiente, documentos sintÃ©ticos identificados sin validez jurÃ­dica y
+confirmaciÃ³n manual de la configuraciÃ³n de aperturas/clics de Resend. No se
+realizaron envÃ­os reales ni se modificÃ³ `seguria_dev`.
+
 ## Alcance validado
 
 Tokens criptográficos, persistencia hash, expiración, consumo único,

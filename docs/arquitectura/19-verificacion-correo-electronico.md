@@ -49,12 +49,49 @@ entrega no se considera garantizada solo por aceptación de la API.
 Fuentes consultadas el 2 de diciembre de 2026: [Email API de Resend](https://resend.com/features/email-api),
 [ejemplo oficial con fetch](https://resend.com/aws-lambda) y [documentación oficial de idempotencia](https://resend.com/blog/engineering-idempotency-keys).
 
+Resend documenta que el seguimiento de aperturas y clics se configura a nivel
+de dominio; el seguimiento de clics reescribe los enlaces mediante redirecciÃ³n
+y el de aperturas usa un pÃ­xel. La API de envÃ­o de este proyecto no envÃ­a
+propiedades de tracking no documentadas. La responsable debe verificar en el
+panel de Resend, antes de la prueba, que el remitente de onboarding y su
+configuraciÃ³n aplicable no habiliten esos mecanismos; el repositorio no puede
+confirmar esa configuraciÃ³n de cuenta. Fuentes: [configuraciÃ³n de tracking por
+dominio](https://resend.com/blog/open-and-click-tracking) y [actualizaciÃ³n de
+tracking mediante la API de dominios](https://resend.com/changelog/update-click-open-tracking-via-api).
+
 ## Variables
 
 `EMAIL_PROVIDER`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_PUBLIC_URL`,
-`EMAIL_VERIFICATION_TTL_MINUTES` y `EMAIL_REQUEST_TIMEOUT_MS`. La clave no se
-versiona ni se imprime. El dominio y remitente deben estar autorizados por
-Resend antes de una prueba real.
+`EMAIL_TEST_RECIPIENT`, `EMAIL_VERIFICATION_TTL_MINUTES` y
+`EMAIL_REQUEST_TIMEOUT_MS`. La clave no se versiona ni se imprime. Con
+`EMAIL_PROVIDER=resend`, la clave y `EMAIL_TEST_RECIPIENT` son obligatorios;
+el adaptador compara exactamente el destinatario normalizado y bloquea
+cualquier otro sin llamar a Resend.
+
+## Controles de reenvio
+
+El registro emite el token inicial dentro de la transaccion. Para el reenvio,
+el usuario se bloquea primero y luego se consulta `email_verification_tokens`.
+Se aplican 60 segundos entre emisiones y un maximo de cinco emisiones totales
+por cuenta en una ventana movil de 24 horas, incluyendo la emision inicial,
+porque el modelo existente no distingue inicial de reenvio. Un bloqueo conserva
+el token vigente, no crea ni invalida tokens y mantiene la respuesta publica
+generica `202`. El rate limit independiente de IP (3 solicitudes cada 15
+minutos) permanece vigente.
+
+## Prueba manual aislada
+
+La opcion recomendada es una base de datos manual independiente, cuya creacion
+requiere autorizacion separada. Mientras no exista, no debe habilitarse Resend
+contra `seguria_dev`; tampoco debe reutilizarse `seguria_test` mientras Jest o
+limpiezas automaticas puedan ejecutarse. Los fixtures actuales de integracion
+son sinteticos, pero no constituyen un entorno manual persistente.
+
+La prueba futura debe usar un correo autorizado en `EMAIL_TEST_RECIPIENT`,
+`EMAIL_PROVIDER=resend`, un proceso local en loopback y documentos identificados
+como `DOCUMENTO SINTETICO DE PRUEBA - SIN VALIDEZ JURIDICA`. Al terminar, se
+debe volver a `EMAIL_PROVIDER=disabled`, detener el proceso y limpiar solo los
+registros creados en el entorno aislado.
 
 ## Limitaciones y riesgos
 

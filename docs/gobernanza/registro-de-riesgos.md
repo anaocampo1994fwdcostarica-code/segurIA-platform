@@ -14,6 +14,20 @@
   Estado abierto; requeriría almacenamiento coordinado como Redis, fuera del
   alcance actual.
 
+## Riesgos de la prueba controlada de Resend
+
+- **R40:** el lÃ­mite por cuenta depende de `created_at` y no distingue el token
+  inicial de un reenvÃ­o. MitigaciÃ³n: cinco emisiones totales en 24 horas,
+  cooldown de 60 segundos bajo bloqueo transaccional y conservaciÃ³n del token
+  vigente. Estado mitigado parcialmente.
+- **R41:** un entorno manual no aislado podrÃ­a contaminar `seguria_dev` o
+  coincidir con Jest. MitigaciÃ³n: no habilitar Resend hasta contar con una base
+  manual independiente autorizada; `EMAIL_TEST_RECIPIENT` obligatorio y
+  fail-closed. Estado abierto.
+- **R42:** el seguimiento de aperturas/clics depende de configuraciÃ³n del
+  proveedor y no se verifica desde el adaptador. MitigaciÃ³n: confirmarlo
+  manualmente en Resend antes de cualquier prueba real. Estado abierto.
+
 ## Seguimiento correctivo de la tarea 0.7
 
 - **R16:** se mantiene en monitoreo. La auditoría npm actual no pudo consultar el registry; no se confirma ni se descarta el antecedente histórico sin una auditoría ejecutada correctamente.
