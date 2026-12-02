@@ -28,6 +28,28 @@ correctamente; también informó que ambas aplicaciones quedaron sin hallazgos n
 altos o críticos, aunque permanecen vulnerabilidades moderadas ya registradas.
 Esta evidencia no se presenta como una ejecución remota realizada en esta tarea.
 
+## Corrección de cobertura unitaria de CI
+
+La responsable informó que GitHub Actions evaluó `caba1d2` y que el trabajo
+backend-unit falló en `npm run test:unit -- --coverage`: las 16 suites y 142
+pruebas aprobaron, pero los umbrales efectivos del proyecto unitario fueron
+78.13 % statements, 67.92 % branches, 64.81 % functions y 79.56 % lines.
+
+La causa comprobada fue la separación de proyectos Jest. La tabla de cobertura
+mostraba valores agregados, pero `coverageThreshold` se aplica al proyecto
+unitario aislado. Las pruebas de integración de `seguria_test` elevaban la
+cobertura combinada local, pero no participan en backend-unit. Los archivos
+insuficientes eran los servicios legal y de registro, el controlador y las rutas.
+
+Se añadieron pruebas unitarias con mocks para vigencia e integridad legal,
+decisiones, creación transaccional, conflicto único, fallos de persistencia,
+controladores y rate limit. No se redujeron umbrales, no se excluyeron archivos
+y no se desactivaron pruebas. El comando exacto ya pasa: 20 suites, 162 pruebas,
+97.80 % statements, 94.69 % branches, 97.56 % functions y 98.75 % lines.
+La ejecución combinada se verificó por separado: 22 suites, 175 pruebas,
+98.02 % statements, 95.10 % branches, 97.56 % functions y 99.00 % lines.
+La tarea permanece pendiente de validación remota del nuevo commit.
+
 ## Riesgos y límites
 
 La respuesta para solicitudes válidas es equivalente en código y cuerpo, pero no
