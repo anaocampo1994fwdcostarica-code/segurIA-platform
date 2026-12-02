@@ -304,6 +304,18 @@ trazabilidad académica, revisión visual de marca/mockups y tratamiento de dato
 reales condicionado a validaciones jurídicas, técnicas, contractuales y
 operativas.
 
+## Estado consolidado posterior al commit 6a45dab
+
+La tarea 1.3 queda **COMPLETADA dentro del alcance aprobado**. La validación
+local final registra 8 suites, 29 pruebas, 84.80 % de statements, 82.24 % de
+branches, 85.71 % de functions y 86.93 % de lines; TypeScript, ESLint,
+Prettier, build y `git diff --check` fueron aprobados. La responsable informó
+CI #19 y #20 exitosas para `79d4ad9` y `6a45dab`; Codex no inspeccionó
+directamente los logs remotos.
+
+La tarea 1.4 permanece pendiente de implementación. Su preparación técnica se
+documenta en `docs/arquitectura/17-preparacion-tarea-1-4-registro-consentimiento.md`.
+
 La siguiente actividad autorizada es la tarea 1.1, sistema de diseño e
 identidad visual de SegurIA. No se inicia en este cierre.
 

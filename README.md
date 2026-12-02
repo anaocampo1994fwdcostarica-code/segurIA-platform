@@ -322,8 +322,16 @@ siguiente actividad es la tarea 1.3, que permanece sin iniciar.
 
 # Estado de la tarea 1.3
 
-La tarea 1.3 se encuentra en implementación: consolida componentes públicos
-reutilizables sin iniciar registro, autenticación ni la tarea 1.4.
+La tarea 1.3 está **COMPLETADA dentro del alcance aprobado**. Se consolidaron
+los componentes públicos reutilizables, la landing pública y la presentación
+empresarial informativa. La validación local quedó aprobada con 8 suites, 29
+pruebas, 84.80 % de statements, 82.24 % de branches, 85.71 % de functions y
+86.93 % de lines; también pasaron TypeScript, ESLint, Prettier, build y
+`git diff --check`. La responsable informó CI #19 para `79d4ad9` y CI #20 para
+`6a45dab`, ambas exitosas; Codex no inspeccionó directamente sus logs.
+
+La presentación empresarial no crea roles, permisos, contratación, pagos ni
+intermediación de seguros. La tarea 1.4 permanece pendiente de implementación.
 
 # Gobernanza de privacidad
 
@@ -334,9 +342,10 @@ aceptación de términos no constituye por sí sola autorización general para
 datos sensibles; la IA y proveedores externos requieren condiciones específicas.
 Los borradores legales están en `docs/legal/` y pendientes de validación.
 
-La fase 0 está formalmente completada con línea base técnica `691afbb`. La
-siguiente actividad autorizada es la tarea 1.1, sistema de diseño e identidad
-visual; su implementación aún no se ha iniciado.
+La fase 0 está formalmente completada con línea base técnica `691afbb`.
+Las tareas 1.1, 1.2 y 1.3 están cerradas dentro de sus alcances aprobados.
+La siguiente actividad propuesta es la tarea 1.4, cuyo diseño previo queda
+documentado pero cuya implementación requiere aprobación posterior.
 
 La integración continua está definida en `.github/workflows/ci.yml` y
 documentada en `docs/arquitectura/12-integracion-continua.md`. Ejecuta calidad,
