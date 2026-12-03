@@ -9,6 +9,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "dev:manual": "vite --mode manual",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
     "preview": "vite preview",

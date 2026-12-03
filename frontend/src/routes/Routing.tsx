@@ -8,6 +8,9 @@ import NotFoundPage from "../pages/public/NotFoundPage";
 import HomePage from "../pages/public/HomePage";
 import InsuranceInformationPage from "../pages/public/InsuranceInformationPage";
 import BusinessSolutionsPage from "../pages/public/BusinessSolutionsPage";
+import AuthPreviewPage from "../pages/AuthPreviewPage";
+import RegistrationPage from "../pages/public/RegistrationPage";
+import EmailVerificationPage from "../pages/public/EmailVerificationPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -25,6 +28,8 @@ function Routing() {
           path="/soluciones-empresariales"
           element={<BusinessSolutionsPage />}
         />
+        <Route path="/registro" element={<RegistrationPage />} />
+        <Route path="/verificar-correo" element={<EmailVerificationPage />} />
 
         {import.meta.env.DEV && DesignSystemPage && (
           <Route
@@ -35,6 +40,9 @@ function Routing() {
               </Suspense>
             }
           />
+        )}
+        {import.meta.env.DEV && (
+          <Route path="/auth-preview" element={<AuthPreviewPage />} />
         )}
 
         {/* Portales privados (bloqueados hasta implementar autenticación). */}
