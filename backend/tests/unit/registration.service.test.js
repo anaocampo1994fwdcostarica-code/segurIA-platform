@@ -12,7 +12,10 @@ jest.mock('../../src/modules/identity-access/legal-document.service', () => ({
 jest.mock('../../src/modules/identity-access/email-verification.service', () => ({
   createVerificationToken: jest.fn(),
 }));
-jest.mock('../../src/modules/notifications/notifications.service', () => ({ sendVerificationEmail: jest.fn() }));
+jest.mock('../../src/modules/notifications/notifications.service', () => ({
+  sendVerificationEmail: jest.fn(),
+  withEmailEmissionLock: jest.fn((recipient, operation) => operation()),
+}));
 
 const { UniqueConstraintError } = require('sequelize');
 const { sequelize, User, UserConsent } = require('../../src/database/models');

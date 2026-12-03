@@ -49,6 +49,27 @@ describe('checkEnvironmentTarget', () => {
     expect(problems).toHaveLength(2);
   });
 
+  test('manual exige la base y el usuario manuales exactos', () => {
+    expect(
+      checkEnvironmentTarget({
+        nodeEnv: 'development',
+        appEnv: 'manual',
+        database: 'seguria_manual',
+        user: 'seguria_manual_app',
+        role: 'app',
+      }),
+    ).toEqual([]);
+    expect(
+      checkEnvironmentTarget({
+        nodeEnv: 'development',
+        appEnv: 'manual',
+        database: 'seguria_dev',
+        user: 'seguria_app',
+        role: 'app',
+      }),
+    ).toHaveLength(2);
+  });
+
   test('producción contra seguria_dev se rechaza', () => {
     expect(
       checkEnvironmentTarget({ nodeEnv: 'production', database: 'seguria_dev', user: 'seguria_app', role: 'app' }),
@@ -107,5 +128,25 @@ describe('checkTestIdentity', () => {
     expect(IDENTITY_SQL).toMatch(/current_user/);
     expect(IDENTITY_SQL).toMatch(/session_user/);
     expect(IDENTITY_SQL).toMatch(/shobj_description/);
+  });
+});
+
+describe('checkManualIdentity', () => {
+  const { checkManualIdentity, MANUAL_MARKER } = require('../../src/config/environment-guard');
+  const valid = {
+    database: 'seguria_manual',
+    currentUser: 'seguria_manual_app',
+    sessionUser: 'seguria_manual_app',
+    marker: MANUAL_MARKER,
+  };
+
+  test('identidad efectiva manual correcta', () => {
+    expect(checkManualIdentity(valid, 'app')).toEqual([]);
+  });
+
+  test('rechaza base, usuario o marcador incorrectos', () => {
+    expect(checkManualIdentity({ ...valid, database: 'seguria_dev' }, 'app')).toHaveLength(1);
+    expect(checkManualIdentity({ ...valid, currentUser: 'seguria_app' }, 'app')).toHaveLength(1);
+    expect(checkManualIdentity({ ...valid, marker: 'seguria:dev' }, 'app')).toHaveLength(1);
   });
 });

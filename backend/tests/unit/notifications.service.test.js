@@ -2,9 +2,13 @@ function loadService(config) {
   let service;
   jest.resetModules();
   jest.doMock('../../src/config/env', () => config);
+  jest.doMock('../../src/config/manual-runtime-context', () => ({
+    isManualCaptureRuntimeAuthorized: () => config.MANUAL_CAPTURE_RUNTIME_AUTHORIZED === true,
+  }));
   jest.isolateModules(() => {
     service = require('../../src/modules/notifications/notifications.service');
   });
+  jest.dontMock('../../src/config/manual-runtime-context');
   return service;
 }
 const base = {
@@ -22,6 +26,30 @@ test('plantilla escapa valores y modo deshabilitado no usa red', async () => {
   await expect(
     service.sendVerificationEmail({ to: 'x@example.test', token: 'a'.repeat(43), userId: 'u' }),
   ).resolves.toMatchObject({ disabled: true });
+});
+test('modo deshabilitado captura únicamente con activación manual completa', async () => {
+  const service = loadService({
+    ...base,
+    MANUAL_CAPTURE_ENABLED: true,
+    MANUAL_CAPTURE_RUNTIME_AUTHORIZED: true,
+    MANUAL_CAPTURE_RECIPIENTS: 'valeria.solis@example.test',
+    MANUAL_CAPTURE_TTL_MS: 900000,
+    MANUAL_CAPTURE_MAX_ITEMS: 10,
+    APP_ENV: 'manual',
+    NODE_ENV: 'development',
+    HOST: '127.0.0.1',
+    PORT: 3001,
+    EMAIL_PROVIDER: 'disabled',
+    APP_PUBLIC_URL: 'http://127.0.0.1:5174',
+  });
+  await expect(
+    service.sendVerificationEmail({
+      to: 'valeria.solis@example.test',
+      token: 'a'.repeat(43),
+      expiresAt: new Date(Date.now() + 60_000),
+      userId: 'u',
+    }),
+  ).resolves.toMatchObject({ disabled: true, captured: true });
 });
 test('adaptador Resend usa Bearer e Idempotency-Key sin red real', async () => {
   const fetch = jest.fn().mockResolvedValue({ ok: true, status: 202 });

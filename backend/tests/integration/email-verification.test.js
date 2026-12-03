@@ -11,14 +11,17 @@ const {
 } = require('../../src/database/models');
 const { tokenHash } = require('../../src/modules/identity-access/email-verification.service');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
+const { withTestDatabase } = require('../support/assert-test-database');
 const hash = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const password = 'contraseña suficientemente larga';
 async function clear() {
-  await EmailVerificationToken.destroy({ where: {} });
-  await UserConsent.destroy({ where: {} });
-  await User.destroy({ where: {} });
-  await LegalDocumentVersion.destroy({ where: {} });
-  await LegalDocument.destroy({ where: {} });
+  await withTestDatabase(sequelize, async (transaction) => {
+    await EmailVerificationToken.destroy({ where: {}, transaction });
+    await UserConsent.destroy({ where: {}, transaction });
+    await User.destroy({ where: {}, transaction });
+    await LegalDocumentVersion.destroy({ where: {}, transaction });
+    await LegalDocument.destroy({ where: {}, transaction });
+  });
 }
 async function docs() {
   for (const [type, slug, content] of [
@@ -57,8 +60,29 @@ describe('verificación de correo', () => {
     await docs();
   });
   afterAll(async () => {
-    await clear();
-    await sequelize.close();
+    let cleanupError;
+    let closeError;
+    try {
+      await clear();
+    } catch (error) {
+      cleanupError = error;
+    }
+    try {
+      await sequelize.close();
+    } catch (error) {
+      closeError = error;
+    }
+    if (cleanupError) {
+      if (closeError && cleanupError instanceof Error) {
+        try {
+          Object.defineProperty(cleanupError, 'closeError', { value: closeError, configurable: true });
+        } catch {
+          // Conservar la causa primaria aunque el objeto de error sea inmutable.
+        }
+      }
+      throw cleanupError;
+    }
+    if (closeError) throw closeError;
   });
   test('registro persiste hash, verifica y activa cuenta', async () => {
     const r = await register();

@@ -26,6 +26,21 @@ describe('tokens de verificación', () => {
     await expect(service.verifyEmail('bad')).rejects.toMatchObject({ code: 'INVALID_VERIFICATION_TOKEN' });
     expect(models.EmailVerificationToken.findOne).not.toHaveBeenCalled();
   });
+  test('revalida identidad, estado y expiración antes de devolver una captura', async () => {
+    models.User.findOne.mockResolvedValue({ id: 'u', status: 'pending_email_verification' });
+    models.EmailVerificationToken.findOne.mockResolvedValue({
+      usedAt: null,
+      invalidatedAt: null,
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    await expect(service.consumeCapturedVerification('X@example.test', 'a'.repeat(43))).resolves.toBe(true);
+    models.EmailVerificationToken.findOne.mockResolvedValue({
+      usedAt: null,
+      invalidatedAt: new Date(),
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    await expect(service.consumeCapturedVerification('x@example.test', 'a'.repeat(43))).resolves.toBe(false);
+  });
   test('consume una vez y activa solo cuentas pendientes', async () => {
     const record = {
       id: 't',

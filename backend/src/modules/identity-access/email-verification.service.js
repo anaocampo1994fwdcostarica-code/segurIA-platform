@@ -62,6 +62,20 @@ async function verifyEmail(token) {
   });
 }
 
+async function consumeCapturedVerification(email, token) {
+  const normalizedEmail = email.trim().toLowerCase();
+  return sequelize.transaction(async (transaction) => {
+    const user = await User.findOne({ where: { email: normalizedEmail }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!user || user.status !== 'pending_email_verification') return false;
+    const record = await EmailVerificationToken.findOne({
+      where: { userId: user.id, tokenHash: tokenHash(token) },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    });
+    return Boolean(record && !record.usedAt && !record.invalidatedAt && record.expiresAt > new Date());
+  });
+}
+
 async function resendVerification(email) {
   return sequelize.transaction(async (transaction) => {
     const user = await User.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
@@ -95,6 +109,7 @@ module.exports = {
   RESEND_MAX_EMISSIONS,
   RESEND_WINDOW_MS,
   createVerificationToken,
+  consumeCapturedVerification,
   generateToken,
   resendVerification,
   tokenHash,

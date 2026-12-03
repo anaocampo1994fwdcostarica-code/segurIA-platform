@@ -8,6 +8,7 @@ jest.mock('../../src/modules/identity-access/email-verification.schema', () => (
 }));
 jest.mock('../../src/modules/notifications/notifications.service', () => ({
   sendVerificationEmail: jest.fn().mockResolvedValue({ accepted: true }),
+  withEmailEmissionLock: jest.fn((recipient, operation) => operation()),
 }));
 const service = require('../../src/modules/identity-access/email-verification.service');
 const schema = require('../../src/modules/identity-access/email-verification.schema');

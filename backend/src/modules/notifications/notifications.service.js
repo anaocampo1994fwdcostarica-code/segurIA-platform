@@ -1,4 +1,6 @@
 const env = require('../../config/env');
+const { captureVerification } = require('./manual-capture.service');
+const { withEmailEmissionLock } = require('./manual-emission-lock');
 function escapeHtml(value) {
   return String(value).replace(
     /[&<>'"]/g,
@@ -16,8 +18,14 @@ function verificationMessage({ token }) {
 }
 async function sendVerificationEmail({ to, token, expiresAt, userId }) {
   const message = verificationMessage({ token, expiresAt });
-  if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated')
-    return { accepted: env.EMAIL_PROVIDER === 'simulated', disabled: env.EMAIL_PROVIDER === 'disabled' };
+  if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated') {
+    const capture = captureVerification({ to, token, expiresAt });
+    return {
+      accepted: env.EMAIL_PROVIDER === 'simulated',
+      disabled: env.EMAIL_PROVIDER === 'disabled',
+      captured: capture.captured,
+    };
+  }
   const recipient = typeof to === 'string' ? to.trim().toLowerCase() : '';
   const allowed = typeof env.EMAIL_TEST_RECIPIENT === 'string' ? env.EMAIL_TEST_RECIPIENT.trim().toLowerCase() : '';
   if (!allowed || recipient !== allowed) return { accepted: false, blocked: true };
@@ -47,4 +55,9 @@ async function sendVerificationEmail({ to, token, expiresAt, userId }) {
   }
 }
 const cryptoHash = (value) => require('node:crypto').createHash('sha256').update(value).digest('hex');
-module.exports = { escapeHtml, sendVerificationEmail, verificationMessage };
+module.exports = {
+  escapeHtml,
+  sendVerificationEmail,
+  verificationMessage,
+  withEmailEmissionLock,
+};

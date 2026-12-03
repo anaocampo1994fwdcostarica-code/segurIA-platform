@@ -3,9 +3,11 @@
 // Las credenciales de migraciones NO se validan aquí: la aplicación no las necesita.
 const { z } = require('zod');
 const { checkEnvironmentTarget } = require('./environment-guard');
+const { isManualWrapperAuthorized } = require('./manual-runtime-context');
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  APP_ENV: z.enum(['development', 'manual', 'production']).default('development'),
   // Fase local: solo direcciones de loopback. Abrir a la red será un cambio explícito.
   HOST: z.enum(['127.0.0.1', 'localhost', '::1']).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
@@ -27,6 +29,14 @@ const envSchema = z.object({
   APP_PUBLIC_URL: z.string().url().default('http://127.0.0.1:5173'),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(1440),
   EMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  MANUAL_CAPTURE_ENABLED: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  MANUAL_CAPTURE_OPERATOR_KEY: z.string().optional(),
+  MANUAL_CAPTURE_RECIPIENTS: z.string().default(''),
+  MANUAL_CAPTURE_TTL_MS: z.coerce.number().int().min(1000).max(86400000).default(900000),
+  MANUAL_CAPTURE_MAX_ITEMS: z.coerce.number().int().min(1).max(10).default(10),
 });
 
 // Defensa: el servidor nunca debe recibir las credenciales del migrador (ADR 0005).
@@ -57,11 +67,37 @@ if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.EMAIL_TEST_RECIPIENT
   console.error('EMAIL_TEST_RECIPIENT is required when EMAIL_PROVIDER=resend.');
   process.exit(1);
 }
+if (result.data.APP_ENV === 'manual' && result.data.EMAIL_PROVIDER !== 'disabled') {
+  console.error('Configuración insegura: APP_ENV=manual requiere EMAIL_PROVIDER=disabled.');
+  process.exit(1);
+}
+
+if (result.data.MANUAL_CAPTURE_ENABLED) {
+  const recipients = result.data.MANUAL_CAPTURE_RECIPIENTS.split(',')
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  const validKey = /^[A-Za-z0-9_-]{43}$/.test(result.data.MANUAL_CAPTURE_OPERATOR_KEY ?? '');
+  const validRecipients = recipients.length > 0 && recipients.every((value) => /^[^@\s]+@example\.test$/.test(value));
+  const validContext =
+    result.data.APP_ENV === 'manual' &&
+    result.data.NODE_ENV === 'development' &&
+    result.data.HOST === '127.0.0.1' &&
+    result.data.PORT === 3001 &&
+    result.data.APP_PUBLIC_URL === 'http://127.0.0.1:5174' &&
+    result.data.EMAIL_PROVIDER === 'disabled' &&
+    isManualWrapperAuthorized() &&
+    result.data.MANUAL_CAPTURE_TTL_MS <= result.data.EMAIL_VERIFICATION_TTL_MINUTES * 60 * 1000;
+  if (!validKey || !validRecipients || !validContext) {
+    console.error('ConfiguraciÃ³n insegura: la captura manual requiere un contexto manual autorizado.');
+    process.exit(1);
+  }
+}
 
 // Barrera de entorno (ADR 0016): test solo con seguria_test y su usuario; fuera de test,
 // nunca la base ni los usuarios de pruebas; en producción, nunca la base de desarrollo.
 const targetProblems = checkEnvironmentTarget({
   nodeEnv: result.data.NODE_ENV,
+  appEnv: result.data.APP_ENV,
   database: result.data.DB_NAME,
   user: result.data.DB_APP_USER,
   role: 'app',

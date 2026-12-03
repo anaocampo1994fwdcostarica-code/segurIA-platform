@@ -11,8 +11,12 @@ async function verify(req, res, next) {
 }
 async function resend(req, res, next) {
   try {
-    const data = await tokens.resendVerification(schema.parseResend(req.body).email);
-    if (data) void notifications.sendVerificationEmail(data).catch(() => {});
+    const { email } = schema.parseResend(req.body);
+    await notifications.withEmailEmissionLock(email, async () => {
+      const data = await tokens.resendVerification(email);
+      if (!data) return;
+      void notifications.sendVerificationEmail(data).catch(() => {});
+    });
     return res.status(202).json(generic);
   } catch (error) {
     return next(error);

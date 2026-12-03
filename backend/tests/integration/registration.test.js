@@ -10,6 +10,7 @@ const {
   EmailVerificationToken,
 } = require('../../src/database/models');
 const { registerInsured } = require('../../src/modules/identity-access/registration.service');
+const { withTestDatabase } = require('../support/assert-test-database');
 
 const password = 'contraseña suficientemente larga';
 const hash = (content) => crypto.createHash('sha256').update(content, 'utf8').digest('hex');
@@ -38,18 +39,41 @@ async function legalFixtures() {
 }
 
 async function clearIdentityFixtures() {
-  await EmailVerificationToken.destroy({ where: {} });
-  await UserConsent.destroy({ where: {} });
-  await User.destroy({ where: {} });
-  await LegalDocumentVersion.destroy({ where: {} });
-  await LegalDocument.destroy({ where: {} });
+  await withTestDatabase(sequelize, async (transaction) => {
+    await EmailVerificationToken.destroy({ where: {}, transaction });
+    await UserConsent.destroy({ where: {}, transaction });
+    await User.destroy({ where: {}, transaction });
+    await LegalDocumentVersion.destroy({ where: {}, transaction });
+    await LegalDocument.destroy({ where: {}, transaction });
+  });
 }
 
 describe('registro público de asegurados', () => {
   beforeEach(clearIdentityFixtures);
   afterAll(async () => {
-    await clearIdentityFixtures();
-    await sequelize.close();
+    let cleanupError;
+    let closeError;
+    try {
+      await clearIdentityFixtures();
+    } catch (error) {
+      cleanupError = error;
+    }
+    try {
+      await sequelize.close();
+    } catch (error) {
+      closeError = error;
+    }
+    if (cleanupError) {
+      if (closeError && cleanupError instanceof Error) {
+        try {
+          Object.defineProperty(cleanupError, 'closeError', { value: closeError, configurable: true });
+        } catch {
+          // Conservar la causa primaria aunque el objeto de error sea inmutable.
+        }
+      }
+      throw cleanupError;
+    }
+    if (closeError) throw closeError;
   });
 
   test('publica únicamente documentos sintéticos vigentes aplicables al registro', async () => {

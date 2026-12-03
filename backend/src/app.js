@@ -8,7 +8,9 @@ const { isDatabaseReady } = require('./database/readiness');
 const { registerDocumentation } = require('./routes/docs');
 const { createSecurityMiddleware } = require('./middlewares/security');
 const security = require('./config/security');
+const env = require('./config/env');
 const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/registration.routes');
+const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 
 const app = express();
 
@@ -19,6 +21,7 @@ app.set('trust proxy', security.TRUST_PROXY);
 
 const { helmetMiddleware, corsMiddleware, limiter } = createSecurityMiddleware();
 app.use(helmetMiddleware);
+if (env.MANUAL_CAPTURE_ENABLED) app.use('/__manual/capture', manualCaptureRouter);
 app.use(corsMiddleware);
 app.use(limiter);
 

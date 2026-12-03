@@ -1,13 +1,18 @@
 // Validación del entorno del SERVIDOR con variables sintéticas (sin archivos privados).
 const BASE_ENV = { ...process.env };
 
-function loadEnv(overrides = {}, remove = []) {
+function loadEnv(overrides = {}, remove = [], wrapperAuthorized = false) {
   process.env = { ...BASE_ENV, ...overrides };
   for (const name of remove) delete process.env[name];
   let env;
+  jest.resetModules();
+  jest.doMock('../../src/config/manual-runtime-context', () => ({
+    isManualWrapperAuthorized: () => wrapperAuthorized,
+  }));
   jest.isolateModules(() => {
     env = require('../../src/config/env');
   });
+  jest.dontMock('../../src/config/manual-runtime-context');
   return env;
 }
 
@@ -63,6 +68,87 @@ describe('config/env', () => {
 
   test('desarrollo contra seguria_test → exit 1', () => {
     expect(() => loadEnv({ NODE_ENV: 'development' })).toThrow('process.exit(1)');
+  });
+
+  test('manual acepta únicamente su base, usuario y correo deshabilitado', () => {
+    const env = loadEnv({
+      NODE_ENV: 'development',
+      APP_ENV: 'manual',
+      DB_NAME: 'seguria_manual',
+      DB_APP_USER: 'seguria_manual_app',
+      EMAIL_PROVIDER: 'disabled',
+    });
+    expect(env.APP_ENV).toBe('manual');
+  });
+
+  test('manual rechaza Resend', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'development',
+        APP_ENV: 'manual',
+        DB_NAME: 'seguria_manual',
+        DB_APP_USER: 'seguria_manual_app',
+        EMAIL_PROVIDER: 'resend',
+        RESEND_API_KEY: 'synthetic-key',
+        EMAIL_TEST_RECIPIENT: 'test@example.test',
+      }),
+    ).toThrow('process.exit(1)');
+    expect(logged()).not.toContain('synthetic-key');
+  });
+
+  test('captura manual válida exige wrapper, contexto y destinatario sintético', () => {
+    const env = loadEnv(
+      {
+        NODE_ENV: 'development',
+        APP_ENV: 'manual',
+        HOST: '127.0.0.1',
+        PORT: '3001',
+        DB_NAME: 'seguria_manual',
+        DB_APP_USER: 'seguria_manual_app',
+        EMAIL_PROVIDER: 'disabled',
+        APP_PUBLIC_URL: 'http://127.0.0.1:5174',
+        MANUAL_CAPTURE_ENABLED: 'true',
+        MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43),
+        MANUAL_CAPTURE_RECIPIENTS: 'valeria.solis@example.test',
+        MANUAL_CAPTURE_TTL_MS: '900000',
+        MANUAL_CAPTURE_MAX_ITEMS: '10',
+      },
+      [],
+      true,
+    );
+    expect(env.MANUAL_CAPTURE_ENABLED).toBe(true);
+  });
+
+  test.each([
+    ['without wrapper', { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43) }, false],
+    ['with invalid key', { MANUAL_CAPTURE_OPERATOR_KEY: 'invalid' }, true],
+    [
+      'with real recipient',
+      { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43), MANUAL_CAPTURE_RECIPIENTS: 'real@correo.com' },
+      true,
+    ],
+    ['with excessive TTL', { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43), MANUAL_CAPTURE_TTL_MS: '99999999' }, true],
+  ])('captura manual rechaza configuración incompatible: %s', (label, extra, wrapperAuthorized) => {
+    expect(() =>
+      loadEnv(
+        {
+          NODE_ENV: 'development',
+          APP_ENV: 'manual',
+          HOST: '127.0.0.1',
+          PORT: '3001',
+          DB_NAME: 'seguria_manual',
+          DB_APP_USER: 'seguria_manual_app',
+          EMAIL_PROVIDER: 'disabled',
+          APP_PUBLIC_URL: 'http://127.0.0.1:5174',
+          MANUAL_CAPTURE_ENABLED: 'true',
+          MANUAL_CAPTURE_RECIPIENTS: 'valeria.solis@example.test',
+          MANUAL_CAPTURE_TTL_MS: '900000',
+          ...extra,
+        },
+        [],
+        wrapperAuthorized,
+      ),
+    ).toThrow('process.exit(1)');
   });
 
   test('producción contra seguria_dev → exit 1', () => {
