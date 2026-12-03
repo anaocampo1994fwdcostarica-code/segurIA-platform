@@ -1,4 +1,4 @@
-# AGENTS.md
+   # AGENTS.md
 
 Reglas comunes para cualquier asistente de programación que trabaje en este repositorio.
 

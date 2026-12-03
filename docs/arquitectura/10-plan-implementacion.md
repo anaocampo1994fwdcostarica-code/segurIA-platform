@@ -354,3 +354,11 @@ aplicar. Su evidencia se conserva en
 La siguiente actividad autorizada es la tarea 1.1, sistema de diseÃ±o e
 identidad visual de SegurIA. No se inicia en este cierre.
 
+
+## ActualizaciÃ³n E.1 â€” Estado de la tarea 1.4 (2026-12-03)
+
+Las subtareas 1.4.1â€“1.4.5 cuentan con implementaciÃ³n local y la responsable reporta una demostraciÃ³n manual de registro, consentimiento y activaciÃ³n. La subtarea 1.4.6 y el cierre integral permanecen pendientes: E.1 detectÃ³ que las limpiezas de algunas pruebas de integraciÃ³n no validan la identidad efectiva del usuario de aplicaciÃ³n antes de borrar fixtures. No ejecutar esas pruebas ni declarar 1.4.6 completada hasta cerrar esa barrera y repetir la regresiÃ³n. La publicaciÃ³n E.2 tambiÃ©n permanece pendiente.
+
+## E.1.3 — Cierre de R19 y estado de E.2 (2026-12-03)
+
+Evidencia operativa aportada por la responsable mediante ejecución local controlada: escenarios A/B/C y rollback real satisfactorios; integración backend 3 suites/18 pruebas, código 0; unitarias backend 32/267; frontend 13/47. Codex no repitió esas ejecuciones. R19 queda mitigado y verificado solo para los hooks destructivos de las suites de integración existentes. Se mantienen las limitaciones registradas en el documento 20 y en el registro de riesgos. La tarea 1.4.6 continúa pendiente de cierre funcional integral; el cierre de R19 no autoriza producción ni datos reales. E.2 queda preparado para revisar y consolidar cambios, sin commit o publicación autorizados en esta etapa.
