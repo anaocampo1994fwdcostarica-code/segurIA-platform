@@ -359,6 +359,67 @@ identidad visual de SegurIA. No se inicia en este cierre.
 
 Las subtareas 1.4.1–1.4.5 cuentan con implementación local y la responsable reporta una demostración manual de registro, consentimiento y activación. La subtarea 1.4.6 y el cierre integral permanecen pendientes: E.1 detectó que las limpiezas de algunas pruebas de integración no validan la identidad efectiva del usuario de aplicación antes de borrar fixtures. No ejecutar esas pruebas ni declarar 1.4.6 completada hasta cerrar esa barrera y repetir la regresión. La publicación E.2 también permanece pendiente.
 
-## E.1.3 � Cierre de R19 y estado de E.2 (2026-12-03)
+## E.1.3 — Cierre de R19 y estado de E.2 (2026-12-03)
 
-Evidencia operativa aportada por la responsable mediante ejecuci�n local controlada: escenarios A/B/C y rollback real satisfactorios; integraci�n backend 3 suites/18 pruebas, c�digo 0; unitarias backend 32/267; frontend 13/47. Codex no repiti� esas ejecuciones. R19 queda mitigado y verificado solo para los hooks destructivos de las suites de integraci�n existentes. Se mantienen las limitaciones registradas en el documento 20 y en el registro de riesgos. La tarea 1.4.6 contin�a pendiente de cierre funcional integral; el cierre de R19 no autoriza producci�n ni datos reales. E.2 queda preparado para revisar y consolidar cambios, sin commit o publicaci�n autorizados en esta etapa.
+Evidencia operativa aportada por la responsable mediante ejecución local controlada: escenarios A/B/C y rollback real satisfactorios; integración backend 3 suites/18 pruebas, código 0; unitarias backend 32/267; frontend 13/47. Codex no repitió esas ejecuciones. R19 queda mitigado y verificado solo para los hooks destructivos de las suites de integración existentes. Se mantienen las limitaciones registradas en el documento 20 y en el registro de riesgos. La tarea 1.4.6 continúa pendiente de cierre funcional integral; el cierre de R19 no autoriza producción ni datos reales. E.2 queda preparado para revisar y consolidar cambios, sin commit o publicación autorizados en esta etapa.
+
+## Tarea 1.4.6 — Validación y cierre del registro y verificación (2026-12-03)
+
+**Estado: COMPLETADA TÉCNICAMENTE CON OBSERVACIONES.** El alcance técnico de
+1.4 (registro, consentimiento, verificación y reenvío) queda cerrado en
+desarrollo con datos sintéticos. No autoriza producción ni datos reales.
+
+Línea base: `ea35512` publicada en `Ana` (CI SegurIA #30 exitoso, informado por
+la responsable; Claude Code no inspeccionó directamente sus logs) e integrada en
+`main` mediante el PR #2.
+
+### Criterios y evidencia
+
+| Ámbito | Escenarios | Evidencia |
+|---|---|---|
+| Registro | Documentos vigentes, ausencia de documentos (503), consentimientos independientes y no preseleccionados, validación de campos, contraseña y confirmación, envío duplicado, registro válido, duplicado sin enumeración, concurrencia, errores de red/servidor, límite 5/15 min | Integración (`registration.test.js`), unitarias backend y frontend (`RegistrationPage.test.tsx`) |
+| Verificación | Enlace válido, inválido, expirado, reutilizado y reemplazado por reenvío; solo `POST` activa; doble verificación bloqueada; token retirado del fragmento visible; sin almacenamiento persistente ni registro en logs; sin creación de sesión | Integración (`email-verification.test.js`), unitarias backend y frontend (`EmailVerificationPage.test.tsx`) |
+| Reenvío | Respuesta genérica 202, cooldown de 60 s, máximo 5 emisiones en 24 h, invalidación del enlace anterior, límite 3/15 min, indisponibilidad | Integración y unitarias (`email-verification.service.test.js`, `registration.routes.test.js`) |
+| Manual | Registro y activación de una cuenta sintética en `seguria_manual` mediante navegador y captura controlada | Informado por la responsable (sección E del documento 20) |
+
+### Correcciones de esta tarea
+
+- `EmailVerificationPage`: estado de carga «Verificando…» con `aria-busy`,
+  bloqueo de doble envío y conservación del token **solo en memoria** ante
+  fallos transitorios (red, tiempo agotado o 429), para reintentar sin pedir un
+  enlace nuevo. Un rechazo del servidor sigue invalidando la acción.
+- Pruebas nuevas: reintento tras fallo de red y bloqueo de doble envío en la
+  verificación; confirmación distinta, doble envío y errores de red, 500 y 429
+  en el registro; límites específicos de `/verify-email` y
+  `/resend-verification`.
+- Conversión a UTF-8 de 17 líneas guardadas en Windows-1252 en este plan, el
+  documento 20 y el registro de riesgos, sin cambios de contenido.
+
+Resultados locales tras los cambios: backend 32 suites/269 pruebas unitarias;
+frontend 13 suites/53 pruebas, cobertura de líneas 86,62 %; lint, formato,
+TypeScript y build satisfactorios. Las pruebas de integración no se repitieron
+porque los cambios no afectan al código de backend que ejercitan.
+
+### Observaciones que no bloquean el cierre técnico
+
+1. **Resend:** la entrega real de correo no está validada. El proveedor sigue
+   deshabilitado y la captura manual no acredita entrega.
+2. **Documentos legales:** son sintéticos y no tienen validación jurídica.
+3. **Revisión manual pendiente:** no se acreditó una matriz manual completa de
+   resoluciones responsive ni de navegación por teclado en todas las pantallas.
+   Los casos negativos (expiración, reutilización, reemplazo) están cubiertos
+   por pruebas de integración contra PostgreSQL, no por validación manual.
+
+### Transición a 1.5
+
+1.5 (inicio de sesión y recuperación de contraseña) puede comenzar. Requisitos
+previos:
+
+- Aprobar, una por una, las dependencias candidatas (`jsonwebtoken`, mecanismo
+  CSRF y, si corresponde, `cookie-parser`) según la política de dependencias.
+- Decidir mediante ADR el transporte de la sesión (cookie `HttpOnly` frente a
+  encabezado), su duración y la rotación.
+- Reutilizar el patrón de token de un solo uso con hash, expiración y
+  invalidación de la verificación de correo para la recuperación de contraseña.
+- Solo las cuentas `active` podrán iniciar sesión; las pendientes de
+  verificación recibirán una respuesta genérica.

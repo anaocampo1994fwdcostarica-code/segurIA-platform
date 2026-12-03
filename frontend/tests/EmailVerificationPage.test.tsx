@@ -95,3 +95,33 @@ test("mantiene la respuesta genérica ante límite de reenvío", async () => {
     /demasiados intentos/i,
   );
 });
+
+test("muestra carga, impide doble envío y permite reintentar tras un fallo de red", async () => {
+  window.history.replaceState(null, "", `/verificar-correo#token=${token}`);
+  let rejectFirst: (reason: unknown) => void = () => undefined;
+  mockedVerify.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        rejectFirst = reject;
+      }),
+  );
+  renderPage();
+  fireEvent.click(screen.getByRole("button", { name: /verificar correo/i }));
+  const busy = screen.getByRole("button", { name: /verificando/i });
+  expect(busy).toBeDisabled();
+  fireEvent.click(busy);
+  expect(mockedVerify).toHaveBeenCalledTimes(1);
+
+  rejectFirst(new ApiError("network", "offline"));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /no pudimos conectar/i,
+  );
+  const retry = screen.getByRole("button", { name: /verificar correo/i });
+  expect(retry).toBeEnabled();
+  fireEvent.click(retry);
+  await waitFor(() => expect(mockedVerify).toHaveBeenLastCalledWith(token));
+  expect(
+    await screen.findByRole("heading", { name: /su cuenta está activa/i }),
+  ).toBeInTheDocument();
+  expect(window.location.hash).toBe("");
+});
