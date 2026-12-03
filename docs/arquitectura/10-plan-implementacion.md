@@ -423,3 +423,29 @@ previos:
   invalidación de la verificación de correo para la recuperación de contraseña.
 - Solo las cuentas `active` podrán iniciar sesión; las pendientes de
   verificación recibirán una respuesta genérica.
+
+## Tarea 1.5 — Bloque A: fundamentos de autenticación (2026-12-04)
+
+**Estado: COMPLETADO.** Decisiones en la ampliación del ADR 0010.
+
+- Dependencias: `jsonwebtoken` 9.0.3, `cookie-parser` 1.4.7 y `csrf-csrf` 4.1.0
+  (versión exacta); `npm audit` sin hallazgos nuevos.
+- Persistencia: migraciones `auth_sessions`, `refresh_tokens` y
+  `password_reset_tokens` con UUID, FK `RESTRICT`, restricciones de estado y
+  vigencia, un solo refresh vigente por sesión y un solo token de recuperación
+  utilizable por usuario. Aplicadas, revertidas y reaplicadas en `seguria_test`.
+  `seguria_dev` y `seguria_manual` no se modificaron.
+- Servicios: access token JWT, tokens opacos con hash SHA-256, política de sesión
+  (7 días absolutos, 30 minutos de inactividad, actividad registrada como máximo
+  una vez por minuto) y middleware `requireAuth`. No hay rutas privadas habilitadas.
+- Contraseñas comunes aplicadas al registro y al futuro restablecimiento.
+- Configuración: `JWT_ACCESS_SECRET`, `CSRF_SECRET`, `JWT_ISSUER`,
+  `JWT_AUDIENCE`, `COOKIE_SECURE`. CI genera secretos efímeros por ejecución.
+
+**Observación para el bloque C:** el formulario de registro interpreta los
+errores 400 como `detalles: [{ campo, mensaje }]`, pero el backend responde
+`detalles: { fields: [{ path, message }] }`. Hoy cualquier rechazo de validación,
+incluida una contraseña común, se muestra con el mensaje genérico. Corregir el
+contrato en el frontend al construir las pantallas de autenticación.
+
+**Siguiente:** bloque B (login, refresh, logout, `/me`, recuperación y CSRF).

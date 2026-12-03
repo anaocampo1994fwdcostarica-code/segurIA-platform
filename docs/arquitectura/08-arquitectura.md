@@ -197,8 +197,9 @@ frontend/src/
 | Contexto | Tabla | Columnas clave / restricciones |
 |---|---|---|
 | identity-access | `users` | email único, password_hash, full_name, role ENUM(`insured`,`insurer_manager`,`platform_admin`), is_active, deletion_status |
-| | `refresh_tokens` | user_id, token_hash, family_id, expires_at, revoked_at |
-| | `password_reset_tokens` | user_id, token_hash, expires_at, used_at |
+| | `auth_sessions` | user_id, created_at, last_used_at, idle_expires_at (30 min), absolute_expires_at (7 días), revoked_at, revoked_reason (`logout`,`reuse`,`password_reset`,`expired`,`admin`); es la familia de refresh tokens (ADR 0010, ampliación 2026-12-04) |
+| | `refresh_tokens` | session_id, token_hash (SHA-256 único), created_at, rotated_at, replaced_by_id (sucesor en la misma sesión, FK diferida); un solo token vigente por sesión |
+| | `password_reset_tokens` | user_id, token_hash (SHA-256 único), expires_at (≤30 min), used_at, invalidated_at; un solo token utilizable por usuario |
 | | `consents` | user_id, consent_type ENUM(`terms`,`privacy`,`ai_processing`), version, granted_at, revoked_at |
 | | `audit_logs` | actor_user_id, action, resource_type, resource_id, organization_id (sin datos personales) |
 | organizations | `organizations` | name, legal_id, is_active |

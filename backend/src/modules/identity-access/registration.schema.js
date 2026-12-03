@@ -1,5 +1,10 @@
 const { z } = require('zod');
-const { MAX_PASSWORD_BYTES, MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } = require('./password.service');
+const {
+  MAX_PASSWORD_BYTES,
+  MAX_PASSWORD_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  isCommonPassword,
+} = require('./password.service');
 const AppError = require('../../shared/errors/AppError');
 
 const legalDecisionSchema = z
@@ -16,7 +21,8 @@ const registrationSchema = z
       .refine(
         (value) => Buffer.byteLength(value, 'utf8') <= MAX_PASSWORD_BYTES,
         'La contraseña supera el límite UTF-8 permitido',
-      ),
+      )
+      .refine((value) => !isCommonPassword(value), 'La contraseña es demasiado común o repetitiva'),
     legalDecisions: z.array(legalDecisionSchema).min(1).max(10),
   })
   .strict();

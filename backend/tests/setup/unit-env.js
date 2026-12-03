@@ -4,7 +4,12 @@
 //   redirigir las pruebas unitarias a otra base.
 // - DB_PORT=1 (puerto cerrado): si una prueba unitaria intentara usar PostgreSQL por
 //   error, fallaría de inmediato en lugar de conectarse a una base real.
+const { randomBytes } = require('node:crypto');
+
+// Secretos de autenticación generados en cada ejecución: nunca se versionan valores.
 const SYNTHETIC_ENV = {
+  JWT_ACCESS_SECRET: randomBytes(32).toString('base64url'),
+  CSRF_SECRET: randomBytes(32).toString('base64url'),
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: '3001',

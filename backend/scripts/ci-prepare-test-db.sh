@@ -25,6 +25,9 @@ psql -v ON_ERROR_STOP=1 -c "CREATE SCHEMA seguria_meta AUTHORIZATION seguria_tes
 psql -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE seguria_test_migrator IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO seguria_test_app;"
 psql -v ON_ERROR_STOP=1 -c "ALTER DEFAULT PRIVILEGES FOR ROLE seguria_test_migrator IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO seguria_test_app;"
 
+# Secretos de autenticación efímeros, generados en cada ejecución y nunca impresos.
+CI_JWT_ACCESS_SECRET=$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))")
+CI_CSRF_SECRET=$(node -e "process.stdout.write(require('node:crypto').randomBytes(32).toString('base64url'))")
 cat > .env.test <<EOF
 NODE_ENV=test
 HOST=127.0.0.1
@@ -35,6 +38,11 @@ DB_NAME=seguria_test
 DB_POOL_MAX=5
 DB_APP_USER=seguria_test_app
 DB_APP_PASSWORD=$CI_DB_APP_PASSWORD
+JWT_ACCESS_SECRET=$CI_JWT_ACCESS_SECRET
+CSRF_SECRET=$CI_CSRF_SECRET
+JWT_ISSUER=seguria-api
+JWT_AUDIENCE=seguria-web
+COOKIE_SECURE=false
 EOF
 cat > .env.test.migrations <<EOF
 DB_MIGRATOR_USER=seguria_test_migrator

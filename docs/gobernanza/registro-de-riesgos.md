@@ -119,3 +119,15 @@ Los resultados de rollback/commit provienen de mocks y no acreditan transaccione
 Evidencia operativa aportada por la responsable del proyecto, obtenida mediante ejecución local controlada el 3 de diciembre de 2026: prevalidación PostgreSQL y 54/54 permisos; escenarios A, B y C; rollback real; identidad `seguria_test`/`seguria_test_app` y marcador `seguria:test`; PID compartido por transacción; cero sesiones concurrentes observadas; cero filas sintéticas residuales y seis conteos iguales. Se reportan además 32 suites/267 pruebas unitarias y 3 suites/18 pruebas de integración aprobadas. Estos resultados no fueron repetidos por Codex en E.1.3.
 
 R19 se considera mitigado y verificado únicamente para los hooks destructivos de las suites de integración existentes. La consulta de concurrencia es puntual; conteos iguales no prueban contenido exhaustivamente; identidad incompatible fue simulada; no hay validación dinámica exhaustiva de las cuatro rutas de cierre; la salida del escenario C tuvo superposición visual y globalSetup no individualizó migraciones/seeders. Esto no autoriza datos reales ni producción. La tarea 1.4.6 continúa pendiente.
+
+## Riesgos de autenticación (tarea 1.5, bloque A)
+
+- **R51:** la rotación estricta de refresh tokens revoca la sesión si dos pestañas
+  renuevan a la vez. Mitigación prevista: una renovación en vuelo por pestaña y
+  coordinación con `navigator.locks` (bloque C). El backend falla de forma segura
+  (cierra la sesión) y no depende del navegador. Estado abierto hasta el bloque C.
+- **R52:** la lista local de contraseñas comunes es corta (65 entradas) porque, con
+  el mínimo de 15 caracteres y el filtrado de datos personales, pocas entradas
+  publicadas sobreviven; se complementa con el rechazo de bloques repetidos. No
+  equivale a consultar un corpus completo de filtraciones. Estado aceptado para el
+  alcance académico.

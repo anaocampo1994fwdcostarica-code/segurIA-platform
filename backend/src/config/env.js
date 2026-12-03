@@ -5,6 +5,21 @@ const { z } = require('zod');
 const { checkEnvironmentTarget } = require('./environment-guard');
 const { isManualWrapperAuthorized } = require('./manual-runtime-context');
 
+// Secretos de firma (ADR 0010): base64url SIN relleno de 32 a 96 bytes aleatorios
+// (43 a 128 caracteres). Sin valores por defecto: si faltan, el servidor no arranca.
+// Generación: node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"
+const signingSecret = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43,128}$/, 'debe ser base64url sin relleno de al menos 32 bytes')
+  .refine((value) => Buffer.from(value, 'base64url').length >= 32, 'debe contener al menos 32 bytes')
+  // Defensa contra marcadores evidentes (43 veces la misma letra, texto legible en minúsculas).
+  // Un valor aleatorio de 43 caracteres carece de mayúsculas o minúsculas con probabilidad < 1e-9.
+  .refine(
+    (value) => new Set(value).size >= 16 && /[A-Z]/.test(value) && /[a-z]/.test(value),
+    'no parece generado aleatoriamente',
+  );
+const publicIdentifier = z.string().regex(/^[a-z0-9-]{3,64}$/, 'solo minúsculas, dígitos y guiones');
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_ENV: z.enum(['development', 'manual', 'production']).default('development'),
@@ -37,6 +52,17 @@ const envSchema = z.object({
   MANUAL_CAPTURE_RECIPIENTS: z.string().default(''),
   MANUAL_CAPTURE_TTL_MS: z.coerce.number().int().min(1000).max(86400000).default(900000),
   MANUAL_CAPTURE_MAX_ITEMS: z.coerce.number().int().min(1).max(10).default(10),
+
+  // Autenticación (ADR 0010).
+  JWT_ACCESS_SECRET: signingSecret,
+  CSRF_SECRET: signingSecret,
+  JWT_ISSUER: publicIdentifier.default('seguria-api'),
+  JWT_AUDIENCE: publicIdentifier.default('seguria-web'),
+  // Solo se aceptan las cadenas exactas 'true' o 'false' (nunca "1", "yes" ni Boolean("false")).
+  COOKIE_SECURE: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
 });
 
 // Defensa: el servidor nunca debe recibir las credenciales del migrador (ADR 0005).
@@ -65,6 +91,14 @@ if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.RESEND_API_KEY) {
 }
 if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.EMAIL_TEST_RECIPIENT) {
   console.error('EMAIL_TEST_RECIPIENT is required when EMAIL_PROVIDER=resend.');
+  process.exit(1);
+}
+if (result.data.JWT_ACCESS_SECRET === result.data.CSRF_SECRET) {
+  console.error('Configuración insegura: JWT_ACCESS_SECRET y CSRF_SECRET deben ser independientes.');
+  process.exit(1);
+}
+if ((result.data.NODE_ENV === 'production' || result.data.APP_ENV === 'production') && !result.data.COOKIE_SECURE) {
+  console.error('Configuración insegura: producción requiere COOKIE_SECURE=true.');
   process.exit(1);
 }
 if (result.data.APP_ENV === 'manual' && result.data.EMAIL_PROVIDER !== 'disabled') {
