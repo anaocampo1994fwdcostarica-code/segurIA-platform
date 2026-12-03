@@ -301,6 +301,37 @@ El objetivo es construir una aplicación funcional,
 segura y profesional que pueda comprender, mantener,
 explicar y defender académicamente.
 
+# Estado actualizado de la tarea 1.1
+
+La tarea 1.1 — sistema de diseño e identidad visual — está **COMPLETADA**.
+La línea base técnica es `c0cef37`. La responsable aportó evidencia manual de
+Chrome y de 13 ejecuciones exitosas de GitHub Actions, incluida la ejecución
+#13 para este commit. La siguiente actividad autorizada es la tarea 1.2, que
+no se inicia en este cierre.
+
+# Estado actual de la tarea 1.2
+
+La tarea 1.2 implementa la página pública informativa en `/` con contenido
+sintético. El diagnóstico técnico permanece en `/system-status`; no se habilitan
+registro, autenticación, carga documental ni procesamiento de IA.
+
+La tarea 1.2 está **COMPLETADA dentro de su alcance aprobado**, con línea base
+técnica `4f1571d`. La responsable aprobó visualmente el refinamiento mediante
+Chrome y reportó CI #17 exitoso y 17 ejecuciones remotas consecutivas. La
+siguiente actividad es la tarea 1.3, que permanece sin iniciar.
+
+# Estado de la tarea 1.3
+
+La tarea 1.3 está **COMPLETADA dentro del alcance aprobado**. Se consolidaron
+los componentes públicos reutilizables, la landing pública y la presentación
+empresarial informativa. La validación local quedó aprobada con 8 suites, 29
+pruebas, 84.80 % de statements, 82.24 % de branches, 85.71 % de functions y
+86.93 % de lines; también pasaron TypeScript, ESLint, Prettier, build y
+`git diff --check`. La responsable informó CI #19 para `79d4ad9` y CI #20 para
+`6a45dab`, ambas exitosas; Codex no inspeccionó directamente sus logs.
+
+La presentación empresarial no crea roles, permisos, contratación, pagos ni intermediación de seguros. La tarea 1.4 sigue en curso; la implementación local de 1.4.1–1.4.5 está bajo auditoría y el cierre de 1.4.6 permanece pendiente.
+
 # Gobernanza de privacidad
 
 SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,
@@ -310,7 +341,13 @@ aceptación de términos no constituye por sí sola autorización general para
 datos sensibles; la IA y proveedores externos requieren condiciones específicas.
 Los borradores legales están en `docs/legal/` y pendientes de validación.
 
+La fase 0 está formalmente completada con línea base técnica `691afbb`.
+Las tareas 1.1, 1.2 y 1.3 están cerradas dentro de sus alcances aprobados.
+La tarea 1.4 está en curso bajo autorización; el diseño previo se conserva
+documentado pero cuya implementación requiere aprobación posterior.
+
 La integración continua está definida en `.github/workflows/ci.yml` y
 documentada en `docs/arquitectura/12-integracion-continua.md`. Ejecuta calidad,
 pruebas, cobertura, tipado y build sin despliegue automático.
 
+La interfaz pÃºblica en `/` conserva el banner fotogrÃ¡fico automÃ¡tico, la identidad oficial, beneficios, cinco categorÃ­as, pÃ¡ginas informativas, preguntas frecuentes, navegaciÃ³n responsive y pie institucional. Se incorporÃ³ tambiÃ©n la tarjeta de SegurIA Business y `/soluciones-empresariales` con el contacto comercial `+506 8422-9991`. No se habilitan venta, pagos, contrataciÃ³n, roles nuevos ni datos reales. Las tareas 1.2 y 1.3 quedan consolidadas dentro de su alcance; la tarea 1.4 continúa en curso.

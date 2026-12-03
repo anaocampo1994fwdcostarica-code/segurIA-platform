@@ -1,11 +1,60 @@
 # Registro de riesgos
 
+## Riesgo de registro público
+
+- **R37:** enumeración o abuso del registro público. Mitigación parcial:
+  respuesta `202` genérica para solicitudes válidas, restricción única de correo,
+  validación estricta y máximo de cinco intentos por IP cada quince minutos. La
+  equivalencia temporal es razonable, no absoluta.
+
+- **R38:** fallo entre commit de cuenta y entrega de correo. Mitigación parcial:
+  el envío ocurre después del commit, la cuenta permanece pendiente y existe
+  reenvío seguro; no hay outbox ni cola persistente autorizada.
+- **R39:** rate limiting en memoria insuficiente en múltiples instancias.
+  Estado abierto; requeriría almacenamiento coordinado como Redis, fuera del
+  alcance actual.
+
+## Riesgos de la prueba controlada de Resend
+
+- **R40:** el lÃ­mite por cuenta depende de `created_at` y no distingue el token
+  inicial de un reenvÃ­o. MitigaciÃ³n: cinco emisiones totales en 24 horas,
+  cooldown de 60 segundos bajo bloqueo transaccional y conservaciÃ³n del token
+  vigente. Estado mitigado parcialmente.
+- **R41:** la infraestructura manual comparte base o credenciales con desarrollo/pruebas. Mitigación: base y roles dedicados, carga estricta de `.env.manual`, guardas de base/usuario e identidad efectiva antes de atender HTTP; evidencia operativa de la responsable. Permanece limitada a una instancia local y `EMAIL_PROVIDER=disabled`. Estado mitigado parcialmente.
+- **R42:** el seguimiento de aperturas/clics depende de configuraciÃ³n del
+  proveedor y no se verifica desde el adaptador. MitigaciÃ³n: confirmarlo
+  manualmente en Resend antes de cualquier prueba real. Estado abierto.
+
+## Riesgos trasladados a fase 9
+
+- **R43:** Resend reescribe enlaces con el remitente de pruebas y conserva el
+  fragmento dentro de la URL de tracking. No se enviarÃ¡n tokens vÃ¡lidos con
+  `onboarding@resend.dev`; requiere dominio propio, tracking controlado y prueba
+  inocua. Estado abierto.
+- **R44:** open tracking no confirmado para la cuenta y remitente de pruebas.
+  MitigaciÃ³n: confirmaciÃ³n en panel, configuraciÃ³n de dominio y validaciÃ³n
+  contractual antes del despliegue. Estado abierto.
+- **R45:** el entorno manual no es un sandbox distribuido. Mitigación: `seguria_manual`, usuarios separados, loopback y proveedor deshabilitado para la demostración; se serializa la captura en una única instancia. La coordinación multiinstancia y correo real siguen fuera de alcance. Estado mitigado para validación local.
+- **R46:** una configuración manual podría apuntar a una base o usuario equivocado. El servidor y los wrappers autorizados verifican nombres e identidad efectiva con el marcador `seguria:manual`; se reportan seis migraciones aplicadas. La invocación directa de Sequelize CLI aún requiere revisar la barrera efectiva (R48). Estado mitigado parcialmente.
+- **R47:** recuperar un enlace simulado podría exponer el token. Mitigación: captura en memoria, ruta POST local autenticada, `no-store`, revalidación transaccional, consumo único y huella SHA-256 temporal para duplicados. Persiste exposición breve inherente a abrir el fragmento en el navegador y el límite de una instancia. Estado mitigado parcialmente.
+- **R48:** un operador podría invocar Sequelize CLI directamente y omitir el
+  preflight manual. Mitigación: scripts npm con wrapper de argumentos fijos;
+  la guardia no sustituye controles del sistema operativo. Estado mitigado
+  parcialmente.
+- **R49:** OneDrive o un usuario local con acceso al perfil podría leer ambos
+  archivos de credenciales. Mitigación: archivos ignorados, credenciales
+  separadas y advertencia explícita; no constituye aislamiento del sistema
+  operativo. Estado abierto.
+- **R50:** `CREATE ON DATABASE` permite al migrador crear esquemas y ciertos
+  objetos de confianza. Mitigación: rol sin privilegios administrativos y base
+  exclusiva; revisión posterior de permisos. Estado mitigado parcialmente.
+
 ## Seguimiento correctivo de la tarea 0.7
 
 - **R16:** se mantiene en monitoreo. La auditoría npm actual no pudo consultar el registry; no se confirma ni se descarta el antecedente histórico sin una auditoría ejecutada correctamente.
 - **R17:** se mantiene en monitoreo. Las vulnerabilidades de herramientas de desarrollo tampoco pudieron verificarse con npm audit en este entorno.
 - **R18:** se mantiene mitigado parcialmente. La separación de archivos no aísla credenciales frente al mismo usuario de Windows y OneDrive puede sincronizar archivos privados.
-- **R19:** se mantiene abierto. Las pruebas verifican identidad efectiva, marcador `seguria:test`, usuario, base y aislamiento de `seguria_meta`; no se ejecutaron cambios sobre `seguria_dev`.
+- **R19:** permanece abierto. E.1 no ejecutó integración porque `registration.test.js` y `email-verification.test.js` limpian fixtures sin comprobar identidad efectiva en la misma conexión de aplicación.
 - **R20:** se mantiene mitigado. TypeScript está fijado mediante lockfile y las verificaciones de typecheck/build pasan.
 - **R21:** abierto. No se investigaron ni modificaron privilegios `PUBLIC` de otras bases de la instancia compartida.
 - **R22:** abierto en monitoreo. Babel 7 y ESLint 9 pasan las verificaciones actuales, pero requieren mantenimiento al actualizar Jest, React o TypeScript.
@@ -25,7 +74,7 @@ resultados no obtenidos.
 | R27 | Tratamiento de datos de terceros o menores sin evaluación específica | Baja | Crítico | Revisión jurídica y controles de alcance antes de admitirlos | Abierto |
 | R28 | Exposición de documentos privados por autorización insuficiente | Baja | Crítico | `AccessContext`, pruebas de aislamiento y revisión de endpoints | Abierto |
 | R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes | Media | Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex | Abierto |
-| R30 | Referencias de acciones no fijadas por SHA completo | Baja | Medio | La primera ejecución remota fue confirmada por la responsable; verificar y fijar SHA completo cuando exista conectividad | Mitigado parcialmente |
+| R30 | Referencias de acciones no fijadas por SHA completo | Baja | Medio | SHA completos fijados y ejecución remota #8 informada como exitosa; conservar seguimiento ante futuras actualizaciones | Mitigado |
 | R31 | Preparación de PostgreSQL CI divergente de las guardas locales | Baja | Alto | Reutilizar configuración, marcador, roles mínimos y pruebas de identidad | Abierto |
 | R32 | Mantenimiento limitado de `swagger-ui-express` y dependencia transitiva de `swagger-ui-dist` | Media | Medio | Mantener versión exacta, revisar avisos y actualizar solo con validación | Abierto |
 | R33 | Telemetría de instalación de Scarf activada accidentalmente | Baja | Medio | `scarfSettings.enabled=false`, `SCARF_ANALYTICS=false` y revisión del lockfile | Mitigado |
@@ -53,6 +102,20 @@ resultados no obtenidos.
 | R15 | Rendimiento de bcrypt con factor 12 | Baja | Bajo | Medir el tiempo de hash; ajustar si fuera necesario mediante un ADR | Ana María Ocampo Esquivel | Abierto |
 | R16 | Vulnerabilidad moderada en `uuid` 8.3.2 (GHSA-w5hq-g745-h8pq), transitiva de `sequelize` (producción) | Baja | Bajo | Solo afecta v3/v5/v6 con parámetro `buf`; Sequelize usa `uuidv1()` y `uuidv4()` sin `buf` y los UUID de SegurIA los genera PostgreSQL. No se aplica `audit fix --force` (instalaría Sequelize 3). Revisar al publicarse una versión de Sequelize 6 corregida | Ana María Ocampo Esquivel | Aceptado (monitoreo) |
 | R17 | Vulnerabilidades moderadas en `glob`, `minimatch`, `editorconfig`, `js-beautify` (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249), transitivas de `sequelize-cli` (solo desarrollo) | Baja | Bajo | Herramienta local que no se despliega ni procesa entradas de usuarios; `js-beautify` solo se usa al generar plantillas, no al migrar. No se aplica `audit fix --force` (bajaría sequelize-cli a 6.6.2) | Ana María Ocampo Esquivel | Aceptado (monitoreo) |
-| R19 | Pruebas de integración que alteren datos de desarrollo | Media | Medio | Antes de la tarea 0.7 se crea `seguria_test`; la configuración de pruebas nunca apunta a `seguria_dev` | Ana María Ocampo Esquivel | Abierto |
+| R19 | Pruebas de integración que alteren datos fuera de `seguria_test` | Alta | Alto | Migrador verifica identidad efectiva antes de migrar/sembrar; hallazgo E.1: las limpiezas con usuario app no llaman el helper de identidad, por lo que la suite de integración queda bloqueada hasta corregir y probar esa guarda | Ana María Ocampo Esquivel | Abierto |
 | R20 | Actualización accidental a TypeScript 7 o 6.1 rompe ESLint | Baja | Medio | Versión fijada con `~6.0.3` y `package-lock.json` versionado (ADR 0015) | Ana María Ocampo Esquivel | Mitigado |
 | R18 | Credencial del migrador legible en el equipo local | Media | Medio | Separada en `.env.migrations`; el servidor se niega a arrancar si la recibe (ADR 0014). No es aislamiento del sistema operativo; en staging/producción, solo en la plataforma de despliegue | Ana María Ocampo Esquivel | Mitigado parcialmente |
+\n+## R36 — validaciÃ³n visual integral pendiente
+\n+La revisiÃ³n manual de la landing y de la nueva pÃ¡gina empresarial en los viewports definidos permanece pendiente antes de una publicaciÃ³n comercial.
+
+### Actualizaci�n E.1.1.d � R19 abierto
+
+La limpieza de fixtures en las suites de registro y verificaci�n ahora requiere `withTestDatabase`: comprobaci�n de `NODE_ENV=test` e identidad efectiva `seguria_test`/`seguria_test_app`/marcador `seguria:test` dentro de la misma transacci�n que reciben los `destroy()`. Se corrigi� la validaci�n estructural de respuestas no iterables y se a�adieron pruebas de callback inv�lido. La regresi�n unitaria ejecutada pas� 32 suites y 267 pruebas (c�digo 0); cobertura: statements 88.81 %, branches 85.27 %, functions 86.63 %, lines 90.58 %. Cobertura del helper: 92.30 %, 92.30 %, 100 %, 100 %, respectivamente.
+
+Los resultados de rollback/commit provienen de mocks y no acreditan transacciones reales. La revisi�n de los hooks `afterAll` fue est�tica; no se probaron din�micamente las cuatro combinaciones de �xito y fallo de limpieza/cierre. Cuando el error primario no sea un `Error` extensible, el error secundario de cierre puede no conservarse. No se ejecut� integraci�n ni se accedi� a PostgreSQL; queda pendiente validar en `seguria_test` y realizar auditor�a independiente. Estado R19: abierto, mitigaci�n pendiente de validaci�n operativa.
+
+### E.1.3 � Cierre acotado de R19 (2026-12-03)
+
+Evidencia operativa aportada por la responsable del proyecto, obtenida mediante ejecuci�n local controlada el 3 de diciembre de 2026: prevalidaci�n PostgreSQL y 54/54 permisos; escenarios A, B y C; rollback real; identidad `seguria_test`/`seguria_test_app` y marcador `seguria:test`; PID compartido por transacci�n; cero sesiones concurrentes observadas; cero filas sint�ticas residuales y seis conteos iguales. Se reportan adem�s 32 suites/267 pruebas unitarias y 3 suites/18 pruebas de integraci�n aprobadas. Estos resultados no fueron repetidos por Codex en E.1.3.
+
+R19 se considera mitigado y verificado �nicamente para los hooks destructivos de las suites de integraci�n existentes. La consulta de concurrencia es puntual; conteos iguales no prueban contenido exhaustivamente; identidad incompatible fue simulada; no hay validaci�n din�mica exhaustiva de las cuatro rutas de cierre; la salida del escenario C tuvo superposici�n visual y globalSetup no individualiz� migraciones/seeders. Esto no autoriza datos reales ni producci�n. La tarea 1.4.6 contin�a pendiente.

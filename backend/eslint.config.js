@@ -29,7 +29,14 @@ module.exports = [
           srcDir: path.join(__dirname, 'src'),
           modelRegistry: 'database/models.js',
           // Módulo propietario de cada modelo del registro central.
-          modelOwners: { Organization: 'organizations' },
+          modelOwners: {
+            Organization: 'organizations',
+            User: 'identity-access',
+            LegalDocument: 'identity-access',
+            LegalDocumentVersion: 'identity-access',
+            UserConsent: 'identity-access',
+            EmailVerificationToken: 'identity-access',
+          },
         },
       ],
     },

@@ -6,12 +6,24 @@ const errorHandler = require('./middlewares/error-handler');
 const requireJsonBody = require('./middlewares/require-json-body');
 const { isDatabaseReady } = require('./database/readiness');
 const { registerDocumentation } = require('./routes/docs');
+const { createSecurityMiddleware } = require('./middlewares/security');
+const security = require('./config/security');
+const env = require('./config/env');
+const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/registration.routes');
+const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 
 const app = express();
 
 // 1. Seguridad: no revelar la tecnología del servidor (cabecera X-Powered-By).
 //    helmet, cors y rate limit se agregan en la tarea de seguridad perimetral.
 app.disable('x-powered-by');
+app.set('trust proxy', security.TRUST_PROXY);
+
+const { helmetMiddleware, corsMiddleware, limiter } = createSecurityMiddleware();
+app.use(helmetMiddleware);
+if (env.MANUAL_CAPTURE_ENABLED) app.use('/__manual/capture', manualCaptureRouter);
+app.use(corsMiddleware);
+app.use(limiter);
 
 // 2. Contrato JSON: un cuerpo con otro tipo de contenido → 415 (decisión D1).
 //    Las futuras rutas multipart (carga de documentos) se registrarán ANTES de esta línea.
@@ -36,6 +48,9 @@ app.get('/api/ready', async (req, res) => {
 });
 
 // Documentación técnica: solo desarrollo y pruebas; producción queda cerrada.
+app.use('/api/legal-documents', legalDocumentsRouter);
+app.use('/api/auth', authRouter);
+
 registerDocumentation(app);
 
 // 5. Ruta no encontrada (404).

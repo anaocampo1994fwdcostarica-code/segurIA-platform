@@ -29,6 +29,120 @@
         }
       }
     },
+    "/api/legal-documents/registration": {
+      "get": {
+        "summary": "Obtiene documentos legales sintéticos vigentes para el registro",
+        "operationId": "getRegistrationLegalDocuments",
+        "responses": {
+          "200": {
+            "description": "Documentos aplicables",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationDocumentsResponse" } }
+            }
+          },
+          "503": {
+            "description": "No existen documentos aplicables o su integridad no es válida",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "summary": "Solicita el registro de una cuenta de asegurado",
+        "description": "Crea únicamente cuentas insured pendientes de verificación. La respuesta es deliberadamente genérica para no revelar si el correo ya existe. No envía correo ni genera sesiones o tokens.",
+        "operationId": "registerInsured",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationRequest" } } }
+        },
+        "responses": {
+          "202": {
+            "description": "Solicitud aceptada con respuesta no enumeradora",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/RegistrationAccepted" },
+                "example": {
+                  "message": "Si la solicitud puede procesarse, se continuará con el registro de la cuenta."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud o decisiones legales inválidas",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "429": {
+            "description": "Máximo de 5 solicitudes por IP cada 15 minutos",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "503": {
+            "description": "Documentos legales no disponibles",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/auth/verify-email": {
+      "post": {
+        "summary": "Verifica explícitamente una dirección de correo",
+        "description": "Consume el token únicamente mediante POST y activa una cuenta elegible. No crea sesiones ni emite JWT.",
+        "operationId": "verifyEmail",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/VerifyEmailRequest" },
+              "example": { "token": "token-sintético-no-real" }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Correo verificado",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailVerifiedResponse" } } }
+          },
+          "400": {
+            "description": "Token inválido, vencido, usado o cuenta incompatible",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "429": {
+            "description": "Límite de intentos excedido",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          }
+        }
+      }
+    },
+    "/api/auth/resend-verification": {
+      "post": {
+        "summary": "Solicita el reenvío de verificación",
+        "description": "Responde de forma genérica para cuentas existentes, inexistentes o incompatibles. El correo se intenta enviar solo para una cuenta pendiente elegible, después del commit.",
+        "operationId": "resendVerification",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/ResendVerificationRequest" },
+              "example": { "email": "asegurado@example.test" }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Respuesta genérica no enumeradora",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResendAccepted" } } }
+          },
+          "400": {
+            "description": "Solicitud inválida",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          },
+          "429": {
+            "description": "Máximo de tres solicitudes por IP cada quince minutos",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+          }
+        }
+      }
+    },
     "/api/ready": {
       "get": {
         "summary": "Comprueba la disponibilidad de PostgreSQL",
@@ -89,6 +203,102 @@
           "error": { "type": "string" },
           "message": { "type": "string" }
         }
+      },
+      "LegalDecision": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["legalDocumentVersionId", "decision"],
+        "properties": {
+          "legalDocumentVersionId": { "type": "string", "format": "uuid" },
+          "decision": { "type": "string", "enum": ["granted", "declined", "acknowledged"] }
+        }
+      },
+      "RegistrationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["fullName", "email", "password", "legalDecisions"],
+        "properties": {
+          "fullName": { "type": "string", "minLength": 2, "maxLength": 150, "example": "Persona Sintética" },
+          "email": { "type": "string", "format": "email", "maxLength": 320, "example": "persona@example.test" },
+          "password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 64,
+            "description": "Máximo 72 bytes UTF-8; nunca se persiste ni se devuelve."
+          },
+          "legalDecisions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": { "$ref": "#/components/schemas/LegalDecision" }
+          }
+        }
+      },
+      "RegistrationAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message"],
+        "properties": { "message": { "type": "string" } }
+      },
+      "RegistrationLegalDocument": {
+        "type": "object",
+        "required": [
+          "id",
+          "documentType",
+          "slug",
+          "version",
+          "content",
+          "contentHash",
+          "effectiveFrom",
+          "required",
+          "purpose"
+        ],
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "documentType": { "type": "string", "enum": ["terms_and_conditions", "privacy_notice", "specific_consent"] },
+          "slug": { "type": "string" },
+          "version": { "type": "string" },
+          "content": {
+            "type": "string",
+            "description": "Contenido preliminar sintético; no constituye aprobación jurídica."
+          },
+          "contentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "effectiveFrom": { "type": "string", "format": "date-time" },
+          "effectiveTo": { "type": ["string", "null"], "format": "date-time" },
+          "required": { "type": "boolean" },
+          "purpose": { "type": "string" }
+        }
+      },
+      "RegistrationDocumentsResponse": {
+        "type": "object",
+        "required": ["documents"],
+        "properties": {
+          "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RegistrationLegalDocument" } }
+        }
+      },
+      "VerifyEmailRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["token"],
+        "properties": { "token": { "type": "string", "minLength": 43, "maxLength": 43, "pattern": "^[A-Za-z0-9_-]+$" } }
+      },
+      "EmailVerifiedResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message"],
+        "properties": { "message": { "type": "string" } }
+      },
+      "ResendVerificationRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email"],
+        "properties": { "email": { "type": "string", "format": "email", "maxLength": 320 } }
+      },
+      "ResendAccepted": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["message"],
+        "properties": { "message": { "type": "string" } }
       }
     }
   }

@@ -26,6 +26,7 @@
 | [0016](../adr/0016-calidad-y-pruebas-automatizadas.md) | Calidad de código y pruebas automatizadas | Aceptado | 2026-11-28 | Tarea 0.7 |
 | [0015](../adr/0015-version-de-typescript.md) | Versión de TypeScript del frontend (6.0.3) | Aceptado | 2026-11-27 | Tarea 0.6 |
 | [0017](../adr/0017-politica-tratamiento-datos.md) | Política de tratamiento de datos y privacidad | Aceptado como gobernanza; implementación pendiente | 2026-11-28 | Consolidación documental |
+| [0019](../adr/0019-entorno-validacion-manual.md) | Entorno aislado de validación manual | Aceptado; implementado para una instancia local | 2026-12-03 | Tarea 1.4.5 |
 
 ## Desviaciones respecto a los documentos de FWD
 

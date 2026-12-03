@@ -36,8 +36,8 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 | 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
 | 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
 | 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
-| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada en código y pruebas; auditoría npm pendiente de conectividad al registry. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
-| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Parcial: CI implementada y ejecutada remotamente; Swagger y auditoría npm pendientes |
+| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada; auditoría npm registrada y riesgos moderados conservados. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
+| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Implementada; CI, Swagger UI, contrato OpenAPI, pruebas y auditorías registradas |
 
 Criterios de aceptación de la fase 0:
 
@@ -113,6 +113,10 @@ No se instalan todas a la vez. No se agregan SDK de DeepSeek ni de Resend si `fe
 
 ## 7. Definition of Done
 
+### Ampliación pública posterior a la tarea 1.3
+
+La experiencia pública incorpora hero fotográfico panorámico, carrusel de las cinco categorías, páginas informativas públicas, FAQ y footer institucional. La aprobación visual permanece pendiente; la tarea 1.4 no se inicia.
+
 - [ ] Rutas con Zod, `require-auth`, rol y propiedad; recurso ajeno → `404`.
 - [ ] Prueba de aislamiento: otro asegurado, un gestor y el administrador **no** leen recursos privados.
 - [ ] Jest en verde; lint y `tsc` en verde en CI.
@@ -156,7 +160,7 @@ fechas sin evidencia oficial del cronograma de FWD.
 
 | Fase | Objetivo | Tareas principales | Estado |
 |---|---|---|---|
-| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Implementación técnica completada; validación remota final pendiente |
+| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Completada; línea base `691afbb` |
 | 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Pendiente |
 | 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Pendiente |
 | 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
@@ -188,11 +192,25 @@ Construir la primera página pública definitiva con navegación pública y
 contenido sintético aprobado. Esta tarea permitirá visualizar por primera vez la
 interfaz definitiva de SegurIA; no sustituirá la página técnica de diagnóstico.
 
+### Estado de la tarea 1.2
+
+La tarea 1.2 está **COMPLETADA dentro de su alcance aprobado**, con línea base
+técnica `4f1571d`. La responsable aportó aprobación visual manual y evidencia
+externa de CI #17 exitoso; no se presenta como inspección directa de capturas,
+logs o artefactos. La siguiente actividad es la tarea 1.3, que no se inicia en
+este cierre.
+
 ### 1.3 Componentes públicos reutilizables
 
 Implementar layout, navegación, mensajes, formularios, carga, error y estados
 vacíos conforme al sistema de diseño. Validar teclado, contraste, responsive y
 consistencia visual.
+
+### Estado de la tarea 1.3
+
+En implementación. Se extraen componentes públicos institucionales reutilizables
+sin iniciar la tarea 1.4. El estado visual definitivo queda pendiente de
+validación de la responsable.
 
 ### 1.4 Registro y consentimiento
 
@@ -255,3 +273,92 @@ Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
 CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
 SeguroChat mantiene su decisión arquitectónica pendiente como ReAct acotado.
 
+### Cierre documental de la tarea 1.1
+
+La tarea 1.1 queda **COMPLETADA** con línea base técnica `c0cef37`. La
+responsable confirmó manualmente en Chrome la carga y renderizado de Manrope e
+Inter, la revisión responsive, el contraste y la etiqueta de desarrollo; también
+aportó evidencia de 13 ejecuciones exitosas de GitHub Actions, incluida #13.
+La siguiente actividad autorizada es 1.2, que permanece sin iniciar.
+
+### Estado histórico previo de la tarea 1.1
+
+La implementación del sistema de diseño y la incorporación tipográfica local
+están realizadas en la rama `Ana`. Las pruebas locales y el build pasan. Queda
+pendiente la verificación manual de `FontFaceSet`/DevTools y la evidencia remota
+de GitHub Actions cuando exista conectividad; por ello la tarea 1.1 no se
+declara cerrada definitivamente en este documento.
+
+## 10.3 Cierre formal de la fase 0
+
+La fase 0 queda formalmente **COMPLETADA** con línea base técnica en el commit
+`691afbb`, integrado mediante el Pull Request #1. La ejecución remota #8 de
+GitHub Actions fue informada como exitosa en `main` y `Ana`, con los tres
+trabajos aprobados, artefactos generados y acciones fijadas por SHA completo.
+
+Este cierre no constituye certificación de seguridad ni autorización de
+producción. Permanecen como trabajo posterior: Helmet/CSP, autenticación,
+autorización por roles y propietarios, aislamiento institucional, validación
+jurídica, consentimientos, derechos de privacidad, vulnerabilidades moderadas,
+trazabilidad académica, revisión visual de marca/mockups y tratamiento de datos
+reales condicionado a validaciones jurídicas, técnicas, contractuales y
+operativas.
+
+## Estado de la tarea 1.4.3
+
+La tarea 1.4.3 implementa el backend de registro público de asegurados:
+consulta de versiones legales sintéticas vigentes, validación Zod estricta,
+creación transaccional, rol y estado fijados por servidor, respuesta `202` no
+enumeradora, límite específico y contrato OpenAPI. No incorpora correo, tokens,
+sesiones, JWT ni frontend; esos alcances permanecen en 1.4.4 y 1.4.5. El diseño
+se documenta en `docs/arquitectura/18-registro-backend-asegurados.md`.
+
+## Estado de la tarea 1.4.4
+
+La tarea 1.4.4 queda **CERRADA EN ALCANCE DE DESARROLLO**. La validaciÃ³n
+integral de envÃ­o real se difiere a la fase 9 por la reescritura de enlaces del
+remitente de pruebas. CI #28 y la prueba externa inocua fueron informadas como
+exitosas. `EMAIL_PROVIDER=disabled` permanece predeterminado.
+
+La tarea 1.4.5 queda preparada documentalmente en
+`docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`. No se
+implementan pantallas, rutas funcionales ni cambios de frontend en este cierre.
+
+La verificación segura de correo, el reenvío genérico, la activación de cuentas,
+los tokens hash y el módulo notifications están implementados para pruebas
+sintéticas. La prueba real de Resend, el dominio/remitente y la validación
+remota de CI permanecen pendientes. La preparaciÃ³n documental de 1.4.5 se
+encuentra en `docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`;
+su implementaciÃ³n permanece pendiente de autorizaciÃ³n.
+
+## Estado consolidado posterior al commit 6a45dab
+
+La tarea 1.3 queda **COMPLETADA dentro del alcance aprobado**. La validación
+local final registra 8 suites, 29 pruebas, 84.80 % de statements, 82.24 % de
+branches, 85.71 % de functions y 86.93 % de lines; TypeScript, ESLint,
+Prettier, build y `git diff --check` fueron aprobados. La responsable informó
+CI #19 y #20 exitosas para `79d4ad9` y `6a45dab`; Codex no inspeccionó
+directamente los logs remotos.
+
+La tarea 1.4 permanece pendiente de implementación. Su preparación técnica se
+documenta en `docs/arquitectura/17-preparacion-tarea-1-4-registro-consentimiento.md`.
+La ejecución se divide en 1.4.1 fundamentos de identidad y dependencias, 1.4.2
+base de datos y migraciones, 1.4.3 backend de registro, 1.4.4 verificación de
+correo, 1.4.5 frontend de registro y 1.4.6 validación integral y cierre.
+
+La subtarea 1.4.2 queda implementada localmente en el commit de modelo de datos
+y migraciones, con `seguria_test` validada y `seguria_dev` deliberadamente sin
+aplicar. Su evidencia se conserva en
+`docs/auditoria/calidad/2026-12-02-tarea-1-4-2-fundamentos.md`.
+
+La siguiente actividad autorizada es la tarea 1.1, sistema de diseño e
+identidad visual de SegurIA. No se inicia en este cierre.
+
+
+## Actualización E.1 — Estado de la tarea 1.4 (2026-12-03)
+
+Las subtareas 1.4.1–1.4.5 cuentan con implementación local y la responsable reporta una demostración manual de registro, consentimiento y activación. La subtarea 1.4.6 y el cierre integral permanecen pendientes: E.1 detectó que las limpiezas de algunas pruebas de integración no validan la identidad efectiva del usuario de aplicación antes de borrar fixtures. No ejecutar esas pruebas ni declarar 1.4.6 completada hasta cerrar esa barrera y repetir la regresión. La publicación E.2 también permanece pendiente.
+
+## E.1.3 � Cierre de R19 y estado de E.2 (2026-12-03)
+
+Evidencia operativa aportada por la responsable mediante ejecuci�n local controlada: escenarios A/B/C y rollback real satisfactorios; integraci�n backend 3 suites/18 pruebas, c�digo 0; unitarias backend 32/267; frontend 13/47. Codex no repiti� esas ejecuciones. R19 queda mitigado y verificado solo para los hooks destructivos de las suites de integraci�n existentes. Se mantienen las limitaciones registradas en el documento 20 y en el registro de riesgos. La tarea 1.4.6 contin�a pendiente de cierre funcional integral; el cierre de R19 no autoriza producci�n ni datos reales. E.2 queda preparado para revisar y consolidar cambios, sin commit o publicaci�n autorizados en esta etapa.

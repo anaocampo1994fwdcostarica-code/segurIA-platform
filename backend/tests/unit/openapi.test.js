@@ -31,11 +31,22 @@ describe('contrato OpenAPI inicial', () => {
     );
   });
 
-  test('documenta exactamente los endpoints existentes de salud', () => {
+  test('documenta los endpoints públicos existentes', () => {
     const contract = readContract();
-    expect(Object.keys(contract.paths).sort()).toEqual(['/api/health', '/api/ready']);
+    expect(Object.keys(contract.paths).sort()).toEqual([
+      '/api/auth/register',
+      '/api/auth/resend-verification',
+      '/api/auth/verify-email',
+      '/api/health',
+      '/api/legal-documents/registration',
+      '/api/ready',
+    ]);
     expect(Object.keys(contract.paths['/api/health'])).toEqual(['get']);
     expect(Object.keys(contract.paths['/api/ready'])).toEqual(['get']);
+    expect(Object.keys(contract.paths['/api/auth/register'])).toEqual(['post']);
+    expect(Object.keys(contract.paths['/api/legal-documents/registration'])).toEqual(['get']);
+    expect(Object.keys(contract.paths['/api/auth/verify-email'])).toEqual(['post']);
+    expect(Object.keys(contract.paths['/api/auth/resend-verification'])).toEqual(['post']);
   });
 
   test('las respuestas documentadas coinciden con la aplicación', async () => {

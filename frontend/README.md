@@ -21,6 +21,14 @@ Arquitectura: `docs/arquitectura/08-arquitectura.md` §8.
 La CI ejecuta `lint`, `format:check`, `typecheck`, `test:coverage` y `build`
 con `npm ci` y el lockfile del frontend. No requiere que el backend esté activo.
 
+## Sistema de diseño
+
+La tarea 1.1 incorpora tokens CSS verificados con el libro de marca Rev. 3,
+activos oficiales en `src/assets/brand/` y componentes base reutilizables.
+El catálogo visual está disponible solo durante desarrollo en
+`http://127.0.0.1:5173/design-system`. No es la página pública definitiva ni
+el dashboard M01.
+
 ```powershell
 npm ci
 npm run dev        # http://127.0.0.1:5173 (requiere el backend en 127.0.0.1:3000)

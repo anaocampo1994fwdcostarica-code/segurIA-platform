@@ -50,3 +50,10 @@ También se informó una segunda ejecución exitosa para el commit `74e40be`, en
 33 segundos, con los tres trabajos aprobados. Esa evidencia corresponde a las
 referencias anteriores; la ejecución posterior a la fijación SHA queda
 pendiente.
+
+La ejecución #8, correspondiente al commit `691afbb`, fue informada como
+exitosa en `main` y `Ana`: backend unitario (21 s), backend PostgreSQL/integración
+(42 s), frontend (29 s), dos artefactos y ausencia de las advertencias previas
+de Node.js 20 en las capturas del resumen. Esta evidencia fue proporcionada y
+revisada externamente por la responsable; no se inspeccionaron directamente
+logs, artefactos ni hashes desde este entorno.
