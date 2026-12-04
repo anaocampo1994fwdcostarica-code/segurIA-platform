@@ -4,6 +4,9 @@
 const { z } = require('zod');
 const { checkEnvironmentTarget } = require('./environment-guard');
 const { isManualWrapperAuthorized } = require('./manual-runtime-context');
+const { SSL_MODES, resolveCa } = require('./db-tls');
+const { checkDemoServerConfig } = require('./demo-config');
+const { checkRemotePassword } = require('./remote-password');
 
 // Secretos de firma (ADR 0010): base64url SIN relleno de 32 a 96 bytes aleatorios
 // (43 a 128 caracteres). Sin valores por defecto: si faltan, el servidor no arranca.
@@ -22,9 +25,9 @@ const publicIdentifier = z.string().regex(/^[a-z0-9-]{3,64}$/, 'solo minúsculas
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  APP_ENV: z.enum(['development', 'manual', 'production']).default('development'),
-  // Fase local: solo direcciones de loopback. Abrir a la red será un cambio explícito.
-  HOST: z.enum(['127.0.0.1', 'localhost', '::1']).default('127.0.0.1'),
+  APP_ENV: z.enum(['development', 'manual', 'production', 'demo']).default('development'),
+  // Loopback obligatorio salvo APP_ENV=demo|production, únicos que admiten 0.0.0.0 (ver abajo).
+  HOST: z.enum(['127.0.0.1', 'localhost', '::1', '0.0.0.0']).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
 
   // PostgreSQL: usuario de la aplicación (solo SELECT, INSERT, UPDATE, DELETE).
@@ -34,6 +37,13 @@ const envSchema = z.object({
   DB_APP_USER: z.string().min(1),
   DB_APP_PASSWORD: z.string().min(1),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(50).default(10),
+  DB_POOL_IDLE_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  DB_POOL_ACQUIRE_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
+  // TLS (ADR 0020): 'disable' local; 'verify-full' exige CA. No existe modo sin verificación.
+  DB_SSL_MODE: z.enum(SSL_MODES).default('disable'),
+  DB_SSL_CA_FILE: z.string().optional(),
+  DB_SSL_CA_PEM: z.string().optional(),
+  SUPABASE_PROJECT_REF: z.string().optional(),
   EMAIL_PROVIDER: z.enum(['disabled', 'simulated', 'resend']).default('disabled'),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default('SegurIA <no-reply@localhost>'),
@@ -129,16 +139,34 @@ if (result.data.MANUAL_CAPTURE_ENABLED) {
 
 // Barrera de entorno (ADR 0016): test solo con seguria_test y su usuario; fuera de test,
 // nunca la base ni los usuarios de pruebas; en producción, nunca la base de desarrollo.
+// Además (ADR 0020): fuera de demo, DB_HOST solo loopback y nunca Supabase.
 const targetProblems = checkEnvironmentTarget({
   nodeEnv: result.data.NODE_ENV,
   appEnv: result.data.APP_ENV,
   database: result.data.DB_NAME,
   user: result.data.DB_APP_USER,
   role: 'app',
+  host: result.data.DB_HOST,
+  projectRef: result.data.SUPABASE_PROJECT_REF,
 });
+if (result.data.HOST === '0.0.0.0' && !['demo', 'production'].includes(result.data.APP_ENV)) {
+  targetProblems.push('HOST=0.0.0.0 solo se permite con APP_ENV=demo o production');
+}
+if (result.data.APP_ENV === 'demo') {
+  targetProblems.push(...checkDemoServerConfig(result.data, process.env));
+  // Solo demo: alta entropía para el rol remoto. Las contraseñas locales no cambian.
+  targetProblems.push(...checkRemotePassword(result.data.DB_APP_PASSWORD, 'DB_APP_PASSWORD'));
+}
+
+let DB_SSL_CA;
+if (result.data.DB_SSL_MODE === 'verify-full') {
+  const ca = resolveCa({ file: result.data.DB_SSL_CA_FILE, pem: result.data.DB_SSL_CA_PEM });
+  targetProblems.push(...ca.problems);
+  DB_SSL_CA = ca.ca;
+}
 if (targetProblems.length > 0) {
   console.error(`Configuración de entorno insegura:\n${targetProblems.map((p) => `- ${p}`).join('\n')}`);
   process.exit(1);
 }
 
-module.exports = Object.freeze(result.data);
+module.exports = Object.freeze({ ...result.data, DB_SSL_CA });

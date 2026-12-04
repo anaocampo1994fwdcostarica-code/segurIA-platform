@@ -14,8 +14,16 @@ async function verifyManualIdentity() {
   markManualDatabaseIdentityVerified();
 }
 
+// ADR 0020: en demo, la identidad efectiva (base, rol, esquema y marcador con el ref) se
+// verifica ANTES de abrir el puerto; cualquier fallo cierra el proceso (falla cerrado).
+async function verifyDemoIdentity() {
+  if (env.APP_ENV !== 'demo') return;
+  await envGuard.assertDemoRuntimeIdentity(sequelize, env.SUPABASE_PROJECT_REF);
+}
+
 async function start() {
   await verifyManualIdentity();
+  await verifyDemoIdentity();
   const server = app.listen(env.PORT, env.HOST, () => {
     console.log(`SegurIA API escuchando en http://${env.HOST}:${env.PORT} (${env.NODE_ENV}/${env.APP_ENV})`);
   });

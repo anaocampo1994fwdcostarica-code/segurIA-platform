@@ -14,7 +14,7 @@ const path = require('node:path');
 const { z } = require('zod');
 const { Client } = require('pg');
 const { loadEnvFilesStrict } = require('./env-files');
-const { checkEnvironmentTarget, checkTestIdentity, IDENTITY_SQL } = require('./environment-guard');
+const { checkEnvironmentTarget, checkLocalCliTarget, checkTestIdentity, IDENTITY_SQL } = require('./environment-guard');
 
 const backendDir = path.resolve(__dirname, '..', '..');
 
@@ -53,12 +53,16 @@ async function buildTestConfig() {
   const env = parsed.data;
 
   // 2. Combinación configurada.
-  const targetProblems = checkEnvironmentTarget({
-    nodeEnv: env.NODE_ENV,
-    database: env.DB_NAME,
-    user: env.DB_MIGRATOR_USER,
-    role: 'migrator',
-  });
+  // ADR 0020: las pruebas solo admiten un host loopback.
+  const targetProblems = [
+    ...checkLocalCliTarget({ appEnv: process.env.APP_ENV, host: env.DB_HOST }),
+    ...checkEnvironmentTarget({
+      nodeEnv: env.NODE_ENV,
+      database: env.DB_NAME,
+      user: env.DB_MIGRATOR_USER,
+      role: 'migrator',
+    }),
+  ];
   if (targetProblems.length > 0) abort('Configuración de migraciones de pruebas insegura', targetProblems);
 
   // 3. Identidad efectiva de la conexión que usará sequelize-cli.
