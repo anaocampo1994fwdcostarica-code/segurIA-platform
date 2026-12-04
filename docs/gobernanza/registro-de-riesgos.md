@@ -165,3 +165,6 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
   restauraría la sesión. Se ofrece reintentar el cierre desde la pantalla de inicio de sesión.
 - **R57:** los navegadores sin Web Locks no recuperan la sesión tras recargar: se exige iniciar
   sesión de nuevo. Es una limitación aceptada frente a una exclusión mutua simulada.
+
+- **R51 (bloque D, sigue parcialmente mitigado):** validados en navegador real el cierre de sesión propagado y la restauración tras F5 con dos pestañas, pero **no** renovaciones simultáneas con pestañas reales. No puede declararse mitigado por completo hasta ejecutar esa prueba con una sesión de prueba.
+- **R56 y R57:** sin cambios; no se ejercitaron en el entorno manual.

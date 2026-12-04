@@ -509,5 +509,18 @@ Evidencia: CI #35 (commit `8d2f815`, bloque B) exitoso en 45 s; 377 pruebas unit
 - Access token y CSRF solo en memoria; refresh solo en cookie HttpOnly; sin temporizadores
   de renovación; `/me` solo bajo demanda; BroadcastChannel solo con eventos sin datos.
 - Limitaciones: ver R51, R56 y R57. Sin Web Locks no hay restauración tras recargar.
-- Pendiente (bloque D): validación manual completa con backend real y pruebas con varias
-  pestañas de navegador real.
+## Tarea 1.5 — Bloque D: validación funcional en entorno manual (2026-12-04)
+
+**Estado de la tarea 1.5: COMPLETADA CON OBSERVACIONES.** Entorno `seguria_manual` (HTTP local, correo deshabilitado, captura manual autorizada de enlaces, cuenta sintética `valeria.solis@example.test`). Se aplicaron únicamente las tres migraciones de autenticación; los registros previos se conservaron.
+
+**Pruebas manuales reales confirmadas por la responsable (escritorio):** inicio de sesión; `/mi-cuenta` con identidad y estado; restauración tras F5; acceso desde dos pestañas del mismo navegador; cierre de sesión con propagación a ambas pestañas y protección de rutas privadas; solicitud de recuperación y pantalla de confirmación; captura autorizada del enlace; retirada del token de la barra de direcciones; restablecimiento; rechazo de la contraseña anterior con mensaje genérico; inicio de sesión con la contraseña nueva; diseño responsive del login. Cuatro pantallas aprobadas visualmente.
+
+**Comprobaciones técnicas nuevas (esta intervención):**
+- Base de datos (sin hashes): el token de recuperación quedó consumido una sola vez y una sesión consta revocada con motivo `password_reset`. Consistente con el restablecimiento real; no prueba por sí solo que todo access token anterior sea rechazado (eso lo cubren las pruebas de integración).
+- Navegador automatizado, páginas públicas (login, recuperación, restablecimiento sin token): orden de tabulación lógico, foco visible en todos los elementos enfocables y sin desbordamiento horizontal a 360, 768 y 1280 px.
+
+**Cubierto solo por pruebas automatizadas (no repetido en navegador real):** revocación de todas las sesiones al restablecer, consumo único con dos consumos simultáneos, rotación y reutilización de refresh tokens, dos renovaciones simultáneas sin dos tokens vigentes (integración backend), y exclusión entre pestañas con Web Locks simulados (frontend).
+
+**Limitaciones:** no se probó la coordinación de renovaciones simultáneas con pestañas reales (requería iniciar sesión con la contraseña de la cuenta, que no debe facilitarse a la automatización); la propagación del cierre de sesión entre pestañas no demuestra esa coordinación. Navegación por teclado y foco comprobados solo en pantallas públicas; Mi cuenta con sesión, solo manualmente por la responsable en escritorio. Responsive de las demás pantallas y tamaños móviles reales sin validación humana. No se valida accesibilidad completa, Resend real ni producción. CI de `ffc8809` pendiente de confirmación por la responsable.
+
+**Cierre del entorno:** captura desactivada y clave vaciada, `EMAIL_PROVIDER=disabled`, puertos 3001, 5173 y 5174 libres, secretos JWT/CSRF sin cambios.
