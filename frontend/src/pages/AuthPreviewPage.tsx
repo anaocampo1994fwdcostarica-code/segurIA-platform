@@ -7,6 +7,7 @@ import {
   FormField,
   Logo,
 } from "../components/design-system";
+import AccountCard from "../components/auth/AccountCard";
 
 type PreviewView =
   | "register"
@@ -17,7 +18,8 @@ type PreviewView =
   | "invalid"
   | "resend"
   | "resend-success"
-  | "unavailable";
+  | "unavailable"
+  | "account";
 
 const views: Array<{ id: PreviewView; label: string }> = [
   { id: "register", label: "Registro" },
@@ -29,6 +31,7 @@ const views: Array<{ id: PreviewView; label: string }> = [
   { id: "resend", label: "Reenvío" },
   { id: "resend-success", label: "Reenvío recibido" },
   { id: "unavailable", label: "Servicio no disponible" },
+  { id: "account", label: "Mi cuenta (datos sintéticos)" },
 ];
 
 const syntheticDocument =
@@ -635,6 +638,23 @@ function AuthPreviewPage() {
           <ResendView
             onSuccess={() => setView("resend-success")}
             success={view === "resend-success"}
+          />
+        )}
+        {view === "account" && (
+          <AccountCard
+            name="Persona Sintética"
+            identity={{
+              id: "preview",
+              fullName: "Persona Sintética",
+              email: "persona@example.test",
+              role: "insured",
+              status: "active",
+            }}
+            loading={false}
+            error=""
+            loggingOut={false}
+            onRetry={() => undefined}
+            onLogout={() => undefined}
           />
         )}
         {view === "unavailable" && (

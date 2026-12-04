@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { ApiError } from "../src/services/api";
 import EmailVerificationPage from "../src/pages/public/EmailVerificationPage";
 import { resendVerification, verifyEmail } from "../src/services/authService";
@@ -124,4 +124,25 @@ test("muestra carga, impide doble envío y permite reintentar tras un fallo de r
     await screen.findByRole("heading", { name: /su cuenta está activa/i }),
   ).toBeInTheDocument();
   expect(window.location.hash).toBe("");
+});
+
+test("la cuenta activada permite iniciar sesión de verdad", async () => {
+  window.history.replaceState(null, "", `/verificar-correo#token=${token}`);
+  render(
+    <MemoryRouter initialEntries={["/verificar-correo"]}>
+      <Routes>
+        <Route path="/verificar-correo" element={<EmailVerificationPage />} />
+        <Route
+          path="/iniciar-sesion"
+          element={<p>Pantalla de inicio de sesión</p>}
+        />
+      </Routes>
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: /verificar correo/i }));
+  await screen.findByRole("heading", { name: /su cuenta está activa/i });
+  fireEvent.click(screen.getByRole("button", { name: /iniciar sesión/i }));
+  expect(
+    await screen.findByText("Pantalla de inicio de sesión"),
+  ).toBeInTheDocument();
 });

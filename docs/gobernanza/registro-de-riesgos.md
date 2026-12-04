@@ -150,3 +150,18 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
   de la víctima y agotar las 5 emisiones diarias. No obtiene acceso a la cuenta; la
   víctima puede reintentar al día siguiente. Mitigación futura: no invalidar un token
   vigente reciente o contar la cuota por emisiones solicitadas desde sesión. Estado aceptado.
+
+## Riesgos de autenticación (tarea 1.5, bloque C)
+
+- **R51 (actualizado, parcialmente mitigado):** el frontend implementa renovación única por
+  pestaña (single-flight), exclusión entre pestañas con `navigator.locks` que abarca CSRF y
+  refresh, ausencia de renovación automática sin Web Locks, y suspensión sin reintentos ante
+  una renovación incierta. **Verificado solo con pruebas automatizadas con simulaciones**
+  (Web Locks y canal falsos); **no se ha probado con varias pestañas de un navegador real**
+  (bloque D). Sigue abierto: una renovación legítima duplicada fuera de estas defensas
+  revoca la sesión (rotación estricta del backend).
+- **R56:** si el cierre de sesión remoto no puede confirmarse (503/red), la pestaña oculta lo
+  privado y avisa, pero la cookie puede seguir vigente; tras recargar, una ruta privada
+  restauraría la sesión. Se ofrece reintentar el cierre desde la pantalla de inicio de sesión.
+- **R57:** los navegadores sin Web Locks no recuperan la sesión tras recargar: se exige iniciar
+  sesión de nuevo. Es una limitación aceptada frente a una exclusión mutua simulada.

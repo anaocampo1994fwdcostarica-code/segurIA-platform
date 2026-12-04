@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -122,6 +122,7 @@ function ResendForm({ onSuccess }: { onSuccess: () => void }) {
 
 export default function EmailVerificationPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [token, setToken] = useState<string | null>(() => extractToken());
   const [state, setState] = useState<VerificationState>(() =>
     searchParams.get("resend") === "1"
@@ -214,7 +215,9 @@ export default function EmailVerificationPage() {
               Su correo electrónico ha sido verificado correctamente. Ya puede
               continuar.
             </p>
-            <Button type="button">Iniciar sesión</Button>
+            <Button type="button" onClick={() => navigate("/iniciar-sesion")}>
+              Iniciar sesión
+            </Button>
           </Card>
         </section>
       </main>

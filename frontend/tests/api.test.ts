@@ -101,3 +101,63 @@ describe("ApiError", () => {
     expect(error.body).toEqual({ error: "BAD" });
   });
 });
+
+describe("apiRequest: sesión", () => {
+  afterEach(() => jest.restoreAllMocks());
+
+  it("usa el mismo origen con credenciales same-origin, sin caché y con cabeceras adicionales", async () => {
+    const fetchMock = jest
+      .spyOn(global, "fetch")
+      .mockResolvedValue(response(200, { ok: true }));
+    await apiRequest("/api/auth/me", {
+      headers: { Authorization: "Bearer t" },
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/auth/me",
+      expect.objectContaining({
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: expect.objectContaining({
+          Authorization: "Bearer t",
+          Accept: "application/json",
+        }),
+      }),
+    );
+  });
+
+  it("extrae errores por campo del contrato real y Retry-After", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          error: "VALIDATION_ERROR",
+          message: "m",
+          detalles: { fields: [{ path: "email", message: "x" }] },
+        }),
+        {
+          status: 400,
+          headers: { "content-type": "application/json", "retry-after": "45" },
+        },
+      ),
+    );
+    await expect(
+      apiRequest("/api/auth/login", { method: "POST", body: {} }),
+    ).rejects.toMatchObject({
+      status: 400,
+      fieldErrors: [{ path: "email", message: "x" }],
+      retryAfterSeconds: 45,
+    });
+  });
+
+  it("un Retry-After inválido se ignora", async () => {
+    jest.spyOn(global, "fetch").mockResolvedValue(
+      new Response(null, {
+        status: 503,
+        headers: { "retry-after": "mañana" },
+      }),
+    );
+    await expect(apiRequest("/api/x")).rejects.toMatchObject({
+      status: 503,
+      retryAfterSeconds: null,
+    });
+  });
+});

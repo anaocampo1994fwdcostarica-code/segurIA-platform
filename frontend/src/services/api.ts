@@ -1,8 +1,11 @@
 // Cliente HTTP base (fetch nativo). Único lugar del frontend que llama a fetch.
 // Centraliza URL base, JSON, tiempo límite, cancelación y formato de errores.
-// Todavía no envía tokens: la autenticación llega en una tarea posterior.
+// - Mismo origen (proxy de Vite / proxy inverso): credentials "same-origin" para que el
+//   navegador envíe la cookie HttpOnly de sesión solo a /api/auth. Nunca se leen cookies.
+// - Las cabeceras de autenticación (Bearer, x-csrf-token) las aporta authService; este
+//   archivo no conserva tokens ni registra cuerpos, cabeceras o respuestas.
 import { API_BASE_URL, API_TIMEOUT_MS } from "../config";
-import type { ApiErrorBody } from "../types/api";
+import { parseFieldErrors, type FieldError } from "../types/api";
 
 export type ApiErrorKind =
   "http" | "network" | "timeout" | "aborted" | "invalid_response";
@@ -11,7 +14,12 @@ export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | null;
   readonly code: string | null;
-  readonly detalles: ApiErrorBody["detalles"] | null;
+  /** Detalles tal como llegaron del backend (sin interpretar). */
+  readonly detalles: unknown;
+  /** Errores por campo extraídos de forma defensiva de `detalles`. */
+  readonly fieldErrors: FieldError[];
+  /** Segundos de espera sugeridos por el servidor (429), si los envió. */
+  readonly retryAfterSeconds: number | null;
   /** Cuerpo JSON recibido en una respuesta no exitosa (si lo hubo). */
   readonly body: unknown;
 
@@ -21,7 +29,8 @@ export class ApiError extends Error {
     options: {
       status?: number;
       code?: string;
-      detalles?: ApiErrorBody["detalles"];
+      detalles?: unknown;
+      retryAfterSeconds?: number | null;
       body?: unknown;
     } = {},
   ) {
@@ -31,6 +40,8 @@ export class ApiError extends Error {
     this.status = options.status ?? null;
     this.code = options.code ?? null;
     this.detalles = options.detalles ?? null;
+    this.fieldErrors = parseFieldErrors(options.detalles);
+    this.retryAfterSeconds = options.retryAfterSeconds ?? null;
     this.body = options.body;
   }
 }
@@ -42,31 +53,16 @@ export interface RequestOptions {
   body?: unknown;
   signal?: AbortSignal;
   timeoutMs?: number;
+  /** Cabeceras adicionales (Authorization, x-csrf-token). */
+  headers?: Record<string, string>;
 }
 
-function isDetalles(
+function isErrorBody(
   value: unknown,
-): value is NonNullable<ApiErrorBody["detalles"]> {
-  return (
-    Array.isArray(value) &&
-    value.every(
-      (d) =>
-        typeof d === "object" &&
-        d !== null &&
-        typeof (d as Record<string, unknown>).campo === "string" &&
-        typeof (d as Record<string, unknown>).mensaje === "string",
-    )
-  );
-}
-
-function isApiErrorBody(value: unknown): value is ApiErrorBody {
+): value is { error: string; message: string; detalles?: unknown } {
   if (typeof value !== "object" || value === null) return false;
   const v = value as Record<string, unknown>;
-  return (
-    typeof v.error === "string" &&
-    typeof v.message === "string" &&
-    (v.detalles === undefined || isDetalles(v.detalles))
-  );
+  return typeof v.error === "string" && typeof v.message === "string";
 }
 
 /** Convierte una cancelación o un tiempo límite en el ApiError correspondiente. */
@@ -79,6 +75,14 @@ function abortError(
   if (timeoutSignal.aborted)
     return new ApiError("timeout", "El servidor tardó demasiado en responder.");
   return null;
+}
+
+/** Retry-After en segundos (draft-8 de express-rate-limit también envía RateLimit). */
+function retryAfter(response: Response): number | null {
+  const value = response.headers.get("retry-after");
+  if (value === null) return null;
+  const seconds = Number(value);
+  return Number.isFinite(seconds) && seconds >= 0 ? seconds : null;
 }
 
 async function readJson(
@@ -108,9 +112,8 @@ async function readJson(
  * - `path` debe empezar con "/" (p. ej. "/api/health").
  * - 204 → undefined.
  * - 2xx con JSON → el cuerpo tipado como T.
- * - Cualquier otro caso → ApiError. `message` puede venir del backend (texto pensado
- *   para el usuario, con el formato { error, message }); la interfaz decide si lo muestra.
- * - `body` se envía siempre como JSON (la carga de archivos se agregará en su tarea).
+ * - Cualquier otro caso → ApiError. La interfaz NO muestra `message` del servidor
+ *   directamente: usa describeApiError (services/apiErrors.ts).
  */
 export async function apiRequest<T>(
   path: string,
@@ -118,7 +121,13 @@ export async function apiRequest<T>(
 ): Promise<T> {
   if (!path.startsWith("/"))
     throw new Error(`apiRequest: la ruta debe empezar con "/" (${path})`);
-  const { method = "GET", body, signal, timeoutMs = API_TIMEOUT_MS } = options;
+  const {
+    method = "GET",
+    body,
+    signal,
+    timeoutMs = API_TIMEOUT_MS,
+    headers = {},
+  } = options;
 
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   const combinedSignal = signal
@@ -130,9 +139,12 @@ export async function apiRequest<T>(
     response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       signal: combinedSignal,
+      credentials: "same-origin",
+      cache: "no-store",
       headers: {
         Accept: "application/json",
         ...(body !== undefined && { "Content-Type": "application/json" }),
+        ...headers,
       },
       body: body !== undefined ? JSON.stringify(body) : undefined,
     });
@@ -148,16 +160,18 @@ export async function apiRequest<T>(
   const data = await readJson(response, signal, timeoutSignal);
 
   if (!response.ok) {
-    if (isApiErrorBody(data)) {
+    if (isErrorBody(data)) {
       throw new ApiError("http", data.message, {
         status: response.status,
         code: data.error,
         detalles: data.detalles,
+        retryAfterSeconds: retryAfter(response),
         body: data,
       });
     }
     throw new ApiError("http", "El servidor respondió con un error.", {
       status: response.status,
+      retryAfterSeconds: retryAfter(response),
       body: data,
     });
   }

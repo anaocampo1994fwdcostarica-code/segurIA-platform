@@ -487,3 +487,27 @@ contrato en el frontend al construir las pantallas de autenticación.
    (registro, login y restablecimiento); el frontend debe adoptar ese formato.
 8. **Inactividad:** el frontend no debe sondear `/me` ni rutas protegidas en segundo
    plano; la renovación no extiende los 30 minutos de inactividad.
+
+## Tarea 1.5 — Bloque C: frontend funcional de autenticación (2026-12-03)
+
+**Estado: IMPLEMENTACIÓN FRONTEND COMPLETADA; aprobación visual de las cuatro pantallas (inicio de sesión, recuperar contraseña, restablecer contraseña y Mi cuenta provisional) en escritorio; validaciones automatizadas satisfactorias. Validación funcional integral pendiente (bloque D).**
+
+Evidencia: CI #35 (commit `8d2f815`, bloque B) exitoso en 45 s; 377 pruebas unitarias y 47 de integración backend; 127 pruebas frontend en 17 suites (551 acumuladas); cobertura backend 93,29 % y frontend 92,58 %; TypeScript, lint, formato y build satisfactorios. No se declara validación funcional integral, accesibilidad completa ni coordinación real entre pestañas.
+
+- Rutas: `/iniciar-sesion`, `/recuperar-contrasena`, `/restablecer-contrasena` y
+  `/mi-cuenta` (protegida). Se mantienen `/`, `/registro` y `/verificar-correo`.
+- Mockups ST-085 (inicio de sesión) y ST-086 (recuperación) se revisaron visualmente: se
+  conservó su estructura de campos y enlaces, pero se usó el patrón visual aprobado de
+  registro/verificación (un solo logotipo, tarjeta compacta, tratamiento de usted); no se
+  incorporaron el selector de portales ni textos regulatorios no validados. ST-011 (sesión
+  expirada) muestra datos de trámites, dispositivo y "mantener sesión", que no existen: la
+  sesión expirada es un aviso dentro del inicio de sesión.
+- Código: `src/auth/` (coordinador de sesión sin React, `AuthProvider`, `useAuth`,
+  `RequireAuth`, `safeRedirect`), `src/services/apiErrors.ts` y páginas en `src/pages/auth/`.
+- Contrato de errores corregido: `detalles.fields[{ path, message }]`, con mensajes propios
+  en español; también aplicado al registro.
+- Access token y CSRF solo en memoria; refresh solo en cookie HttpOnly; sin temporizadores
+  de renovación; `/me` solo bajo demanda; BroadcastChannel solo con eventos sin datos.
+- Limitaciones: ver R51, R56 y R57. Sin Web Locks no hay restauración tras recargar.
+- Pendiente (bloque D): validación manual completa con backend real y pruebas con varias
+  pestañas de navegador real.

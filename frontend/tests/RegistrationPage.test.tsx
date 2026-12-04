@@ -202,3 +202,27 @@ test.each([
     ).toBeEnabled();
   },
 );
+
+test("interpreta el contrato real detalles.fields y no muestra el texto del servidor", async () => {
+  mockedRegister.mockRejectedValueOnce(
+    new ApiError("http", "TEXTO DEL SERVIDOR", {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      detalles: {
+        fields: [
+          {
+            path: "password",
+            message: "La contraseña es demasiado común o repetitiva",
+          },
+        ],
+      },
+    }),
+  );
+  renderPage();
+  await fillValidForm();
+  fireEvent.click(screen.getByRole("button", { name: /crear mi cuenta/i }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /demasiado común o repetitiva/i,
+  );
+  expect(screen.queryByText(/TEXTO DEL SERVIDOR/)).not.toBeInTheDocument();
+});
