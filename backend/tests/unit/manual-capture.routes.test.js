@@ -24,6 +24,9 @@ jest.mock('../../src/config/manual-runtime-context', () => ({
 jest.mock('../../src/modules/identity-access/email-verification.service', () => ({
   consumeCapturedVerification: jest.fn().mockResolvedValue(true),
 }));
+jest.mock('../../src/modules/identity-access/password-reset.service', () => ({
+  isCapturedPasswordResetUsable: jest.fn().mockResolvedValue(true),
+}));
 
 const capture = require('../../src/modules/notifications/manual-capture.service');
 const router = require('../../src/modules/notifications/manual-capture.routes');
@@ -101,5 +104,44 @@ describe('manual capture route', () => {
       .send({ recipient: 'valeria.solis@example.test' });
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: 'NOT_FOUND' });
+  });
+
+  test('recuperación: ruta separada, exige operador y es de un solo uso', async () => {
+    isManualCaptureRuntimeAuthorized.mockReturnValue(true);
+    // Router y almacén nuevos: el limitador del operador no arrastra el conteo de otras pruebas.
+    let freshCapture;
+    let freshRouter;
+    jest.isolateModules(() => {
+      freshCapture = require('../../src/modules/notifications/manual-capture.service');
+      freshRouter = require('../../src/modules/notifications/manual-capture.routes');
+    });
+    const app = express();
+    app.use('/__manual/capture', freshRouter);
+    freshCapture.capturePasswordReset({
+      to: 'valeria.solis@example.test',
+      token: 'r'.repeat(43),
+      expiresAt: new Date(Date.now() + 60_000),
+      issuedAt: new Date(),
+    });
+    await request(app)
+      .post('/__manual/capture/password-reset')
+      .send({ recipient: 'valeria.solis@example.test' })
+      .expect(401);
+    const verification = await request(app)
+      .post('/__manual/capture/verification')
+      .set('Authorization', `Bearer ${operatorKey}`)
+      .send({ recipient: 'valeria.solis@example.test' });
+    expect(verification.status).toBe(404);
+    const response = await request(app)
+      .post('/__manual/capture/password-reset')
+      .set('Authorization', `Bearer ${operatorKey}`)
+      .send({ recipient: 'valeria.solis@example.test' });
+    expect(response.status).toBe(200);
+    expect(response.body.resetUrl).toContain('/restablecer-contrasena#token=');
+    await request(app)
+      .post('/__manual/capture/password-reset')
+      .set('Authorization', `Bearer ${operatorKey}`)
+      .send({ recipient: 'valeria.solis@example.test' })
+      .expect(404);
   });
 });

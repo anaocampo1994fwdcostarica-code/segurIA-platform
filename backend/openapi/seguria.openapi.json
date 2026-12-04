@@ -21,8 +21,12 @@
             "description": "Proceso disponible",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/HealthResponse" },
-                "example": { "status": "ok" }
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                },
+                "example": {
+                  "status": "ok"
+                }
               }
             }
           }
@@ -37,12 +41,22 @@
           "200": {
             "description": "Documentos aplicables",
             "content": {
-              "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationDocumentsResponse" } }
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationDocumentsResponse"
+                }
+              }
             }
           },
           "503": {
             "description": "No existen documentos aplicables o su integridad no es válida",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -54,14 +68,22 @@
         "operationId": "registerInsured",
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RegistrationRequest" } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegistrationRequest"
+              }
+            }
+          }
         },
         "responses": {
           "202": {
             "description": "Solicitud aceptada con respuesta no enumeradora",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/RegistrationAccepted" },
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationAccepted"
+                },
                 "example": {
                   "message": "Si la solicitud puede procesarse, se continuará con el registro de la cuenta."
                 }
@@ -70,15 +92,33 @@
           },
           "400": {
             "description": "Solicitud o decisiones legales inválidas",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Máximo de 5 solicitudes por IP cada 15 minutos",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "503": {
             "description": "Documentos legales no disponibles",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -92,23 +132,45 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/VerifyEmailRequest" },
-              "example": { "token": "token-sintético-no-real" }
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              },
+              "example": {
+                "token": "token-sintético-no-real"
+              }
             }
           }
         },
         "responses": {
           "200": {
             "description": "Correo verificado",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/EmailVerifiedResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailVerifiedResponse"
+                }
+              }
+            }
           },
           "400": {
             "description": "Token inválido, vencido, usado o cuenta incompatible",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Límite de intentos excedido",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -122,23 +184,45 @@
           "required": true,
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/ResendVerificationRequest" },
-              "example": { "email": "asegurado@example.test" }
+              "schema": {
+                "$ref": "#/components/schemas/ResendVerificationRequest"
+              },
+              "example": {
+                "email": "asegurado@example.test"
+              }
             }
           }
         },
         "responses": {
           "202": {
             "description": "Respuesta genérica no enumeradora",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResendAccepted" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendAccepted"
+                }
+              }
+            }
           },
           "400": {
             "description": "Solicitud inválida",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Máximo de tres solicitudes por IP cada quince minutos",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -152,8 +236,13 @@
             "description": "Aplicación y base disponibles",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/ReadyResponse" },
-                "example": { "status": "ready", "database": "ok" }
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyResponse"
+                },
+                "example": {
+                  "status": "ready",
+                  "database": "ok"
+                }
               }
             }
           },
@@ -161,8 +250,604 @@
             "description": "Base de datos no disponible",
             "content": {
               "application/json": {
-                "schema": { "$ref": "#/components/schemas/NotReadyResponse" },
-                "example": { "status": "not_ready", "database": "unavailable" }
+                "schema": {
+                  "$ref": "#/components/schemas/NotReadyResponse"
+                },
+                "example": {
+                  "status": "not_ready",
+                  "database": "unavailable"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "summary": "Inicia sesión",
+        "operationId": "login",
+        "description": "Respuesta 401 genérica e idéntica para correo inexistente, contraseña incorrecta, correo no verificado y cuentas suspendidas, bloqueadas o pendientes de eliminación. Límites: 10 solicitudes por IP y 5 intentos fallidos por cuenta cada 15 minutos (en memoria, una instancia). Campos adicionales → 400. Solo JSON (formularios → 415).",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "Si se envía, debe ser un origen permitido. Sin Origin se admite para clientes no navegadores.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "asegurado@example.test",
+                "password": "frase de ejemplo no funcional"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Sesión creada. El refresh token viaja SOLO en la cookie.",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              },
+              "Set-Cookie": {
+                "description": "seguria_rt (refresh) y seguria_csrf; en producción con prefijo __Secure-. HttpOnly; SameSite=Strict; Path=/api/auth; sin Domain; Secure en producción. Max-Age = caducidad absoluta restante de la sesión.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "INVALID_CREDENTIALS",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: Origin no permitido, \"null\" o Sec-Fetch-Site distinto de same-origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "UNSUPPORTED_MEDIA_TYPE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGIN_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "summary": "Renueva el access token rotando el refresh token",
+        "operationId": "refreshSession",
+        "description": "Rotación estricta sin ventana de gracia: presentar un refresh token ya rotado revoca la sesión completa (reuse). Dos renovaciones simultáneas con la misma cookie provocan la revocación: el cliente debe hacer UNA sola renovación en vuelo y NO reintentar automáticamente si el resultado es incierto (error de red o timeout); ante la duda, GET /api/auth/csrf o un nuevo inicio de sesión. No extiende la caducidad absoluta ni cuenta como actividad. Límite: 30 por IP cada 15 minutos.",
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Obligatorio: origen exacto permitido (operación basada en cookies).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": true,
+            "description": "Token CSRF recibido en login, refresh o GET /api/auth/csrf",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nuevos access token y cookie de refresh",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              },
+              "Set-Cookie": {
+                "description": "seguria_rt (refresh) y seguria_csrf; en producción con prefijo __Secure-. HttpOnly; SameSite=Strict; Path=/api/auth; sin Domain; Secure en producción. Max-Age = caducidad absoluta restante de la sesión.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED: cookie ausente o inválida, sesión revocada, expirada o reutilizada. Borra las cookies.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF_INVALID u ORIGIN_NOT_ALLOWED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "REFRESH_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/logout": {
+      "post": {
+        "summary": "Cierra la sesión",
+        "operationId": "logout",
+        "description": "Idempotente. Sin cookie, cookie inválida o sesión ya revocada/expirada → 204. Una sesión activa exige CSRF válido; con CSRF incorrecto → 403 y la sesión NO se revoca. Los access tokens emitidos dejan de autorizar de inmediato.",
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "description": "Obligatorio: origen exacto permitido (operación basada en cookies).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": false,
+            "description": "Obligatorio cuando la cookie identifica una sesión activa",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sesión cerrada; cookies eliminadas",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "CSRF_INVALID u ORIGIN_NOT_ALLOWED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "LOGOUT_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/csrf": {
+      "get": {
+        "summary": "Recupera el token CSRF de la sesión",
+        "operationId": "getCsrfToken",
+        "description": "Para después de recargar la página. No renueva la sesión, no registra actividad y no emite access token. El token es común a todas las pestañas de la sesión. Límite: 30 por IP cada 15 minutos.",
+        "security": [
+          {
+            "refreshCookie": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Token CSRF",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CsrfResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "CSRF_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "summary": "Identidad autenticada",
+        "operationId": "getMe",
+        "description": "Identidad y rol actuales leídos de la base de datos. Cuenta como actividad autenticada (registrada como máximo una vez por minuto).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Identidad",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IdentityResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "UNAUTHENTICATED (con WWW-Authenticate: Bearer)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/forgot-password": {
+      "post": {
+        "summary": "Solicita un enlace de recuperación de contraseña",
+        "operationId": "forgotPassword",
+        "description": "Respuesta 202 genérica e idéntica exista o no la cuenta, sea o no elegible, o se haya alcanzado el enfriamiento de 60 s o el máximo de 5 emisiones por cuenta en 24 h. El enlace usa /restablecer-contrasena#token=… (fragmento) y vence en 30 minutos. Límite: 3 por IP cada 15 minutos.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "Si se envía, debe ser un origen permitido. Sin Origin se admite para clientes no navegadores.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              },
+              "example": {
+                "email": "asegurado@example.test"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Respuesta genérica no enumeradora",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: Origin no permitido, \"null\" o Sec-Fetch-Site distinto de same-origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "FORGOT_PASSWORD_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/reset-password": {
+      "post": {
+        "summary": "Restablece la contraseña",
+        "operationId": "resetPassword",
+        "description": "Consume el token (uso único), invalida los demás y revoca TODAS las sesiones del usuario (password_reset). No cambia el estado de la cuenta, no verifica el correo y no inicia sesión. Límite: 10 por IP cada 15 minutos.",
+        "parameters": [
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": false,
+            "description": "Si se envía, debe ser un origen permitido. Sin Origin se admite para clientes no navegadores.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Contraseña actualizada",
+            "headers": {
+              "Cache-Control": {
+                "description": "Siempre no-store",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "INVALID_RESET_TOKEN (inválido, vencido, usado o reemplazado) o VALIDATION_ERROR (política de contraseñas)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "ORIGIN_NOT_ALLOWED: Origin no permitido, \"null\" o Sec-Fetch-Site distinto de same-origin",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RESET_PASSWORD_RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "PostgreSQL no disponible (SERVICE_UNAVAILABLE). Nunca se responde 401 en este caso.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
               }
             }
           }
@@ -176,15 +861,23 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["status"],
-        "properties": { "status": { "const": "ok" } }
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        }
       },
       "ReadyResponse": {
         "type": "object",
         "additionalProperties": false,
         "required": ["status", "database"],
         "properties": {
-          "status": { "const": "ready" },
-          "database": { "const": "ok" }
+          "status": {
+            "const": "ready"
+          },
+          "database": {
+            "const": "ok"
+          }
         }
       },
       "NotReadyResponse": {
@@ -192,16 +885,24 @@
         "additionalProperties": false,
         "required": ["status", "database"],
         "properties": {
-          "status": { "const": "not_ready" },
-          "database": { "const": "unavailable" }
+          "status": {
+            "const": "not_ready"
+          },
+          "database": {
+            "const": "unavailable"
+          }
         }
       },
       "ErrorResponse": {
         "type": "object",
         "required": ["error", "message"],
         "properties": {
-          "error": { "type": "string" },
-          "message": { "type": "string" }
+          "error": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
         }
       },
       "LegalDecision": {
@@ -209,8 +910,14 @@
         "additionalProperties": false,
         "required": ["legalDocumentVersionId", "decision"],
         "properties": {
-          "legalDocumentVersionId": { "type": "string", "format": "uuid" },
-          "decision": { "type": "string", "enum": ["granted", "declined", "acknowledged"] }
+          "legalDocumentVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decision": {
+            "type": "string",
+            "enum": ["granted", "declined", "acknowledged"]
+          }
         }
       },
       "RegistrationRequest": {
@@ -218,8 +925,18 @@
         "additionalProperties": false,
         "required": ["fullName", "email", "password", "legalDecisions"],
         "properties": {
-          "fullName": { "type": "string", "minLength": 2, "maxLength": 150, "example": "Persona Sintética" },
-          "email": { "type": "string", "format": "email", "maxLength": 320, "example": "persona@example.test" },
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 150,
+            "example": "Persona Sintética"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320,
+            "example": "persona@example.test"
+          },
           "password": {
             "type": "string",
             "minLength": 15,
@@ -230,7 +947,9 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 10,
-            "items": { "$ref": "#/components/schemas/LegalDecision" }
+            "items": {
+              "$ref": "#/components/schemas/LegalDecision"
+            }
           }
         }
       },
@@ -238,7 +957,11 @@
         "type": "object",
         "additionalProperties": false,
         "required": ["message"],
-        "properties": { "message": { "type": "string" } }
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
       },
       "RegistrationLegalDocument": {
         "type": "object",
@@ -254,51 +977,243 @@
           "purpose"
         ],
         "properties": {
-          "id": { "type": "string", "format": "uuid" },
-          "documentType": { "type": "string", "enum": ["terms_and_conditions", "privacy_notice", "specific_consent"] },
-          "slug": { "type": "string" },
-          "version": { "type": "string" },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "documentType": {
+            "type": "string",
+            "enum": ["terms_and_conditions", "privacy_notice", "specific_consent"]
+          },
+          "slug": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          },
           "content": {
             "type": "string",
             "description": "Contenido preliminar sintético; no constituye aprobación jurídica."
           },
-          "contentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-          "effectiveFrom": { "type": "string", "format": "date-time" },
-          "effectiveTo": { "type": ["string", "null"], "format": "date-time" },
-          "required": { "type": "boolean" },
-          "purpose": { "type": "string" }
+          "contentHash": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "effectiveTo": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "purpose": {
+            "type": "string"
+          }
         }
       },
       "RegistrationDocumentsResponse": {
         "type": "object",
         "required": ["documents"],
         "properties": {
-          "documents": { "type": "array", "items": { "$ref": "#/components/schemas/RegistrationLegalDocument" } }
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RegistrationLegalDocument"
+            }
+          }
         }
       },
       "VerifyEmailRequest": {
         "type": "object",
         "additionalProperties": false,
         "required": ["token"],
-        "properties": { "token": { "type": "string", "minLength": 43, "maxLength": 43, "pattern": "^[A-Za-z0-9_-]+$" } }
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 43,
+            "maxLength": 43,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          }
+        }
       },
       "EmailVerifiedResponse": {
         "type": "object",
         "additionalProperties": false,
         "required": ["message"],
-        "properties": { "message": { "type": "string" } }
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
       },
       "ResendVerificationRequest": {
         "type": "object",
         "additionalProperties": false,
         "required": ["email"],
-        "properties": { "email": { "type": "string", "format": "email", "maxLength": 320 } }
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          }
+        }
       },
       "ResendAccepted": {
         "type": "object",
         "additionalProperties": false,
         "required": ["message"],
-        "properties": { "message": { "type": "string" } }
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "LoginRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email", "password"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          },
+          "password": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        }
+      },
+      "SessionUser": {
+        "type": "object",
+        "required": ["id", "fullName", "role"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string",
+            "enum": ["insured", "insurer_manager", "platform_admin"]
+          }
+        }
+      },
+      "SessionResponse": {
+        "type": "object",
+        "required": ["accessToken", "expiresIn", "csrfToken", "user"],
+        "properties": {
+          "accessToken": {
+            "type": "string",
+            "description": "JWT HS256 de 15 minutos. Guardar solo en memoria."
+          },
+          "expiresIn": {
+            "type": "integer",
+            "const": 900
+          },
+          "csrfToken": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/SessionUser"
+          }
+        }
+      },
+      "CsrfResponse": {
+        "type": "object",
+        "required": ["csrfToken"],
+        "properties": {
+          "csrfToken": {
+            "type": "string"
+          }
+        }
+      },
+      "IdentityResponse": {
+        "type": "object",
+        "required": ["user"],
+        "properties": {
+          "user": {
+            "type": "object",
+            "required": ["id", "fullName", "email", "role", "status"],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "fullName": {
+                "type": "string"
+              },
+              "email": {
+                "type": "string",
+                "format": "email"
+              },
+              "role": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "ForgotPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["email"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          }
+        }
+      },
+      "ResetPasswordRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["token", "password"],
+        "properties": {
+          "token": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{43}$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 15,
+            "maxLength": 64,
+            "description": "Máximo 72 bytes UTF-8; no común ni repetitiva"
+          }
+        }
+      },
+      "MessageResponse": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      },
+      "refreshCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "seguria_rt",
+        "description": "Cookie HttpOnly de refresh (__Secure-seguria_rt en producción). Nunca accesible desde JavaScript."
       }
     }
   }

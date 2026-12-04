@@ -121,3 +121,29 @@ test('bloquea destinatarios no autorizados sin llamar a Resend', async () => {
   expect(fetch).not.toHaveBeenCalled();
   delete global.fetch;
 });
+
+test('correo de recuperación: enlace con fragmento, sin captura fuera del entorno manual', async () => {
+  const service = loadService(base);
+  const message = service.passwordResetMessage({ token: 'r'.repeat(43) });
+  expect(message.text).toContain('/restablecer-contrasena#token=');
+  expect(message.text).not.toContain('?token=');
+  await expect(
+    service.sendPasswordResetEmail({ to: 'x@example.test', token: 'r'.repeat(43), expiresAt: new Date(), userId: 'u' }),
+  ).resolves.toMatchObject({ disabled: true, captured: false });
+});
+test('recuperación con Resend solo hacia el destinatario de prueba', async () => {
+  const fetch = jest.fn().mockResolvedValue({ ok: true, status: 202 });
+  global.fetch = fetch;
+  const service = loadService({
+    ...base,
+    EMAIL_PROVIDER: 'resend',
+    RESEND_API_KEY: 'synthetic',
+    EMAIL_FROM: 'SegurIA <no-reply@example.test>',
+    EMAIL_TEST_RECIPIENT: 'prueba@example.test',
+  });
+  await expect(
+    service.sendPasswordResetEmail({ to: 'otra@example.test', token: 'r'.repeat(43), userId: 'u' }),
+  ).resolves.toEqual({ accepted: false, blocked: true });
+  await service.sendPasswordResetEmail({ to: 'prueba@example.test', token: 'r'.repeat(43), userId: 'u' });
+  expect(fetch.mock.calls[0][1].headers['Idempotency-Key']).toMatch(/^reset\/u\/[0-9a-f]{64}$/);
+});

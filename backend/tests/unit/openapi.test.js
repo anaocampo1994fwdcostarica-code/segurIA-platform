@@ -34,8 +34,15 @@ describe('contrato OpenAPI inicial', () => {
   test('documenta los endpoints públicos existentes', () => {
     const contract = readContract();
     expect(Object.keys(contract.paths).sort()).toEqual([
+      '/api/auth/csrf',
+      '/api/auth/forgot-password',
+      '/api/auth/login',
+      '/api/auth/logout',
+      '/api/auth/me',
+      '/api/auth/refresh',
       '/api/auth/register',
       '/api/auth/resend-verification',
+      '/api/auth/reset-password',
       '/api/auth/verify-email',
       '/api/health',
       '/api/legal-documents/registration',

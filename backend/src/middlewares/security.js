@@ -2,13 +2,15 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const security = require('../config/security');
+const AppError = require('../shared/errors/AppError');
 
 function createSecurityMiddleware() {
   const allowedOrigins = new Set(security.CORS_ALLOWED_ORIGINS);
   const corsMiddleware = cors({
     origin(origin, callback) {
       if (!origin || allowedOrigins.has(origin)) return callback(null, true);
-      return callback(new Error('Origen CORS no permitido'));
+      // 403 explícito (no 500): un origen ajeno es un error del cliente, no del servidor.
+      return callback(new AppError(403, 'ORIGIN_NOT_ALLOWED', 'Origen de la solicitud no permitido'));
     },
     methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept'],

@@ -60,4 +60,12 @@ router.post('/verification', async (req, res) => {
   return res.status(200).json(result);
 });
 
+// Enlace de recuperación de contraseña: ruta y almacén separados de la verificación.
+router.post('/password-reset', async (req, res) => {
+  const recipient = capture.normalizeRecipient(req.body?.recipient);
+  const result = await capture.consumePasswordReset(recipient);
+  if (!result) return res.status(404).json({ error: 'MANUAL_CAPTURE_NOT_AVAILABLE' });
+  return res.status(200).json(result);
+});
+
 module.exports = router;

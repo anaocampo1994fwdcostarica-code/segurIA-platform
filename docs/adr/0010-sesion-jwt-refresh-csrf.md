@@ -137,3 +137,27 @@ restablecimiento), nunca al iniciar sesión.
 relleno de 32 a 96 bytes; no tienen valor por defecto. `JWT_ISSUER=seguria-api`,
 `JWT_AUDIENCE=seguria-web`. `COOKIE_SECURE` solo acepta `true` o `false` y es
 obligatoriamente `true` en producción.
+
+## Implementación 2026-12-04 · Tarea 1.5, bloque B
+
+Precisiones de lo implementado (no cambian las decisiones anteriores):
+
+- **Identificador CSRF:** es el `id` de `auth_sessions` resuelto por el servidor a partir
+  de la cookie de refresh, no el refresh token. No cambia al rotar, por lo que el token
+  CSRF es común a todas las pestañas de la sesión y `GET /api/auth/csrf` no invalida el
+  de otra pestaña. Un token de otra sesión no valida.
+- **Peticiones sin Origin:** `refresh` y `logout` (dependen de cookies) lo exigen → 403.
+  `login`, `forgot-password` y `reset-password` lo admiten ausente para clientes no
+  navegadores; si está presente debe ser exacto, y `null` se rechaza. `Sec-Fetch-Site`,
+  si llega, debe ser `same-origin`. El rechazo de CORS responde 403, no 500.
+- **Orden de bloqueos:** `users` → `auth_sessions` → `refresh_tokens` /
+  `password_reset_tokens`. Login y restablecimiento bloquean `users` FOR UPDATE; refresh
+  FOR SHARE. El login compara bcrypt fuera de la transacción y, ya con el bloqueo,
+  comprueba que `password_hash` no cambió: una contraseña validada antes de un
+  restablecimiento no crea sesión, y una sesión creada antes es revocada por él.
+- **Revocación persistente:** la reutilización y la expiración se confirman dentro de la
+  transacción y el 401 se produce fuera de ella.
+- **Logout:** sin cookie, cookie inválida o sesión ya cerrada → 204; sesión activa con
+  CSRF incorrecto → 403 sin revocar; fallo de PostgreSQL → 503.
+- **Limitadores:** en memoria de una sola instancia (R53). Por cuenta, la clave es un
+  HMAC del correo con una clave aleatoria del proceso.

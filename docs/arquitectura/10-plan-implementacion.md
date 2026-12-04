@@ -449,3 +449,41 @@ incluida una contraseña común, se muestra con el mensaje genérico. Corregir e
 contrato en el frontend al construir las pantallas de autenticación.
 
 **Siguiente:** bloque B (login, refresh, logout, `/me`, recuperación y CSRF).
+
+## Tarea 1.5 — Bloque B: backend funcional de autenticación (2026-12-04)
+
+**Estado: COMPLETADO (backend).** Evidencia previa confirmada por la responsable: CI #34
+(commit `45a00e3`, bloque A) exitoso en 43 s.
+
+- Endpoints: `POST /api/auth/login`, `POST /api/auth/refresh`, `POST /api/auth/logout`,
+  `GET /api/auth/csrf`, `GET /api/auth/me`, `POST /api/auth/forgot-password` y
+  `POST /api/auth/reset-password`, documentados en OpenAPI.
+- Código: `auth.routes.js`, `auth.controller.js`, `auth.service.js`, `auth.schema.js`,
+  `auth-cookies.js`, `password-reset.service.js` y el middleware
+  `require-trusted-origin.js`. El rechazo de CORS pasa de 500 a 403 `ORIGIN_NOT_ALLOWED`.
+- Notificaciones: correo de recuperación y captura manual con almacén y ruta separados
+  (`/__manual/capture/password-reset`), sin debilitar las barreras existentes.
+- Sin dependencias ni migraciones nuevas. Integración solo en `seguria_test`.
+
+### Contratos para el bloque C
+
+1. **Access token solo en memoria** (nunca `localStorage`/`sessionStorage`). Enviar
+   `Authorization: Bearer` a rutas protegidas. `expiresIn` = 900 s.
+2. **Renovación única:** una sola llamada a `POST /api/auth/refresh` en vuelo por pestaña y
+   coordinación entre pestañas con `navigator.locks`. Enviar `x-csrf-token` y
+   `credentials: 'same-origin'`. **No reintentar automáticamente** una renovación con
+   resultado incierto (error de red, timeout): volver a presentar el mismo token rotado
+   revoca la sesión. Ante la duda, tratar la sesión como cerrada.
+3. **CSRF tras recargar:** `GET /api/auth/csrf` devuelve el token de la sesión (el mismo
+   para todas las pestañas) sin renovarla; luego `refresh` para obtener access token.
+4. **Errores:** 401 → sesión no válida (ir a login); 403 `CSRF_INVALID` → pedir
+   `/csrf` una vez; 429 → esperar; 503 → servicio no disponible, no cerrar sesión.
+5. **Logout:** `POST /api/auth/logout` con `x-csrf-token`; descartar el access token en
+   memoria aunque la respuesta falle.
+6. **Recuperación:** la página `/restablecer-contrasena` debe leer el token del
+   fragmento y eliminarlo de la URL de inmediato (`history.replaceState`). Tras el éxito
+   no hay sesión: redirigir al login.
+7. **Errores de validación:** el backend responde `detalles: { fields: [{ path, message }] }`
+   (registro, login y restablecimiento); el frontend debe adoptar ese formato.
+8. **Inactividad:** el frontend no debe sondear `/me` ni rutas protegidas en segundo
+   plano; la renovación no extiende los 30 minutos de inactividad.

@@ -31,6 +31,14 @@ describe('fundamentos de seguridad HTTP', () => {
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
   });
 
+  test('un origen ajeno recibe 403 explícito, no un error interno', async () => {
+    const app = buildSecurityApp();
+    app.use(require('../../src/middlewares/error-handler'));
+    const response = await request(app).get('/probe').set('Origin', 'https://evil.example');
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('ORIGIN_NOT_ALLOWED');
+  });
+
   test('rate limit responde 429 al superar el límite configurado', async () => {
     const app = buildSecurityApp();
     for (let index = 0; index < 100; index += 1) await request(app).get('/probe');

@@ -88,6 +88,7 @@ module.exports = {
   ACTIVITY_TOUCH_INTERVAL_MS,
   SESSION_ABSOLUTE_TTL_MS,
   SESSION_IDLE_TTL_MS,
+  guardDatabase,
   isDatabaseUnavailable,
   isSessionExpired,
   nextIdleExpiry,

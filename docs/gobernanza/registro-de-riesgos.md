@@ -131,3 +131,22 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
   publicadas sobreviven; se complementa con el rechazo de bloques repetidos. No
   equivale a consultar un corpus completo de filtraciones. Estado aceptado para el
   alcance académico.
+
+## Riesgos de autenticación (tarea 1.5, bloque B)
+
+- **R51 (actualizado):** comprobado con pruebas de integración: dos renovaciones
+  simultáneas con la misma cookie dejan una respuesta 200 y otra 401 y la sesión queda
+  revocada (`reuse`); nunca hay dos refresh tokens vigentes. Sigue abierto hasta que el
+  bloque C implemente la renovación única y la coordinación entre pestañas.
+- **R53:** los limitadores de login, refresh, CSRF, logout y recuperación usan memoria
+  del proceso: se reinician con el servidor y no se comparten entre instancias. Válido
+  para la única instancia de la fase académica; varias réplicas requieren un almacén
+  compartido. No bloquean cuentas de forma permanente. Estado aceptado.
+- **R54:** el tiempo de respuesta de `forgot-password` no es perfectamente uniforme: una
+  cuenta elegible añade una inserción en la base. El correo se envía en segundo plano y
+  la diferencia es de milisegundos frente a la latencia de red. Estado aceptado.
+- **R55:** cada solicitud de recuperación invalida el enlace anterior (decisión del ADR:
+  un solo token utilizable). Un tercero que conozca el correo puede invalidar el enlace
+  de la víctima y agotar las 5 emisiones diarias. No obtiene acceso a la cuenta; la
+  víctima puede reintentar al día siguiente. Mitigación futura: no invalidar un token
+  vigente reciente o contar la cuota por emisiones solicitadas desde sesión. Estado aceptado.

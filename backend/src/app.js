@@ -10,6 +10,7 @@ const { createSecurityMiddleware } = require('./middlewares/security');
 const security = require('./config/security');
 const env = require('./config/env');
 const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/registration.routes');
+const { sessionRouter } = require('./modules/identity-access/auth.routes');
 const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 
 const app = express();
@@ -50,6 +51,8 @@ app.get('/api/ready', async (req, res) => {
 // Documentación técnica: solo desarrollo y pruebas; producción queda cerrada.
 app.use('/api/legal-documents', legalDocumentsRouter);
 app.use('/api/auth', authRouter);
+//    Sesión (login, refresh, logout, csrf, me, recuperación): cookies y CSRF solo aquí.
+app.use('/api/auth', sessionRouter);
 
 registerDocumentation(app);
 

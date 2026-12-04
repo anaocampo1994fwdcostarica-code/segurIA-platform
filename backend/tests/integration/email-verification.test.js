@@ -12,12 +12,14 @@ const {
 const { tokenHash } = require('../../src/modules/identity-access/email-verification.service');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
+const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const hash = (x) => crypto.createHash('sha256').update(x).digest('hex');
 const password = 'contraseña suficientemente larga';
 async function clear() {
   await withTestDatabase(sequelize, async (transaction) => {
     await EmailVerificationToken.destroy({ where: {}, transaction });
     await UserConsent.destroy({ where: {}, transaction });
+    await deleteAuthArtifacts(transaction);
     await User.destroy({ where: {}, transaction });
     await LegalDocumentVersion.destroy({ where: {}, transaction });
     await LegalDocument.destroy({ where: {}, transaction });
