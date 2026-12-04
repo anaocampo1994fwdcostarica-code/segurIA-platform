@@ -86,3 +86,10 @@ Ver el estado en `docs/arquitectura/10-plan-implementacion.md`.
 La tarea 0.7 incluye pruebas frontend, cobertura, auditoría de dependencias y
 actualización de ADR/gobernanza. La auditoría npm requiere conectividad al
 registry y no debe sustituirse por resultados históricos.
+
+## Protección de archivos de credenciales
+
+- Toda búsqueda general (grep, rg, Select-String, Glob, listados recursivos con contenido) realizada por asistentes o subagentes debe excluir explícitamente los archivos `.env` reales: `**/.env`, `**/.env.*` y cualquier archivo de credenciales, salvo las plantillas `*.example`.
+- Las plantillas `.env*.example` pueden leerse.
+- Los archivos reales de credenciales (`.env`, `.env.manual*`, `.env.test*`, `.env.migrations`, `.env.demo`, `.env.demo.migrations`, certificados y claves) solo se abren cuando sea estrictamente necesario y esté autorizado, sin imprimir sus valores (por ejemplo, comprobando solo si una variable existe o cumple un formato).
+- Al delegar en subagentes, incluir esta restricción en sus instrucciones.

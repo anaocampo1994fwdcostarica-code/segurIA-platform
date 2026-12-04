@@ -47,3 +47,7 @@ Instrucciones específicas para Claude Code en este proyecto. Complementan (no r
 ## Fuera del alcance
 
 Los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, agentes persistentes, múltiples proveedores de IA, pagos, venta, cotización, intermediación y microservicios.
+
+## Credenciales
+
+- Aplicar la sección "Protección de archivos de credenciales" de `AGENTS.md`: excluir los `.env` reales de toda búsqueda general, leer solo plantillas `*.example` y transmitir esta regla a los subagentes.

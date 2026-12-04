@@ -168,3 +168,33 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 - **R51 (bloque D, sigue parcialmente mitigado):** validados en navegador real el cierre de sesión propagado y la restauración tras F5 con dos pestañas, pero **no** renovaciones simultáneas con pestañas reales. No puede declararse mitigado por completo hasta ejecutar esa prueba con una sesión de prueba.
 - **R56 y R57:** sin cambios; no se ejercitaron en el entorno manual.
+
+## Riesgos de infraestructura remota de demostración (tarea 2.0.2, ADR 0020)
+
+- **R60 (abierto, medio):** el plan Free de Supabase pausa el proyecto por inactividad y no ofrece copias
+  descargables ni PITR. Mitigación: base desechable con datos exclusivamente sintéticos y migraciones reproducibles.
+- **R61 (abierto, medio):** la conexión directa es solo IPv6 y Render no garantiza IPv6 saliente; se usa el
+  session pooler. El certificado del pooler se validó frente a la CA descargada con `servername` = host del pooler
+  (TLS `verify-full`, 2026-12-04).
+- **R62 (abierto, medio):** Render Free no tiene IP de salida fija; no hay restricción de red por IP. Defensa:
+  TLS `verify-full`, credenciales CSPRNG (política de alta entropía validada al cargar: 32+ caracteres
+  Base64URL, app ≠ migrador), roles `NOSUPERUSER NOBYPASSRLS` y Data API deshabilitada.
+- **R63 (cerrado 2026-12-04):** Supavisor aplicó `search_path` por rol y las nueve tablas quedaron en `seguria`
+  (ninguna en `public`). Se mantienen `verify-demo-supabase.sql` y la verificación de identidad en runner y arranque.
+- **R64 (abierto, medio):** no está verificado que los rewrites Vercel → Render preserven cookies, `Origin` y
+  CSRF de mismo origen; no se debilitarán SameSite/CORS/CSRF para compensar.
+- **R65 (abierto, bajo):** `TRUST_PROXY=false` en demo puede registrar la IP del proxy en el rate limit hasta
+  fijar los saltos reales; el valor `true` (cualquier mayúscula/espacio) se rechaza en **todos** los entornos.
+
+- **R66 (abierto, medio):** el runner demo depende de un contrato interno de `sequelize-cli` 6.6.5 / Umzug 2.3.0 /
+  Sequelize 6.37.8 (`getMigrator` llama a `sequelize.createSchema`), neutralizado por `demo-migration-preload.js`
+  (lista blanca `seguria_meta`, solo lectura). Una actualización puede romperlo en silencio. Mitigación:
+  versiones directas fijadas exactas y pruebas que ejecutan el CLI real con un `pg` simulado
+  (`demo-migration-contract.test.js`); cualquier actualización exige revalidar el contrato.
+- **R67 (abierto, bajo):** tras `ALTER ROLE ... PASSWORD` el pooler rechazó el login durante un lapso breve.
+  **Hipótesis, no causa confirmada:** posible caché de autenticación del pooler. Mitigación: reintento acotado
+  (máx. 5 intentos, 15-30 s) en `verificar-roles.js`.
+- **R68 (aceptado, bajo):** el rol de aplicación conserva `USAGE` residual sobre `public` (sin `CREATE` y sin
+  tablas de SegurIA); es un permiso gestionado por Supabase que no se modifica.
+- **R69 (abierto, bajo):** `migrate:undo` remoto no se ha ejecutado; su protección (`--confirm=<ref>`) solo está
+  probada con pruebas unitarias. Validarlo antes de depender de él.

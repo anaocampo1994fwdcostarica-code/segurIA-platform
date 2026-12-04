@@ -524,3 +524,20 @@ Evidencia: CI #35 (commit `8d2f815`, bloque B) exitoso en 45 s; 377 pruebas unit
 **Limitaciones:** no se probó la coordinación de renovaciones simultáneas con pestañas reales (requería iniciar sesión con la contraseña de la cuenta, que no debe facilitarse a la automatización); la propagación del cierre de sesión entre pestañas no demuestra esa coordinación. Navegación por teclado y foco comprobados solo en pantallas públicas; Mi cuenta con sesión, solo manualmente por la responsable en escritorio. Responsive de las demás pantallas y tamaños móviles reales sin validación humana. No se valida accesibilidad completa, Resend real ni producción. CI de `ffc8809` pendiente de confirmación por la responsable.
 
 **Cierre del entorno:** captura desactivada y clave vaciada, `EMAIL_PROVIDER=disabled`, puertos 3001, 5173 y 5174 libres, secretos JWT/CSRF sin cambios.
+
+## Tarea 2.0.2 — Integración de Supabase demo (2026-12-04)
+
+Proyecto Supabase de demostración (ADR 0020): PostgreSQL 17, session pooler, TLS `verify-full`, roles
+`seguria_demo_app` y `seguria_demo_migrator` de mínimo privilegio, Data API/Auth/Storage no usados, solo datos
+sintéticos y sin seeders.
+
+- **Hecho y validado en remoto:** setup administrativo (22/22 controles), ambos roles autenticados, nueve
+  migraciones aplicadas (9 tablas en `seguria`, `SequelizeMeta` en `seguria_meta`), arranque del backend demo con
+  `/api/health` y `/api/ready` en 200. Evidencia en `docs/auditoria/base-de-datos/` (B2/B3, migraciones, cierre).
+- **Mecanismo de migraciones:** `demo-migration-preload.js` (precarga solo del proceso hijo demo) evita el
+  `CREATE SCHEMA` de sequelize-cli sin conceder `CREATE` sobre la base; versiones de Sequelize y sequelize-cli
+  fijadas exactas y contrato probado con el CLI real.
+- **Credenciales reproducibles:** `backend/scripts/demo-supabase/` (SCRAM con vector RFC 7677, creación de
+  `.env.demo*`, asignación y verificación con reintento acotado); procedimiento en `docs/despliegue/supabase-demo.md`.
+- **Pendiente (fase de despliegue):** rewrites Vercel → Render y `TRUST_PROXY` (hoy `false`), `migrate:undo` remoto
+  no ejecutado, `USAGE` residual sobre `public` aceptado, seeders no ejecutados.
