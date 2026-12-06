@@ -169,6 +169,17 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R51 (bloque D, sigue parcialmente mitigado):** validados en navegador real el cierre de sesión propagado y la restauración tras F5 con dos pestañas, pero **no** renovaciones simultáneas con pestañas reales. No puede declararse mitigado por completo hasta ejecutar esa prueba con una sesión de prueba.
 - **R56 y R57:** sin cambios; no se ejercitaron en el entorno manual.
 
+## Riesgos de accesibilidad (tarea 1.3.1)
+
+**Cierre documental 2026-12-06:** implementación aprobada visualmente por la responsable. La validación alcanzó 22 suites y 201 pruebas, con cobertura frontend de 92,71 % statements, 87,21 % branches, 91,54 % functions y 94,68 % lines. Se mantienen las limitaciones de R58 y R59: no hay validación con NVDA/VoiceOver ni dispositivos reales, ni evaluación con personas usuarias con daltonismo; las paletas son adaptaciones, no corrección ni simulación clínica. El widget se limita a páginas públicas y no se declara conformidad integral WCAG AA.
+
+- **R58 (abierto, bajo):** la lectura en voz alta depende de las voces locales del dispositivo y de errores
+  conocidos de los navegadores (cortes en textos largos); es una ayuda y no sustituye a un lector de pantalla.
+  Mitigación: texto troceado, solo voces locales, controles deshabilitados sin soporte y aviso en la interfaz.
+- **R59 (abierto, bajo):** las adaptaciones de color no corrigen la visión ni se validaron con personas
+  usuarias; comunicarlas como adaptación de paleta, no como cumplimiento. El cumplimiento WCAG 2.2 AA no está
+  certificado y solo se comprobó en la landing; extender el widget a auth/áreas privadas exige adaptar su CSS.
+
 ## Riesgos de infraestructura remota de demostración (tarea 2.0.2, ADR 0020)
 
 - **R60 (abierto, medio):** el plan Free de Supabase pausa el proyecto por inactividad y no ofrece copias

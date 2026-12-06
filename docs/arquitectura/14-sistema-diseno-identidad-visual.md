@@ -137,3 +137,29 @@ capturas en 320, 375, 768, 796, 1024 y 1440 px. El build final no generó
 `DesignSystemPage`, por lo que el catálogo no está en el bundle productivo.
 Pasaron ESLint, Prettier, TypeScript, 5 suites y 22 pruebas. Cobertura global:
 85.60% statements, 83.87% branches, 91.66% functions y 87.70% lines.
+
+## Cierre visual y técnico de accesibilidad (Tarea 1.3.1, 2026-12-06)
+
+La responsable aprobó visualmente el widget flotante, su comportamiento adaptable y las adaptaciones cromáticas finales. La implementación ofrece texto hasta 200 %, temas claro/oscuro sin opción Sistema, alto contraste, adaptación de paleta, voces locales para lectura, persistencia y restablecimiento. Se corrigieron el desbordamiento de Beneficios y el contraste informativo.
+
+La validación automatizada terminó con 22 suites y 201 pruebas aprobadas; cobertura frontend: 92,71 % statements, 87,21 % branches, 91,54 % functions y 94,68 % lines. ESLint, Prettier, TypeScript y build también quedaron aprobados. Las pruebas automatizadas, las comprobaciones de navegador y la aprobación visual son evidencias separadas.
+
+Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no existe validación con personas usuarias con daltonismo; las adaptaciones cromáticas no corrigen ni simulan clínicamente el daltonismo; el widget se limita actualmente a páginas públicas; no se afirma conformidad integral con WCAG AA. El acento decorativo de 2,48:1 solo puede conservarse cuando no transmite información necesaria.
+
+## Accesibilidad: widget y tokens de preferencias (Tarea 1.3.1, 2026-12-04)
+
+- **Tokens semánticos nuevos** (`tokens.css`, sin cambiar los existentes): `--color-heading`,
+  `--color-accent-text`, `--color-accent-surface`, `--color-navy`, `--color-action`, `--color-action-text`,
+  `--color-border-soft`, `--color-border-strong`, `--overlay-rgb`. Los componentes deben usarlos, no hex ni
+  primitivos, para respetar tema oscuro y alto contraste.
+- **Redefiniciones** solo en `accessibility.css` bajo `html[data-a11y-theme="dark"]`, `[data-a11y-contrast="high"]`
+  y `[data-a11y-color-vision]`. Capas: oscuro, adaptación de color, alto contraste (esta última prevalece).
+  Fotografías y logotipos no se alteran; el logotipo se muestra sobre un contenedor claro en el tema oscuro.
+- **Contraste verificado por prueba** (`frontend/tests/accessibility-contrast.test.ts`): texto >= 4,5:1,
+  borde y foco >= 3:1 en oscuro, alto contraste y paletas de color; texto del alto contraste >= 7:1.
+- **Estados sin depender del color:** con una adaptación de color activa, `Alert` y `Badge` añaden
+  etiqueta/icono por CSS y distinto trazo de borde. Los interruptores del widget usan texto
+  "Activado/Desactivado", marca ✓ y `aria-pressed`.
+- **Widget:** botón flotante circular de 56 px (48 px en móvil), `#0077aa` con símbolo blanco (4,98:1),
+  esquina inferior derecha con `safe-area`. Cualquier página nueva que use el widget debe envolverse en
+  `AccessibilityProvider`. Limitaciones: ver `10-plan-implementacion.md`, Tarea 1.3.1.

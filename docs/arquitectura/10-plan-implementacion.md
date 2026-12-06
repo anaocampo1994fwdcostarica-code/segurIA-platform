@@ -525,11 +525,70 @@ Evidencia: CI #35 (commit `8d2f815`, bloque B) exitoso en 45 s; 377 pruebas unit
 
 **Cierre del entorno:** captura desactivada y clave vaciada, `EMAIL_PROVIDER=disabled`, puertos 3001, 5173 y 5174 libres, secretos JWT/CSRF sin cambios.
 
+## Tarea 1.3.1 — Accesibilidad digital universal (2026-12-04)
+
+Widget propio de accesibilidad en la landing (React + TypeScript + CSS + APIs nativas; sin dependencias,
+CDN, analítica ni servicios externos; sin cambios en backend, autenticación ni sesiones).
+
+- **Funciones:** tamaño de texto 100-200 %, tema claro/oscuro/sistema, alto contraste, adaptación de color
+  (protanopia, deuteranopia, tritanopia, escala de grises), lectura en voz alta, resaltar enlaces, espaciado
+  WCAG 1.4.12, detener animaciones (pausa también los carruseles) y restablecer.
+- **Arquitectura:** `frontend/src/accessibility/` (tipos y valores válidos, `storage.ts`, proveedor y hook,
+  `applyPreferences.ts`, `speech.ts`, botón, panel y widget) y `styles/accessibility.css`. El proveedor aplica
+  atributos `data-a11y-*` y `font-size` en `<html>` y los limpia al desmontar. Hoy se monta en
+  `PublicLayout` (landing, seguros, soluciones empresariales); es reutilizable en otras áreas sin acoplarse a ellas.
+- **Sin preferencias activas no se emite ningún atributo:** la apariencia aprobada no cambia. Para que el tema
+  oscuro y el contraste funcionen se añadieron tokens semánticos nuevos en `tokens.css` (valores claros
+  idénticos a los hex/primitivos que sustituyen) y `public.css` los usa en lugar de ~25 valores sueltos.
+- **Persistencia:** `localStorage` `seguria:a11y-preferences:v1`, solo preferencias de interfaz, validadas
+  con lista blanca; tolera almacenamiento bloqueado o corrupto. No se envía nada al backend. Con los valores
+  por defecto no se guarda nada.
+- **Alto contraste y tema:** independientes y combinables (claro+AC: negro sobre blanco; oscuro+AC: blanco
+  sobre negro). El alto contraste prevalece sobre la adaptación de color.
+- **Texto ampliado:** las consultas `@media` en rem no siguen el `font-size` de `<html>`; el proveedor calcula
+  `data-a11y-fit` y `accessibility-scale.css` replica los puntos de corte de `public.css` (generado a partir
+  de él: si cambian esos `@media`, debe actualizarse).
+- **Teclado:** panel modal con foco al abrir, trampa de foco solo abierto, Escape, retorno del foco al botón y
+  resto de la página `inert`; enlace "Saltar al contenido" con destino `#contenido` (`tabIndex=-1`) también en
+  la página de soluciones empresariales.
+
+### Limitaciones
+
+- **Lectura en voz alta (SpeechSynthesis):** voces e idiomas dependen del dispositivo; se usan solo voces
+  locales en español (es-CR, es-419/es-MX, es-*), nunca remotas, y sin voz local los controles se deshabilitan;
+  Chrome corta textos largos (se trocea en frases); lee `<main>` y el pie, no la cabecera de navegación; la
+  velocidad nueva se aplica al siguiente fragmento. Es una ayuda de lectura; **no sustituye** a NVDA,
+  VoiceOver ni TalkBack.
+- **Adaptación de color:** cambia la paleta de estados y acentos y añade etiquetas, iconos y trazos de borde;
+  **no corrige la visión ni simula una condición**. Los tonos son una aproximación razonada, no validada con
+  personas usuarias. La escala de grises es un filtro `grayscale(1)` sobre cabecera, contenido y pie (no sobre
+  el widget).
+- **Alcance de la verificación:** objetivo WCAG 2.2 AA, **sin afirmar certificación**. Comprobado solo en la
+  landing (navegador automatizado a 320-1440 px, pruebas Jest y razones de contraste calculadas sobre los
+  tokens). No se probó con lectores de pantalla ni con dispositivos reales. Las páginas de autenticación y
+  áreas privadas no incluyen aún el widget y su CSS no está adaptado al tema oscuro.
+- **Hallazgos preexistentes (no alterados):** la rejilla "Beneficios" desborda unos 15 px hacia ~1024 px de
+  ancho sin ampliar texto; en la apariencia clara aprobada el borde (#7d8c9c, 3,44:1) y el par info
+  (#0077aa sobre #caf0f8, 4,11:1) quedan por debajo de 4,5:1/3:1 según el uso.
+- Se añade relleno inferior al pie en pantallas ≤ 48rem para que el botón flotante no tape el texto.
+
 ## Tarea 2.0.2 — Integración de Supabase demo (2026-12-04)
 
 Proyecto Supabase de demostración (ADR 0020): PostgreSQL 17, session pooler, TLS `verify-full`, roles
 `seguria_demo_app` y `seguria_demo_migrator` de mínimo privilegio, Data API/Auth/Storage no usados, solo datos
 sintéticos y sin seeders.
+
+## Cierre definitivo de la tarea 1.3.1 — Accesibilidad universal (2026-12-06)
+
+**Estado: COMPLETADA.** La responsable aprobó visualmente la implementación y las adaptaciones cromáticas finales.
+
+- Widget flotante adaptable, limitado actualmente a las páginas públicas; panel modal operable por teclado, foco gestionado y restablecimiento.
+- Texto ampliable hasta 200 %, temas claro y oscuro (sin opción Sistema), alto contraste, adaptaciones de paleta, lectura en voz alta con voces locales y persistencia segura en `localStorage`.
+- Se corrigieron el desbordamiento de Beneficios y el contraste informativo; el acento decorativo de 2,48:1 solo se conserva como elemento no informativo.
+- Validación consolidada: ESLint, Prettier, TypeScript, build y `git diff --check` satisfactorios; 22 suites y 201 pruebas aprobadas. Cobertura: 92,71 % statements, 87,21 % branches, 91,54 % functions y 94,68 % lines.
+- Las pruebas automatizadas, las comprobaciones de navegador y la aprobación visual son evidencias diferenciadas.
+
+Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no existe validación con personas usuarias con daltonismo; las paletas no corrigen ni simulan clínicamente el daltonismo; el widget no está incluido aún en autenticación ni áreas privadas; no se afirma conformidad integral con WCAG AA.
 
 - **Hecho y validado en remoto:** setup administrativo (22/22 controles), ambos roles autenticados, nueve
   migraciones aplicadas (9 tablas en `seguria`, `SequelizeMeta` en `seguria_meta`), arranque del backend demo con
