@@ -11,6 +11,7 @@ const security = require('./config/security');
 const env = require('./config/env');
 const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/registration.routes');
 const { sessionRouter } = require('./modules/identity-access/auth.routes');
+const { adminRouter, organizationsRouter } = require('./modules/organizations/organization.routes');
 const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 
 const app = express();
@@ -53,6 +54,9 @@ app.use('/api/legal-documents', legalDocumentsRouter);
 app.use('/api/auth', authRouter);
 //    Sesión (login, refresh, logout, csrf, me, recuperación): cookies y CSRF solo aquí.
 app.use('/api/auth', sessionRouter);
+//    Organizaciones y administración de acceso (tarea 1.6): Bearer + rol/organización desde la base.
+app.use('/api/organizations', organizationsRouter);
+app.use('/api/admin', adminRouter);
 
 registerDocumentation(app);
 

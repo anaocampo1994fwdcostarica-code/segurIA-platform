@@ -5,6 +5,7 @@ const sequelize = require('./connection');
 
 const modelDefinitions = [
   require('../modules/organizations/organization.model'),
+  require('../modules/organizations/organization-membership.model'),
   require('../modules/identity-access/user.model'),
   require('../modules/identity-access/legal-document.model'),
   require('../modules/identity-access/legal-document-version.model'),

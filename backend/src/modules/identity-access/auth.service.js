@@ -6,6 +6,7 @@
 //   3. refresh_tokens / password_reset_tokens (FOR UPDATE)
 // Las operaciones de una sola fila (logout, registro de actividad, expiración) bloquean
 // únicamente la sesión y nunca esperan después a users, por lo que no forman ciclos.
+const { getMembershipOrganization } = require('../organizations/organization.service');
 const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { sequelize, AuthSession, RefreshToken, User } = require('../../database/models');
@@ -163,7 +164,16 @@ async function getIdentity(userId) {
     User.findByPk(userId, { attributes: ['id', 'fullName', 'email', 'role', 'status'] }),
   );
   if (!user) throw unauthenticated('user');
-  return { id: user.id, fullName: user.fullName, email: user.email, role: user.role, status: user.status };
+  // Tarea 1.6: el gestor ve los metadatos de su organización; los demás roles, null.
+  const organization = user.role === 'insurer_manager' ? await getMembershipOrganization(user.id) : null;
+  return {
+    id: user.id,
+    fullName: user.fullName,
+    email: user.email,
+    role: user.role,
+    status: user.status,
+    organization,
+  };
 }
 
 module.exports = {

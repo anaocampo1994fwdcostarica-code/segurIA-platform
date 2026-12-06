@@ -338,6 +338,8 @@ describe('logout y /me', () => {
         email: `identidad${DOMAIN}`,
         role: 'insured',
         status: 'active',
+        // Tarea 1.6: solo el gestor tiene organización.
+        organization: null,
       },
     });
     expect((await me('no-es-un-jwt')).status).toBe(401);

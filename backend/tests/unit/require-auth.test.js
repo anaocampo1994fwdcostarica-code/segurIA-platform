@@ -54,7 +54,7 @@ describe('requireAuth', () => {
   test('acepta un token válido con sesión vigente y usa el rol de la base de datos', async () => {
     AuthSession.findByPk.mockResolvedValue(session({}, { role: 'insured' }));
     const response = await request(app()).get('/privado').set('Authorization', bearer('platform_admin')).expect(200);
-    expect(response.body).toEqual({ userId, sessionId, role: 'insured' });
+    expect(response.body).toEqual({ userId, sessionId, role: 'insured', organizationId: null });
     expect(response.headers['cache-control']).toBe('no-store');
   });
 

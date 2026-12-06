@@ -48,5 +48,9 @@ module.exports = (sequelize) => {
     },
   );
 
+  Organization.associate = (models) => {
+    Organization.hasMany(models.OrganizationMembership, { foreignKey: 'organizationId', as: 'memberships' });
+  };
+
   return Organization;
 };

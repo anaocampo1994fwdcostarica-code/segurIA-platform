@@ -31,6 +31,7 @@ module.exports = [
           // Módulo propietario de cada modelo del registro central.
           modelOwners: {
             Organization: 'organizations',
+            OrganizationMembership: 'organizations',
             User: 'identity-access',
             LegalDocument: 'identity-access',
             LegalDocumentVersion: 'identity-access',

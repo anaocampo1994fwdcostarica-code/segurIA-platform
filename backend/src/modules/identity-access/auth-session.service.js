@@ -4,31 +4,15 @@
 //   la renovación del access token (refresh, bloque B) NO actualiza last_used_at, de modo que
 //   una pestaña abierta que solo renueva en segundo plano no mantiene viva una sesión inactiva.
 // - Para no escribir en cada petición, last_used_at se actualiza como máximo una vez por minuto.
-const { ConnectionError, Op, TimeoutError } = require('sequelize');
+const { Op } = require('sequelize');
 const { AuthSession, User } = require('../../database/models');
-const AppError = require('../../shared/errors/AppError');
+const { guardDatabase, isDatabaseUnavailable } = require('../../shared/database/guard-database');
+const { getActiveOrganizationId } = require('../organizations/organization.service');
 const { unauthenticated } = require('./access-token.service');
 
 const SESSION_ABSOLUTE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const SESSION_IDLE_TTL_MS = 30 * 60 * 1000;
 const ACTIVITY_TOUCH_INTERVAL_MS = 60 * 1000;
-
-function isDatabaseUnavailable(error) {
-  return error instanceof ConnectionError || error instanceof TimeoutError;
-}
-
-function serviceUnavailable() {
-  return new AppError(503, 'SERVICE_UNAVAILABLE', 'Servicio no disponible temporalmente');
-}
-
-async function guardDatabase(operation) {
-  try {
-    return await operation();
-  } catch (error) {
-    if (isDatabaseUnavailable(error)) throw serviceUnavailable();
-    throw error;
-  }
-}
 
 function sessionExpiry(now) {
   const absoluteExpiresAt = new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS);
@@ -68,7 +52,13 @@ async function touchSessionActivity(session, now) {
 async function resolveAccessSession({ userId, sessionId }, now = new Date()) {
   const session = await guardDatabase(() =>
     AuthSession.findByPk(sessionId, {
-      include: [{ model: User, as: 'user', attributes: ['id', 'role', 'status', 'emailVerifiedAt'] }],
+      include: [
+        {
+          model: User,
+          as: 'user',
+          attributes: ['id', 'role', 'status', 'emailVerifiedAt'],
+        },
+      ],
     }),
   );
   if (!session || !session.user || session.userId !== userId || session.user.id !== userId) {
@@ -81,7 +71,12 @@ async function resolveAccessSession({ userId, sessionId }, now = new Date()) {
   }
   if (session.user.status !== 'active' || !session.user.emailVerifiedAt) throw unauthenticated('user');
   await guardDatabase(() => touchSessionActivity(session, now));
-  return { userId, sessionId, role: session.user.role };
+  // Tarea 1.6: organización vigente del gestor, leída de la base en cada petición. Solo un
+  // insurer_manager con membresía en una organización ACTIVA la tiene; en cualquier otro caso es
+  // null y las rutas institucionales lo deniegan (denegación por defecto).
+  const organizationId =
+    session.user.role === 'insurer_manager' ? await guardDatabase(() => getActiveOrganizationId(userId)) : null;
+  return { userId, sessionId, role: session.user.role, organizationId };
 }
 
 module.exports = {
