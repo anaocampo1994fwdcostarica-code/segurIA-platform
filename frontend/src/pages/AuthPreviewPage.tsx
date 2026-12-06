@@ -649,6 +649,7 @@ function AuthPreviewPage() {
               email: "persona@example.test",
               role: "insured",
               status: "active",
+              organization: null,
             }}
             loading={false}
             error=""

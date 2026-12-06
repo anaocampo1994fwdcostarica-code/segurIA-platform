@@ -1,0 +1,54 @@
+// Estructura inicial de los portales privados (tarea 1.6): marca, navegación según el rol,
+// persona autenticada y cierre de sesión. Los dashboards completos llegan en fases posteriores.
+import { useState } from "react";
+import { NavLink, Outlet } from "react-router-dom";
+import { Button, Logo } from "../design-system";
+import { useAuth } from "../../auth/useAuth";
+import { ROLE_HOME, ROLE_LABELS } from "../../auth/roleHome";
+
+export default function PrivateLayout() {
+  const { user, logout } = useAuth();
+  const [loggingOut, setLoggingOut] = useState(false);
+  if (!user) return null;
+
+  async function endSession() {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    // El estado local se limpia al instante y el guardián redirige al inicio de sesión.
+    await logout();
+  }
+
+  return (
+    <div className="private-layout">
+      <header className="private-header">
+        <div className="private-header__inner">
+          <Logo compact />
+          <nav className="private-nav" aria-label="Navegación privada">
+            <NavLink to={ROLE_HOME[user.role]} end>
+              Inicio
+            </NavLink>
+            <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
+          </nav>
+          <div className="private-header__user">
+            <span className="private-header__name">{user.fullName}</span>
+            <span className="private-header__role">
+              {ROLE_LABELS[user.role]}
+            </span>
+          </div>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() => void endSession()}
+            disabled={loggingOut}
+          >
+            {loggingOut ? "Cerrando sesión…" : "Cerrar sesión"}
+          </Button>
+        </div>
+      </header>
+      <main id="contenido" className="private-main" tabIndex={-1}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}

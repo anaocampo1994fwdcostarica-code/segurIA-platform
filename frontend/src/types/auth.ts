@@ -52,6 +52,13 @@ export interface CsrfResponse {
   csrfToken: string;
 }
 
+/** Metadatos de la aseguradora del gestor (tarea 1.6). Nunca datos de asegurados. */
+export interface UserOrganization {
+  id: string;
+  name: string;
+  isActive: boolean;
+}
+
 /** Identidad actual (GET /api/auth/me), leída de la base de datos. */
 export interface AuthenticatedUser {
   id: string;
@@ -59,6 +66,19 @@ export interface AuthenticatedUser {
   email: string;
   role: UserRole;
   status: string;
+  /** Solo para insurer_manager con membresía; null en los demás casos. */
+  organization: UserOrganization | null;
+}
+
+function parseOrganization(value: unknown): UserOrganization | null {
+  if (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.isActive === "boolean"
+  )
+    return { id: value.id, name: value.name, isActive: value.isActive };
+  return null;
 }
 
 export interface IdentityResponse {
@@ -164,6 +184,7 @@ export function parseIdentity(value: unknown): AuthenticatedUser {
         email: user.email,
         role: user.role as UserRole,
         status: user.status,
+        organization: parseOrganization(user.organization),
       };
     }
   }

@@ -38,7 +38,7 @@ describe("safeInternalPath", () => {
     42,
     `/${"a".repeat(600)}`,
   ])("rechaza redirecciones abiertas o bucles: %s", (input) =>
-    expect(safeInternalPath(input)).toBe("/mi-cuenta"),
+    expect(safeInternalPath(input)).toBe("/inicio"),
   );
 });
 

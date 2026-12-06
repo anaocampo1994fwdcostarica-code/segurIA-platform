@@ -1,7 +1,8 @@
 // Destinos internos autorizados tras iniciar sesión. Evita redirecciones abiertas:
 // solo rutas relativas del propio origen, sin esquema, host, barras dobles ni barras
 // invertidas, y nunca las pantallas de autenticación (evita bucles).
-export const DEFAULT_AFTER_LOGIN = "/mi-cuenta";
+// Tarea 1.6: /inicio lleva al portal del rol autenticado.
+export const DEFAULT_AFTER_LOGIN = "/inicio";
 
 const AUTH_PATHS = [
   "/iniciar-sesion",

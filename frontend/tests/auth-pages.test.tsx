@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
 import RequireAuth from "../src/auth/RequireAuth";
+import RequireRole, { RoleHomeRedirect } from "../src/auth/RequireRole";
 import LoginPage from "../src/pages/auth/LoginPage";
 import MyAccountPage from "../src/pages/auth/MyAccountPage";
 import RecoverPasswordPage from "../src/pages/auth/RecoverPasswordPage";
@@ -58,6 +59,12 @@ function renderApp(
           <Route element={<RequireAuth />}>
             <Route path="/mi-cuenta" element={<MyAccountPage />} />
             <Route path="/privada" element={<p>Contenido privado</p>} />
+            {/* Tarea 1.6: tras iniciar sesión sin destino previo se va a /inicio, que redirige al
+              portal del rol (aquí el del asegurado muestra la cuenta como contenido de prueba). */}
+            <Route path="/inicio" element={<RoleHomeRedirect />} />
+            <Route element={<RequireRole roles={["insured"]} />}>
+              <Route path="/asegurado" element={<MyAccountPage />} />
+            </Route>
           </Route>
         </Routes>
       </MemoryRouter>

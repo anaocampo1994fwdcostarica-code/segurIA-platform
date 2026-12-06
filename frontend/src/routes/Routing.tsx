@@ -1,8 +1,8 @@
 // Mapa de rutas de SegurIA.
-// Los tres portales están preparados pero bloqueados: no son módulos implementados.
+// Tarea 1.6: los tres portales exigen sesión (RequireAuth) y rol (RequireRole). Es navegación:
+// la autorización real la decide siempre el backend.
 import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import PrivateRoutes from "./PrivateRoutes";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
 import HomePage from "../pages/public/HomePage";
@@ -13,6 +13,13 @@ import RegistrationPage from "../pages/public/RegistrationPage";
 import EmailVerificationPage from "../pages/public/EmailVerificationPage";
 import { AuthProvider } from "../auth/AuthContext";
 import RequireAuth from "../auth/RequireAuth";
+import RequireRole, { RoleHomeRedirect } from "../auth/RequireRole";
+import PrivateLayout from "../components/private/PrivateLayout";
+import {
+  AdminHomePage,
+  InsuredHomePage,
+  InsurerHomePage,
+} from "../pages/private/PortalHomePages";
 import LoginPage from "../pages/auth/LoginPage";
 import RecoverPasswordPage from "../pages/auth/RecoverPasswordPage";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
@@ -51,6 +58,18 @@ function Routing() {
             hasta confirmarla (la autorización real la decide siempre el backend). */}
           <Route element={<RequireAuth />}>
             <Route path="/mi-cuenta" element={<MyAccountPage />} />
+            <Route path="/inicio" element={<RoleHomeRedirect />} />
+            <Route element={<PrivateLayout />}>
+              <Route element={<RequireRole roles={["insured"]} />}>
+                <Route path="/asegurado" element={<InsuredHomePage />} />
+              </Route>
+              <Route element={<RequireRole roles={["insurer_manager"]} />}>
+                <Route path="/aseguradora" element={<InsurerHomePage />} />
+              </Route>
+              <Route element={<RequireRole roles={["platform_admin"]} />}>
+                <Route path="/admin" element={<AdminHomePage />} />
+              </Route>
+            </Route>
           </Route>
 
           {import.meta.env.DEV && DesignSystemPage && (
@@ -66,20 +85,6 @@ function Routing() {
           {import.meta.env.DEV && (
             <Route path="/auth-preview" element={<AuthPreviewPage />} />
           )}
-
-          {/* Portales privados (bloqueados hasta implementar autenticación). */}
-          <Route
-            path="/asegurado/*"
-            element={<PrivateRoutes roles={["insured"]} />}
-          />
-          <Route
-            path="/aseguradora/*"
-            element={<PrivateRoutes roles={["insurer_manager"]} />}
-          />
-          <Route
-            path="/admin/*"
-            element={<PrivateRoutes roles={["platform_admin"]} />}
-          />
 
           <Route path="*" element={<NotFoundPage />} />
         </Routes>

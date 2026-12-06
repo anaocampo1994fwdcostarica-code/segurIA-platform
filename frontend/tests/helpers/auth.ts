@@ -17,6 +17,7 @@ export const identity = {
   ...user,
   email: "persona@example.test",
   status: "active",
+  organization: null,
 };
 
 let counter = 0;
