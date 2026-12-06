@@ -3,7 +3,7 @@ const request = require('supertest');
 const errorHandler = require('../../src/middlewares/error-handler');
 const requireTrustedOrigin = require('../../src/middlewares/require-trusted-origin');
 
-const ORIGIN = 'http://127.0.0.1:5173';
+const ORIGIN = 'http://localhost:5173';
 function app(options) {
   const server = express();
   server.post('/probe', requireTrustedOrigin(options), (req, res) => res.status(204).end());

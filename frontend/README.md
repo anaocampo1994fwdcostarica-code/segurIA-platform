@@ -37,6 +37,8 @@ npm run build      # typecheck + build de producción en dist/
 npm run preview    # sirve dist/ en http://127.0.0.1:4173
 ```
 
+Durante el desarrollo, abrir el frontend en `http://localhost:5173`. El proxy conserva `http://127.0.0.1:3000` como destino interno del backend y no expone ninguno de los dos servidores a la red.
+
 ## Variables de entorno
 
 Ver `.env.example`. **Toda variable `VITE_*` es pública**: Vite la incrusta en el JavaScript del navegador. Nunca contiene contraseñas, claves de IA, tokens ni credenciales de PostgreSQL.

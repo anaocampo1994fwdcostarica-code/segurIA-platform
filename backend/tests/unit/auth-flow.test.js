@@ -25,7 +25,7 @@ const { createAccessToken } = require('../../src/modules/identity-access/access-
 const { generateOpaqueToken } = require('../../src/modules/identity-access/opaque-token');
 const passwordReset = require('../../src/modules/identity-access/password-reset.service');
 
-const ORIGIN = 'http://127.0.0.1:5173';
+const ORIGIN = 'http://localhost:5173';
 const userId = '00000000-0000-4000-8000-0000000000a1';
 const sessionId = '00000000-0000-4000-8000-0000000000b1';
 const PASSWORD = 'frase sintética de acceso 2026';

@@ -33,6 +33,13 @@ npm run db:seed        # datos SINTÉTICOS (Aseguradora Demo S.A.)
 npm run dev
 ```
 
+En desarrollo, el frontend se abre en `http://localhost:5173`; Vite reenvía
+`/api` al backend local en `http://127.0.0.1:3000`. El backend continúa
+escuchando solo en `127.0.0.1:3000` y `APP_PUBLIC_URL` debe ser
+`http://localhost:5173` para que los enlaces de verificación y recuperación
+usen el origen habitual. CORS acepta únicamente los dos orígenes loopback
+explícitos, sin comodines.
+
 ## Scripts
 
 En CI se reutilizan `lint`, `format:check`, `test:unit`, `test:integration`,

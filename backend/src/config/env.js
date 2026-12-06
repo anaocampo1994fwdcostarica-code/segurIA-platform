@@ -51,7 +51,7 @@ const envSchema = z.object({
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.string().trim().email().optional(),
   ),
-  APP_PUBLIC_URL: z.string().url().default('http://127.0.0.1:5173'),
+  APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(1440),
   EMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   MANUAL_CAPTURE_ENABLED: z

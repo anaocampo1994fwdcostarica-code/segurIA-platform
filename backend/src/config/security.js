@@ -4,7 +4,7 @@ const { parseTrustProxy } = require('./trust-proxy');
 const schema = z.object({
   CORS_ALLOWED_ORIGINS: z
     .string()
-    .default('http://127.0.0.1:5173,http://localhost:5173')
+    .default('http://localhost:5173,http://127.0.0.1:5173')
     .transform((value) =>
       value
         .split(',')
