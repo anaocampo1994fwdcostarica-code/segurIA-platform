@@ -60,6 +60,10 @@ No ejecutar `git pull origin main` automáticamente después de cada commit.
 
 ### Al finalizar una tarea
 
+Regla de integridad: comprobar el resultado de cada comando de staging; si falla,
+detener commit y push. Revisar `git diff --cached` antes de confirmar y no publicar
+estados intermedios que rompan frontend o backend.
+
 1. Ejecutar las pruebas y verificaciones correspondientes.
 2. Revisar `git status` y `git diff`.
 3. Verificar que no haya secretos, credenciales, documentos privados ni datos personales reales.

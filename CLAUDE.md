@@ -35,6 +35,8 @@ Instrucciones específicas para Claude Code en este proyecto. Complementan (no r
 
 ## Flujo de trabajo
 
+- Cada comando de staging debe comprobarse; ante cualquier fallo se detienen commit y push. Antes de confirmar se revisa `git diff --cached` y solo se publican estados coherentes y funcionales.
+
 - Rama `Ana`. No modificar ni cambiar a `main`. Sin merge sin autorización.
 - La política de Git (antes y después de cada tarea, commits y push) está en `AGENTS.md` § "Política de Git" y es obligatoria.
 - Commit y push a `origin Ana` están autorizados al completar una tarea aprobada y verificada. Esa autorización **no** cubre instalar dependencias, tocar `main`, agregar funcionalidades ni acciones destructivas.
