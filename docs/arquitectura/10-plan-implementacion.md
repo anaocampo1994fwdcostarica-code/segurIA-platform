@@ -229,6 +229,30 @@ Configurar sesiones seguras, roles de asegurado, gestor y administrador,
 organizaciones y límites institucionales. La autorización real permanecerá en
 backend.
 
+### Estado de la tarea 1.6 (2026-12-06)
+
+**Implementado y verificado con pruebas automatizadas** (evidencia:
+`docs/auditoria/calidad/2026-12-06-tarea-1-6-roles-organizaciones.md`):
+
+- Migración incremental y reversible `organization_memberships` (`user_id` único, FK RESTRICT a
+  `users` y `organizations`). Aplicada, revertida y reaplicada solo en `seguria_test`.
+- `requireAuth` añade `organizationId` (organización ACTIVA del gestor, leída de la base en cada
+  petición). Middlewares `requireRole`, `requireActiveOrganization` y `requireOrganizationScope`
+  (denegación por defecto; organización ajena → 404).
+- Endpoints `/api/organizations/current`, `/api/organizations/:id` y `/api/admin/*`
+  (organizaciones, localización de cuentas por correo y asignación de rol/organización).
+  `platform_admin` nunca se concede por API; nadie modifica su propio acceso; los cambios
+  efectivos y la desactivación de una organización revocan sesiones (motivo `admin`).
+- `/api/auth/me` incluye `organization` (solo gestores). El registro público sigue creando solo
+  `insured`.
+- Frontend: `RequireRole`, `/inicio` con redirección por rol, `PrivateLayout` con navegación y
+  cierre de sesión, y portales iniciales `/asegurado`, `/aseguradora` y `/admin` (sin dashboards
+  ni datos simulados).
+
+**Pendiente:** interfaz de administración de organizaciones y gestores (los endpoints existen),
+migración en el entorno local de desarrollo y en Supabase demo (no ejecutadas en esta tarea),
+`AccessContext` (tarea 1.7) y pruebas de aislamiento integrales (tarea 1.8).
+
 ### 1.7 AccessContext y privacidad
 
 Aplicar `AccessContext`, separación de recursos, Centro de Privacidad inicial,

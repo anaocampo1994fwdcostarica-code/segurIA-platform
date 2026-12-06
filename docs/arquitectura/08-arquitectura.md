@@ -116,7 +116,7 @@ Arquitectura **híbrida**: carpetas por dominio por fuera, capas del curso (doc 
 backend/src/
 ├── config/                 # env.js (Zod), database.js
 ├── database/               # models.js (registro central + associate), migrations/, seeders/ (sintéticos)
-├── middlewares/            # require-auth, require-role, validate, csrf, rate-limits, error-handler, not-found
+├── middlewares/            # require-auth, require-role (requireRole, requireActiveOrganization, requireOrganizationScope), validate, csrf, rate-limits, error-handler, not-found
 ├── shared/                 # errors/ · access/ · money/ · privacy/
 ├── modules/<contexto>/
 │   ├── <recurso>.routes.js       ← route
@@ -203,7 +203,7 @@ frontend/src/
 | | `consents` | user_id, consent_type ENUM(`terms`,`privacy`,`ai_processing`), version, granted_at, revoked_at |
 | | `audit_logs` | actor_user_id, action, resource_type, resource_id, organization_id (sin datos personales) |
 | organizations | `organizations` | name, legal_id, is_active |
-| | `organization_memberships` | user_id **único**, organization_id |
+| | `organization_memberships` | user_id **único** (FK RESTRICT), organization_id (FK RESTRICT, índice), created_at, updated_at. Solo gestores (`insurer_manager`) tienen fila; la regla la aplica el service en transacción. Los asegurados no tienen membresía (multiaseguradora). Implementada en la tarea 1.6 |
 | | `organization_contacts` | organization_id, contact_type ENUM(`claims`,`assistance_24_7`,`customer_service`), phone, email, country_code, verified_at |
 | insurance-policies | `insurance_products` | organization_id NOT NULL, policy_type, name, product_code, is_active |
 | | `product_terms_versions` | insurance_product_id, version_number, document_id (institucional), effective_from, status |

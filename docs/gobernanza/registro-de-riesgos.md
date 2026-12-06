@@ -209,3 +209,18 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
   tablas de SegurIA); es un permiso gestionado por Supabase que no se modifica.
 - **R69 (abierto, bajo):** `migrate:undo` remoto no se ha ejecutado; su protección (`--confirm=<ref>`) solo está
   probada con pruebas unitarias. Validarlo antes de depender de él.
+
+## Riesgos de roles y organizaciones (tarea 1.6)
+
+- **R70 (abierto, medio):** la regla "solo un `insurer_manager` tiene membresía" la aplica el service
+  dentro de una transacción con bloqueo de fila, no un trigger (el rol de aplicación no recibe
+  `EXECUTE` sobre funciones en demo). Una escritura directa en la base podría romperla.
+  Mitigación: única vía de escritura por API de administración y pruebas de integración; las rutas
+  institucionales exigen además rol `insurer_manager` leído de la base.
+- **R71 (abierto, bajo):** el acceso de `platform_admin` solo puede concederse fuera de la API
+  (operación administrativa en base de datos). Falta documentar ese procedimiento operativo antes
+  del despliegue.
+- **R72 (abierto, bajo):** cada petición de un gestor añade una consulta para resolver su organización
+  vigente. Coste aceptable en el alcance académico; revisar si crece el volumen.
+- **R73 (abierto, medio):** la nueva migración no se ha aplicado en el entorno local de desarrollo ni en
+  Supabase demo; debe ejecutarse con los runners protegidos antes de usar los portales con datos.
