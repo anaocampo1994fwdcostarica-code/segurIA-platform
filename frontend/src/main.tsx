@@ -5,6 +5,8 @@ import "./styles/design-system.css";
 import "./styles/fonts.css";
 import "./styles/public.css";
 import "./styles/auth-preview.css";
+import "./styles/accessibility.css";
+import "./styles/accessibility-scale.css";
 import App from "./App";
 
 const rootElement = document.getElementById("root");

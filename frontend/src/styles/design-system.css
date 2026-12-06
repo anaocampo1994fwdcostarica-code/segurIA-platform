@@ -16,7 +16,7 @@
 }
 .ds-header h1 {
   margin: 0;
-  color: var(--ocean-900);
+  color: var(--color-heading);
   font-size: clamp(2rem, 5vw, 3rem);
 }
 .ds-header > .ds-badge {
@@ -29,7 +29,7 @@
 }
 .ds-section h2 {
   margin-top: 0;
-  color: var(--ocean-900);
+  color: var(--color-heading);
 }
 .ds-grid {
   display: grid;
@@ -50,7 +50,7 @@
   box-shadow: var(--shadow-card);
 }
 .ds-swatch--light {
-  color: var(--ocean-900);
+  color: var(--color-heading);
 }
 .ds-code {
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -83,16 +83,16 @@
   opacity: 0.55;
 }
 .ds-button--primary {
-  color: var(--color-primary-contrast);
-  background: var(--color-primary);
+  color: var(--color-action-text);
+  background: var(--color-action);
 }
 .ds-button--secondary {
-  color: var(--ocean-900);
-  background: var(--ocean-100);
-  border-color: var(--ocean-700);
+  color: var(--color-heading);
+  background: var(--color-info-surface);
+  border-color: var(--color-accent-text);
 }
 .ds-button--ghost {
-  color: var(--ocean-900);
+  color: var(--color-heading);
   background: transparent;
   border-color: var(--color-border);
 }
@@ -120,8 +120,8 @@
   width: var(--control-height);
   height: var(--control-height);
   place-items: center;
-  color: var(--ocean-900);
-  background: var(--white);
+  color: var(--color-heading);
+  background: var(--color-surface);
   border: 2px solid var(--color-border);
   border-radius: 50%;
   cursor: pointer;
@@ -142,8 +142,8 @@
   font-weight: 600;
 }
 .ds-badge--info {
-  color: var(--ocean-900);
-  background: var(--ocean-100);
+  color: var(--color-heading);
+  background: var(--color-info-surface);
 }
 .ds-badge--success {
   color: var(--color-success);
@@ -186,7 +186,7 @@
   min-height: var(--control-height);
   padding: 0 var(--space-3);
   color: var(--color-text);
-  background: var(--white);
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
 }

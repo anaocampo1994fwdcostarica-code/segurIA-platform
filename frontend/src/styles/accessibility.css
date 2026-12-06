@@ -1,0 +1,765 @@
+/* Accesibilidad digital universal (Tarea 1.3.1).
+ *
+ * Regla de oro: con todas las preferencias desactivadas <html> no lleva ningún atributo data-a11y-*
+ * y nada de lo que sigue (salvo el widget flotante) tiene efecto; la landing queda como se aprobó.
+ * AccessibilityProvider aplica atributos en <html>; este archivo solo redefine tokens semánticos
+ * (tokens.css) y añade reglas condicionadas a esos atributos.
+ *
+ * Orden de capas (de menor a mayor prioridad): tema oscuro -> adaptación de color ->
+ * alto contraste. El alto contraste combina con claro/oscuro y prevalece sobre la paleta de color.
+ */
+
+/* ---------- Utilidades ---------- */
+.a11y-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- Widget: botón flotante ---------- */
+.a11y-button {
+  /* Botón flotante: fijo respecto a la ventana, 24 px del borde (16 px en móvil, más las áreas seguras). */
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: #fff;
+  background: #0077aa;
+  border: 0;
+  border-radius: 50%;
+  box-shadow:
+    0 6px 16px rgb(7 7 92 / 0.22),
+    0 2px 4px rgb(7 7 92 / 0.16);
+  cursor: pointer;
+  /* Transición discreta solo al pasar el cursor; sin animaciones continuas. */
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+.a11y-button:hover {
+  background: #006590;
+  box-shadow:
+    0 8px 20px rgb(7 7 92 / 0.28),
+    0 3px 6px rgb(7 7 92 / 0.18);
+  transform: translateY(-1px);
+}
+.a11y-button:active {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .a11y-button {
+    transition: none;
+  }
+  .a11y-button:hover {
+    transform: none;
+  }
+}
+html[data-a11y-motion="reduced"] .a11y-button {
+  transition: none;
+}
+html[data-a11y-motion="reduced"] .a11y-button:hover {
+  transform: none;
+}
+.a11y-button:focus-visible {
+  outline: 3px solid var(--color-heading);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px #fff;
+}
+.a11y-button[aria-expanded="true"] {
+  background: #006590;
+  box-shadow:
+    0 0 0 3px #fff,
+    0 6px 16px rgb(7 7 92 / 0.28);
+}
+.a11y-icon {
+  display: block;
+}
+
+/* ---------- Widget: panel ---------- */
+.a11y-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: transparent;
+}
+.a11y-panel {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 56px + 12px);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: min(24rem, calc(100% - 2rem));
+  max-height: calc(100vh - 8.5rem);
+  max-height: calc(100dvh - 8.5rem);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0.75rem 2rem rgb(7 7 92 / 0.28);
+  font-family: var(--font-body);
+  overflow-wrap: anywhere;
+}
+.a11y-panel[hidden] {
+  display: none;
+}
+.a11y-panel:focus {
+  outline: none;
+}
+.a11y-panel:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.a11y-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-heading);
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.a11y-panel__header h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+.a11y-close {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: var(--color-heading);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.a11y-panel__body {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.a11y-group {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.a11y-group > h3,
+.a11y-group > legend {
+  margin: 0;
+  padding: 0;
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.a11y-hint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.a11y-row {
+  display: grid;
+  gap: var(--space-1);
+}
+
+/* Tamaño del texto */
+.a11y-size {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 2.75rem;
+  align-items: center;
+  gap: var(--space-2);
+}
+.a11y-size__value {
+  color: var(--color-heading);
+  font-size: 1.125rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+/* Botones de acción */
+.a11y-step,
+.a11y-action,
+.a11y-reset,
+.a11y-toggle {
+  min-height: 2.75rem;
+  color: var(--color-heading);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+.a11y-step {
+  padding: 0;
+}
+.a11y-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.a11y-action {
+  padding: 0 var(--space-2);
+}
+.a11y-step:disabled,
+.a11y-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.a11y-reset {
+  color: var(--color-action-text);
+  background: var(--color-action);
+  border-color: transparent;
+}
+
+/* Interruptores: texto + marca, no solo color */
+.a11y-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1) var(--space-3);
+  text-align: left;
+}
+.a11y-toggle__state {
+  flex-shrink: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.a11y-toggle[aria-pressed="true"] {
+  background: var(--color-info-surface);
+  border: 2px solid var(--color-accent-text);
+}
+.a11y-toggle[aria-pressed="true"] .a11y-toggle__state {
+  font-weight: 800;
+}
+
+/* Opciones excluyentes (radio nativo) */
+.a11y-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  gap: var(--space-2);
+}
+.a11y-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.a11y-choice input {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: 0;
+  accent-color: var(--color-accent-text);
+}
+.a11y-choice__icon {
+  flex-shrink: 0;
+}
+.a11y-choice__label {
+  flex: 1;
+  font-size: 0.875rem;
+}
+.a11y-choice__mark {
+  visibility: hidden;
+  font-weight: 800;
+}
+.a11y-choice:has(input:checked) {
+  background: var(--color-info-surface);
+  border: 2px solid var(--color-accent-text);
+  font-weight: 700;
+}
+.a11y-choice:has(input:checked) .a11y-choice__mark {
+  visibility: visible;
+}
+
+/* Espacio reservado al final de la página para que el botón flotante no tape el pie. */
+@media (max-width: 48rem) {
+  .home-footer__bar {
+    padding-bottom: calc(1rem + 56px + 24px);
+  }
+}
+
+@media (max-width: 40rem) {
+  .a11y-button {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+  }
+  .a11y-panel {
+    right: max(8px, env(safe-area-inset-right));
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px + 12px);
+    width: calc(100% - 16px);
+    max-height: calc(100vh - 6.5rem);
+    max-height: calc(100dvh - 6.5rem);
+  }
+  .a11y-backdrop {
+    background: rgb(7 7 92 / 0.35);
+  }
+  .home-footer__bar {
+    padding-bottom: calc(1rem + 48px + 16px + 12px);
+  }
+}
+
+/* El destino del enlace "Saltar al contenido" recibe foco por programa; no es un control. */
+main#contenido:focus {
+  outline: none;
+}
+
+/* ================================================================
+   TAMAÑO DE TEXTO
+   <html> recibe font-size en % (los estilos usan rem). El ajuste del
+   diseño responsivo vive en accessibility-scale.css.
+   ================================================================ */
+html[data-a11y-text-size] body {
+  overflow-wrap: break-word;
+}
+html[data-a11y-text-size] .home-header__inner {
+  flex-wrap: wrap;
+}
+/* Evita recortes y desbordes horizontales con el texto ampliado. */
+html[data-a11y-text-size]
+  :where(main, footer)
+  :is(h1, h2, h3, p, li, a, span, strong, div) {
+  overflow-wrap: anywhere;
+  hyphens: auto;
+}
+html[data-a11y-text-size]
+  :is(
+    .home-benefits-feature__layout,
+    .business-promotion__card,
+    .home-process,
+    .home-trust,
+    .insurance-detail,
+    .home-cta
+  )
+  > * {
+  min-width: 0;
+}
+html[data-a11y-text-size] .home-benefits-feature__layout {
+  grid-template-columns: minmax(0, 48fr) minmax(0, 52fr);
+}
+html[data-a11y-text-size] .ds-button {
+  max-width: 100%;
+  height: auto;
+  padding-block: var(--space-2);
+  text-align: center;
+}
+
+/* ================================================================
+   TEMA OSCURO
+   Redefine los tokens semánticos; no invierte fotografías ni logotipos.
+   ================================================================ */
+html[data-a11y-theme="dark"] {
+  color-scheme: dark;
+  --color-text: #e6edf5;
+  --color-text-muted: #b6c3d3;
+  --color-background: #0a111e;
+  --color-surface: #0f1829;
+  --color-heading: #f2f8fc;
+  --color-accent-text: #90e0ef;
+  --color-accent-surface: #17455f;
+  --color-info-surface: #123a52;
+  --color-primary: #90e0ef;
+  --color-action: #0077aa;
+  --color-action-text: #ffffff;
+  --color-border: #8396ab;
+  --color-border-soft: #2c3a52;
+  --color-border-strong: #7388a1;
+  --color-focus: #90e0ef;
+  --color-info: #90e0ef;
+  --color-success: #6fd69c;
+  --color-warning: #f2c14e;
+  --color-error: #ff9c9c;
+  --color-success-surface: #10301f;
+  --color-warning-surface: #33270a;
+  --color-error-surface: #3a1616;
+}
+/* El logotipo (PNG con texto oscuro) conserva su legibilidad sobre un contenedor claro. */
+html[data-a11y-theme="dark"] .home-brand .ds-logo {
+  padding: 0.25rem 0.5rem;
+  background: #fff;
+  border-radius: var(--radius-sm);
+}
+html[data-a11y-theme="dark"] .skip-link {
+  border: 2px solid #fff;
+}
+html[data-a11y-theme="dark"] .ds-input:disabled {
+  background: var(--color-surface);
+}
+
+/* ================================================================
+   ADAPTACIÓN DE COLOR (paletas de la interfaz)
+   No es corrección de la visión ni una simulación: no se aplican filtros
+   de daltonismo. Cada modo sustituye la rampa de marca (--ocean-*, de la
+   que derivan títulos, enlaces, botones, bordes y estados seleccionados) y
+   los colores semánticos por pares con diferencia de luminosidad y de tono
+   en el eje cromático que ese tipo de visión conserva:
+   - Protanopia (sin conos L, rojo atenuado): azul + amarillo; el rojo no
+     transmite información.
+   - Deuteranopia (sin conos M): azul + naranja; sin el par rojo-verde.
+   - Tritanopia (sin conos S, azul/amarillo confundibles): granate + verde
+     azulado; sin azul-verde ni amarillo-violeta.
+   Fotografías y logotipo no se tocan. Se refuerza con etiquetas, iconos,
+   subrayado de enlaces y trazos del borde. El alto contraste prevalece (:not).
+   ================================================================ */
+html[data-a11y-color-vision="protanopia"]:not([data-a11y-contrast="high"]) {
+  --ocean-900: #08246b;
+  --ocean-700: #0059b3;
+  --ocean-500: #b87d00;
+  --ocean-300: #ffd45e;
+  --ocean-100: #dcebff;
+  --overlay-rgb: 8 36 107;
+  --color-success: #004f8c;
+  --color-warning: #6b5100;
+  --color-error: #8a3300;
+  --color-info: #3d4a5f;
+  --color-success-surface: #dcecf9;
+  --color-warning-surface: #fff1b8;
+  --color-error-surface: #fde1d3;
+}
+html[data-a11y-color-vision="deuteranopia"]:not([data-a11y-contrast="high"]) {
+  --ocean-900: #0c2b66;
+  --ocean-700: #0a5fa8;
+  --ocean-500: #c76a00;
+  --ocean-300: #ffc78a;
+  --ocean-100: #d6e8fb;
+  --overlay-rgb: 12 43 102;
+  --color-success: #00598f;
+  --color-warning: #7a5200;
+  --color-error: #a13a00;
+  --color-info: #435066;
+  --color-success-surface: #dcecf9;
+  --color-warning-surface: #fff1b8;
+  --color-error-surface: #fde1d3;
+}
+html[data-a11y-color-vision="tritanopia"]:not([data-a11y-contrast="high"]) {
+  --ocean-900: #5b0f33;
+  --ocean-700: #a3123a;
+  --ocean-500: #00897b;
+  --ocean-300: #9be8da;
+  --ocean-100: #d4f4ee;
+  --overlay-rgb: 91 15 51;
+  --color-success: #176b43;
+  --color-warning: #8a3d00;
+  --color-error: #8b0000;
+  --color-info: #46506a;
+  --color-success-surface: #e2f4e9;
+  --color-warning-surface: #ffe4cc;
+  --color-error-surface: #fbdcdc;
+}
+/* Tema oscuro: el tema redefine los tokens de acento, por lo que cada modo los repite. */
+html[data-a11y-theme="dark"][data-a11y-color-vision="protanopia"]:not(
+    [data-a11y-contrast="high"]
+  ) {
+  --color-accent-text: #ffd45e;
+  --color-accent-surface: #3a3000;
+  --color-info-surface: #14284d;
+  --color-primary: #ffd45e;
+  --color-action: #0059b3;
+  --color-focus: #ffd45e;
+  --color-info: #c9d4e6;
+  --color-success: #7cc4f5;
+  --color-warning: #f0cf5c;
+  --color-error: #ffa069;
+  --color-success-surface: #0f2c42;
+  --color-warning-surface: #33290a;
+  --color-error-surface: #3a1f10;
+}
+html[data-a11y-theme="dark"][data-a11y-color-vision="deuteranopia"]:not(
+    [data-a11y-contrast="high"]
+  ) {
+  --color-accent-text: #ffc78a;
+  --color-accent-surface: #44270a;
+  --color-info-surface: #14284d;
+  --color-primary: #ffc78a;
+  --color-action: #0a5fa8;
+  --color-focus: #ffc78a;
+  --color-info: #c9d4e6;
+  --color-success: #7cc4f5;
+  --color-warning: #f0cf5c;
+  --color-error: #ffa069;
+  --color-success-surface: #0f2c42;
+  --color-warning-surface: #33290a;
+  --color-error-surface: #3a1f10;
+}
+html[data-a11y-theme="dark"][data-a11y-color-vision="tritanopia"]:not(
+    [data-a11y-contrast="high"]
+  ) {
+  --color-accent-text: #9be8da;
+  --color-accent-surface: #0e4a42;
+  --color-info-surface: #10332f;
+  --color-primary: #9be8da;
+  --color-action: #a3123a;
+  --color-focus: #9be8da;
+  --color-info: #cfd6e2;
+  --color-success: #6fd69c;
+  --color-warning: #ffb36b;
+  --color-error: #ff8a8a;
+  --color-success-surface: #10301f;
+  --color-warning-surface: #3a2008;
+  --color-error-surface: #3a1616;
+}
+/* Refuerzo no cromático: los enlaces dentro de párrafos y listas se subrayan. */
+html[data-a11y-color-vision] :is(main, footer) :is(p, li) a {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+/* Escala de grises: filtro sobre el contenido (no sobre el widget, que debe seguir legible). */
+html[data-a11y-color-vision="grayscale"] .home-header,
+html[data-a11y-color-vision="grayscale"] main,
+html[data-a11y-color-vision="grayscale"] .home-footer {
+  filter: grayscale(1);
+}
+/* Refuerzo no cromático de los estados (etiqueta/icono + trazo del borde). */
+html[data-a11y-color-vision] .ds-alert::before,
+html[data-a11y-color-vision] .ds-badge::before {
+  font-weight: 800;
+}
+html[data-a11y-color-vision] .ds-alert {
+  border-left-width: 0.375rem;
+}
+html[data-a11y-color-vision] .ds-alert--success {
+  border-left-style: solid;
+}
+html[data-a11y-color-vision] .ds-alert--warning {
+  border-left-style: dashed;
+}
+html[data-a11y-color-vision] .ds-alert--error {
+  border-left-style: double;
+}
+html[data-a11y-color-vision] .ds-alert--info {
+  border-left-style: dotted;
+}
+html[data-a11y-color-vision] .ds-alert--success::before {
+  content: "✓ Éxito";
+}
+html[data-a11y-color-vision] .ds-alert--warning::before {
+  content: "⚠ Advertencia";
+}
+html[data-a11y-color-vision] .ds-alert--error::before {
+  content: "✕ Error";
+}
+html[data-a11y-color-vision] .ds-alert--info::before {
+  content: "ℹ Información";
+}
+html[data-a11y-color-vision] .ds-badge--success::before {
+  content: "✓\00a0";
+}
+html[data-a11y-color-vision] .ds-badge--warning::before {
+  content: "⚠\00a0";
+}
+html[data-a11y-color-vision] .ds-badge--error::before {
+  content: "✕\00a0";
+}
+html[data-a11y-color-vision] .ds-badge--info::before {
+  content: "ℹ\00a0";
+}
+
+/* ================================================================
+   ALTO CONTRASTE
+   Independiente: combina con claro y oscuro. Claro = negro sobre
+   blanco; oscuro = blanco sobre negro. Bordes marcados, enlaces
+   subrayados y foco de 4 px con halo. Prevalece sobre la adaptación de color.
+   ================================================================ */
+html[data-a11y-contrast="high"] {
+  --color-text: #000000;
+  --color-text-muted: #000000;
+  --color-background: #ffffff;
+  --color-surface: #ffffff;
+  --color-heading: #000000;
+  --color-accent-text: #00008b;
+  --color-accent-surface: #ffffff;
+  --color-info-surface: #ffffff;
+  --color-primary: #000000;
+  --color-action: #000000;
+  --color-action-text: #ffffff;
+  --color-border: #000000;
+  --color-border-soft: #000000;
+  --color-border-strong: #000000;
+  --color-focus: #000000;
+  --color-info: #00008b;
+  --color-success: #004d00;
+  --color-warning: #5c3d00;
+  --color-error: #8b0000;
+  --color-success-surface: #ffffff;
+  --color-warning-surface: #ffffff;
+  --color-error-surface: #ffffff;
+  --color-navy: #000000;
+  --overlay-rgb: 0 0 0;
+  --a11y-focus-halo: #ffffff;
+}
+html[data-a11y-theme="dark"][data-a11y-contrast="high"] {
+  --color-text: #ffffff;
+  --color-text-muted: #ffffff;
+  --color-background: #000000;
+  --color-surface: #000000;
+  --color-heading: #ffffff;
+  --color-accent-text: #8ae7ff;
+  --color-accent-surface: #000000;
+  --color-info-surface: #000000;
+  --color-success-surface: #000000;
+  --color-warning-surface: #000000;
+  --color-error-surface: #000000;
+  --color-primary: #ffffff;
+  --color-action: #ffffff;
+  --color-action-text: #000000;
+  --color-border: #ffffff;
+  --color-border-soft: #ffffff;
+  --color-border-strong: #ffffff;
+  --color-focus: #ffe600;
+  --color-info: #8ae7ff;
+  --color-success: #7dff9b;
+  --color-warning: #ffe066;
+  --color-error: #ff9d9d;
+  --a11y-focus-halo: #000000;
+}
+html[data-a11y-contrast="high"] :focus-visible {
+  outline: 4px solid var(--color-focus) !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 7px var(--a11y-focus-halo);
+}
+html[data-a11y-contrast="high"] a {
+  text-decoration: underline !important;
+  text-decoration-thickness: 0.125em !important;
+  text-underline-offset: 0.2em;
+}
+html[data-a11y-contrast="high"] .home-header {
+  backdrop-filter: none;
+}
+html[data-a11y-contrast="high"] .public-carousel__image-wrap::after {
+  background: rgb(var(--overlay-rgb) / 0.85);
+}
+html[data-a11y-contrast="high"] .home-navigation__login,
+html[data-a11y-contrast="high"] .home-navigation__status {
+  color: var(--color-action-text) !important;
+  background: var(--color-action);
+}
+html[data-a11y-contrast="high"] .home-navigation__login:hover,
+html[data-a11y-contrast="high"] .home-navigation__register:hover,
+html[data-a11y-contrast="high"] .home-navigation__login:focus-visible,
+html[data-a11y-contrast="high"] .home-navigation__register:focus-visible {
+  color: var(--color-action-text) !important;
+  background: var(--color-action);
+}
+html[data-a11y-contrast="high"] .business-promotion__content .ds-button {
+  color: #000;
+  background: #fff;
+  border-color: #fff;
+}
+html[data-a11y-contrast="high"]
+  :is(
+    .ds-card,
+    .ds-button,
+    .ds-input,
+    .ds-alert,
+    .ds-badge,
+    .insurance-card,
+    .public-faq__item,
+    .home-menu-button,
+    .home-navigation__register,
+    .public-carousel__controls button,
+    .insurance-carousel__indicators button,
+    .a11y-panel,
+    .a11y-close
+  ) {
+  border-color: var(--color-border) !important;
+}
+html[data-a11y-theme="dark"][data-a11y-contrast="high"]
+  .business-promotion__card,
+html[data-a11y-theme="dark"][data-a11y-contrast="high"] .home-footer {
+  border: 2px solid #fff;
+}
+html[data-a11y-contrast="high"] .a11y-button {
+  color: var(--color-action-text);
+  background: var(--color-action);
+  border-color: var(--color-action-text);
+  box-shadow: 0 0 0 2px var(--color-action);
+}
+
+/* ================================================================
+   RESALTAR ENLACES: subrayado grueso + peso, no solo color
+   ================================================================ */
+html[data-a11y-links="highlight"] a:not(.skip-link) {
+  text-decoration: underline !important;
+  text-decoration-thickness: 0.18em !important;
+  text-decoration-skip-ink: none !important;
+  text-underline-offset: 0.22em !important;
+}
+html[data-a11y-links="highlight"] a:not(.skip-link):not(.ds-button) {
+  font-weight: 700;
+}
+html[data-a11y-links="highlight"] main a:not(.ds-button),
+html[data-a11y-links="highlight"] .public-faq a {
+  outline: 2px solid var(--color-border);
+  outline-offset: 2px;
+  border-radius: 0.125rem;
+}
+
+/* ================================================================
+   ESPACIADO DE TEXTO (WCAG 1.4.12)
+   line-height 1.5, párrafos 2x, letter-spacing 0.12em, word-spacing 0.16em
+   ================================================================ */
+html[data-a11y-spacing="wide"] body,
+html[data-a11y-spacing="wide"] body * {
+  line-height: 1.5 !important;
+  letter-spacing: 0.12em !important;
+  word-spacing: 0.16em !important;
+}
+html[data-a11y-spacing="wide"] p {
+  margin-block-end: 2em !important;
+}
+html[data-a11y-spacing="wide"] .home-footer__columns p,
+html[data-a11y-spacing="wide"] .a11y-panel p {
+  margin-block: 0 0.5em !important;
+}
+html[data-a11y-spacing="wide"] .home-hero h1,
+html[data-a11y-spacing="wide"] .public-carousel__content h1 {
+  max-width: none;
+}
+html[data-a11y-spacing="wide"] .insurance-card__body p {
+  min-height: 0;
+}
+
+/* ================================================================
+   DETENER ANIMACIONES
+   (El carrusel se pausa desde PublicHeroCarousel mediante el contexto;
+   prefers-reduced-motion ya se respeta en global.css.)
+   ================================================================ */
+html[data-a11y-motion="reduced"],
+html[data-a11y-motion="reduced"] *,
+html[data-a11y-motion="reduced"] *::before,
+html[data-a11y-motion="reduced"] *::after {
+  scroll-behavior: auto !important;
+  animation: none !important;
+  transition: none !important;
+}

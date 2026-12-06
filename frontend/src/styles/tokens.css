@@ -27,7 +27,7 @@
   --color-success: #176b43;
   --color-warning: #7a5000;
   --color-error: #a32929;
-  --color-info: var(--ocean-700);
+  --color-info: #006b94;
   --color-info-surface: var(--ocean-100);
   --color-success-surface: #e2f4e9;
   --color-warning-surface: #fff2d6;
@@ -51,4 +51,17 @@
   --radius-lg: 1rem;
   --shadow-card: 0 0.5rem 1.5rem rgb(7 7 92 / 0.08);
   --control-height: 2.75rem;
+
+  /* Tokens semánticos adicionales (Tarea 1.3.1). Con las preferencias de
+     accesibilidad desactivadas conservan exactamente la apariencia aprobada;
+     accessibility.css los redefine bajo atributos data-a11y-* en <html>. */
+  --color-heading: var(--ocean-900);
+  --color-accent-text: var(--ocean-700);
+  --color-accent-surface: var(--ocean-300);
+  --color-navy: var(--ocean-900);
+  --color-action: var(--color-primary);
+  --color-action-text: var(--color-primary-contrast);
+  --color-border-soft: #d4dce2;
+  --color-border-strong: #b8c4cc;
+  --overlay-rgb: 7 7 92;
 }

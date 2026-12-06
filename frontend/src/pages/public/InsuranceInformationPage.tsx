@@ -10,7 +10,7 @@ function InsuranceInformationPage() {
     insuranceCategories[0]!;
   return (
     <PublicLayout>
-      <main id="contenido">
+      <main id="contenido" tabIndex={-1}>
         <section
           className="insurance-detail__hero"
           style={{

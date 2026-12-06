@@ -1,0 +1,210 @@
+/* Adaptación del diseño responsivo al tamaño de texto ampliado (Tarea 1.3.1).
+ *
+ * Las consultas de medios en rem se calculan con el tamaño de fuente inicial del navegador, no con el
+ * de <html>; al ampliar el texto (125-200 %) el diseño de escritorio quedaría sin espacio. Por eso
+ * AccessibilityProvider calcula data-a11y-fit en <html> (anchura de la ventana / font-size de <html>)
+ * con los tokens "lg" (<= 64rem), "md" (<= 48rem) y "sm" (<= 40rem) y estas reglas replican los bloques
+ * @media (max-width: 64rem | 48rem | 40rem) de public.css usando esos atributos. Solo se activan con
+ * el texto ampliado: con el tamaño por defecto no se emite data-a11y-fit y no tienen efecto.
+ *
+ * Bloque generado a partir de public.css (script de una sola vez); si cambian esos @media, actualice
+ * también este archivo.
+ */
+
+/* max-width: 64rem */
+html[data-a11y-fit~="lg"] #categorias .insurance-carousel__track {
+  --card-step: calc((100% + 1rem) / 2);
+  grid-auto-columns: calc((100% - 1rem) / 2);
+}
+
+/* max-width: 40rem */
+html[data-a11y-fit~="sm"] .public-carousel__image--0 {
+  object-position: 50% 20%;
+}
+html[data-a11y-fit~="sm"] .public-carousel__image--1 {
+  object-position: 50% 30%;
+}
+html[data-a11y-fit~="sm"] .public-carousel__image--2 {
+  object-position: 50% 24%;
+}
+html[data-a11y-fit~="sm"] .public-carousel__image--3 {
+  object-position: 50% 35%;
+}
+html[data-a11y-fit~="sm"] #categorias .insurance-carousel__track {
+  --card-step: calc(100% + 1rem);
+  grid-auto-columns: 100%;
+}
+
+/* max-width: 64rem */
+html[data-a11y-fit~="lg"] .home-benefits,
+html[data-a11y-fit~="lg"] .home-categories {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-a11y-fit~="lg"] .insurance-carousel__track {
+  transform: translateX(calc(var(--insurance-index) * -50%));
+}
+html[data-a11y-fit~="lg"] .insurance-carousel__track .insurance-card {
+  flex-basis: calc((100% - 1rem) / 2);
+}
+html[data-a11y-fit~="lg"] .insurance-carousel__arrow--previous {
+  left: -0.75rem;
+}
+html[data-a11y-fit~="lg"] .insurance-carousel__arrow--next {
+  right: -0.75rem;
+}
+html[data-a11y-fit~="lg"] .home-categories {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+/* max-width: 48rem */
+html[data-a11y-fit~="md"] .home-header__inner {
+  min-height: 4.5rem;
+  width: min(100% - 1rem, 75rem);
+}
+html[data-a11y-fit~="md"] .home-menu-button {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+html[data-a11y-fit~="md"] .home-navigation {
+  display: none;
+  position: absolute;
+  top: 100%;
+  right: 1rem;
+  left: 1rem;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0.5rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+html[data-a11y-fit~="md"] .home-navigation--open {
+  display: flex;
+}
+html[data-a11y-fit~="md"] .home-navigation a {
+  min-height: 2.75rem;
+  padding: 0.8rem;
+}
+html[data-a11y-fit~="md"] .home-navigation__auth {
+  align-items: stretch;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+}
+html[data-a11y-fit~="md"] .home-navigation__auth a {
+  text-align: center;
+}
+html[data-a11y-fit~="md"] .home-hero__grid,
+html[data-a11y-fit~="md"] .home-process,
+html[data-a11y-fit~="md"] .home-trust {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="md"] .home-hero__content {
+  left: 1.5rem;
+  width: 60%;
+}
+html[data-a11y-fit~="md"] .insurance-detail {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="md"] .insurance-carousel__track {
+  grid-auto-columns: calc((100% - 1rem) / 2);
+}
+html[data-a11y-fit~="md"] .home-footer__inner {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="md"] .home-footer__columns {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+html[data-a11y-fit~="md"] .home-benefits-feature__layout {
+  grid-template-columns: 1fr;
+  gap: 2rem;
+}
+html[data-a11y-fit~="md"] .business-promotion__card {
+  grid-template-columns: 1fr;
+  padding: 2rem;
+  border-radius: 1.75rem;
+}
+html[data-a11y-fit~="md"] .business-page__cards {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* max-width: 40rem */
+html[data-a11y-fit~="sm"] .business-promotion {
+  padding: 2rem 0;
+}
+html[data-a11y-fit~="sm"] .business-promotion__card {
+  padding: 1.5rem;
+  border-radius: 1.25rem;
+}
+html[data-a11y-fit~="sm"] .business-page__cards {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="sm"] .home-container {
+  width: min(100% - 1.5rem, 75rem);
+}
+html[data-a11y-fit~="sm"] .home-benefits,
+html[data-a11y-fit~="sm"] .home-categories {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="sm"] .home-benefits-feature__items {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="sm"] .home-benefits-feature__layout > img {
+  height: 18rem;
+}
+html[data-a11y-fit~="sm"] .home-hero__grid {
+  min-height: 34rem;
+}
+html[data-a11y-fit~="sm"] .home-hero__content {
+  top: 45%;
+  left: 1rem;
+  width: 78%;
+}
+html[data-a11y-fit~="sm"] .home-hero__content h1 {
+  font-size: clamp(2rem, 10vw, 3rem);
+}
+html[data-a11y-fit~="sm"] .public-carousel__content {
+  margin-left: 1rem;
+  width: calc(100% - 2rem);
+}
+html[data-a11y-fit~="sm"] .public-carousel__content h1 {
+  font-size: clamp(2rem, 10vw, 3rem);
+}
+html[data-a11y-fit~="sm"] .public-carousel__image-wrap {
+  min-height: 31rem;
+}
+html[data-a11y-fit~="sm"] .insurance-carousel__track {
+  transform: translateX(calc(var(--insurance-index) * -100%));
+}
+html[data-a11y-fit~="sm"] .insurance-carousel__track .insurance-card {
+  flex-basis: 100%;
+}
+html[data-a11y-fit~="sm"] .insurance-carousel__arrow--previous {
+  left: 0.25rem;
+}
+html[data-a11y-fit~="sm"] .insurance-carousel__arrow--next {
+  right: 0.25rem;
+}
+html[data-a11y-fit~="sm"] .home-hero h1 {
+  font-size: clamp(2.35rem, 12vw, 3.5rem);
+}
+html[data-a11y-fit~="sm"] .home-brand {
+  flex: 1 1 auto;
+}
+html[data-a11y-fit~="sm"] .home-brand .ds-logo {
+  width: min(100%, 8.5rem);
+}
+html[data-a11y-fit~="sm"] .home-cta {
+  align-items: flex-start;
+  flex-direction: column;
+}
+html[data-a11y-fit~="sm"] .home-footer__columns {
+  grid-template-columns: 1fr;
+}
+html[data-a11y-fit~="sm"] .home-visual-card--primary,
+html[data-a11y-fit~="sm"] .home-visual-card--secondary {
+  width: 100%;
+}

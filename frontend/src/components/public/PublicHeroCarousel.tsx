@@ -1,4 +1,5 @@
 ﻿import { useEffect, useState } from "react";
+import { useOptionalAccessibility } from "../../accessibility/useAccessibility";
 import familyImage from "../../assets/imagenes/confianza img.png";
 import homeImage from "../../assets/imagenes/img hogar.jpg";
 import travelImage from "../../assets/imagenes/img viaje 1.png";
@@ -37,6 +38,10 @@ function PublicHeroCarousel() {
   const [current, setCurrent] = useState(0);
   const [userPaused, setUserPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const accessibility = useOptionalAccessibility();
+  // La preferencia "Detener animaciones" del menú de accesibilidad pausa el carrusel.
+  const preferenceReduced = accessibility?.preferences.motion === "reduced";
+  const paused = userPaused || preferenceReduced;
   const active = slides[current] ?? slides[0]!;
 
   useEffect(() => {
@@ -52,18 +57,18 @@ function PublicHeroCarousel() {
   }, []);
 
   useEffect(() => {
-    if (userPaused || reducedMotion) return undefined;
+    if (paused || reducedMotion) return undefined;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") {
         setCurrent((value) => (value + 1) % slides.length);
       }
     }, 6000);
     return () => window.clearInterval(timer);
-  }, [userPaused, reducedMotion]);
+  }, [paused, reducedMotion]);
 
   return (
     <div
-      className={`public-carousel${reducedMotion ? " public-carousel--reduced" : ""}`}
+      className={`public-carousel${reducedMotion || preferenceReduced ? " public-carousel--reduced" : ""}`}
       aria-label="Historias de protección de SegurIA"
     >
       <div className="public-carousel__image-wrap">
@@ -93,9 +98,18 @@ function PublicHeroCarousel() {
         <button
           className="public-carousel__pause"
           type="button"
-          onClick={() => setUserPaused((value) => !value)}
+          data-a11y-skip-read=""
+          onClick={() => {
+            if (preferenceReduced) {
+              // Reanudar aquí también desactiva la preferencia global, para no contradecirla.
+              accessibility?.update({ motion: "auto" });
+              setUserPaused(false);
+            } else {
+              setUserPaused((value) => !value);
+            }
+          }}
         >
-          {userPaused ? "Reanudar imágenes" : "Pausar imágenes"}
+          {paused ? "Reanudar imágenes" : "Pausar imágenes"}
         </button>
       )}
     </div>
