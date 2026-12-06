@@ -34,6 +34,10 @@ describe('contrato OpenAPI inicial', () => {
   test('documenta los endpoints públicos existentes', () => {
     const contract = readContract();
     expect(Object.keys(contract.paths).sort()).toEqual([
+      '/api/admin/organizations',
+      '/api/admin/organizations/{organizationId}',
+      '/api/admin/users',
+      '/api/admin/users/{userId}/access',
       '/api/auth/csrf',
       '/api/auth/forgot-password',
       '/api/auth/login',
@@ -46,6 +50,8 @@ describe('contrato OpenAPI inicial', () => {
       '/api/auth/verify-email',
       '/api/health',
       '/api/legal-documents/registration',
+      '/api/organizations/current',
+      '/api/organizations/{organizationId}',
       '/api/ready',
     ]);
     expect(Object.keys(contract.paths['/api/health'])).toEqual(['get']);
