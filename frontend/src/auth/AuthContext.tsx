@@ -26,6 +26,7 @@ export function AuthProvider({
       logout: coordinator.logout,
       retryLogout: coordinator.retryLogout,
       restore: coordinator.restore,
+      authorized: coordinator.authorized,
       fetchIdentity: coordinator.fetchIdentity,
       clearLocalState: coordinator.clearLocalState,
     }),

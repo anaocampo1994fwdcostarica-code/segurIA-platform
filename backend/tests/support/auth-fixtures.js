@@ -4,7 +4,13 @@
 // (users, por el llamador).
 // Los refresh_tokens de una sesión se borran en un solo DELETE: la FK de sucesión es
 // diferida y se comprueba al confirmar, cuando la cadena completa ya no existe.
-const { AuthSession, OrganizationMembership, PasswordResetToken, RefreshToken } = require('../../src/database/models');
+const {
+  AuthSession,
+  OrganizationMembership,
+  PasswordResetToken,
+  PrivacyRequest,
+  RefreshToken,
+} = require('../../src/database/models');
 
 async function deleteAuthArtifacts(transaction, userIds) {
   const userWhere = userIds === undefined ? {} : { userId: userIds };
@@ -16,6 +22,9 @@ async function deleteAuthArtifacts(transaction, userIds) {
   await PasswordResetToken.destroy({ where: userWhere, transaction });
   // Tarea 1.6: las membresías también bloquean el borrado de usuarios (FK RESTRICT).
   await OrganizationMembership.destroy({ where: userWhere, transaction });
+  // Tarea 1.7: las solicitudes de privacidad también bloquean el borrado (FK RESTRICT).
+  await PrivacyRequest.destroy({ where: userWhere, transaction });
+  await PrivacyRequest.destroy({ where: userIds === undefined ? {} : { handledByUserId: userIds }, transaction });
 }
 
 module.exports = { deleteAuthArtifacts };

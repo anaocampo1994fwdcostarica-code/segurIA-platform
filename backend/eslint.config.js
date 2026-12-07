@@ -40,6 +40,7 @@ module.exports = [
             AuthSession: 'identity-access',
             RefreshToken: 'identity-access',
             PasswordResetToken: 'identity-access',
+            PrivacyRequest: 'identity-access',
           },
         },
       ],

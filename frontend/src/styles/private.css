@@ -92,3 +92,27 @@
     text-align: left;
   }
 }
+/* Centro de Privacidad (tarea 1.7) */
+.privacy-center__data {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--space-2) var(--space-4);
+}
+.privacy-center__data dt {
+  font-weight: 700;
+}
+.privacy-center__data dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.privacy-center__form {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  margin-block: var(--space-4);
+}
+.privacy-center__list {
+  display: grid;
+  gap: var(--space-2);
+  padding-left: 1.25rem;
+}

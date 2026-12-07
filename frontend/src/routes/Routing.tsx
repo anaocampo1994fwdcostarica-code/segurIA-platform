@@ -24,6 +24,7 @@ import LoginPage from "../pages/auth/LoginPage";
 import RecoverPasswordPage from "../pages/auth/RecoverPasswordPage";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
 import MyAccountPage from "../pages/auth/MyAccountPage";
+import PrivacyCenterPage from "../pages/private/PrivacyCenterPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -62,6 +63,10 @@ function Routing() {
             <Route element={<PrivateLayout />}>
               <Route element={<RequireRole roles={["insured"]} />}>
                 <Route path="/asegurado" element={<InsuredHomePage />} />
+                <Route
+                  path="/asegurado/privacidad"
+                  element={<PrivacyCenterPage />}
+                />
               </Route>
               <Route element={<RequireRole roles={["insurer_manager"]} />}>
                 <Route path="/aseguradora" element={<InsurerHomePage />} />

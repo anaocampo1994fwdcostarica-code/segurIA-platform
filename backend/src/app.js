@@ -12,6 +12,7 @@ const env = require('./config/env');
 const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/registration.routes');
 const { sessionRouter } = require('./modules/identity-access/auth.routes');
 const { adminRouter, organizationsRouter } = require('./modules/organizations/organization.routes');
+const { adminPrivacyRouter, privacyRouter } = require('./modules/identity-access/privacy.routes');
 const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 
 const app = express();
@@ -56,6 +57,9 @@ app.use('/api/auth', authRouter);
 app.use('/api/auth', sessionRouter);
 //    Organizaciones y administración de acceso (tarea 1.6): Bearer + rol/organización desde la base.
 app.use('/api/organizations', organizationsRouter);
+//    Centro de Privacidad (tarea 1.7): AccessContext; antes de /api/admin para no autenticar dos veces.
+app.use('/api/privacy', privacyRouter);
+app.use('/api/admin/privacy-requests', adminPrivacyRouter);
 app.use('/api/admin', adminRouter);
 
 registerDocumentation(app);

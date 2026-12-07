@@ -14,6 +14,8 @@ const modelDefinitions = [
   require('../modules/identity-access/auth-session.model'),
   require('../modules/identity-access/refresh-token.model'),
   require('../modules/identity-access/password-reset-token.model'),
+  require('../modules/identity-access/privacy-request.model'),
+  require('../modules/identity-access/privacy-request.model'),
 ];
 
 const models = {};

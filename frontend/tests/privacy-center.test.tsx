@@ -1,0 +1,263 @@
+// Tarea 1.7: Centro de Privacidad con sesión simulada y servicio simulado (datos sintéticos).
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { AuthProvider } from "../src/auth/AuthContext";
+import RequireAuth from "../src/auth/RequireAuth";
+import RequireRole from "../src/auth/RequireRole";
+import PrivateLayout from "../src/components/private/PrivateLayout";
+import PrivacyCenterPage from "../src/pages/private/PrivacyCenterPage";
+import * as privacy from "../src/services/privacyService";
+import type { UserRole } from "../src/types/auth";
+import { build, httpError, session } from "./helpers/auth";
+
+jest.mock("../src/config", () => ({
+  API_BASE_URL: "",
+  API_TIMEOUT_MS: 10_000,
+}));
+jest.mock("../src/services/privacyService");
+const api = privacy as jest.Mocked<typeof privacy>;
+
+const data = (
+  overrides: Partial<privacy.PersonalData> = {},
+): privacy.PersonalData => ({
+  account: {
+    id: "u-1",
+    fullName: "Persona Sintética",
+    email: "persona@example.test",
+    role: "insured",
+    status: "active",
+    emailVerifiedAt: "2026-12-01T10:00:00.000Z",
+    createdAt: "2026-12-01T10:00:00.000Z",
+  },
+  consents: {
+    current: [
+      {
+        id: "c-1",
+        purpose: "terms_and_conditions",
+        decision: "granted",
+        recordedAt: "2026-12-01T10:00:00.000Z",
+        documentType: "terms_and_conditions",
+        documentVersion: "synthetic-1.0",
+      },
+    ],
+    history: [],
+  },
+  privacyRequests: [],
+  ...overrides,
+});
+
+function renderAs(role: UserRole) {
+  const built = build();
+  built.api.refreshSession.mockImplementation(async () =>
+    session({ user: { id: "u-1", fullName: "Persona Sintética", role } }),
+  );
+  render(
+    <AuthProvider coordinator={built.coordinator}>
+      <MemoryRouter initialEntries={["/asegurado/privacidad"]}>
+        <Routes>
+          <Route path="/iniciar-sesion" element={<p>Pantalla de acceso</p>} />
+          <Route path="/acceso-restringido" element={<p>Restringido</p>} />
+          <Route element={<RequireAuth />}>
+            <Route element={<PrivateLayout />}>
+              <Route element={<RequireRole roles={["insured"]} />}>
+                <Route
+                  path="/asegurado/privacidad"
+                  element={<PrivacyCenterPage />}
+                />
+              </Route>
+              <Route path="*" element={<p>Otra pantalla</p>} />
+            </Route>
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </AuthProvider>,
+  );
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  api.getMyData.mockResolvedValue(data());
+});
+
+describe("Centro de Privacidad", () => {
+  it("muestra los datos propios y el enlace de navegación del asegurado", async () => {
+    renderAs("insured");
+    expect(
+      await screen.findByRole("heading", { name: "Centro de Privacidad" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("persona@example.test")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacidad" })).toHaveAttribute(
+      "href",
+      "/asegurado/privacidad",
+    );
+    expect(
+      screen.getByText("No ha registrado solicitudes."),
+    ).toBeInTheDocument();
+    expect(api.getMyData).toHaveBeenCalledWith("access-1");
+  });
+
+  it("no se muestra a otros roles ni consulta el backend", async () => {
+    renderAs("platform_admin");
+    await waitFor(() =>
+      expect(screen.queryByText("Cargando sesión")).not.toBeInTheDocument(),
+    );
+    expect(
+      screen.queryByRole("heading", { name: "Centro de Privacidad" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Privacidad" }),
+    ).not.toBeInTheDocument();
+    expect(api.getMyData).not.toHaveBeenCalled();
+  });
+
+  it("rectifica el nombre, otorga consentimiento y registra una solicitud sin enviar identificadores", async () => {
+    api.rectifyName.mockResolvedValue({ account: data().account });
+    api.setSpecificConsent.mockResolvedValue({
+      consent: data().consents.current[0],
+    });
+    api.createPrivacyRequest.mockResolvedValue({
+      request: {
+        id: "r-1",
+        requestType: "deletion",
+        status: "received",
+        createdAt: "",
+        updatedAt: "",
+        resolvedAt: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderAs("insured");
+    const name = await screen.findByLabelText("Nombre completo");
+    await user.clear(name);
+    await user.type(name, "  Nombre Corregido ");
+    await user.click(
+      screen.getByRole("button", { name: "Guardar corrección" }),
+    );
+    await waitFor(() =>
+      expect(api.rectifyName).toHaveBeenCalledWith(
+        expect.any(String),
+        "Nombre Corregido",
+      ),
+    );
+    expect(
+      await screen.findByText("Su nombre fue actualizado."),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Otorgar consentimiento específico" }),
+    );
+    await waitFor(() =>
+      expect(api.setSpecificConsent).toHaveBeenCalledWith(
+        expect.any(String),
+        "granted",
+      ),
+    );
+
+    await user.selectOptions(
+      screen.getByLabelText("Tipo de solicitud"),
+      "deletion",
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Registrar solicitud" }),
+    );
+    await waitFor(() =>
+      expect(api.createPrivacyRequest).toHaveBeenCalledWith(
+        expect.any(String),
+        "deletion",
+      ),
+    );
+  });
+
+  it("permite revocar y cancelar solicitudes recibidas; informa errores del servidor", async () => {
+    api.getMyData.mockResolvedValue(
+      data({
+        consents: {
+          current: [
+            {
+              id: "c-2",
+              purpose: "specific_consent",
+              decision: "granted",
+              recordedAt: "2026-12-02T10:00:00.000Z",
+              documentType: null,
+              documentVersion: null,
+            },
+          ],
+          history: [],
+        },
+        privacyRequests: [
+          {
+            id: "r-9",
+            requestType: "export",
+            status: "received",
+            createdAt: "2026-12-02T10:00:00.000Z",
+            updatedAt: "2026-12-02T10:00:00.000Z",
+            resolvedAt: null,
+          },
+        ],
+      }),
+    );
+    api.setSpecificConsent.mockRejectedValue(
+      httpError(409, "CONSENT_UNAVAILABLE"),
+    );
+    api.cancelPrivacyRequest.mockResolvedValue({
+      request: {
+        id: "r-9",
+        requestType: "export",
+        status: "cancelled",
+        createdAt: "",
+        updatedAt: "",
+        resolvedAt: null,
+      },
+    });
+    const user = userEvent.setup();
+    renderAs("insured");
+    await user.click(
+      await screen.findByRole("button", {
+        name: "Revocar consentimiento específico",
+      }),
+    );
+    await waitFor(() =>
+      expect(api.setSpecificConsent).toHaveBeenCalledWith(
+        expect.any(String),
+        "revoked",
+      ),
+    );
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() =>
+      expect(api.cancelPrivacyRequest).toHaveBeenCalledWith(
+        expect.any(String),
+        "r-9",
+      ),
+    );
+  });
+
+  it("exporta en JSON y muestra un error de carga con reintento", async () => {
+    const createObjectURL = jest.fn(() => "blob:sintetico");
+    const revokeObjectURL = jest.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    const click = jest
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => {});
+    api.exportMyData.mockResolvedValue({
+      ...data(),
+      format: "seguria.personal-data.v1",
+      generatedAt: "",
+    });
+    api.getMyData
+      .mockRejectedValueOnce(httpError(503))
+      .mockResolvedValue(data());
+    const user = userEvent.setup();
+    renderAs("insured");
+    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Exportar mis datos (JSON)" }),
+    );
+    expect(
+      await screen.findByText("Exportación generada."),
+    ).toBeInTheDocument();
+    expect(click).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:sintetico");
+  });
+});

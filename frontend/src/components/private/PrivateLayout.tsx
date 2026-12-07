@@ -27,6 +27,9 @@ export default function PrivateLayout() {
             <NavLink to={ROLE_HOME[user.role]} end>
               Inicio
             </NavLink>
+            {user.role === "insured" && (
+              <NavLink to="/asegurado/privacidad">Privacidad</NavLink>
+            )}
             <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
           </nav>
           <div className="private-header__user">

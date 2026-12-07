@@ -36,6 +36,8 @@ describe('contrato OpenAPI inicial', () => {
     expect(Object.keys(contract.paths).sort()).toEqual([
       '/api/admin/organizations',
       '/api/admin/organizations/{organizationId}',
+      '/api/admin/privacy-requests',
+      '/api/admin/privacy-requests/{requestId}',
       '/api/admin/users',
       '/api/admin/users/{userId}/access',
       '/api/auth/csrf',
@@ -52,6 +54,12 @@ describe('contrato OpenAPI inicial', () => {
       '/api/legal-documents/registration',
       '/api/organizations/current',
       '/api/organizations/{organizationId}',
+      '/api/privacy/consents',
+      '/api/privacy/consents/specific_consent',
+      '/api/privacy/export',
+      '/api/privacy/me',
+      '/api/privacy/requests',
+      '/api/privacy/requests/{requestId}/cancel',
       '/api/ready',
     ]);
     expect(Object.keys(contract.paths['/api/health'])).toEqual(['get']);

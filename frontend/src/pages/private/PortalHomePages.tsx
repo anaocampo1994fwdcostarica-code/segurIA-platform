@@ -53,7 +53,6 @@ export function InsuredHomePage() {
         "Mis pólizas",
         "Mis documentos",
         "Asistente de comprensión de seguros",
-        "Centro de privacidad",
       ]}
     />
   );
