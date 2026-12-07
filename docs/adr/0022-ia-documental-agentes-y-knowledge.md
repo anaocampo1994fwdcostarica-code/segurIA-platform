@@ -23,7 +23,7 @@
 
 ## Límites
 
-- La API real de DeepSeek no se ha ejercitado: no hay clave configurada ni se verificaron modelos, límites, precios ni términos (pendiente del ADR 0001).
+- Actualización 2026-12-07: la API real se ejercitó con datos sintéticos; modelo, consumo y límites se rigen por el ADR 0024 (sustituye el punto 12). Los términos contractuales y jurídicos siguen pendientes (ADR 0001).
 - Sin OCR, embeddings, RAG avanzado, MCP ni streaming.
 - La exportación de datos personales (`/api/privacy/export`) aún no incluye cláusulas ni conversaciones.
 - No hay retención automática; el titular puede borrar conversaciones.

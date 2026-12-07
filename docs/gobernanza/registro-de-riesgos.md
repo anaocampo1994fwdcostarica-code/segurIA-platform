@@ -95,7 +95,7 @@ resultados no obtenidos.
 | R08 | Eliminación incompleta de archivos externos | Media | Alto | Procedimiento en dos fases, idempotente y reanudable | Ana María Ocampo Esquivel | Abierto |
 | R09 | Números de emergencia desactualizados | Baja | Alto | Solo números verificados con fuente y fecha; 911 primero en CR | Ana María Ocampo Esquivel | Abierto |
 | R10 | Filtración de secretos (API keys, JWT) | Baja | Alto | `.env` ignorado, `.env.example` sin valores, secretos fuera de `platform_settings`, rotación | Ana María Ocampo Esquivel | Abierto |
-| R11 | Costo o indisponibilidad de DeepSeek | Media | Medio | Rate limit por usuario, `max_tokens`, registro de uso, error `502` genérico | Ana María Ocampo Esquivel | Abierto |
+| R11 | Costo o indisponibilidad de DeepSeek | Media | Medio | Rate limit y cuota diaria atómica por usuario, presupuesto global con reserva previa (ADR 0024), topes de entrada y salida, un reintento, registro por intento y errores diferenciados. No es un tope contractual del proveedor | Ana María Ocampo Esquivel | Mitigado parcialmente |
 | R12 | Plazo insuficiente para los 16 módulos | Alta | Alto | Trabajo por bloques demostrables, estados honestos (implementado, parcial, pendiente) sin sacrificar seguridad | Ana María Ocampo Esquivel | Abierto |
 | R13 | Cronograma desalineado con los entregables oficiales | Media | Alto | Incorporar el plan de producción y el documento del proyecto final al repositorio y revalidar el plan | Ana María Ocampo Esquivel | Abierto |
 | R14 | Diferencias entre el diseño implementado y la identidad visual aprobada | Media | Medio | Incorporar libro de marca y mockups antes de construir la interfaz | Ana María Ocampo Esquivel | Abierto |
@@ -245,3 +245,11 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R84 (abierto, medio):** los plazos de reembolso se registran y muestran, pero aún no generan recordatorios automáticos ni sincronización n8n. La persona titular debe vigilar las fechas hasta implementar y validar las notificaciones.
 - **R85 (abierto, alto):** ClaimAssistant y FinancialInsights usan el simulador validado; no se evaluaron con un proveedor real ni con datos reales. Mantenerlos identificados como simulados y no habilitar transmisión externa antes de revisar consentimiento, contratos y evaluación.
 - **R86 (abierto, medio):** los movimientos son registros manuales del usuario y no estados de cuenta conciliados. Evitar presentarlos como contabilidad certificada o como estado oficial de la aseguradora.
+
+### Actualización IA real (2026-12-07, ADR 0024)
+
+- R01: validado con DeepSeek real y datos sintéticos, incluida una instrucción maliciosa dentro de un PDF que no se obedeció. Una muestra pequeña no elimina el riesgo. Abierto.
+- R04 y R25: la API ya recibió datos, solo sintéticos. Sigue **pendiente** la validación jurídica y contractual de DeepSeek (conservación, entrenamiento, transferencia internacional). Abierto; no se admiten datos reales.
+- Nuevo, precios fijos en código: si el proveedor cambia tarifas, la estimación puede quedar corta. Revisar antes de ampliar el presupuesto. Abierto.
+- Nuevo, respuestas fuera de esquema o truncadas: se observaron en real; se reintenta una vez y, si persiste, se informa sin mostrar contenido. Mitigado parcialmente.
+

@@ -73,3 +73,10 @@ pendiente de validación jurídica; no es una obligación implementada.
 ### Actualización fases 5 y 6 (2026-12-07)
 
 Los reclamos, requisitos, adjuntos privados, abonos y gastos son datos sintéticos de titular. ClaimAssistant y FinancialInsights permanecen en modo simulado: se validan citas y métricas en el servidor; no se transmiten gastos, documentos ni preguntas a un proveedor externo. Los abonos se conservan en `claim_receipts` y se incluyen en totales sin duplicarlos como gastos. La retención definitiva y la eliminación deben seguir sujetas a validación jurídica; no se implementa borrado automático.
+
+## Actualización IA real (2026-12-07)
+
+- `ai_quota_usage`: identificador de usuario y fecha de cada consulta con modelo; se depura al consumir y se elimina con la cuenta. No se incluye en la exportación.
+- `ai_provider_attempts` y `ai_budget`: métricas técnicas sin identificador personal ni contenido; sin purga automática.
+- Hacia DeepSeek salieron únicamente documentos y consultas **sintéticos**, con consentimiento específico. Sustituye la frase «Ningún dato ha salido hacia DeepSeek» de la actualización de fases 3 y 4.
+

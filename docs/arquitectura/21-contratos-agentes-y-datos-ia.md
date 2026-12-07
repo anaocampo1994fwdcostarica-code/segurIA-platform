@@ -15,11 +15,15 @@ Fases 3–6. Decisiones IA en `docs/adr/0022-ia-documental-agentes-y-knowledge.m
 | ClaimAssistant | `{claimId, question}` | orientación con puntos citados, faltantes y abstención | seguimiento propio, cláusulas confirmadas de póliza y Knowledge verificado | decidir elegibilidad, aprobar o garantizar indemnización |
 | FinancialInsights | filtros de periodo/moneda | explicación de métricas validadas y citas de origen | agregados deterministas de gastos y abonos propios | calcular con el modelo, sumar CRC/USD o inventar tendencias |
 
-ClaimAssistant y FinancialInsights están disponibles en modo `simulated`; no se configura ni invoca un proveedor real. La selección de fuente y los cálculos se realizan en servicios deterministas.
+Los ocho agentes se ejercitaron con DeepSeek real y datos sintéticos (evidencia en `docs/auditoria/calidad/2026-12-07-ia-real-deepseek.md`). La selección de fuente y los cálculos se realizan en servicios deterministas.
+
+**Agentes de cálculo** (CostAdvisor, DocumentCheck, FinancialInsights): el código produce el resultado y el modelo solo lo explica. Sin evidencia o movimientos no se llama al modelo (`mode: none`). Si el proveedor falla, está ocupado o no hay presupuesto, responden `200` con `status: provider_error`, `errorCode` y `notice`.
+
+**Errores:** `AI_UNAVAILABLE` 503; `AI_PROVIDER_ERROR`, `AI_INVALID_RESPONSE`, `AI_TRUNCATED` 502; `AI_TIMEOUT` 504; `AI_BUSY`, `RATE_LIMITED`, `AI_QUOTA_EXCEEDED`, `AI_BUDGET_EXHAUSTED` 429; `AI_INPUT_TOO_LARGE` 422. Límites y presupuesto: ADR 0024.
 
 **Estados de respuesta:** `answered`, `insufficient_info`, `blocked_by_validator`, `provider_error`. **Modo:** `simulated`, `live` o `none` (no se llamó al modelo porque no había evidencia).
 
-Prompts versionados en `prompts.js` (`<agente>.v1`).
+Prompts versionados en `prompts.js` (`<agente>.v2`).
 
 ## 2. Endpoints
 
@@ -49,6 +53,9 @@ Gestor y administrador no tienen acceso a `/api/ai`. Recurso ajeno → `404`.
 | `knowledge_articles` | `series_id`, `version_number`, `title`, `content`, `article_type`, `visibility`, `organization_id`, `policy_type`, `source_id`, `verified_at`, `status` | Único `(series_id, version_number)`; `platform` sin organización; publicado exige `verified_at` |
 | `ai_interactions` | `user_id`, `agent`, `policy_id`, `policy_version_id`, `prompt_version`, `status`, `is_simulated`, `model`, tokens, `latency_ms`, `error_code`, `result_encrypted` | Sin prompts ni documentos |
 | `ai_citations` | `ai_interaction_id`, `extracted_clause_id` **o** `knowledge_article_id`, `quoted_fragment` | Exactamente una fuente |
+| `ai_budget` | `committed_nano` | Fila única; gasto comprometido en nano-USD |
+| `ai_provider_attempts` | `operation_id`, `attempt`, `agent`, `model`, `thinking`, `status`, `outcome`, `reserved_nano`, `charged_nano`, tokens | Un registro por intento; sin usuario ni contenido |
+| `ai_quota_usage` | `user_id`, `created_at` | Cuota de 24 h; CASCADE con el usuario |
 | `chat_conversations` | `user_id`, `policy_id`, `policy_version_id` | Ligada a una versión |
 | `chat_messages` | `conversation_id`, `role`, `content_encrypted`, `ai_interaction_id` | Contenido cifrado |
 | `document_processing_jobs` (cambio) | único `(document_id, job_type)` | `policy_reading`: `processing` → `needs_review` → `succeeded`, o `failed` |
@@ -65,8 +72,8 @@ Migraciones IA previas `20261209000001`–`20261209000004`; fases 5–6 agregan 
 | RF-30 / HU-30 CoverageAI | Implementado |
 | RF-31 / HU-31 ExclusionAI | Implementado |
 | RF-32 / HU-32 CostAdvisor | Implementado; los gastos pagados se registran separadamente y el cálculo no usa IA |
-| RF-33 / HU-33 ClaimAssistant | Implementado en modo simulado: orientación, requisitos y citas verificadas; sin decisión de elegibilidad |
+| RF-33 / HU-33 ClaimAssistant | Implementado (simulado y DeepSeek real con datos sintéticos): orientación, requisitos y citas verificadas; sin decisión de elegibilidad |
 | RF-34 / HU-34 DocumentCheck | Implementado con metadatos de documentos privados asociados a requisitos del seguimiento |
-| RF-35 / HU-35 FinancialInsights | Implementado en modo simulado sobre agregados deterministas separados por moneda |
+| RF-35 / HU-35 FinancialInsights | Implementado (simulado y DeepSeek real con datos sintéticos) sobre agregados deterministas separados por moneda |
 | RF-36 / HU-36 SeguroChat | Implementado |
 | RNF-02, 03, 05, 10, 11, 12 | Autorización en servidor, consentimiento, timeout de 60 s, registro de ejecución, validación en backend, citas o abstención |
