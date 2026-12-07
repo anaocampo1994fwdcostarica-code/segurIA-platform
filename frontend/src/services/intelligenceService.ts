@@ -1,0 +1,260 @@
+// M03/M04/M05: contratos de /api/ai y del consentimiento de procesamiento con IA.
+// Las llamadas que pueden consumir el modelo usan un tiempo límite amplio; quien las invoca
+// debe usar `authorized(..., { safeToRepeat: false })` para que nunca se repitan solas.
+import { apiRequest, type HttpMethod } from "./api";
+
+export const AI_TIMEOUT_MS = 90_000;
+
+export type AiMode = "disabled" | "simulated" | "live";
+/** Modo de una respuesta concreta; "none" = no se llamó a ningún modelo. */
+export type ReplyMode = "simulated" | "live" | "none";
+export type ReplyStatus =
+  "answered" | "insufficient_info" | "blocked_by_validator" | "provider_error";
+
+export interface AiConsent {
+  available: boolean;
+  granted: boolean;
+  document: { version: string; content: string } | null;
+  decidedAt: string | null;
+}
+export interface Agent {
+  id: string;
+  name: string;
+  available: boolean;
+}
+export interface Interaction {
+  id: string;
+  agent: string;
+  status: string;
+  mode: "simulated" | "live";
+  promptVersion: string;
+  createdAt: string;
+}
+
+export type ClauseType =
+  | "coverage"
+  | "exclusion"
+  | "deductible"
+  | "copay"
+  | "limit"
+  | "requirement"
+  | "waiting_period";
+export interface Clause {
+  id: string;
+  clauseType: ClauseType;
+  title: string;
+  sectionRef: string | null;
+  pageNumber: number;
+  quote: string;
+  amount: number | null;
+  currency: string | null;
+  confirmed: boolean;
+}
+export interface Analysis {
+  status:
+    "not_started" | "processing" | "needs_review" | "succeeded" | "failed";
+  attempts: number;
+  errorCode: string | null;
+  confirmed: boolean;
+  policyVersion: { id: string; versionNumber: number };
+  mode: "simulated" | "live" | null;
+  summary: Array<{ statement: string; pages: number[] }>;
+  clauses: Clause[];
+}
+export interface PolicyPage {
+  pageNumber: number;
+  pageCount: number;
+  text: string;
+}
+
+export interface Citation {
+  ref: string;
+  type: "clause" | "knowledge";
+  id: string;
+  quote: string;
+  title: string;
+  pageNumber: number | null;
+  sectionRef: string | null;
+  sourceUrl: string | null;
+  verifiedAt: string | null;
+}
+export interface CitedStatement {
+  statement: string;
+  citations: Citation[];
+}
+export interface GroundedResult {
+  points: CitedStatement[];
+  notFound: string[];
+  needsConfirmation: string[];
+}
+export interface Answer {
+  status: ReplyStatus;
+  mode: ReplyMode;
+  result: GroundedResult;
+  disclaimer: string;
+}
+
+export interface Target {
+  policyId: string;
+  versionId: string;
+}
+export interface CostInput extends Target {
+  currency: "CRC" | "USD";
+  amount: string;
+  deductible: string;
+  copayPercent?: number;
+  copayFixed?: string;
+  limit?: string | null;
+}
+export interface CostReply {
+  calculation: {
+    currency: string;
+    amount: string;
+    deductibleApplied: string;
+    copayApplied: string;
+    excessOverLimit: string;
+    estimatedInsurer: string;
+    estimatedOutOfPocket: string;
+  };
+  status: ReplyStatus;
+  mode: ReplyMode;
+  explanation: string[];
+  citations: Citation[];
+  disclaimer: string;
+}
+
+export interface DocumentCheckInput extends Target {
+  procedureType: "reimbursement" | "indemnity";
+  items?: Array<{ requirementClauseId: string; documentId: string | null }>;
+}
+export interface Requirement {
+  requirementClauseId: string;
+  title: string;
+  pageNumber: number;
+  quote: string;
+}
+export interface DocumentCheckReply {
+  status: ReplyStatus;
+  mode: ReplyMode;
+  provided: Array<
+    Requirement & {
+      document: { id: string; category: string; createdAt: string };
+    }
+  >;
+  missing: Requirement[];
+  notes: CitedStatement[];
+  disclaimer: string;
+}
+
+export type ChatRoute =
+  | "coverage_ai"
+  | "exclusion_ai"
+  | "cost_advisor"
+  | "document_check"
+  | "general";
+export interface Conversation extends Target {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface ChatReply extends Answer {
+  route: ChatRoute;
+}
+export type ChatMessage =
+  | { id: string; role: "user"; createdAt: string; text: string }
+  | ({ id: string; role: "assistant"; createdAt: string } & ChatReply);
+
+function call<T>(
+  token: string,
+  path: string,
+  method: HttpMethod = "GET",
+  body?: unknown,
+  timeoutMs?: number,
+) {
+  return apiRequest<T>(path, {
+    method,
+    body,
+    timeoutMs,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+const id = encodeURIComponent;
+const versionPath = ({ policyId, versionId }: Target) =>
+  `/api/ai/policies/${id(policyId)}/versions/${id(versionId)}`;
+const CONSENT = "/api/privacy/consents/ai_processing";
+
+export const getAiConsent = (token: string) => call<AiConsent>(token, CONSENT);
+export const setAiConsent = (token: string, decision: "granted" | "revoked") =>
+  call<AiConsent>(token, CONSENT, "PUT", { decision });
+
+export const getAgents = (token: string) =>
+  call<{ mode: AiMode; agents: Agent[] }>(token, "/api/ai/agents");
+export const listInteractions = (token: string) =>
+  call<{ interactions: Interaction[] }>(token, "/api/ai/interactions");
+
+export const getAnalysis = (token: string, target: Target) =>
+  call<Analysis>(token, `${versionPath(target)}/analysis`);
+export const analyzePolicy = (
+  token: string,
+  target: Target,
+  reprocess: boolean,
+) =>
+  call<Analysis>(
+    token,
+    `${versionPath(target)}/analysis`,
+    "POST",
+    { reprocess },
+    AI_TIMEOUT_MS,
+  );
+export const confirmAnalysis = (token: string, target: Target) =>
+  call<Analysis>(token, `${versionPath(target)}/analysis/confirm`, "POST", {});
+export const getPolicyPage = (
+  token: string,
+  target: Target,
+  pageNumber: number,
+) => call<PolicyPage>(token, `${versionPath(target)}/pages/${pageNumber}`);
+
+export const askQuestion = (
+  token: string,
+  kind: "coverage" | "exclusions",
+  input: Target & { question: string },
+) => call<Answer>(token, `/api/ai/${kind}`, "POST", input, AI_TIMEOUT_MS);
+export const adviseCost = (token: string, input: CostInput) =>
+  call<CostReply>(token, "/api/ai/cost-advisor", "POST", input, AI_TIMEOUT_MS);
+export const checkDocuments = (token: string, input: DocumentCheckInput) =>
+  call<DocumentCheckReply>(
+    token,
+    "/api/ai/document-check",
+    "POST",
+    input,
+    AI_TIMEOUT_MS,
+  );
+
+export const listConversations = (token: string) =>
+  call<{ conversations: Conversation[] }>(token, "/api/ai/conversations");
+export const createConversation = (token: string, target: Target) =>
+  call<{ conversation: Conversation }>(
+    token,
+    "/api/ai/conversations",
+    "POST",
+    target,
+  );
+export const getConversation = (token: string, conversationId: string) =>
+  call<{ conversation: Conversation & { messages: ChatMessage[] } }>(
+    token,
+    `/api/ai/conversations/${id(conversationId)}`,
+  );
+export const sendMessage = (
+  token: string,
+  conversationId: string,
+  message: string,
+) =>
+  call<{ reply: ChatReply }>(
+    token,
+    `/api/ai/conversations/${id(conversationId)}/messages`,
+    "POST",
+    { message },
+    AI_TIMEOUT_MS,
+  );
+export const deleteConversation = (token: string, conversationId: string) =>
+  call<void>(token, `/api/ai/conversations/${id(conversationId)}`, "DELETE");

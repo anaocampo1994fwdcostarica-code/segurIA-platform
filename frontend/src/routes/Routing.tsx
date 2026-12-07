@@ -28,6 +28,11 @@ import PrivacyCenterPage from "../pages/private/PrivacyCenterPage";
 import { PoliciesPage, PolicyDetailPage } from "../pages/private/PoliciesPage";
 import DocumentsPage from "../pages/private/DocumentsPage";
 import InsuranceProductsPage from "../pages/private/InsuranceProductsPage";
+import PolicyAnalysisPage from "../pages/private/PolicyAnalysisPage";
+import CopilotPage from "../pages/private/CopilotPage";
+import AgentsPage from "../pages/private/AgentsPage";
+import KnowledgePage from "../pages/private/KnowledgePage";
+import KnowledgeAdminPage from "../pages/private/KnowledgeAdminPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -72,6 +77,16 @@ function Routing() {
                   element={<PolicyDetailPage />}
                 />
                 <Route
+                  path="/asegurado/polizas/:policyId/analisis"
+                  element={<PolicyAnalysisPage />}
+                />
+                <Route path="/asegurado/copilot" element={<CopilotPage />} />
+                <Route path="/asegurado/agentes" element={<AgentsPage />} />
+                <Route
+                  path="/asegurado/conocimiento"
+                  element={<KnowledgePage />}
+                />
+                <Route
                   path="/asegurado/documentos"
                   element={<DocumentsPage />}
                 />
@@ -90,9 +105,17 @@ function Routing() {
                   path="/aseguradora/documentos"
                   element={<DocumentsPage />}
                 />
+                <Route
+                  path="/aseguradora/conocimiento"
+                  element={<KnowledgeAdminPage />}
+                />
               </Route>
               <Route element={<RequireRole roles={["platform_admin"]} />}>
                 <Route path="/admin" element={<AdminHomePage />} />
+                <Route
+                  path="/admin/conocimiento"
+                  element={<KnowledgeAdminPage />}
+                />
               </Route>
             </Route>
           </Route>

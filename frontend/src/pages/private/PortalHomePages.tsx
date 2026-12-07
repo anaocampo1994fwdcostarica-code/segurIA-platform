@@ -50,9 +50,9 @@ export function InsuredHomePage() {
       title="Su espacio de asegurado"
       lead="Aquí podrá organizar y comprender la información de sus seguros. Su información es privada: solo usted puede acceder a ella."
       upcoming={[
-        "Mis pólizas",
-        "Mis documentos",
-        "Asistente de comprensión de seguros",
+        "Seguimiento de reembolsos e indemnizaciones",
+        "Finanzas de sus seguros",
+        "Asistencia y proveedores",
       ]}
     >
       <p>

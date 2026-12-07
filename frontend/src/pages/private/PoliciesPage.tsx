@@ -230,12 +230,20 @@ export function PoliciesPage() {
                           : "Pendiente de confirmar"}
                     </p>
                   </div>
-                  <Link
-                    className="ds-button ds-button--secondary"
-                    to={`/asegurado/polizas/${policy.id}`}
-                  >
-                    Ver detalle
-                  </Link>
+                  <div className="insurance-actions">
+                    <Link
+                      className="ds-button ds-button--secondary"
+                      to={`/asegurado/polizas/${policy.id}`}
+                    >
+                      Ver detalle
+                    </Link>
+                    <Link
+                      className="ds-button ds-button--ghost"
+                      to={`/asegurado/polizas/${policy.id}/analisis`}
+                    >
+                      Analizar con IA
+                    </Link>
+                  </div>
                 </Card>
               </li>
             ))}
@@ -367,6 +375,12 @@ export function PolicyDetailPage() {
                 {policy.status === "active" ? "Vigente" : "Pendiente"}
               </p>
             </div>
+            <Link
+              className="ds-button ds-button--secondary"
+              to={`/asegurado/polizas/${policy.id}/analisis`}
+            >
+              Analizar con IA
+            </Link>
           </header>
           <Card>
             <h2>Información de la póliza</h2>

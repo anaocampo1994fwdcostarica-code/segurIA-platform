@@ -1,0 +1,50 @@
+// Mensajes propios para los códigos de error de IA y Knowledge. Como en apiErrors.ts,
+// nunca se muestra el texto que envía el servidor.
+import { ApiError } from "./api";
+import { describeApiError } from "./apiErrors";
+
+export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  AI_CONSENT_REQUIRED:
+    "Debe autorizar el procesamiento con IA antes de continuar.",
+  AI_UNAVAILABLE: "La IA no está disponible en este momento.",
+  AI_STORAGE_UNAVAILABLE:
+    "No es posible guardar resultados de IA de forma segura en este momento.",
+  AI_PROVIDER_ERROR:
+    "El proveedor de IA respondió con un error. Puede intentarlo de nuevo más tarde.",
+  AI_INVALID_RESPONSE:
+    "La respuesta de la IA no superó la validación y se descartó.",
+  AI_TIMEOUT: "La IA tardó demasiado en responder.",
+  AI_BUSY: "La IA está atendiendo muchas consultas. Intente en unos minutos.",
+  AI_QUOTA_EXCEEDED: "Alcanzó el límite diario de consultas con IA.",
+  RATE_LIMITED: "Demasiadas solicitudes. Espere un momento e intente de nuevo.",
+  PROCESSING_IN_PROGRESS:
+    "El análisis ya está en proceso. Actualice el estado en unos momentos.",
+  ANALYSIS_ALREADY_CONFIRMED:
+    "El análisis ya fue confirmado y no se puede volver a procesar.",
+  PROCESSING_ATTEMPTS_EXCEEDED:
+    "Se alcanzó el máximo de intentos de análisis para este documento.",
+  ANALYSIS_NOT_READY: "No hay un análisis pendiente de confirmación.",
+  CONVERSATION_LIMIT:
+    "Alcanzó el máximo de conversaciones. Elimine alguna para crear otra.",
+  CONVERSATION_FULL:
+    "Esta conversación alcanzó su límite de mensajes. Cree una nueva.",
+  DOCUMENT_WITHOUT_TEXT:
+    "El PDF no tiene texto que se pueda leer (posiblemente es un documento escaneado).",
+  AI_INPUT_TOO_LARGE: "El documento supera el límite permitido para la IA.",
+  NO_CITABLE_CLAUSES:
+    "No se encontraron cláusulas que se pudieran citar textualmente.",
+  CONSENT_UNAVAILABLE: "La autorización de IA no está disponible.",
+  CONSENT_NOT_GRANTED: "No hay una autorización vigente que revocar.",
+  INVALID_VISIBILITY: "La visibilidad elegida no corresponde a su rol.",
+  INVALID_ARTICLE_TRANSITION: "El artículo ya no es un borrador.",
+};
+
+export function describeAiError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) {
+    if (error.code && Object.hasOwn(AI_ERROR_MESSAGES, error.code))
+      return AI_ERROR_MESSAGES[error.code] ?? fallback;
+    if (error.kind === "timeout")
+      return "El servidor tardó demasiado en responder. La operación podría haberse registrado: revise antes de repetirla.";
+  }
+  return describeApiError(error, fallback);
+}
