@@ -33,6 +33,8 @@ import CopilotPage from "../pages/private/CopilotPage";
 import AgentsPage from "../pages/private/AgentsPage";
 import KnowledgePage from "../pages/private/KnowledgePage";
 import KnowledgeAdminPage from "../pages/private/KnowledgeAdminPage";
+import ClaimsPage from "../pages/private/ClaimsPage";
+import FinancePage from "../pages/private/FinancePage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -72,6 +74,8 @@ function Routing() {
               <Route element={<RequireRole roles={["insured"]} />}>
                 <Route path="/asegurado" element={<InsuredHomePage />} />
                 <Route path="/asegurado/polizas" element={<PoliciesPage />} />
+                <Route path="/asegurado/reembolsos" element={<ClaimsPage />} />
+                <Route path="/asegurado/finanzas" element={<FinancePage />} />
                 <Route
                   path="/asegurado/polizas/:policyId"
                   element={<PolicyDetailPage />}

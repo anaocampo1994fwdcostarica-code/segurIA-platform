@@ -39,6 +39,14 @@ const PROMPTS = Object.freeze({
     version: 'document-check.v1',
     task: 'Explica qué pide cada requisito. La lista de faltantes ya está calculada; no apruebes documentos ni trámites. Forma: {"notes":[{"statement":"...","citations":[{"ref":"C1","quote":"..."}]}]}',
   },
+  claim_assistant: {
+    version: 'claim-assistant.v1',
+    task: `Orienta sobre pasos y documentos solo con los procedimientos citados. Identifica qué información documentada falta. No determines elegibilidad, no presentes el reclamo, no prometas plazos ni aprobación y no inventes requisitos. Forma: ${ANSWER_SHAPE}`,
+  },
+  financial_insights: {
+    version: 'financial-insights.v1',
+    task: 'Explica solo los indicadores calculados. No hagas operaciones, no mezcles CRC y USD, no infieras causas ni tendencias no presentes. No agregues cifras nuevas. Cada observación debe identificar la fuente exacta (currencies o monthly) que la sustenta. Responde JSON: {"summary":"...","observations":[{"statement":"...","source":"currencies|monthly"}]}.',
+  },
 });
 
 function buildPrompt(agent, sections) {

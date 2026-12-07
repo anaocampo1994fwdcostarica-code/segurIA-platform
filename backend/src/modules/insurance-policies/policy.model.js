@@ -22,6 +22,8 @@ module.exports = (sequelize) => {
   );
   Policy.associate = (models) => {
     Policy.hasMany(models.PolicyVersion, { foreignKey: 'policyId', as: 'versions' });
+    Policy.hasMany(models.ClaimTracking, { foreignKey: 'policyId', as: 'claims' });
+    Policy.hasMany(models.PersonalExpense, { foreignKey: 'policyId', as: 'expenses' });
     Policy.belongsTo(models.Organization, { foreignKey: 'insurerOrganizationId', as: 'insurer' });
   };
   return Policy;

@@ -18,6 +18,10 @@ function AgentLink({ id, policyId }: { id: string; policyId: string }) {
     return <Link to="/asegurado/copilot">Abrir Copilot</Link>;
   if (id === "cost_advisor") return <a href="#cost-advisor">Usar abajo</a>;
   if (id === "document_check") return <a href="#document-check">Usar abajo</a>;
+  if (id === "claim_assistant")
+    return <Link to="/asegurado/reembolsos">Abrir mis seguimientos</Link>;
+  if (id === "financial_insights")
+    return <Link to="/asegurado/finanzas">Abrir SegurIA Finance</Link>;
   if (["policy_reader", "coverage_ai", "exclusion_ai"].includes(id))
     return (
       <Link

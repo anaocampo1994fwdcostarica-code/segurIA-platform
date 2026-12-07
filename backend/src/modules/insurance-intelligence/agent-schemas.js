@@ -41,6 +41,11 @@ const OUTPUT_SCHEMAS = Object.freeze({
     citations: z.array(citation).max(6),
   }),
   document_check: z.strictObject({ notes: z.array(point).max(10) }),
+  claim_assistant: answer,
+  financial_insights: z.strictObject({
+    summary: text(1000),
+    observations: z.array(z.strictObject({ statement: text(500), source: z.enum(['currencies', 'monthly']) })).max(8),
+  }),
 });
 
 module.exports = { OUTPUT_SCHEMAS };

@@ -15,6 +15,13 @@ const {
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { evaluateRegistrationVersions, findRegistrationVersions } = require('./legal-document.service');
+const policies = require('../insurance-policies/policy.service');
+const clauses = require('../insurance-policies/clause.service');
+const documents = require('../document-management/document.service');
+const claims = require('../claims-tracking/claims.service');
+const finance = require('../insurance-finance/finance.service');
+const interactions = require('../insurance-intelligence/interaction.service');
+const conversations = require('../insurance-intelligence/chat.service');
 
 const OPEN_STATUSES = ['received', 'in_review'];
 // Transiciones que puede registrar la administración. Ninguna borra datos.
@@ -107,7 +114,42 @@ async function getMyData(ctx) {
 
 /** Exportación portable (JSON). Mismo contenido que la consulta, con fecha de generación. */
 async function exportMyData(ctx, now = new Date()) {
-  return { format: 'seguria.personal-data.v1', generatedAt: now.toISOString(), ...(await getMyData(ctx)) };
+  ownerScope(ctx);
+  const [core, ownPolicies, ownDocuments, ownClaims, ownExpenses, ownInteractions, ownConversations] =
+    await Promise.all([
+      getMyData(ctx),
+      policies.exportOwn(ctx),
+      documents.exportOwn(ctx),
+      claims.exportOwn(ctx),
+      finance.exportOwn(ctx),
+      interactions.exportOwn(ctx),
+      conversations.exportOwn(ctx),
+    ]);
+  const policiesWithClauses = await Promise.all(
+    ownPolicies.map(async (policy) => ({
+      ...policy,
+      versions: await Promise.all(
+        policy.versions.map(async (version) => ({
+          ...version,
+          clauses: await clauses.listForVersion(ctx, policy.id, version.id),
+        })),
+      ),
+    })),
+  );
+  return {
+    format: 'seguria.personal-data.v2',
+    generatedAt: now.toISOString(),
+    ...core,
+    policies: policiesWithClauses,
+    documents: ownDocuments,
+    claimTrackings: ownClaims,
+    financialMovements: ownExpenses,
+    aiInteractions: ownInteractions,
+    conversations: ownConversations,
+    exclusions: [
+      'Credenciales, hashes de contraseñas, tokens y datos de terceros no forman parte de esta exportación.',
+    ],
+  };
 }
 
 /** Rectificación: solo el nombre. El correo exige verificación y queda fuera de esta tarea. */

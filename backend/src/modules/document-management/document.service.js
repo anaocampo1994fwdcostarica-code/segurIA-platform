@@ -300,16 +300,47 @@ async function finishReadingJob(
 async function getOwnDocumentMetadata(ctx, ids) {
   if (ctx.role !== 'insured') throw notFound();
   const rows = await Document.findAll({
-    where: { id: ids, ownerUserId: ctx.userId },
+    where: { id: ids, ownerUserId: ctx.userId, classification: 'personal_private' },
     attributes: ['id', 'category', 'createdAt'],
   });
   if (rows.length !== new Set(ids).size) throw notFound();
   return rows.map((row) => ({ id: row.id, category: row.category, createdAt: row.createdAt }));
 }
 
+async function exportOwn(ctx) {
+  if (ctx.role !== 'insured') throw notFound();
+  const rows = await Document.findAll({
+    where: { ownerUserId: ctx.userId },
+    attributes: [
+      'id',
+      'classification',
+      'category',
+      'originalFilename',
+      'mimeType',
+      'sizeBytes',
+      'sha256',
+      'status',
+      'createdAt',
+    ],
+    order: [['createdAt', 'ASC']],
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    classification: row.classification,
+    category: row.category,
+    filename: row.originalFilename,
+    mimeType: row.mimeType,
+    sizeBytes: Number(row.sizeBytes),
+    sha256: row.sha256,
+    status: row.status,
+    createdAt: row.createdAt,
+  }));
+}
+
 module.exports = {
   claimReadingJob,
   extractOwnPolicyPages,
+  exportOwn,
   finishReadingJob,
   getOwnDocumentMetadata,
   getReadingJob,

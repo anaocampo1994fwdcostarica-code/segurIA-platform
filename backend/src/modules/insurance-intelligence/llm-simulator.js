@@ -89,6 +89,17 @@ function simulate(agent, input) {
       })),
     };
   }
+  if (agent === 'financial_insights')
+    return {
+      summary:
+        'Resumen informativo basado en los movimientos registrados; los cálculos se realizaron de forma determinista.',
+      observations: [
+        {
+          statement: 'Los totales se muestran por moneda y período, sin conversión entre CRC y USD.',
+          source: 'currencies',
+        },
+      ],
+    };
   return answer(input);
 }
 

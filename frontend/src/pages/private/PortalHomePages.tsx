@@ -1,5 +1,4 @@
-// Inicio de cada portal (tarea 1.6). Solo estructura y orientación: sin datos simulados ni
-// módulos de fases posteriores (pólizas, documentos, IA, reembolsos, finanzas).
+// Inicio de cada portal: muestra enlaces a módulos habilitados y no simula datos.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Alert, Button, Card, Spinner } from "../../components/design-system";
 import { useAuth } from "../../auth/useAuth";
@@ -49,15 +48,15 @@ export function InsuredHomePage() {
     <PortalIntro
       title="Su espacio de asegurado"
       lead="Aquí podrá organizar y comprender la información de sus seguros. Su información es privada: solo usted puede acceder a ella."
-      upcoming={[
-        "Seguimiento de reembolsos e indemnizaciones",
-        "Finanzas de sus seguros",
-        "Asistencia y proveedores",
-      ]}
+      upcoming={["Asistencia y proveedores"]}
     >
       <p>
         <a href="/asegurado/polizas">Ir a Mis pólizas</a> ·{" "}
         <a href="/asegurado/documentos">Ir a Mis documentos</a>
+        {" · "}
+        <a href="/asegurado/reembolsos">Mis reembolsos</a>
+        {" · "}
+        <a href="/asegurado/finanzas">SegurIA Finance</a>
       </p>
     </PortalIntro>
   );

@@ -103,4 +103,37 @@ async function list(ctx) {
   }));
 }
 
-module.exports = { assertCanRun, findLatestResult, invoke, list, record };
+async function exportOwn(ctx) {
+  const rows = await AiInteraction.findAll({ where: ownerScope(ctx), order: [['createdAt', 'ASC']] });
+  const citations = rows.length
+    ? await AiCitation.findAll({
+        where: { aiInteractionId: rows.map((row) => row.id) },
+        attributes: ['aiInteractionId', 'extractedClauseId', 'knowledgeArticleId', 'quotedFragment'],
+        order: [['createdAt', 'ASC']],
+      })
+    : [];
+  const byInteraction = new Map();
+  for (const citation of citations) {
+    const items = byInteraction.get(citation.aiInteractionId) ?? [];
+    items.push({
+      extractedClauseId: citation.extractedClauseId,
+      knowledgeArticleId: citation.knowledgeArticleId,
+      quote: citation.quotedFragment,
+    });
+    byInteraction.set(citation.aiInteractionId, items);
+  }
+  return rows.map((row) => ({
+    id: row.id,
+    agent: row.agent,
+    policyId: row.policyId,
+    policyVersionId: row.policyVersionId,
+    promptVersion: row.promptVersion,
+    status: row.status,
+    mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    result: row.resultEncrypted ? decryptJson(row.resultEncrypted) : null,
+    citations: byInteraction.get(row.id) ?? [],
+    createdAt: row.createdAt,
+  }));
+}
+
+module.exports = { assertCanRun, exportOwn, findLatestResult, invoke, list, record };

@@ -12,6 +12,8 @@ const advisor = require('./advisor.service');
 const chat = require('./chat.service');
 const interactions = require('./interaction.service');
 const provider = require('./deepseek.service');
+const claims = require('../claims-tracking/claims.service');
+const policies = require('../insurance-policies/policy.service');
 
 const AGENTS = Object.freeze([
   { id: 'policy_reader', name: 'PolicyReader', available: true },
@@ -20,8 +22,8 @@ const AGENTS = Object.freeze([
   { id: 'cost_advisor', name: 'CostAdvisor', available: true },
   { id: 'document_check', name: 'DocumentCheck', available: true },
   { id: 'seguro_chat', name: 'SeguroChat', available: true },
-  { id: 'claim_assistant', name: 'ClaimAssistant', available: false },
-  { id: 'financial_insights', name: 'FinancialInsights', available: false },
+  { id: 'claim_assistant', name: 'ClaimAssistant', available: true },
+  { id: 'financial_insights', name: 'FinancialInsights', available: true },
 ]);
 
 const handle = (fn) => async (req, res, next) => {
@@ -61,6 +63,46 @@ const ids = (req) => [schema.parseId(req.params.policyId), schema.parseId(req.pa
 const conversationId = (req) => schema.parseId(req.params.conversationId);
 
 router.get('/agents', (req, res) => res.json({ mode: provider.mode(), agents: AGENTS }));
+router.get(
+  '/financial-insights',
+  consumption,
+  handle(async (ctx, req, res) =>
+    res.json(await advisor.financialInsights(ctx, schema.parse('financialInsights', req.query))),
+  ),
+);
+router.post(
+  '/claims/:claimId/assistant',
+  consumption,
+  handle(async (ctx, req, res) => {
+    const claimId = schema.parseId(req.params.claimId);
+    const claim = await claims.get(ctx, claimId);
+    const policy = await policies.getOwnPolicyReference(ctx, claim.policyId);
+    if (!policy.activeVersionId) {
+      const AppError = require('../../shared/errors/AppError');
+      throw new AppError(409, 'POLICY_VERSION_UNAVAILABLE', 'La póliza no tiene una versión vigente para consultar');
+    }
+    return res.json(
+      await answers.askClaimAssistant(ctx, {
+        claimId,
+        versionId: policy.activeVersionId,
+        ...schema.parse('claimAssistant', req.body),
+      }),
+    );
+  }),
+);
+router.post(
+  '/claims/:claimId/document-check',
+  consumption,
+  handle(async (ctx, req, res) =>
+    res.json(
+      await advisor.checkClaimDocuments(
+        ctx,
+        schema.parseId(req.params.claimId),
+        schema.parse('claimDocumentCheck', req.body).items,
+      ),
+    ),
+  ),
+);
 router.get(
   '/interactions',
   handle(async (ctx, req, res) => res.json({ interactions: await interactions.list(ctx) })),

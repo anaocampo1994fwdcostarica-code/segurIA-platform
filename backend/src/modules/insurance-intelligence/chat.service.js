@@ -8,12 +8,20 @@ const policies = require('../insurance-policies/policy.service');
 const interactions = require('./interaction.service');
 const { answerQuestion } = require('./answer.service');
 const { redact, stripAccents } = require('./text-safety');
+const claims = require('../claims-tracking/claims.service');
+const answers = require('./answer.service');
 
 const MAX_MESSAGES = 60;
 const MAX_CONVERSATIONS = 30;
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 
 const ROUTES = [
+  {
+    route: 'claim_assistant',
+    pattern:
+      /como sigo mi reembols|seguimiento (de(l)? )?(tramite|reembols)|estado (del )?(tramite|reembols)|reclam|indemniz/,
+    types: ['requirement', 'waiting_period'],
+  },
   {
     route: 'exclusion_ai',
     pattern: /exclu|no cubre|no esta cubiert|no incluye|excepcion/,
@@ -88,6 +96,11 @@ async function get(ctx, id) {
   return { ...summary(row), messages: await history(id) };
 }
 
+async function exportOwn(ctx) {
+  const conversations = await ChatConversation.findAll({ where: ownerScope(ctx), order: [['createdAt', 'ASC']] });
+  return Promise.all(conversations.map(async (row) => ({ ...summary(row), messages: await history(row.id) })));
+}
+
 async function remove(ctx, id) {
   const row = await findOwn(ctx, id);
   await sequelize.transaction(async (transaction) => {
@@ -138,19 +151,32 @@ async function exchange(ctx, conversation, message) {
   const previous = await history(id);
   if (previous.length >= MAX_MESSAGES)
     throw new AppError(409, 'CONVERSATION_FULL', 'La conversación alcanzó su límite; cree una nueva');
-  const { route, types, hint } = routeQuestion(message);
-  const reply = await answerQuestion(ctx, {
-    agent: 'seguro_chat',
-    version,
-    question: message,
-    types,
-    withKnowledge: true,
-    history: previous
-      .filter((m) => m.role === 'user')
-      .slice(-3)
-      .map((m) => redact(m.text, version))
-      .join('\n'),
-  });
+  const { route, types } = routeQuestion(message);
+  let { hint } = routeQuestion(message);
+  let reply;
+  if (route === 'claim_assistant') {
+    const claimId = await claims.findLatestForPolicy(ctx, conversation.policyId);
+    if (claimId)
+      reply = await answers.askClaimAssistant(ctx, {
+        claimId,
+        versionId: conversation.policyVersionId,
+        question: message,
+      });
+    else hint = 'Registre un seguimiento en Mis reembolsos para recibir orientación sobre requisitos.';
+  }
+  if (!reply)
+    reply = await answerQuestion(ctx, {
+      agent: 'seguro_chat',
+      version,
+      question: message,
+      types,
+      withKnowledge: true,
+      history: previous
+        .filter((m) => m.role === 'user')
+        .slice(-3)
+        .map((m) => redact(m.text, version))
+        .join('\n'),
+    });
   if (hint) reply.result.notFound = [...reply.result.notFound, hint];
   const { status, mode, result, disclaimer } = reply;
   const assistant = { status, mode, route, result, disclaimer };
@@ -158,4 +184,4 @@ async function exchange(ctx, conversation, message) {
   return { ...assistant, policyVersion: reply.policyVersion };
 }
 
-module.exports = { create, get, list, remove, routeQuestion, send };
+module.exports = { create, exportOwn, get, list, remove, routeQuestion, send };

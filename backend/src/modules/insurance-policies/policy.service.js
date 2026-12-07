@@ -104,6 +104,15 @@ async function get(ctx, policyId) {
   };
 }
 
+async function exportOwn(ctx) {
+  const rows = await Policy.findAll({
+    where: ownerScope(ctx, 'ownerUserId'),
+    attributes: ['id'],
+    order: [['createdAt', 'ASC']],
+  });
+  return Promise.all(rows.map((row) => get(ctx, row.id)));
+}
+
 async function create(ctx, body, file) {
   const parsed = parseCreate(body);
   if (!parsed.success || !file) throw new AppError(400, 'INVALID_POLICY', 'Revise los datos y adjunte un PDF válido');
@@ -250,6 +259,33 @@ async function getOwnVersion(ctx, policyId, versionId) {
     documentId: version.document.id,
     // Solo para redactarlo del texto antes de enviarlo; nunca se expone.
     policyNumber: decryptPolicyNumber(policy.policyNumberEncrypted),
+  };
+}
+
+/** Metadatos mínimos de una póliza propia para asociar un seguimiento personal. */
+async function getOwnPolicyReference(ctx, policyId) {
+  const policy = await Policy.findOne({
+    where: { id: policyId, ...ownerScope(ctx, 'ownerUserId') },
+    attributes: ['id', 'policyType', 'currency', 'insurerOrganizationId'],
+    include: [
+      {
+        association: Policy.associations.versions,
+        where: { status: 'active' },
+        required: false,
+        attributes: ['id', 'versionNumber'],
+        order: [['versionNumber', 'DESC']],
+      },
+    ],
+  });
+  if (!policy) throw missing();
+  const activeVersion = policy.versions?.[0] ?? null;
+  return {
+    id: policy.id,
+    policyType: policy.policyType,
+    currency: policy.currency,
+    insurerOrganizationId: policy.insurerOrganizationId,
+    activeVersionId: activeVersion?.id ?? null,
+    activeVersionNumber: activeVersion?.versionNumber ?? null,
   };
 }
 
@@ -431,7 +467,9 @@ module.exports = {
   create,
   createProduct,
   get,
+  exportOwn,
   getOwnVersion,
+  getOwnPolicyReference,
   list,
   listLinkedInsurers,
   listProducts,

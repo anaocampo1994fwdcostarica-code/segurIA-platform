@@ -3,6 +3,194 @@
   min-height: 100vh;
   background: var(--color-background);
 }
+.phase-page {
+  display: grid;
+  gap: var(--space-4);
+}
+.phase-page > h1,
+.phase-page > p {
+  margin-block: 0;
+}
+.phase-form,
+.phase-filters,
+.phase-inline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+.phase-form label,
+.phase-inline label,
+.phase-filters label {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--color-text);
+  font-weight: 600;
+}
+.phase-form input,
+.phase-form select,
+.phase-form textarea,
+.phase-inline input,
+.phase-inline select,
+.phase-filters input,
+.phase-filters select {
+  width: 100%;
+  min-height: 2.7rem;
+  padding: 0.6rem 0.75rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0.55rem;
+  font: inherit;
+}
+.phase-form textarea {
+  resize: vertical;
+}
+.phase-form__wide {
+  grid-column: 1 / -1;
+}
+.phase-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.phase-list {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.phase-claim {
+  border: 1px solid var(--color-border-soft);
+  border-radius: 0.75rem;
+  overflow: clip;
+}
+.phase-claim > summary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 1rem;
+  cursor: pointer;
+}
+.phase-claim > summary span:first-child {
+  display: grid;
+  gap: 0.25rem;
+}
+.phase-claim > summary small,
+.phase-muted {
+  color: var(--color-text-muted);
+}
+.phase-claim__body {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0 1rem 1rem;
+}
+.phase-claim__body section {
+  border-top: 1px solid var(--color-border-soft);
+  padding-top: var(--space-2);
+}
+.phase-totals,
+.phase-currency dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+}
+.phase-totals div,
+.phase-currency dl div {
+  padding: 0.65rem;
+  background: var(--color-background);
+  border-radius: 0.5rem;
+}
+.phase-totals dt,
+.phase-currency dt {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+.phase-totals dd,
+.phase-currency dd {
+  margin: 0.25rem 0 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.phase-inline {
+  margin-block: 0.75rem;
+}
+.phase-inline h3 {
+  grid-column: 1 / -1;
+}
+.phase-requirements p,
+.phase-history p {
+  margin: 0.25rem 0 0.75rem 1.5rem;
+  color: var(--color-text-muted);
+}
+.phase-deadline {
+  color: var(--color-danger, #a32626);
+  font-weight: 700;
+}
+.phase-agent-result {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 1rem;
+  background: var(--color-background);
+  border-radius: 0.5rem;
+}
+.phase-currency-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.phase-currency h3 {
+  margin-top: 0;
+}
+.phase-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.phase-table-wrap table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.phase-table-wrap th,
+.phase-table-wrap td {
+  padding: 0.65rem;
+  border-bottom: 1px solid var(--color-border-soft);
+  text-align: left;
+}
+.phase-chart {
+  display: grid;
+  gap: 0.6rem;
+}
+.phase-chart__row {
+  display: grid;
+  grid-template-columns:
+    minmax(7rem, 1fr) minmax(2rem, 2fr) auto minmax(2rem, 2fr)
+    auto;
+  gap: 0.65rem;
+  align-items: center;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.phase-chart__bar {
+  height: 0.8rem;
+  border-radius: 1rem;
+  background: var(--color-primary);
+}
+.phase-chart__bar--refund {
+  background: var(--color-action);
+}
+@media (max-width: 42rem) {
+  .phase-chart__row {
+    grid-template-columns: 1fr auto;
+  }
+  .phase-chart__bar {
+    display: none;
+  }
+}
 .private-header {
   background: var(--color-surface);
   border-bottom: 1px solid var(--color-border-soft);

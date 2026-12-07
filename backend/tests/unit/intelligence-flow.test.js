@@ -132,10 +132,10 @@ beforeEach(() => {
   jest.spyOn(storage, 'read').mockImplementation(async (key) => files.get(key));
 });
 
-test('catálogo: seis agentes disponibles, dos pendientes y modo simulado declarado', async () => {
+test('catálogo: ocho agentes disponibles en modo simulado declarado', async () => {
   const response = await as('owner').get('/api/ai/agents');
   expect(response.body.mode).toBe('simulated');
-  expect(response.body.agents.filter((a) => a.available)).toHaveLength(6);
+  expect(response.body.agents.filter((a) => a.available)).toHaveLength(8);
 });
 
 test('exige consentimiento vigente antes de leer el documento', async () => {
@@ -291,14 +291,35 @@ test('CostAdvisor entrega el cálculo incluso si la explicación falla', async (
 });
 
 test('DocumentCheck calcula faltantes con metadatos propios', async () => {
+  await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'granted' });
+  for (const title of ['Factura sintética', 'Receta sintética'])
+    await db.ExtractedClause.create({
+      policyVersionId: target.versionId,
+      clauseType: 'requirement',
+      title,
+      sectionRef: 'Sintético 1',
+      pageNumber: 1,
+      extractedValue: `${title} requerida para la prueba.`,
+      confirmedAt: new Date(),
+    });
   const body = { ...target, procedureType: 'reimbursement' };
   const first = await as('owner').post('/api/ai/document-check', body);
-  expect(first.body.missing).toHaveLength(2);
-  const document = await db.Document.create({ ownerUserId: OWNER, category: 'personal_private' });
+  expect(first.body.missing.map((item) => item.title)).toEqual(
+    expect.arrayContaining(['Factura sintética', 'Receta sintética']),
+  );
+  const document = await db.Document.create({
+    ownerUserId: OWNER,
+    classification: 'personal_private',
+    category: 'personal_private',
+  });
   const items = [{ requirementClauseId: first.body.missing[0].requirementClauseId, documentId: document.id }];
   const second = await as('owner').post('/api/ai/document-check', { ...body, items });
   expect(second.body.provided).toHaveLength(1);
-  const foreign = await db.Document.create({ ownerUserId: OTHER, category: 'personal_private' });
+  const foreign = await db.Document.create({
+    ownerUserId: OTHER,
+    classification: 'personal_private',
+    category: 'personal_private',
+  });
   const idor = await as('owner').post('/api/ai/document-check', {
     ...body,
     items: [{ ...items[0], documentId: foreign.id }],

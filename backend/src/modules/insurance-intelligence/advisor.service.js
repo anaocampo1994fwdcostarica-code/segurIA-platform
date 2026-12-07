@@ -1,5 +1,7 @@
 // CostAdvisor y DocumentCheck: el código calcula y decide; la IA solo explica con citas.
 const policies = require('../insurance-policies/policy.service');
+const claims = require('../claims-tracking/claims.service');
+const financeService = require('../insurance-finance/finance.service');
 const documents = require('../document-management/document.service');
 const finance = require('../insurance-finance/cost-calculation.service');
 const interactions = require('./interaction.service');
@@ -105,4 +107,53 @@ async function checkDocuments(ctx, input) {
   return { status, mode, ...lists, notes, disclaimer: CHECK_DISCLAIMER };
 }
 
-module.exports = { checkDocuments, explainCost, splitRequirements };
+async function checkClaimDocuments(ctx, claimId, items) {
+  const claim = await claims.get(ctx, claimId);
+  const policy = await policies.getOwnPolicyReference(ctx, claim.policyId);
+  if (!policy.activeVersionId) {
+    const AppError = require('../../shared/errors/AppError');
+    throw new AppError(
+      409,
+      'POLICY_VERSION_UNAVAILABLE',
+      'La póliza no tiene una versión vigente para comprobar requisitos',
+    );
+  }
+  return checkDocuments(ctx, {
+    policyId: claim.policyId,
+    versionId: policy.activeVersionId,
+    procedureType: claim.claimType,
+    items,
+  });
+}
+
+async function financialInsights(ctx, filters) {
+  await interactions.assertCanRun(ctx);
+  const metrics = await financeService.summary(ctx, filters);
+  const { output, trace } = await interactions.invoke(ctx, 'financial_insights', {
+    sections: { indicadores_calculados: JSON.stringify(metrics) },
+    simulationInput: { metrics },
+  });
+  const clean =
+    !hasForbiddenLanguage(output.summary) &&
+    numbersSupported(output.summary, [JSON.stringify(metrics)]) &&
+    output.observations.every(
+      ({ statement, source }) =>
+        !hasForbiddenLanguage(statement) && numbersSupported(statement, [JSON.stringify(metrics[source])]),
+    );
+  const status = clean ? 'answered' : 'blocked_by_validator';
+  const result = clean
+    ? { summary: output.summary, observations: output.observations }
+    : { summary: 'La explicación se descartó porque no coincide con los indicadores.', observations: [] };
+  const interaction = await interactions.record(ctx, { ...trace, status, result });
+  return {
+    interactionId: interaction.id,
+    status,
+    mode: trace.isSimulated ? 'simulated' : 'live',
+    metrics,
+    ...result,
+    disclaimer:
+      'Orientación informativa. Los movimientos registrados pueden estar incompletos y no constituyen asesoría financiera.',
+  };
+}
+
+module.exports = { checkClaimDocuments, checkDocuments, explainCost, financialInsights, splitRequirements };

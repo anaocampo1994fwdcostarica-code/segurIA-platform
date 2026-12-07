@@ -71,7 +71,10 @@ function shapeResult(output, evidence) {
 }
 
 /** Respuesta fundamentada. Sin evidencia candidata no se llama al modelo. */
-async function answerQuestion(ctx, { agent, version, question, types, history = '', withKnowledge = false }) {
+async function answerQuestion(
+  ctx,
+  { agent = 'seguro_chat', version, question, types, history = '', withKnowledge = false, claimContext = null },
+) {
   const safeQuestion = redact(question, version);
   const evidence = await buildEvidence(ctx, version, { types, question: safeQuestion, withKnowledge });
   const base = { policyId: version.policyId, policyVersionId: version.versionId };
@@ -84,6 +87,9 @@ async function answerQuestion(ctx, { agent, version, question, types, history = 
       sections: {
         evidencia: describe(evidence),
         ...(history && { 'historial (contexto, no es evidencia)': history }),
+        ...(claimContext && {
+          'seguimiento personal (contexto del titular, no prueba de requisitos)': JSON.stringify(claimContext),
+        }),
         consulta: safeQuestion,
       },
       simulationInput: { question: safeQuestion, evidence },
@@ -110,10 +116,31 @@ async function ask(ctx, agent, { policyId, versionId, question }) {
   return answerQuestion(ctx, { agent, version, question, types: AGENT_TYPES[agent] });
 }
 
+async function askClaimAssistant(ctx, { claimId, versionId, question }) {
+  await interactions.assertCanRun(ctx);
+  const claims = require('../claims-tracking/claims.service');
+  const claim = await claims.get(ctx, claimId);
+  const version = await policies.getOwnVersion(ctx, claim.policyId, versionId);
+  return answerQuestion(ctx, {
+    agent: 'claim_assistant',
+    version,
+    question,
+    types: ['requirement', 'waiting_period'],
+    withKnowledge: true,
+    claimContext: {
+      claimType: claim.claimType,
+      policyType: claim.policyType,
+      status: claim.status,
+      requirements: claim.requirements.map(({ title, fulfilled }) => ({ title, fulfilled })),
+    },
+  });
+}
+
 module.exports = {
   answerQuestion,
   askCoverage: (ctx, input) => ask(ctx, 'coverage_ai', input),
   askExclusions: (ctx, input) => ask(ctx, 'exclusion_ai', input),
+  askClaimAssistant,
   shapeResult,
   validatePoints,
 };

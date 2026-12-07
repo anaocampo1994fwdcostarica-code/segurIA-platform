@@ -22,6 +22,8 @@ const {
 const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 const policyRouter = require('./modules/insurance-policies/policy.routes');
 const documentRouter = require('./modules/document-management/document.routes');
+const claimsRouter = require('./modules/claims-tracking/claims.routes');
+const financeRouter = require('./modules/insurance-finance/finance.routes');
 const {
   catalogRouter: insuranceCatalogRouter,
   organizationRouter: organizationProductsRouter,
@@ -79,6 +81,8 @@ app.use('/api/auth', sessionRouter);
 // M02/M09: solo el titular autenticado puede cargar y leer sus versiones originales.
 app.use('/api/policies', policyRouter);
 app.use('/api/documents', documentRouter);
+app.use('/api/claims', claimsRouter);
+app.use('/api/finance', financeRouter);
 app.use('/api/insurance-products', insuranceCatalogRouter);
 // Fases 3 y 4: agentes (solo titular) y Knowledge. Antes de /api/organizations y /api/admin.
 app.use('/api/ai', intelligenceRouter);

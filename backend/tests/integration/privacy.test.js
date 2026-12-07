@@ -161,7 +161,7 @@ describe('acceso a datos propios', () => {
     const res = await call('get', '/api/privacy/export', 'ana');
     expect(res.status).toBe(200);
     expect(res.headers['content-disposition']).toContain('attachment');
-    expect(res.body).toMatchObject({ format: 'seguria.personal-data.v1', account: { id: users.ana.id } });
+    expect(res.body).toMatchObject({ format: 'seguria.personal-data.v2', account: { id: users.ana.id } });
   });
 
   test('rectificación del nombre con esquema estricto', async () => {

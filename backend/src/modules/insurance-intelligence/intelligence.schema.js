@@ -29,6 +29,22 @@ const schemas = {
   }),
   conversation: z.strictObject(target),
   message: z.strictObject({ message: z.string().trim().min(3).max(800) }),
+  claimAssistant: z.strictObject({ question: z.string().trim().min(5).max(800) }),
+  claimDocumentCheck: z.strictObject({
+    items: z
+      .array(z.strictObject({ requirementClauseId: z.uuid(), documentId: z.uuid().nullable() }))
+      .max(20)
+      .default([]),
+  }),
+  financialInsights: z
+    .strictObject({
+      currency: z.enum(['CRC', 'USD']).optional(),
+      expenseType: z.enum(['premium', 'deductible', 'copay', 'out_of_pocket', 'other']).optional(),
+      policyId: z.uuid().optional(),
+      from: z.iso.date().optional(),
+      to: z.iso.date().optional(),
+    })
+    .refine(({ from, to }) => !from || !to || from <= to, { message: 'Rango de fechas inválido' }),
 };
 
 function parse(name, value) {
