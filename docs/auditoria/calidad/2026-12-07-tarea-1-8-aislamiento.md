@@ -47,23 +47,66 @@ user_consents 4; email_verification_tokens 2; auth_sessions 9; refresh_tokens
 son `insured` (una activa y una pendiente de verificación); no hay cuentas
 sintéticas `insurer_manager` ni `platform_admin`.
 
-## Validación manual aún pendiente
+## Fixtures y validación autenticada manual (2026-12-07)
 
-No se inició sesión ni se modificaron cuentas. El repositorio no ofrece un
-seeder/manual aprobado para crear cuentas privilegiadas: el único seeder
-manual existente prepara documentos legales. Por tanto quedan pendientes en
-navegador los inicios de sesión de tres roles, organización activa del gestor,
-rechazo cruzado entre portales, Centro de Privacidad autenticado, consulta y
-exportación, rectificación, consentimientos, solicitudes/cancelación y logout.
+Procedimiento repetible: `cd backend; npm run db:manual:fixtures`. Verifica la
+identidad de `seguria_manual`, rol migrador, marcador, loopback y el inventario
+exacto de 11 migraciones; rechaza objetivos ajenos, colisiones o conjuntos
+parciales. Es transaccional e idempotente, no sobrescribe cuentas y solo usa
+correos `example.test`. Las contraseñas se generan con `crypto.randomBytes`, se
+procesan mediante `password.service.hashPassword` (bcrypt) y se guardan en
+Windows Credential Manager del usuario actual. El helper
+`backend/scripts/manual-fixture-credentials.ps1` copia una contraseña al
+portapapeles y la borra cuando se presiona Enter; ninguna contraseña se imprime,
+persiste en Git o se almacena en OneDrive. La prueba focalizada de guardas:
+`backend/tests/unit/manual-access-fixtures.test.js` (4/4).
 
-Para ejecutarlo se requiere autorización puntual para preparar cuentas
-exclusivamente sintéticas en `seguria_manual`: un asegurado, un gestor ligado a
-una organización activa y un administrador; establecer sus credenciales fuera
-del chat mediante el procedimiento local aprobado; verificar identidad y
-marcador antes de cualquier escritura; y retirar esas cuentas al terminar solo
-con un procedimiento reversible previamente revisado. No se debe habilitar
-registro público de roles ni un bypass de autenticación. Hasta esa autorización
-no se ejecutan escrituras de cuentas.
+Se preservaron las dos cuentas previas (una asegurada activa y una pendiente de
+verificación) y se agregaron cinco cuentas sintéticas activas para login normal:
+dos asegurados, dos `insurer_manager` y un `platform_admin`; además, dos
+organizaciones ficticias activas con una membresía de gestor para cada una. Se
+reutilizaron las versiones legales sintéticas ya publicadas, sin modificar esos
+documentos. Las cuentas fixture se marcan verificadas para probar login y roles;
+esto no valida el flujo de verificación por correo. No se llamó a endpoints de
+asignación pública de roles ni se enviaron correos.
+
+Validación HTTP manual, credenciales no mostradas:
+
+- Los cinco `POST /api/auth/login` y `GET /api/auth/me`: 200 y rol esperado.
+- Portales administrativos por API: asegurados y gestores 403; administrador 200.
+- Centro de Privacidad: asegurados 200; gestores y administrador 403; sin sesión
+  401. Un `userId` manipulado no cambia el titular. Exportación 200.
+- Gestores consultaron su organización; cada gestor recibió 404 al consultar la
+  organización de la otra persona.
+- Rectificación de nombre sintético 200; se restauró el nombre inicial.
+- Solicitud sintética creada y cancelada; intentar cancelar la solicitud de otro
+  asegurado dio 404 y el titular obtuvo 200.
+- Logout de las cinco sesiones: 204; los tokens posteriores dieron 401.
+- Consulta de consentimientos: 200. El cambio de `specific_consent` responde
+  `409 CONSENT_UNAVAILABLE`: no existe una versión sintética publicada para esa
+  finalidad. No se alteraron documentos legales para habilitarla.
+- Captura manual comprobada desactivada (404). Resend permaneció deshabilitado.
+
+Pruebas frontend focalizadas `frontend/tests/private-routes.test.tsx`: 14/14;
+verifican redirección por rol y rechazo de rutas ajenas usando el contexto de
+prueba. No se hizo revisión visual con navegador.
+
+Para usar las cuentas en la revisión manual:
+
+1. Abrir `http://127.0.0.1:5174/iniciar-sesion`.
+2. Usar uno de estos correos: `asegurado.a@example.test`,
+   `asegurado.b@example.test`, `gestor.a@example.test`,
+   `gestor.b@example.test` o `admin.plataforma@example.test`.
+3. En una consola PowerShell local situada en la raíz del repositorio, ejecutar
+   `powershell.exe -NoProfile -File .\backend\scripts\manual-fixture-credentials.ps1 copy <correo>`.
+   Pegar la contraseña en el formulario. Volver a la consola y presionar Enter
+   para limpiar el portapapeles. No copiarla en chat ni archivos.
+4. El inicio correcto lleva a `/asegurado`, `/aseguradora` o `/admin` según el
+   rol. Probar una ruta ajena debe devolver a su portal permitido.
+5. En el Centro de Privacidad del asegurado se pueden consultar y exportar los
+   datos sintéticos, rectificar el nombre y crear/cancelar solicitudes. La
+   finalidad `specific_consent` no está habilitada mientras falte su versión
+   legal sintética publicada.
 
 ## Alcance y pendientes
 
@@ -77,13 +120,17 @@ no se ejecutan escrituras de cuentas.
   jurídico integral.
 - Supabase demo conserva 9/11 migraciones; no se modificó en esta tarea.
 - Resend real y despliegue siguen aplazados. No se enviaron correos.
-- No se hicieron pruebas con personas usuarias, lectores de pantalla ni
-  dispositivos reales; las pruebas frontend de rutas son automatizadas.
-- Servidores locales: no se inició ningún proceso durante esta validación.
+- No se hizo revisión visual humana de los portales ni pruebas con lectores de
+  pantalla o dispositivos reales; la redirección de frontend se verificó con
+  pruebas automatizadas.
+- Frontend manual disponible en `http://127.0.0.1:5174/` (PID 32276) y backend
+  manual en `http://127.0.0.1:3001/` (PID 5364). Health/readiness en backend y
+  proxy Vite respondieron 200.
 
 ## Preparación de cierre
 
 La matriz cubre los controles backend y frontend disponibles para la fase 1;
-no se detectó una brecha que justificara pruebas nuevas o cambios funcionales.
+se añadió una prueba focalizada para las guardas del seeder manual, sin cambios
+en la autenticación ni en los endpoints del producto.
 La fase 1 tiene cierre técnico de aislamiento documentado, con las limitaciones
 anteriores abiertas. No se inicia la fase 2.
