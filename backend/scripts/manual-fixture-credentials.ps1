@@ -1,6 +1,6 @@
-param(
+﻿param(
   [Parameter(Mandatory = $true, Position = 0)]
-  [ValidateSet('store', 'exists', 'read', 'copy')]
+  [ValidateSet('store', 'exists', 'read', 'copy', 'show')]
   [string]$Action,
   [Parameter(Position = 1)]
   [string]$Email
@@ -42,6 +42,13 @@ public static class SegurIACredentialManager {
   private static extern bool CredDelete(string target, UInt32 type, UInt32 flags);
   [DllImport("advapi32.dll", SetLastError=true)]
   private static extern void CredFree(IntPtr credential);
+
+  [DllImport("user32.dll", SetLastError=true)]
+  private static extern bool OpenClipboard(IntPtr owner);
+  [DllImport("user32.dll", SetLastError=true)]
+  private static extern bool EmptyClipboard();
+  [DllImport("user32.dll", SetLastError=true)]
+  private static extern bool CloseClipboard();
 
   public static bool Exists(string target) {
     IntPtr pointer;
@@ -96,6 +103,21 @@ public static class SegurIACredentialManager {
       if (error != 1168) throw new Win32Exception(error);
     }
   }
+
+  public static void ClearClipboard() {
+    for (int attempt = 0; attempt < 20; attempt++) {
+      if (OpenClipboard(IntPtr.Zero)) {
+        try {
+          if (!EmptyClipboard()) throw new Win32Exception(Marshal.GetLastWin32Error());
+          return;
+        } finally {
+          CloseClipboard();
+        }
+      }
+      System.Threading.Thread.Sleep(50);
+    }
+    throw new InvalidOperationException("No se pudo abrir el portapapeles para limpiarlo.");
+  }
 }
 '@
 Add-Type -TypeDefinition $nativeCode
@@ -148,6 +170,16 @@ switch ($Action) {
     $password = $null
     Write-Host 'Contraseña copiada localmente. Péguela en el inicio de sesión y presione Enter aquí para borrar el portapapeles.'
     [void](Read-Host)
-    Set-Clipboard -Value ''
+    [SegurIACredentialManager]::ClearClipboard()
+    Write-Host 'Portapapeles limpiado.'
+  }
+  'show' {
+    if ($Host.Name -ne 'ConsoleHost' -or [Console]::IsOutputRedirected) {
+      throw 'La opción show requiere una consola local de Windows PowerShell sin redirección de salida.'
+    }
+    $target = Get-Target $Email
+    $password = [SegurIACredentialManager]::Read($target)
+    [Console]::Out.WriteLine($password)
+    $password = $null
   }
 }

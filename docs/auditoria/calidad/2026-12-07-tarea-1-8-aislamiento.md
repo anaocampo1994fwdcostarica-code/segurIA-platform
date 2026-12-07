@@ -56,9 +56,11 @@ parciales. Es transaccional e idempotente, no sobrescribe cuentas y solo usa
 correos `example.test`. Las contraseñas se generan con `crypto.randomBytes`, se
 procesan mediante `password.service.hashPassword` (bcrypt) y se guardan en
 Windows Credential Manager del usuario actual. El helper
-`backend/scripts/manual-fixture-credentials.ps1` copia una contraseña al
-portapapeles y la borra cuando se presiona Enter; ninguna contraseña se imprime,
-persiste en Git o se almacena en OneDrive. La prueba focalizada de guardas:
+`backend/scripts/manual-fixture-credentials.ps1` permite mostrar una contraseña
+en la consola local con `show`, o copiarla al portapapeles con `copy`; al
+terminar, `copy` lo limpia mediante la API nativa de Windows. El script lleva
+BOM UTF-8 para Windows PowerShell 5.1. Ninguna contraseña se guarda en archivos,
+Git u OneDrive. La prueba focalizada de guardas:
 `backend/tests/unit/manual-access-fixtures.test.js` (4/4).
 
 Se preservaron las dos cuentas previas (una asegurada activa y una pendiente de
@@ -103,14 +105,16 @@ prueba. No se hizo revisión visual con navegador.
 
 Para usar las cuentas en la revisión manual:
 
-1. Abrir `http://127.0.0.1:5174/iniciar-sesion`.
+1. Abrir `http://localhost:5173/iniciar-sesion` (frontend manual temporal) o
+   `http://127.0.0.1:5174/iniciar-sesion` cuando se usa su puerto manual habitual.
 2. Usar uno de estos correos: `asegurado.a@example.test`,
    `asegurado.b@example.test`, `gestor.a@example.test`,
    `gestor.b@example.test` o `admin.plataforma@example.test`.
-3. En una consola PowerShell local situada en la raíz del repositorio, ejecutar
-   `powershell.exe -NoProfile -File .\backend\scripts\manual-fixture-credentials.ps1 copy <correo>`.
-   Pegar la contraseña en el formulario. Volver a la consola y presionar Enter
-   para limpiar el portapapeles. No copiarla en chat ni archivos.
+3. Para consultar la contraseña directamente en la consola PowerShell local,
+   ejecutar `powershell.exe -NoProfile -File .\backend\scripts\manual-fixture-credentials.ps1 show <correo>`.
+   Para copiarla temporalmente al portapapeles se puede usar `copy <correo>`;
+   pegarla en el formulario y presionar Enter para limpiar el portapapeles.
+   No copiar contraseñas en chat ni archivos.
 4. El inicio correcto lleva a `/asegurado`, `/aseguradora` o `/admin` según el
    rol. Probar una ruta ajena debe devolver a su portal permitido.
 5. En el Centro de Privacidad del asegurado se pueden consultar y exportar los
