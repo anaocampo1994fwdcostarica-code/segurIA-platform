@@ -68,11 +68,11 @@ resultados no obtenidos.
 | # | Riesgo | Probabilidad | Impacto | Mitigación | Estado |
 |---|---|---:|---:|---|---|
 | R23 | Tratar datos sensibles sin validación jurídica y consentimiento aplicable | Media | Crítico | Solo datos sintéticos; documentos preliminares; validación jurídica antes de datos reales | Abierto |
-| R24 | Evidencia insuficiente de consentimiento, revocación o solicitudes de derechos | Media | Alto | Diseñar trazabilidad y centro de privacidad antes de implementar | Abierto |
+| R24 | Evidencia insuficiente de consentimiento, revocación o solicitudes de derechos | Media | Alto | Centro de Privacidad inicial, consentimientos append-only y `privacy_requests` con estados (tarea 1.7); falta validación jurídica de plazos | Mitigado parcialmente |
 | R25 | Transferencia internacional o uso de IA sin condiciones verificables | Media | Alto | Revisar proveedor, contrato, minimización y controles técnicos antes de habilitarlo | Abierto |
 | R26 | Conservación o eliminación incompatible con la finalidad | Media | Alto | Definir plazos y eliminación verificable con validación jurídica | Abierto |
 | R27 | Tratamiento de datos de terceros o menores sin evaluación específica | Baja | Crítico | Revisión jurídica y controles de alcance antes de admitirlos | Abierto |
-| R28 | Exposición de documentos privados por autorización insuficiente | Baja | Crítico | `AccessContext`, pruebas de aislamiento y revisión de endpoints | Abierto |
+| R28 | Exposición de documentos privados por autorización insuficiente | Baja | Crítico | `AccessContext` implementado (1.7); pruebas de aislamiento integrales pendientes (1.8) | Mitigado parcialmente |
 | R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes | Media | Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex | Abierto |
 | R30 | Referencias de acciones no fijadas por SHA completo | Baja | Medio | SHA completos fijados y ejecución remota #8 informada como exitosa; conservar seguimiento ante futuras actualizaciones | Mitigado |
 | R31 | Preparación de PostgreSQL CI divergente de las guardas locales | Baja | Alto | Reutilizar configuración, marcador, roles mínimos y pruebas de identidad | Abierto |

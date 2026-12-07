@@ -49,9 +49,11 @@ académica. Antes de producción deben validarse base jurídica, consentimiento
 cuando corresponda, derechos de las personas, minimización, accesos,
 conservación, eliminación, incidentes y proveedores externos.
 
-Se proponen, sin implementación, `legal_documents`, `legal_document_versions`,
-`user_consents` y `privacy_requests`. La retención indicada como propuesta
-permanece pendiente de validación jurídica; no es una obligación implementada.
+`legal_documents`, `legal_document_versions` y `user_consents` (tarea 1.4) y
+`privacy_requests` (tarea 1.7: `user_id`, `request_type`, `status`,
+`handled_by_user_id`, `resolved_at` y marcas de tiempo; sin texto libre ni datos
+sensibles) están implementadas. La retención indicada como propuesta permanece
+pendiente de validación jurídica; no es una obligación implementada.
 
 - Retención definitiva de conversaciones, interacciones de IA, auditoría, consentimientos y cuentas inactivas.
 - Revisión de los términos de DeepSeek sobre tratamiento, retención y transferencia internacional.

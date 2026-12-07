@@ -432,8 +432,22 @@ sintéticos. El tratamiento de datos reales queda condicionado a validaciones
 jurídicas, técnicas, contractuales y operativas verificables, conforme al ADR
 0017 y a los documentos preliminares de `docs/legal/`.
 
-El Centro de Privacidad se mantiene como propuesta dentro de M13; no crea un
-módulo 17. Las entidades `legal_documents`, `legal_document_versions`,
-`user_consents` y `privacy_requests` son propuestas pendientes de diseño,
-revisión jurídica y autorización de implementación.
+El Centro de Privacidad vive dentro de M13 (`identity-access`); no crea un
+módulo 17. Desde las tareas 1.4 y 1.7 están implementadas `legal_documents`,
+`legal_document_versions`, `user_consents` (append-only: una revocación es un
+evento nuevo) y `privacy_requests` (tipo, estado y fechas; sin texto libre).
+Su alcance jurídico sigue pendiente de validación.
+
+### 11.4 AccessContext (tarea 1.7)
+
+`src/shared/access/access-context.js` construye un contexto inmutable
+`{ userId, sessionId, role, organizationId }` **solo** a partir de `req.auth`
+(que `requireAuth` lee de la base); no añade consultas. Expone
+`authorize(ctx, action, resource)` con denegación por defecto,
+`assertAccess` (`404` ante lo ajeno), `ownerScope`/`organizationScope`
+para el `where` de las consultas y `canPublishAggregate` (umbral ≥ 5). Los
+recursos privados (`individual_policy`, `personal_private`) solo los ve su
+asegurado dueño; `platform_admin` solo obtiene metadatos institucionales y
+nunca es un permiso universal de lectura. Los services futuros deben recibirlo
+como primer argumento.
 

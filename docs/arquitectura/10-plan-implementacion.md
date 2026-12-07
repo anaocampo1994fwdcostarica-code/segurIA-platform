@@ -259,6 +259,23 @@ Aplicar `AccessContext`, separación de recursos, Centro de Privacidad inicial,
 consentimientos versionados, revocación y solicitudes de derechos como alcance
 documental y técnico previamente autorizado.
 
+### Estado de la tarea 1.7 (2026-12-07)
+
+**Implementado y verificado con pruebas automatizadas** (evidencia:
+`docs/auditoria/calidad/2026-12-07-tarea-1-7-accesscontext-privacidad.md`):
+
+- `AccessContext` centralizado (arquitectura §11.4) y middleware `attachAccessContext`.
+- Migración incremental y reversible `privacy_requests`; aplicada en `seguria_test`
+  (subida, revertida y reaplicada) y en `seguria_dev`. Supabase demo sin cambios.
+- Endpoints `/api/privacy/*` (solo asegurado: consulta, rectificación del nombre,
+  exportación JSON, consentimiento específico append-only, solicitudes de derechos) y
+  `/api/admin/privacy-requests` (solo metadatos y estados de atención).
+- Frontend: Centro de Privacidad en `/asegurado/privacidad`.
+
+**Pendiente:** validación jurídica de plazos, procedimientos y conservación; ejecución de
+eliminaciones (manual, nunca automática); rectificación del correo; interfaz administrativa
+de solicitudes; migración en Supabase demo; pruebas de aislamiento integrales (1.8).
+
 ### 1.8 Pruebas de aislamiento y cierre
 
 Probar acceso entre usuarios y organizaciones, documentos privados, roles,

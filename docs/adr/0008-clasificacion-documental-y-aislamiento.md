@@ -26,3 +26,5 @@ Las restricciones se aplican en seis puntos: consulta, service (`AccessContext` 
 
 + Privacidad verificable mediante pruebas de integración (Supertest).
 − Cada service debe recibir y respetar el `AccessContext`.
+
+Implementación (tarea 1.7): `backend/src/shared/access/access-context.js` (arquitectura §11.4).

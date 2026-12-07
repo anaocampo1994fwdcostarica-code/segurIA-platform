@@ -33,3 +33,9 @@ dentro de M13; no crea un módulo 17.
 Los documentos legales, consentimientos y entidades `legal_documents`,
 `legal_document_versions`, `user_consents` y `privacy_requests` permanecen en
 propuesta. No se crean modelos, migraciones, endpoints ni pantallas con este ADR.
+
+**Actualización 2026-12-07 (tarea 1.7):** se implementan, como controles técnicos
+preliminares, `privacy_requests` y el Centro de Privacidad inicial. Las solicitudes solo se
+registran y se atienden manualmente; ninguna ejecuta eliminaciones. Esto **no** constituye
+cumplimiento jurídico declarado: plazos, procedimientos y conservación siguen pendientes de
+validación.
