@@ -82,3 +82,23 @@ límite específico. El proveedor de correo está deshabilitado por defecto;
 remitente y un dominio autorizados. No se realizan envíos reales con la
 configuración predeterminada. El contrato detallado está en
 `docs/arquitectura/19-verificacion-correo-electronico.md`.
+
+## Pólizas y documentos (M02/M09)
+
+Las migraciones `20261208000001` y `20261208000002` crean las tablas de documentos,
+procesamiento acotado, productos, condiciones, pólizas y versiones. Ejecútelas con
+los runners del entorno objetivo (`db:migrate`, `db:test:migrate` o
+`db:manual:migrate`); no se ejecutan al arrancar el backend.
+
+Las cargas PDF están limitadas a 15 MiB, 200 páginas y 1 000 000 de caracteres.
+Los originales se guardan fuera del repositorio en un directorio privado por
+`APP_ENV`; `DOCUMENT_STORAGE_PATH` opcional debe apuntar fuera del repositorio.
+No se persiste el texto extraído ni se procesa OCR. Las cargas están deshabilitadas
+para `demo` y producción hasta incorporar almacenamiento privado duradero.
+
+Las operaciones con números de póliza requieren
+`POLICY_NUMBER_ENCRYPTION_KEY` y `POLICY_NUMBER_HMAC_KEY`, ambas de 32 bytes
+codificadas en Base64URL. Genere valores independientes con un CSPRNG, guárdelos
+solo en el gestor de secretos del entorno y resguárdelos antes de usarlos: no se
+registran, versionan ni muestran. La pérdida de la clave AES impide descifrar los
+números; la rotación requiere un procedimiento coordinado para conservar búsquedas.

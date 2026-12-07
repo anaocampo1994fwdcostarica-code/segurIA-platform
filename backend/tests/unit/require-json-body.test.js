@@ -45,4 +45,18 @@ describe('requireJsonBody', () => {
     const res = await request(custom).post('/eco').attach('archivo', Buffer.from('x'), 'a.txt');
     expect(res.status).toBe(200);
   });
+
+  test('multipart solo pasa por el allowlist explícito de rutas protegidas', async () => {
+    const scoped = express();
+    scoped.use(requireJsonBody({ allowMultipart: (req) => req.method === 'POST' && req.path === '/api/policies' }));
+    scoped.use(express.json());
+    scoped.post('/api/policies', (req, res) => res.sendStatus(204));
+    scoped.post('/api/other', (req, res) => res.sendStatus(204));
+    expect((await request(scoped).post('/api/policies').attach('file', Buffer.from('%PDF-'), 'test.pdf')).status).toBe(
+      204,
+    );
+    expect((await request(scoped).post('/api/other').attach('file', Buffer.from('%PDF-'), 'test.pdf')).status).toBe(
+      415,
+    );
+  });
 });

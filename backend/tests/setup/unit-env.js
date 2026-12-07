@@ -10,6 +10,8 @@ const { randomBytes } = require('node:crypto');
 const SYNTHETIC_ENV = {
   JWT_ACCESS_SECRET: randomBytes(32).toString('base64url'),
   CSRF_SECRET: randomBytes(32).toString('base64url'),
+  POLICY_NUMBER_ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
+  POLICY_NUMBER_HMAC_KEY: randomBytes(32).toString('base64url'),
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: '3001',

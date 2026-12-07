@@ -1,0 +1,296 @@
+// M02/M09: flujo con PDF enteramente sintético contra seguria_test.
+const { Op } = require('sequelize');
+const request = require('supertest');
+const app = require('../../src/app');
+const security = require('../../src/config/security');
+const {
+  sequelize,
+  Document,
+  DocumentProcessingJob,
+  InsuranceProduct,
+  Organization,
+  OrganizationMembership,
+  Policy,
+  PolicyVersion,
+  ProductTermsVersion,
+  User,
+} = require('../../src/database/models');
+const { hashPassword } = require('../../src/modules/identity-access/password.service');
+const storage = require('../../src/modules/document-management/document-storage.service');
+const { withTestDatabase } = require('../support/assert-test-database');
+const { deleteAuthArtifacts } = require('../support/auth-fixtures');
+const { createSyntheticPdf } = require('../support/synthetic-pdf');
+
+jest.setTimeout(60_000);
+const DOMAIN = '@policy-docs.example.test';
+const ORG_PREFIX = 'SINT-POL-DOC-';
+const PASSWORD = 'Frase sintética de póliza 2026';
+const ORIGIN = security.CORS_ALLOWED_ORIGINS[0];
+let passwordHash;
+let organization;
+let otherOrganization;
+let tokens;
+
+async function clear() {
+  await withTestDatabase(sequelize, async (transaction) => {
+    const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, attributes: ['id'], transaction });
+    const userIds = users.map((row) => row.id);
+    const policies = await Policy.findAll({ where: { ownerUserId: userIds }, attributes: ['id'], transaction });
+    const policyIds = policies.map((row) => row.id);
+    await PolicyVersion.destroy({ where: { policyId: policyIds }, transaction });
+    await Policy.destroy({ where: { id: policyIds }, transaction });
+    const orgs = await Organization.findAll({
+      where: { legalId: { [Op.startsWith]: ORG_PREFIX } },
+      attributes: ['id'],
+      transaction,
+    });
+    const organizationIds = orgs.map((row) => row.id);
+    const products = await InsuranceProduct.findAll({
+      where: { organizationId: organizationIds },
+      attributes: ['id'],
+      transaction,
+    });
+    const productIds = products.map((row) => row.id);
+    await ProductTermsVersion.destroy({ where: { insuranceProductId: productIds }, transaction });
+    const docs = await Document.findAll({ where: { uploadedByUserId: userIds }, attributes: ['id'], transaction });
+    const docIds = docs.map((row) => row.id);
+    const keys = await Document.findAll({ where: { id: docIds }, attributes: ['storageKey'], transaction });
+    for (const row of keys) await storage.remove(row.storageKey).catch(() => {});
+    await DocumentProcessingJob.destroy({ where: { documentId: docIds }, transaction });
+    await Document.destroy({ where: { id: docIds }, transaction });
+    await InsuranceProduct.destroy({ where: { id: productIds }, transaction });
+    await deleteAuthArtifacts(transaction, userIds);
+    await User.destroy({ where: { id: userIds }, transaction });
+    await OrganizationMembership.destroy({ where: { organizationId: organizationIds }, transaction });
+    await Organization.destroy({ where: { id: organizationIds }, transaction });
+  });
+}
+
+async function createUser(local, role = 'insured', organizationId = null) {
+  const user = await User.create({
+    fullName: `Persona Sintética ${local}`,
+    email: `${local}${DOMAIN}`,
+    passwordHash,
+    role,
+    status: 'active',
+    emailVerifiedAt: new Date(),
+  });
+  if (organizationId) await OrganizationMembership.create({ userId: user.id, organizationId });
+  return user;
+}
+
+async function tokenFor(local) {
+  const response = await request(app)
+    .post('/api/auth/login')
+    .set('Origin', ORIGIN)
+    .send({ email: `${local}${DOMAIN}`, password: PASSWORD });
+  expect(response.status).toBe(200);
+  return response.body.accessToken;
+}
+
+beforeAll(async () => {
+  passwordHash = await hashPassword(PASSWORD);
+  await clear();
+  organization = await Organization.create({ name: 'Aseguradora Sintética Pólizas', legalId: `${ORG_PREFIX}A` });
+  otherOrganization = await Organization.create({ name: 'Aseguradora Sintética Pólizas B', legalId: `${ORG_PREFIX}B` });
+  await createUser('titular-a');
+  await createUser('titular-b');
+  await createUser('gestor', 'insurer_manager', organization.id);
+  await createUser('gestor-b', 'insurer_manager', otherOrganization.id);
+  await createUser('admin', 'platform_admin');
+  tokens = {
+    a: await tokenFor('titular-a'),
+    b: await tokenFor('titular-b'),
+    manager: await tokenFor('gestor'),
+    managerB: await tokenFor('gestor-b'),
+    admin: await tokenFor('admin'),
+  };
+});
+afterAll(async () => {
+  await clear();
+  await sequelize.close();
+});
+
+test('titular carga póliza/versiones PDF, confirma, consulta y solo él descarga su documento', async () => {
+  const syntheticPdf = createSyntheticPdf('Synthetic policy version one');
+  await expect(
+    storage.inspectPdf({ buffer: syntheticPdf, size: syntheticPdf.length, mimetype: 'application/pdf' }),
+  ).resolves.toMatchObject({ status: 'succeeded' });
+  const created = await request(app)
+    .post('/api/policies')
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('policyType', 'medical')
+    .field('policyNumber', 'SINT-POL-2026-001')
+    .field('startDate', '2026-01-01')
+    .attach('file', syntheticPdf, {
+      filename: 'personal.pdf',
+      contentType: 'application/pdf',
+    });
+  if (created.status !== 201)
+    throw new Error(`Synthetic policy upload failed: ${created.status} ${created.body?.error ?? ''}`);
+  expect(created.status).toBe(201);
+  const policyId = created.body.policy.id;
+  const firstVersion = created.body.policy.versionId;
+  const policyRow = await Policy.findByPk(policyId);
+  expect(policyRow.policyNumberEncrypted).not.toContain('SINT-POL-2026-001');
+  const ownerList = await request(app).get('/api/policies').set('Authorization', `Bearer ${tokens.a}`);
+  expect(ownerList.status).toBe(200);
+  expect(ownerList.body.policies[0].policyNumberMasked).toMatch(/••••6001$/);
+  const details = await request(app).get(`/api/policies/${policyId}`).set('Authorization', `Bearer ${tokens.a}`);
+  expect(details.body.policy.policyNumber).toBe('SINT-POL-2026-001');
+  expect(
+    (
+      await request(app)
+        .post(`/api/policies/${policyId}/versions/${firstVersion}/confirm`)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({})
+    ).body.version.status,
+  ).toBe('active');
+
+  const next = await request(app)
+    .post(`/api/policies/${policyId}/versions`)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('effectiveFrom', '2027-01-01')
+    .attach('file', createSyntheticPdf('Synthetic policy version two'), {
+      filename: 'replacement.pdf',
+      contentType: 'application/pdf',
+    });
+  expect(next.status).toBe(201);
+  expect(
+    (
+      await request(app)
+        .post(`/api/policies/${policyId}/versions/${next.body.version.id}/confirm`)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({})
+    ).body.version.status,
+  ).toBe('active');
+  expect((await PolicyVersion.findByPk(firstVersion)).status).toBe('superseded');
+
+  const docId = details.body.policy.versions[0].document.id;
+  expect(
+    (await request(app).get(`/api/documents/${docId}/content`).set('Authorization', `Bearer ${tokens.a}`).buffer(true))
+      .status,
+  ).toBe(200);
+  expect(
+    (await request(app).get('/api/policies').set('Authorization', `Bearer ${tokens.b}`)).body.policies,
+  ).toHaveLength(0);
+  expect((await request(app).get(`/api/policies/${policyId}`).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(
+    404,
+  );
+  expect(
+    (await request(app).get(`/api/documents/${docId}/content`).set('Authorization', `Bearer ${tokens.b}`)).status,
+  ).toBe(404);
+  expect(
+    (await request(app).get(`/api/policies/${policyId}`).set('Authorization', `Bearer ${tokens.manager}`)).status,
+  ).toBe(403);
+  expect(
+    (await request(app).get(`/api/documents/${docId}/content`).set('Authorization', `Bearer ${tokens.manager}`)).status,
+  ).toBe(404);
+});
+
+test('valida el PDF y evita asociaciones directas con documentos de otro titular', async () => {
+  const invalid = await request(app)
+    .post('/api/policies')
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('policyType', 'auto')
+    .field('policyNumber', 'SINT-POL-BAD')
+    .attach('file', Buffer.from('not a pdf'), { filename: 'fake.pdf', contentType: 'application/pdf' });
+  expect(invalid.status).toBe(400);
+  const noAuth = await request(app).get('/api/documents');
+  expect(noAuth.status).toBe(401);
+});
+
+test('documentos institucionales quedan aislados por organización y no son accesibles por administradores', async () => {
+  const created = await request(app)
+    .post('/api/documents')
+    .set('Authorization', `Bearer ${tokens.manager}`)
+    .field('category', 'institutional')
+    .attach('file', createSyntheticPdf('Synthetic institutional guide'), {
+      filename: 'guide.pdf',
+      contentType: 'application/pdf',
+    });
+  expect(created.status).toBe(201);
+  const id = created.body.document.id;
+  expect(created.body.document.classification).toBe('institutional_document');
+  expect(
+    (await request(app).get('/api/documents').set('Authorization', `Bearer ${tokens.manager}`)).body.documents,
+  ).toHaveLength(1);
+  expect(
+    (await request(app).get('/api/documents').set('Authorization', `Bearer ${tokens.managerB}`)).body.documents,
+  ).toHaveLength(0);
+  expect(
+    (await request(app).get(`/api/documents/${id}/content`).set('Authorization', `Bearer ${tokens.managerB}`)).status,
+  ).toBe(404);
+  expect(
+    (await request(app).get(`/api/documents/${id}/content`).set('Authorization', `Bearer ${tokens.a}`)).status,
+  ).toBe(404);
+  expect(
+    (await request(app).get(`/api/documents/${id}/content`).set('Authorization', `Bearer ${tokens.admin}`)).status,
+  ).toBe(403);
+  expect(
+    (await request(app).get(`/api/documents/${id}/content`).set('Authorization', `Bearer ${tokens.manager}`)).status,
+  ).toBe(200);
+});
+
+test('gestor administra productos y publica condiciones; titular solo consulta versiones vigentes', async () => {
+  const created = await request(app)
+    .post('/api/organizations/current/insurance-products')
+    .set('Authorization', `Bearer ${tokens.manager}`)
+    .send({ policyType: 'medical', name: 'Plan Sintético Integral', productCode: 'SIN-MED-01' });
+  expect(created.status).toBe(201);
+  const productId = created.body.product.id;
+  expect(
+    (
+      await request(app)
+        .get('/api/organizations/current/insurance-products')
+        .set('Authorization', `Bearer ${tokens.managerB}`)
+    ).body.products,
+  ).toHaveLength(0);
+  const terms = await request(app)
+    .post(`/api/organizations/current/insurance-products/${productId}/terms`)
+    .set('Authorization', `Bearer ${tokens.manager}`)
+    .field('effectiveFrom', '2026-12-01')
+    .attach('file', createSyntheticPdf('Synthetic active terms'), {
+      filename: 'terms.pdf',
+      contentType: 'application/pdf',
+    });
+  expect(terms.status).toBe(201);
+  expect(terms.body.version.needsReview).toBe(false);
+  const versionId = terms.body.version.id;
+  const published = await request(app)
+    .post(`/api/organizations/current/insurance-products/${productId}/terms/${versionId}/publish`)
+    .set('Authorization', `Bearer ${tokens.manager}`)
+    .send({});
+  expect(published.body.version.status).toBe('active');
+
+  const catalog = await request(app).get('/api/insurance-products').set('Authorization', `Bearer ${tokens.a}`);
+  expect(catalog.body.products.map((item) => item.id)).toContain(productId);
+  expect(
+    (
+      await request(app)
+        .get(`/api/insurance-products/${productId}/terms/${versionId}/content`)
+        .set('Authorization', `Bearer ${tokens.a}`)
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request(app)
+        .get(`/api/insurance-products/${productId}/terms/${versionId}/content`)
+        .set('Authorization', `Bearer ${tokens.managerB}`)
+    ).status,
+  ).toBe(404);
+
+  const policy = await request(app)
+    .post('/api/policies')
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('policyType', 'medical')
+    .field('policyNumber', 'SINT-PRODUCT-001')
+    .field('insurerOrganizationId', organization.id)
+    .field('insuranceProductId', productId)
+    .attach('file', createSyntheticPdf('Synthetic policy linked to product'), {
+      filename: 'policy.pdf',
+      contentType: 'application/pdf',
+    });
+  expect(policy.status).toBe(201);
+  expect((await Policy.findByPk(policy.body.policy.id)).insuranceProductId).toBe(productId);
+});

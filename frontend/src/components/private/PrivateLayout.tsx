@@ -28,7 +28,17 @@ export default function PrivateLayout() {
               Inicio
             </NavLink>
             {user.role === "insured" && (
-              <NavLink to="/asegurado/privacidad">Privacidad</NavLink>
+              <>
+                <NavLink to="/asegurado/polizas">Mis pólizas</NavLink>
+                <NavLink to="/asegurado/documentos">Mis documentos</NavLink>
+                <NavLink to="/asegurado/privacidad">Privacidad</NavLink>
+              </>
+            )}
+            {user.role === "insurer_manager" && (
+              <>
+                <NavLink to="/aseguradora/productos">Productos</NavLink>
+                <NavLink to="/aseguradora/documentos">Documentos</NavLink>
+              </>
             )}
             <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
           </nav>

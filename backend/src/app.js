@@ -14,6 +14,12 @@ const { sessionRouter } = require('./modules/identity-access/auth.routes');
 const { adminRouter, organizationsRouter } = require('./modules/organizations/organization.routes');
 const { adminPrivacyRouter, privacyRouter } = require('./modules/identity-access/privacy.routes');
 const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
+const policyRouter = require('./modules/insurance-policies/policy.routes');
+const documentRouter = require('./modules/document-management/document.routes');
+const {
+  catalogRouter: insuranceCatalogRouter,
+  organizationRouter: organizationProductsRouter,
+} = require('./modules/insurance-policies/product.routes');
 
 const app = express();
 
@@ -30,7 +36,16 @@ app.use(limiter);
 
 // 2. Contrato JSON: un cuerpo con otro tipo de contenido → 415 (decisión D1).
 //    Las futuras rutas multipart (carga de documentos) se registrarán ANTES de esta línea.
-app.use(requireJsonBody());
+app.use(
+  requireJsonBody({
+    allowMultipart: (req) =>
+      req.method === 'POST' &&
+      (req.path === '/api/policies' ||
+        /^\/api\/policies\/[0-9a-f-]{36}\/versions$/i.test(req.path) ||
+        /^\/api\/organizations\/current\/insurance-products\/[0-9a-f-]{36}\/terms$/i.test(req.path) ||
+        req.path === '/api/documents'),
+  }),
+);
 
 // 3. Parseo: JSON (incluidos los tipos +json) con límite de tamaño (peticiones mayores → 413).
 app.use(express.json({ limit: '100kb', type: ['application/json', 'application/*+json'] }));
@@ -55,6 +70,11 @@ app.use('/api/legal-documents', legalDocumentsRouter);
 app.use('/api/auth', authRouter);
 //    Sesión (login, refresh, logout, csrf, me, recuperación): cookies y CSRF solo aquí.
 app.use('/api/auth', sessionRouter);
+// M02/M09: solo el titular autenticado puede cargar y leer sus versiones originales.
+app.use('/api/policies', policyRouter);
+app.use('/api/documents', documentRouter);
+app.use('/api/insurance-products', insuranceCatalogRouter);
+app.use('/api/organizations/current/insurance-products', organizationProductsRouter);
 //    Organizaciones y administración de acceso (tarea 1.6): Bearer + rol/organización desde la base.
 app.use('/api/organizations', organizationsRouter);
 //    Centro de Privacidad (tarea 1.7): AccessContext; antes de /api/admin para no autenticar dos veces.

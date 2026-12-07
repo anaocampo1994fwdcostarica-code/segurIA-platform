@@ -65,6 +65,20 @@ describe('config/env: autenticación', () => {
     expect(loadEnv({ JWT_ACCESS_SECRET: secret(64), CSRF_SECRET: secret(96) }).CSRF_SECRET).toHaveLength(128);
   });
 
+  test('las claves de cifrado de póliza deben configurarse como un par de 32 bytes', () => {
+    const encryption = secret();
+    const hmac = secret();
+    expect(loadEnv({ POLICY_NUMBER_ENCRYPTION_KEY: encryption, POLICY_NUMBER_HMAC_KEY: hmac })).toMatchObject({
+      POLICY_NUMBER_ENCRYPTION_KEY: encryption,
+      POLICY_NUMBER_HMAC_KEY: hmac,
+    });
+    expect(() => loadEnv({ POLICY_NUMBER_ENCRYPTION_KEY: encryption }, ['POLICY_NUMBER_HMAC_KEY'])).toThrow(
+      'process.exit(1)',
+    );
+    expect(logged()).toContain('ambas claves');
+    expect(logged()).not.toContain(encryption);
+  });
+
   test('exige secretos independientes', () => {
     const shared = secret();
     expect(() => loadEnv({ JWT_ACCESS_SECRET: shared, CSRF_SECRET: shared })).toThrow('process.exit(1)');

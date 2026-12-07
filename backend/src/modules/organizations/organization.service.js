@@ -23,6 +23,17 @@ async function getOrganization(organizationId) {
   return toOrganization(row);
 }
 
+async function getActiveOrganization(organizationId, { transaction } = {}) {
+  const row = await guardDatabase(() =>
+    Organization.findOne({
+      where: { id: organizationId, isActive: true },
+      attributes: ['id', 'name', 'isActive'],
+      transaction,
+    }),
+  );
+  return row ? { id: row.id, name: row.name, isActive: row.isActive } : null;
+}
+
 async function listOrganizations() {
   const rows = await guardDatabase(() => Organization.findAll({ order: [['name', 'ASC']] }));
   return rows.map(toOrganization);
@@ -126,6 +137,7 @@ module.exports = {
   getMembershipOrganization,
   getMembershipOrganizationId,
   getOrganization,
+  getActiveOrganization,
   listOrganizations,
   setMembership,
   setOrganizationStatus,

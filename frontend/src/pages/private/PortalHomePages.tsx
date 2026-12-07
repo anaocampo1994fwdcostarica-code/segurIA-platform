@@ -54,7 +54,12 @@ export function InsuredHomePage() {
         "Mis documentos",
         "Asistente de comprensión de seguros",
       ]}
-    />
+    >
+      <p>
+        <a href="/asegurado/polizas">Ir a Mis pólizas</a> ·{" "}
+        <a href="/asegurado/documentos">Ir a Mis documentos</a>
+      </p>
+    </PortalIntro>
   );
 }
 

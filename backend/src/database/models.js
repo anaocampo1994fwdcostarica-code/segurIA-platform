@@ -15,7 +15,12 @@ const modelDefinitions = [
   require('../modules/identity-access/refresh-token.model'),
   require('../modules/identity-access/password-reset-token.model'),
   require('../modules/identity-access/privacy-request.model'),
-  require('../modules/identity-access/privacy-request.model'),
+  require('../modules/document-management/document.model'),
+  require('../modules/document-management/document-processing-job.model'),
+  require('../modules/insurance-policies/insurance-product.model'),
+  require('../modules/insurance-policies/product-terms-version.model'),
+  require('../modules/insurance-policies/policy.model'),
+  require('../modules/insurance-policies/policy-version.model'),
 ];
 
 const models = {};

@@ -2,6 +2,7 @@
 // Si alguna falta o es inválida, el servidor NO inicia (doc FWD 01 §6).
 // Las credenciales de migraciones NO se validan aquí: la aplicación no las necesita.
 const { z } = require('zod');
+const path = require('node:path');
 const { checkEnvironmentTarget } = require('./environment-guard');
 const { isManualWrapperAuthorized } = require('./manual-runtime-context');
 const { SSL_MODES, resolveCa } = require('./db-tls');
@@ -52,6 +53,10 @@ const envSchema = z.object({
     z.string().trim().email().optional(),
   ),
   APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+  DOCUMENT_STORAGE_PATH: z.preprocess((value) => (value === '' ? undefined : value), z.string().optional()),
+  // Claves independientes para cifrado autenticado y búsqueda exacta de números de póliza.
+  POLICY_NUMBER_ENCRYPTION_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
+  POLICY_NUMBER_HMAC_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
   EMAIL_VERIFICATION_TTL_MINUTES: z.coerce.number().int().min(1).max(1440).default(1440),
   EMAIL_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(10000),
   MANUAL_CAPTURE_ENABLED: z
@@ -107,6 +112,10 @@ if (result.data.JWT_ACCESS_SECRET === result.data.CSRF_SECRET) {
   console.error('Configuración insegura: JWT_ACCESS_SECRET y CSRF_SECRET deben ser independientes.');
   process.exit(1);
 }
+if (Boolean(result.data.POLICY_NUMBER_ENCRYPTION_KEY) !== Boolean(result.data.POLICY_NUMBER_HMAC_KEY)) {
+  console.error('Configuración de pólizas inválida: configure ambas claves de póliza o ninguna.');
+  process.exit(1);
+}
 if ((result.data.NODE_ENV === 'production' || result.data.APP_ENV === 'production') && !result.data.COOKIE_SECURE) {
   console.error('Configuración insegura: producción requiere COOKIE_SECURE=true.');
   process.exit(1);
@@ -149,6 +158,17 @@ const targetProblems = checkEnvironmentTarget({
   host: result.data.DB_HOST,
   projectRef: result.data.SUPABASE_PROJECT_REF,
 });
+if (result.data.DOCUMENT_STORAGE_PATH) {
+  const repositoryRoot = path.resolve(__dirname, '../../../');
+  const configuredPath = path.resolve(result.data.DOCUMENT_STORAGE_PATH);
+  const relativePath = path.relative(repositoryRoot, configuredPath);
+  if (
+    !path.isAbsolute(result.data.DOCUMENT_STORAGE_PATH) ||
+    (relativePath !== '' && !relativePath.startsWith(`..${path.sep}`) && relativePath !== '..')
+  ) {
+    targetProblems.push('DOCUMENT_STORAGE_PATH debe ser una ruta absoluta fuera del repositorio');
+  }
+}
 if (result.data.HOST === '0.0.0.0' && !['demo', 'production'].includes(result.data.APP_ENV)) {
   targetProblems.push('HOST=0.0.0.0 solo se permite con APP_ENV=demo o production');
 }

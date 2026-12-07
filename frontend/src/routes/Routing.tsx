@@ -25,6 +25,9 @@ import RecoverPasswordPage from "../pages/auth/RecoverPasswordPage";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
 import MyAccountPage from "../pages/auth/MyAccountPage";
 import PrivacyCenterPage from "../pages/private/PrivacyCenterPage";
+import { PoliciesPage, PolicyDetailPage } from "../pages/private/PoliciesPage";
+import DocumentsPage from "../pages/private/DocumentsPage";
+import InsuranceProductsPage from "../pages/private/InsuranceProductsPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -63,6 +66,15 @@ function Routing() {
             <Route element={<PrivateLayout />}>
               <Route element={<RequireRole roles={["insured"]} />}>
                 <Route path="/asegurado" element={<InsuredHomePage />} />
+                <Route path="/asegurado/polizas" element={<PoliciesPage />} />
+                <Route
+                  path="/asegurado/polizas/:policyId"
+                  element={<PolicyDetailPage />}
+                />
+                <Route
+                  path="/asegurado/documentos"
+                  element={<DocumentsPage />}
+                />
                 <Route
                   path="/asegurado/privacidad"
                   element={<PrivacyCenterPage />}
@@ -70,6 +82,14 @@ function Routing() {
               </Route>
               <Route element={<RequireRole roles={["insurer_manager"]} />}>
                 <Route path="/aseguradora" element={<InsurerHomePage />} />
+                <Route
+                  path="/aseguradora/productos"
+                  element={<InsuranceProductsPage />}
+                />
+                <Route
+                  path="/aseguradora/documentos"
+                  element={<DocumentsPage />}
+                />
               </Route>
               <Route element={<RequireRole roles={["platform_admin"]} />}>
                 <Route path="/admin" element={<AdminHomePage />} />

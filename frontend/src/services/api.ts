@@ -188,3 +188,77 @@ export async function apiRequest<T>(
 
   return data as T;
 }
+
+/** Upload protegido: el navegador construye Content-Type multipart con su boundary. */
+export async function apiUpload<T>(
+  path: string,
+  form: FormData,
+  token: string,
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+      body: form,
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiError("network", "No se pudo conectar con el servidor.");
+  }
+  let data: unknown;
+  try {
+    data = await response.json();
+  } catch {
+    data = undefined;
+  }
+  if (!response.ok) {
+    const error = isErrorBody(data) ? data : undefined;
+    throw new ApiError(
+      "http",
+      error?.message ?? "El servidor respondió con un error.",
+      {
+        status: response.status,
+        code: error?.error,
+        body: data,
+      },
+    );
+  }
+  return data as T;
+}
+
+/** Descarga binaria autenticada; el archivo solo vive en memoria del navegador. */
+export async function apiDownload(path: string, token: string): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/pdf", Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+    });
+  } catch {
+    throw new ApiError("network", "No se pudo conectar con el servidor.");
+  }
+  if (!response.ok) {
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      data = undefined;
+    }
+    const error = isErrorBody(data) ? data : undefined;
+    throw new ApiError(
+      "http",
+      error?.message ?? "No se pudo descargar el documento.",
+      {
+        status: response.status,
+        code: error?.error,
+        body: data,
+      },
+    );
+  }
+  return response.blob();
+}
