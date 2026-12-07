@@ -274,8 +274,7 @@ documental y técnico previamente autorizado.
 
 **Pendiente:** validación jurídica de plazos, procedimientos y conservación; ejecución de
 eliminaciones (manual, nunca automática); rectificación del correo; interfaz administrativa
-de solicitudes; migración en Supabase demo (9/11); validación autenticada manual de los tres
-roles en navegador, pendiente de cuentas sintéticas autorizadas (1.8).
+de solicitudes; migración en Supabase demo (9/11).
 
 ### 1.8 Pruebas de aislamiento y cierre
 
@@ -283,8 +282,10 @@ Estado: pruebas automatizadas de aislamiento verificadas en CI y migraciones
 locales manuales completadas (11 aplicadas, 0 pendientes). La matriz de casos,
 resultados y limitaciones manuales está en
 `docs/auditoria/calidad/2026-12-07-tarea-1-8-aislamiento.md`. Esto cierra el
-trabajo técnico de aislamiento de la fase 1; no declara cumplimiento jurídico,
-validación autenticada de los tres roles en navegador ni preparación de producción.
+trabajo técnico de aislamiento de la fase 1. La usuaria confirmó en navegador el
+inicio de sesión de las cinco cuentas sintéticas y el control de acceso a
+`/asegurado`; el resto de la revisión visual sigue pendiente. No declara
+cumplimiento jurídico ni preparación de producción.
 
 Dependencias de la fase 1: fase 0 estable, decisiones de privacidad, revisión
 de marca y mockups pertinentes, diseño de contratos HTTP, autorización de

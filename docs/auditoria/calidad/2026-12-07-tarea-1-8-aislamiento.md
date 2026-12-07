@@ -101,7 +101,19 @@ Validación HTTP manual, credenciales no mostradas:
 
 Pruebas frontend focalizadas `frontend/tests/private-routes.test.tsx`: 14/14;
 verifican redirección por rol y rechazo de rutas ajenas usando el contexto de
-prueba. No se hizo revisión visual con navegador.
+prueba.
+
+## Comprobación visual en navegador (confirmada por la usuaria)
+
+La usuaria confirmó, con capturas reales del navegador en `localhost:5173` (las
+capturas no se versionan):
+
+- Inicio de sesión exitoso de las cinco cuentas sintéticas.
+- Acceso correcto de ambos asegurados a `/asegurado`.
+- Rechazo del acceso a `/asegurado` para ambos gestores y el administrador.
+- Identificación correcta de cada usuario y rol.
+
+Esta confirmación no cubre las rutas ni flujos que no figuran en la lista.
 
 Para usar las cuentas en la revisión manual:
 
@@ -134,12 +146,23 @@ Para usar las cuentas en la revisión manual:
   jurídico integral.
 - Supabase demo conserva 9/11 migraciones; no se modificó en esta tarea.
 - Resend real y despliegue siguen aplazados. No se enviaron correos.
-- No se hizo revisión visual humana de los portales ni pruebas con lectores de
-  pantalla o dispositivos reales; la redirección de frontend se verificó con
-  pruebas automatizadas.
+- Revisión visual pendiente: rechazo de `/aseguradora` y `/admin` a roles
+  ajenos, Centro de Privacidad, cierre de sesión y vistas responsivas.
+- No se hicieron pruebas con lectores de pantalla ni con dispositivos reales.
 - Frontend manual disponible en `http://127.0.0.1:5174/` (PID 32276) y backend
   manual en `http://127.0.0.1:3001/` (PID 5364). Health/readiness en backend y
   proxy Vite respondieron 200.
+
+## Corrección de CI (runs #49–#51)
+
+Los commits `3516702`, `0687b08` y `7365318` fallaron en el job
+"Backend · lint, formato y unitarias". En los tres el paso fallido fue "Pruebas
+unitarias y cobertura"; reproducido en local, las pruebas pasaban (683/683) pero
+la cobertura global de funciones (76,65 %) quedaba bajo el umbral de 80 % porque
+`run-manual-access-fixtures.js` casi no tenía pruebas. Se añadió
+`backend/tests/unit/manual-access-fixtures-flow.test.js` (PostgreSQL, PowerShell
+y bcrypt simulados) y se exportó `main`. No se cambiaron umbrales, exclusiones,
+jobs ni controles. Resultado local: 695/695 unitarias.
 
 ## Preparación de cierre
 

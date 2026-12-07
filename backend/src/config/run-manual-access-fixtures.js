@@ -305,6 +305,7 @@ module.exports = {
   MIGRATIONS,
   classifyFixtureState,
   credentialTarget,
+  main,
   validateMigrationNames,
   validateTarget,
 };
