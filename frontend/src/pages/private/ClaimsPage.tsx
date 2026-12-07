@@ -12,11 +12,19 @@ import {
   FormField,
   Spinner,
 } from "../../components/design-system";
+import AiError from "../../components/intelligence/AiError";
+import AnswerResult from "../../components/intelligence/AnswerResult";
+import DocumentCheckResult from "../../components/intelligence/DocumentCheckResult";
+import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
 import * as claims from "../../services/claimsService";
+import type {
+  Answer,
+  DocumentCheckReply,
+} from "../../services/intelligenceService";
 
 const statusNames: Record<claims.ClaimStatus, string> = {
   draft: "Borrador",
@@ -297,8 +305,10 @@ export default function ClaimsPage() {
                 key={claim.id}
                 item={claim}
                 documents={documents}
+                policy={policies.find((p) => p.id === claim.policyId)}
                 busy={busy}
                 run={run}
+                refresh={load}
               />
             ))}
           </div>
@@ -311,25 +321,37 @@ export default function ClaimsPage() {
 function ClaimCard({
   item,
   documents,
+  policy,
   busy,
   run,
+  refresh,
 }: {
   item: claims.ClaimTracking;
   documents: insurance.ManagedDocument[];
+  policy: insurance.PolicySummary | undefined;
   busy: boolean;
+  refresh: () => Promise<void>;
   run: (
     action: (token: string) => Promise<unknown>,
     message: string,
   ) => Promise<void>;
 }) {
   const [assistant, setAssistant] = useState("");
-  const [assistantResult, setAssistantResult] = useState<string | null>(null);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const assistantAction = useAction();
   const [requirementDocuments, setRequirementDocuments] = useState<
     Record<string, string>
   >({});
-  const [documentCheckResult, setDocumentCheckResult] = useState<string | null>(
+  const [documentCheck, setDocumentCheck] = useState<DocumentCheckReply | null>(
     null,
   );
+  const [noRequirements, setNoRequirements] = useState(false);
+  const checkAction = useAction();
+  // Las citas solo se pueden abrir si se conoce la versión vigente que usó el agente.
+  const target =
+    policy?.currentVersion?.status === "active"
+      ? { policyId: item.policyId, versionId: policy.currentVersion.id }
+      : undefined;
   const canUpdate = !["paid", "closed", "rejected"].includes(item.status);
   const approved =
     item.amountApproved !== null &&
@@ -364,42 +386,49 @@ function ClaimCard({
                 "closed",
               ]
             : ["closed"];
-  async function ask(event: FormEvent) {
+  function ask(event: FormEvent) {
     event.preventDefault();
-    await run(async (token) => {
-      const result = await claims.askClaimAssistant(item.id, assistant)(token);
-      setAssistantResult(JSON.stringify(result, null, 2));
-      return result;
-    }, "No pudimos consultar ClaimAssistant.");
+    setAnswer(null);
+    void assistantAction.run(
+      claims.askClaimAssistant(item.id, assistant),
+      "No pudimos consultar ClaimAssistant.",
+      (result) => {
+        setAnswer(result);
+        void refresh();
+      },
+    );
   }
   async function checkDocuments() {
     const selected = item.requirements.filter((r) => r.sourceClauseId);
-    if (selected.length === 0) {
-      setDocumentCheckResult(
-        "La póliza no tiene requisitos documentales confirmados.",
-      );
-      return;
-    }
-    await run(async (token) => {
-      const selectedDocumentIds = [
-        ...new Set(
-          selected
-            .map((r) => requirementDocuments[r.id])
-            .filter((id): id is string => Boolean(id)),
-        ),
-      ];
-      for (const documentId of selectedDocumentIds)
-        await claims.attachClaimDocument(item.id, documentId)(token);
-      const result = await claims.checkClaimDocuments(
-        item.id,
-        selected.map((r) => ({
-          requirementClauseId: r.sourceClauseId as string,
-          documentId: requirementDocuments[r.id] || null,
-        })),
-      )(token);
-      setDocumentCheckResult(JSON.stringify(result, null, 2));
-      return result;
-    }, "No pudimos revisar los requisitos.");
+    setDocumentCheck(null);
+    setNoRequirements(selected.length === 0);
+    if (selected.length === 0) return;
+    const done = await checkAction.run(
+      async (token) => {
+        const selectedDocumentIds = [
+          ...new Set(
+            selected
+              .map((r) => requirementDocuments[r.id])
+              .filter((id): id is string => Boolean(id)),
+          ),
+        ];
+        for (const documentId of selectedDocumentIds)
+          await claims.attachClaimDocument(item.id, documentId)(token);
+        return claims.checkClaimDocuments(
+          item.id,
+          selected.map((r) => ({
+            requirementClauseId: r.sourceClauseId as string,
+            documentId: requirementDocuments[r.id] || null,
+          })),
+        )(token);
+      },
+      "No pudimos revisar los requisitos.",
+      (result) => {
+        setDocumentCheck(result);
+        void refresh();
+      },
+    );
+    if (!done) void refresh();
   }
   return (
     <details className="phase-claim">
@@ -596,13 +625,21 @@ function ClaimCard({
               variant="secondary"
               size="sm"
               disabled={busy}
+              loading={checkAction.busy}
               onClick={() => void checkDocuments()}
             >
               Consultar DocumentCheck
             </Button>
-            {documentCheckResult && (
-              <pre className="phase-agent-result">{documentCheckResult}</pre>
-            )}
+            {checkAction.busy && <p role="status">Revisando requisitos…</p>}
+            <AiError message={checkAction.error} />
+            <div className="phase-agent" aria-live="polite">
+              {noRequirements && (
+                <p>La póliza no tiene requisitos documentales confirmados.</p>
+              )}
+              {documentCheck && (
+                <DocumentCheckResult reply={documentCheck} target={target} />
+              )}
+            </div>
           </section>
         )}
         {item.documents.length > 0 && (
@@ -617,7 +654,7 @@ function ClaimCard({
             </ul>
           </section>
         )}
-        <form className="phase-inline" onSubmit={(event) => void ask(event)}>
+        <form className="phase-inline" onSubmit={ask}>
           <h3>ClaimAssistant</h3>
           <label>
             Consulta sobre pasos o requisitos
@@ -629,13 +666,22 @@ function ClaimCard({
               required
             />
           </label>
-          <Button type="submit" size="sm" disabled={busy}>
+          <Button
+            type="submit"
+            size="sm"
+            disabled={busy}
+            loading={assistantAction.busy}
+          >
             Consultar
           </Button>
         </form>
-        {assistantResult && (
-          <pre className="phase-agent-result">{assistantResult}</pre>
+        {assistantAction.busy && (
+          <p role="status">Consultando ClaimAssistant…</p>
         )}
+        <AiError message={assistantAction.error} />
+        <div className="phase-agent" aria-live="polite">
+          {answer && <AnswerResult answer={answer} target={target} />}
+        </div>
         {item.receipts.length > 0 && (
           <section>
             <h3>Abonos registrados</h3>

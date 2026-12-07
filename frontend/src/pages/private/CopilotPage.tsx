@@ -1,5 +1,6 @@
 // M04 SegurIA Copilot: conversaciones sobre una versión de póliza propia, con citas.
 import { Link, useSearchParams } from "react-router-dom";
+import { Alert } from "../../components/design-system";
 import ConsentGate from "../../components/intelligence/ConsentGate";
 import Conversations from "../../components/intelligence/Conversations";
 import ModeNotice from "../../components/intelligence/ModeNotice";
@@ -29,7 +30,16 @@ export default function CopilotPage() {
           conocimiento verificado.
         </p>
       </header>
-      <ModeNotice mode={mode} />
+      <ModeNotice
+        mode={mode}
+        model={agents.data?.model}
+        budgetAvailable={agents.data?.budgetAvailable}
+      />
+      {agents.error && (
+        <Alert tone="warning">
+          No pudimos confirmar el proveedor ni el modo de IA activos.
+        </Alert>
+      )}
       <PolicyPicker selection={selection} />
       {selection.policyId && (
         <p className="ds-note">

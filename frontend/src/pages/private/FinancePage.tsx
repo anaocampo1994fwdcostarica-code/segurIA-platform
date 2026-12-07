@@ -12,6 +12,9 @@ import {
   FormField,
   Spinner,
 } from "../../components/design-system";
+import AiError from "../../components/intelligence/AiError";
+import FinancialInsightsResult from "../../components/intelligence/FinancialInsightsResult";
+import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
@@ -44,11 +47,15 @@ export default function FinancePage() {
     expenseType: "",
   });
   const [error, setError] = useState<string | null>(null);
-  const [insight, setInsight] = useState<{
-    summary?: string;
-    observations?: string[];
-    mode?: string;
-  } | null>(null);
+  const [insight, setInsight] = useState<finance.FinancialInsights | null>(
+    null,
+  );
+  const insightAction = useAction();
+  // Una explicación anterior no corresponde a filtros nuevos.
+  const changeFilters = (next: typeof filters) => {
+    setFilters(next);
+    setInsight(null);
+  };
   const [busy, setBusy] = useState(false);
   const mounted = useRef(true);
   const load = useCallback(async () => {
@@ -134,42 +141,21 @@ export default function FinancePage() {
       setBusy(false);
     }
   }
-  async function explain() {
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await authorized((token) =>
+  function explain() {
+    setInsight(null);
+    void insightAction.run(
+      (token) =>
         finance.getFinancialInsights(token, {
           ...(filters.from && { from: filters.from }),
           ...(filters.to && { to: filters.to }),
           ...(filters.currency && {
             currency: filters.currency as "CRC" | "USD",
           }),
+          ...(filters.expenseType && { expenseType: filters.expenseType }),
         }),
-      );
-      setInsight({
-        summary:
-          typeof result.summary === "string" ? result.summary : undefined,
-        observations: Array.isArray(result.observations)
-          ? result.observations.flatMap((x) =>
-              typeof x === "object" &&
-              x !== null &&
-              "statement" in x &&
-              typeof x.statement === "string"
-                ? [x.statement]
-                : [],
-            )
-          : [],
-        mode: typeof result.mode === "string" ? result.mode : "none",
-      });
-    } catch (cause) {
-      if (!(cause instanceof StaleSessionError))
-        setError(
-          describeApiError(cause, "FinancialInsights no está disponible."),
-        );
-    } finally {
-      setBusy(false);
-    }
+      "FinancialInsights no está disponible.",
+      setInsight,
+    );
   }
 
   return (
@@ -247,8 +233,9 @@ export default function FinancePage() {
           <Button
             type="button"
             variant="secondary"
-            onClick={() => void explain()}
+            onClick={explain}
             disabled={busy}
+            loading={insightAction.busy}
           >
             Consultar FinancialInsights
           </Button>
@@ -258,20 +245,22 @@ export default function FinancePage() {
             label="Desde"
             type="date"
             value={filters.from}
-            onChange={(e) => setFilters({ ...filters, from: e.target.value })}
+            onChange={(e) =>
+              changeFilters({ ...filters, from: e.target.value })
+            }
           />
           <FormField
             label="Hasta"
             type="date"
             value={filters.to}
-            onChange={(e) => setFilters({ ...filters, to: e.target.value })}
+            onChange={(e) => changeFilters({ ...filters, to: e.target.value })}
           />
           <label>
             Moneda
             <select
               value={filters.currency}
               onChange={(e) =>
-                setFilters({ ...filters, currency: e.target.value })
+                changeFilters({ ...filters, currency: e.target.value })
               }
             >
               <option value="">Todas, separadas</option>
@@ -284,7 +273,7 @@ export default function FinancePage() {
             <select
               value={filters.expenseType}
               onChange={(e) =>
-                setFilters({ ...filters, expenseType: e.target.value })
+                changeFilters({ ...filters, expenseType: e.target.value })
               }
             >
               <option value="">Todas</option>
@@ -396,16 +385,13 @@ export default function FinancePage() {
           </section>
         ) : null}
         <p className="phase-muted">{summary?.methodology}</p>
-        {insight && (
-          <Alert
-            tone="info"
-            title={`FinancialInsights · modo ${insight.mode ?? "none"}`}
-          >
-            <span>
-              {insight.summary} {insight.observations?.join(" ")}
-            </span>
-          </Alert>
+        {insightAction.busy && (
+          <p role="status">Consultando FinancialInsights…</p>
         )}
+        <AiError message={insightAction.error} />
+        <div aria-live="polite">
+          {insight && <FinancialInsightsResult reply={insight} />}
+        </div>
       </Card>
       <Card>
         <h2>Historial de gastos pagados</h2>

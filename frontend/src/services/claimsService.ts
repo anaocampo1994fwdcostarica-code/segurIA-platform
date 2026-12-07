@@ -1,4 +1,9 @@
 import { apiRequest } from "./api";
+import {
+  AI_TIMEOUT_MS,
+  type Answer,
+  type DocumentCheckReply,
+} from "./intelligenceService";
 import type { PolicySummary } from "./insuranceService";
 
 export type ClaimStatus =
@@ -145,13 +150,23 @@ export const checkClaimDocuments =
     items: Array<{ requirementClauseId: string; documentId: string | null }>,
   ) =>
   (token: string) =>
-    apiRequest<Record<string, unknown>>(
+    apiRequest<DocumentCheckReply>(
       `/api/ai/claims/${encodeURIComponent(claimId)}/document-check`,
-      { method: "POST", body: { items }, headers: auth(token) },
+      {
+        method: "POST",
+        body: { items },
+        headers: auth(token),
+        timeoutMs: AI_TIMEOUT_MS,
+      },
     );
 export const askClaimAssistant =
   (claimId: string, question: string) => (token: string) =>
-    apiRequest<Record<string, unknown>>(
+    apiRequest<Answer>(
       `/api/ai/claims/${encodeURIComponent(claimId)}/assistant`,
-      { method: "POST", body: { question }, headers: auth(token) },
+      {
+        method: "POST",
+        body: { question },
+        headers: auth(token),
+        timeoutMs: AI_TIMEOUT_MS,
+      },
     );

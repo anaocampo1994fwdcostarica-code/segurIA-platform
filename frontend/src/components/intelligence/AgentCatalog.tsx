@@ -13,6 +13,30 @@ const DESCRIPTIONS: Record<string, string> = {
   financial_insights: "Análisis financiero de sus seguros.",
 };
 
+/** Qué produce el resultado de cada agente, según el modo efectivo del entorno. */
+function kindInfo(kind: Agent["kind"], mode: AiMode) {
+  if (kind === "calculation")
+    return {
+      label: "Agente determinista",
+      detail: {
+        live: "SegurIA calcula el resultado; DeepSeek solo lo explica.",
+        simulated:
+          "SegurIA calcula el resultado; la explicación es simulada, sin modelo de IA.",
+        disabled:
+          "SegurIA calcula el resultado; no hay modelo disponible para explicarlo.",
+      }[mode],
+    };
+  return {
+    label: "Usa modelo de IA",
+    detail: {
+      live: "La respuesta la redacta DeepSeek real; verifíquela con las citas.",
+      simulated:
+        "Modo simulado: las respuestas no provienen de un modelo de IA.",
+      disabled: "Proveedor no disponible en este entorno.",
+    }[mode],
+  };
+}
+
 function AgentLink({ id, policyId }: { id: string; policyId: string }) {
   if (id === "seguro_chat")
     return <Link to="/asegurado/copilot">Abrir Copilot</Link>;
@@ -41,27 +65,38 @@ export default function AgentCatalog({
   agents,
   mode,
   policyId,
+  budgetAvailable = true,
 }: {
   agents: Agent[];
   mode: AiMode;
   policyId: string;
+  budgetAvailable?: boolean;
 }) {
+  const exhausted = mode === "live" && !budgetAvailable;
   return (
     <ul className="ai-grid">
-      {agents.map((agent) => (
-        <li key={agent.id}>
-          <h3>{agent.name}</h3>
-          <p>{DESCRIPTIONS[agent.id]}</p>
-          <Badge tone={agent.available ? "success" : "warning"}>
-            {!agent.available
-              ? "No disponible aún"
-              : mode === "disabled"
-                ? "Deshabilitado"
-                : "Disponible"}
-          </Badge>
-          {agent.available && <AgentLink id={agent.id} policyId={policyId} />}
-        </li>
-      ))}
+      {agents.map((agent) => {
+        const info = kindInfo(agent.kind, exhausted ? "disabled" : mode);
+        return (
+          <li key={agent.id}>
+            <h3>{agent.name}</h3>
+            <p>{DESCRIPTIONS[agent.id]}</p>
+            <p className="ds-note">
+              <strong>{info.label}.</strong> {info.detail}
+            </p>
+            <Badge tone={agent.available && !exhausted ? "success" : "warning"}>
+              {!agent.available
+                ? "No disponible aún"
+                : mode === "disabled"
+                  ? "Deshabilitado"
+                  : exhausted
+                    ? "Sin presupuesto"
+                    : "Disponible"}
+            </Badge>
+            {agent.available && <AgentLink id={agent.id} policyId={policyId} />}
+          </li>
+        );
+      })}
     </ul>
   );
 }

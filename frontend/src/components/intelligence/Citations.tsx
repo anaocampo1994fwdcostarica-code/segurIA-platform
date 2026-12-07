@@ -7,7 +7,8 @@ export default function Citations({
   target,
 }: {
   citations: Citation[];
-  target: Target;
+  /** Sin versión conocida no se ofrece abrir la página citada. */
+  target?: Target;
 }) {
   if (citations.length === 0) return null;
   return (
@@ -29,13 +30,15 @@ export default function Citations({
               ? ` · Verificado: ${formatDate(citation.verifiedAt)}`
               : ""}
           </p>
-          {citation.type === "clause" && citation.pageNumber !== null && (
-            <PageVerifier
-              target={target}
-              pageNumber={citation.pageNumber}
-              quote={citation.quote}
-            />
-          )}
+          {target &&
+            citation.type === "clause" &&
+            citation.pageNumber !== null && (
+              <PageVerifier
+                target={target}
+                pageNumber={citation.pageNumber}
+                quote={citation.quote}
+              />
+            )}
           {/* Solo enlaces https: cualquier otro esquema se omite. */}
           {citation.sourceUrl?.startsWith("https://") && (
             <a

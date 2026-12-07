@@ -13,7 +13,7 @@ export default function CitedList({
   title: string;
   tone: "found" | "general";
   points: CitedStatement[];
-  target: Target;
+  target?: Target;
 }) {
   if (points.length === 0) return null;
   return (

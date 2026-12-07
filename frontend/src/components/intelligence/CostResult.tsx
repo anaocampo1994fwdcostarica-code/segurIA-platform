@@ -22,7 +22,12 @@ export default function CostResult({
   const { calculation } = reply;
   return (
     <div className="ai-stack">
-      <ModeNotice mode={reply.mode} />
+      <ModeNotice
+        calculation
+        mode={reply.mode}
+        status={reply.status}
+        notice={reply.notice}
+      />
       <h3>Estimación</h3>
       <dl className="insurance-details">
         {ROWS.map(([key, label]) => (
@@ -39,11 +44,6 @@ export default function CostResult({
         luego el copago y por último se aplica el tope. Su póliza puede usar
         otro orden.
       </p>
-      {reply.status === "provider_error" && (
-        <Alert tone="warning">
-          El cálculo está completo, pero no se pudo generar la explicación.
-        </Alert>
-      )}
       {reply.status === "blocked_by_validator" && (
         <Alert tone="warning">
           La explicación se descartó porque no superó la validación.

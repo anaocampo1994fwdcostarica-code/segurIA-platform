@@ -18,7 +18,7 @@ function Requirements({
   title: string;
   tone: "found" | "missing";
   items: Array<Requirement & { document?: { createdAt: string } }>;
-  target: Target;
+  target?: Target;
 }) {
   return (
     <div className={`ai-section ai-section--${tone}`}>
@@ -37,11 +37,15 @@ function Requirements({
                   {formatDate(item.document.createdAt)}
                 </p>
               )}
-              <PageVerifier
-                target={target}
-                pageNumber={item.pageNumber}
-                quote={item.quote}
-              />
+              {target ? (
+                <PageVerifier
+                  target={target}
+                  pageNumber={item.pageNumber}
+                  quote={item.quote}
+                />
+              ) : (
+                <p className="ds-note">Página {item.pageNumber}</p>
+              )}
             </li>
           ))}
         </ul>
@@ -55,14 +59,24 @@ export default function DocumentCheckResult({
   target,
 }: {
   reply: DocumentCheckReply;
-  target: Target;
+  target?: Target;
 }) {
   return (
     <div className="ai-stack">
-      <ModeNotice mode={reply.mode} />
-      {reply.status !== "answered" && (
+      <ModeNotice
+        calculation
+        mode={reply.mode}
+        status={reply.status}
+        notice={reply.notice}
+      />
+      {reply.status === "insufficient_info" && (
         <Alert tone="info">
           No hay información suficiente para revisar este trámite.
+        </Alert>
+      )}
+      {reply.status === "blocked_by_validator" && (
+        <Alert tone="warning">
+          Las observaciones se descartaron porque no superaron la validación.
         </Alert>
       )}
       <Requirements

@@ -6,16 +6,23 @@ import { describeApiError } from "./apiErrors";
 export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   AI_CONSENT_REQUIRED:
     "Debe autorizar el procesamiento con IA antes de continuar.",
-  AI_UNAVAILABLE: "La IA no está disponible en este momento.",
+  AI_UNAVAILABLE:
+    "Proveedor no disponible: la IA no está disponible en este momento.",
   AI_STORAGE_UNAVAILABLE:
     "No es posible guardar resultados de IA de forma segura en este momento.",
   AI_PROVIDER_ERROR:
-    "El proveedor de IA respondió con un error. Puede intentarlo de nuevo más tarde.",
+    "Proveedor no disponible: respondió con un error. Puede intentarlo de nuevo más tarde.",
   AI_INVALID_RESPONSE:
     "La respuesta de la IA no superó la validación y se descartó.",
+  AI_TRUNCATED:
+    "La respuesta de la IA quedó incompleta y se descartó. Intente con una consulta más breve.",
   AI_TIMEOUT: "La IA tardó demasiado en responder.",
   AI_BUSY: "La IA está atendiendo muchas consultas. Intente en unos minutos.",
   AI_QUOTA_EXCEEDED: "Alcanzó el límite diario de consultas con IA.",
+  AI_BUDGET_EXHAUSTED:
+    "Se agotó el presupuesto disponible para consultas con IA. Intente más adelante.",
+  POLICY_VERSION_UNAVAILABLE:
+    "La póliza no tiene una versión vigente para consultar.",
   RATE_LIMITED: "Demasiadas solicitudes. Espere un momento e intente de nuevo.",
   PROCESSING_IN_PROGRESS:
     "El análisis ya está en proceso. Actualice el estado en unos momentos.",
@@ -30,7 +37,8 @@ export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "Esta conversación alcanzó su límite de mensajes. Cree una nueva.",
   DOCUMENT_WITHOUT_TEXT:
     "El PDF no tiene texto que se pueda leer (posiblemente es un documento escaneado).",
-  AI_INPUT_TOO_LARGE: "El documento supera el límite permitido para la IA.",
+  AI_INPUT_TOO_LARGE:
+    "La información a procesar supera el límite permitido para la IA.",
   NO_CITABLE_CLAUSES:
     "No se encontraron cláusulas que se pudieran citar textualmente.",
   CONSENT_UNAVAILABLE: "La autorización de IA no está disponible.",

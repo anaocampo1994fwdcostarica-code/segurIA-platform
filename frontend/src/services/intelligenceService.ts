@@ -17,16 +17,27 @@ export interface AiConsent {
   document: { version: string; content: string } | null;
   decidedAt: string | null;
 }
+/** "calculation": el resultado lo calcula el código; el modelo solo lo explica. */
+export type AgentKind = "model" | "calculation";
 export interface Agent {
   id: string;
   name: string;
   available: boolean;
+  kind: AgentKind;
+}
+export interface AgentCatalogReply {
+  budgetAvailable?: boolean;
+  mode: AiMode;
+  provider: "deepseek" | "simulator" | null;
+  model: string | null;
+  agents: Agent[];
 }
 export interface Interaction {
   id: string;
   agent: string;
-  status: string;
-  mode: "simulated" | "live";
+  status: ReplyStatus;
+  mode: ReplyMode;
+  model: string | null;
   promptVersion: string;
   createdAt: string;
 }
@@ -121,6 +132,8 @@ export interface CostReply {
   explanation: string[];
   citations: Citation[];
   disclaimer: string;
+  errorCode?: string;
+  notice?: string;
 }
 
 export interface DocumentCheckInput extends Target {
@@ -144,6 +157,8 @@ export interface DocumentCheckReply {
   missing: Requirement[];
   notes: CitedStatement[];
   disclaimer: string;
+  errorCode?: string;
+  notice?: string;
 }
 
 export type ChatRoute =
@@ -151,6 +166,7 @@ export type ChatRoute =
   | "exclusion_ai"
   | "cost_advisor"
   | "document_check"
+  | "claim_assistant"
   | "general";
 export interface Conversation extends Target {
   id: string;
@@ -188,7 +204,7 @@ export const setAiConsent = (token: string, decision: "granted" | "revoked") =>
   call<AiConsent>(token, CONSENT, "PUT", { decision });
 
 export const getAgents = (token: string) =>
-  call<{ mode: AiMode; agents: Agent[] }>(token, "/api/ai/agents");
+  call<AgentCatalogReply>(token, "/api/ai/agents");
 export const listInteractions = (token: string) =>
   call<{ interactions: Interaction[] }>(token, "/api/ai/interactions");
 

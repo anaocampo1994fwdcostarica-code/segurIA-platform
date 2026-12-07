@@ -17,9 +17,12 @@ import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
 
 function origin(item: ai.Interaction) {
-  // El backend marca como "live" también los registros que no llamaron al modelo.
-  if (item.promptVersion === "sin-llamada") return "Sin llamada al modelo";
-  return item.mode === "simulated" ? "Simulada" : "Con modelo de IA";
+  // Registros antiguos sin llamada pueden venir marcados como "live".
+  if (item.mode === "none" || item.promptVersion === "sin-llamada")
+    return "Sin llamada al modelo";
+  if (item.mode === "simulated") return "Simulada";
+  if (item.status === "provider_error") return "Sin respuesta del proveedor";
+  return item.model ? `DeepSeek real (${item.model})` : "DeepSeek real";
 }
 
 export default function AgentsPage() {
@@ -46,7 +49,11 @@ export default function AgentsPage() {
           garantizan coberturas.
         </p>
       </header>
-      <ModeNotice mode={mode} />
+      <ModeNotice
+        mode={mode}
+        model={catalog.data?.model}
+        budgetAvailable={catalog.data?.budgetAvailable}
+      />
 
       <section aria-labelledby="catalog-title">
         <h2 id="catalog-title">Catálogo</h2>
@@ -60,6 +67,7 @@ export default function AgentsPage() {
           <AgentCatalog
             agents={catalog.data.agents}
             mode={catalog.data.mode}
+            budgetAvailable={catalog.data.budgetAvailable}
             policyId={policyId}
           />
         )}

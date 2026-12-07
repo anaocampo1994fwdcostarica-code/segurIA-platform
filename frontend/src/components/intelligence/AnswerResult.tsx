@@ -32,7 +32,7 @@ export default function AnswerResult({
   target,
 }: {
   answer: Answer;
-  target: Target;
+  target?: Target;
 }) {
   const { points, notFound, needsConfirmation } = answer.result;
   const fromPolicy = points.filter((point) =>
@@ -41,7 +41,7 @@ export default function AnswerResult({
   const general = points.filter((point) => !fromPolicy.includes(point));
   return (
     <div className="ai-stack">
-      <ModeNotice mode={answer.mode} />
+      <ModeNotice mode={answer.mode} status={answer.status} />
       {answer.status === "blocked_by_validator" && (
         <Alert tone="warning">
           La respuesta se descartó porque no superó la validación.

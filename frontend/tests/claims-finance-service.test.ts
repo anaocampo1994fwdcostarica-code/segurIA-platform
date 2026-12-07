@@ -81,3 +81,21 @@ it("separa filtros CRC y USD y registra consultas financieras autenticadas", asy
   );
   expect(fetchMock.mock.calls[1][1].body).toContain('"amount":"10.20"');
 });
+
+it("usa el tiempo límite de IA en asistente, documentos y finanzas", async () => {
+  if (!AbortSignal.timeout)
+    Object.assign(AbortSignal, {
+      timeout: () => new AbortController().signal,
+    });
+  const timeout = jest.spyOn(AbortSignal, "timeout");
+  await claims.askClaimAssistant("claim/1", "¿Qué sigue?")("token");
+  await claims.checkClaimDocuments("claim/1", [])("token");
+  await finance.getFinancialInsights("token");
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(3).fill(90_000));
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/ai/claims/claim%2F1/assistant",
+    "/api/ai/claims/claim%2F1/document-check",
+    "/api/ai/financial-insights",
+  ]);
+  timeout.mockRestore();
+});

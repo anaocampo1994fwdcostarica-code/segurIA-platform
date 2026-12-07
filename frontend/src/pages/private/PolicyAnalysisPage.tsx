@@ -60,7 +60,16 @@ export default function PolicyAnalysisPage() {
         <p className="private-portal__eyebrow">SegurIA Intelligence</p>
         <h1>Análisis de su póliza</h1>
       </header>
-      <ModeNotice mode={mode} />
+      <ModeNotice
+        mode={mode}
+        model={agents.data?.model}
+        budgetAvailable={agents.data?.budgetAvailable}
+      />
+      {agents.error && (
+        <Alert tone="warning">
+          No pudimos confirmar el proveedor ni el modo de IA activos.
+        </Alert>
+      )}
       {content()}
     </div>
   );

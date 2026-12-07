@@ -131,12 +131,9 @@
   color: var(--color-danger, #a32626);
   font-weight: 700;
 }
-.phase-agent-result {
-  white-space: pre-wrap;
+.phase-agent {
+  min-width: 0;
   overflow-wrap: anywhere;
-  padding: 1rem;
-  background: var(--color-background);
-  border-radius: 0.5rem;
 }
 .phase-currency-grid {
   display: grid;

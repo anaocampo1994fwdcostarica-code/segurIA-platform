@@ -8,6 +8,7 @@ import CopilotPage from "../src/pages/private/CopilotPage";
 import AgentsPage from "../src/pages/private/AgentsPage";
 import PrivateLayout from "../src/components/private/PrivateLayout";
 import { findQuoteRange } from "../src/components/intelligence/quoteRange";
+import ModeNotice from "../src/components/intelligence/ModeNotice";
 import * as ai from "../src/services/intelligenceService";
 import * as insurance from "../src/services/insuranceService";
 import { describeAiError } from "../src/services/aiErrors";
@@ -129,14 +130,27 @@ const conversation: ai.Conversation = {
   createdAt: "2026-12-01T12:00:00.000Z",
   updatedAt: "2026-12-01T12:00:00.000Z",
 };
+const agent = (
+  id: string,
+  name: string,
+  kind: ai.AgentKind = "model",
+  available = true,
+): ai.Agent => ({ id, name, kind, available });
 const agents = [
-  { id: "policy_reader", name: "PolicyReader", available: true },
-  { id: "coverage_ai", name: "CoverageAI", available: true },
-  { id: "cost_advisor", name: "CostAdvisor", available: true },
-  { id: "document_check", name: "DocumentCheck", available: true },
-  { id: "seguro_chat", name: "SeguroChat", available: true },
-  { id: "claim_assistant", name: "ClaimAssistant", available: false },
+  agent("policy_reader", "PolicyReader"),
+  agent("coverage_ai", "CoverageAI"),
+  agent("cost_advisor", "CostAdvisor", "calculation"),
+  agent("document_check", "DocumentCheck", "calculation"),
+  agent("seguro_chat", "SeguroChat"),
+  agent("claim_assistant", "ClaimAssistant", "model", false),
 ];
+const catalog = (mode: ai.AiMode): ai.AgentCatalogReply => ({
+  mode,
+  provider:
+    mode === "live" ? "deepseek" : mode === "simulated" ? "simulator" : null,
+  model: mode === "live" ? "deepseek-chat" : null,
+  agents,
+});
 const policy = {
   id: POLICY,
   policyType: "medical" as const,
@@ -193,7 +207,7 @@ beforeEach(() => {
   jest
     .mocked(insurance.listDocuments)
     .mockResolvedValue({ documents: [document_] });
-  jest.mocked(ai.getAgents).mockResolvedValue({ mode: "simulated", agents });
+  jest.mocked(ai.getAgents).mockResolvedValue(catalog("simulated"));
   jest.mocked(ai.getAiConsent).mockResolvedValue(consent(true));
   jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
   jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });
@@ -440,7 +454,7 @@ describe("M03 análisis de póliza", () => {
   });
 
   it("indica la IA deshabilitada y rechaza una póliza ajena", async () => {
-    jest.mocked(ai.getAgents).mockResolvedValue({ mode: "disabled", agents });
+    jest.mocked(ai.getAgents).mockResolvedValue(catalog("disabled"));
     jest
       .mocked(ai.getAnalysis)
       .mockResolvedValue(
@@ -613,6 +627,7 @@ describe("M05 Agentes IA", () => {
           agent: "coverage_ai",
           status: "answered",
           mode: "simulated",
+          model: null,
           promptVersion: "v1",
           createdAt: conversation.createdAt,
         },
@@ -620,8 +635,18 @@ describe("M05 Agentes IA", () => {
           id: "i-2",
           agent: "seguro_chat",
           status: "insufficient_info",
-          mode: "live",
+          mode: "none",
+          model: null,
           promptVersion: "sin-llamada",
+          createdAt: conversation.createdAt,
+        },
+        {
+          id: "i-3",
+          agent: "claim_assistant",
+          status: "answered",
+          mode: "live",
+          model: "deepseek-chat",
+          promptVersion: "v1",
           createdAt: conversation.createdAt,
         },
       ],
@@ -641,9 +666,13 @@ describe("M05 Agentes IA", () => {
       explanation: [],
       citations: [],
       disclaimer: "Estimación sintética.",
+      errorCode: "AI_BUDGET_EXHAUSTED",
+      notice: "Se agotó el presupuesto de IA: no hubo explicación.",
     });
     renderAgents();
-    expect(await screen.findByText("ClaimAssistant")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "ClaimAssistant" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("No disponible aún")).toBeInTheDocument();
     expect(screen.getByText(SIMULATED)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir Copilot" })).toHaveAttribute(
@@ -687,8 +716,11 @@ describe("M05 Agentes IA", () => {
     expect(await screen.findByText("CRC 190.00")).toBeInTheDocument();
     expect(screen.getByText("Supuesto de cálculo:")).toBeInTheDocument();
     expect(
-      screen.getByText(/no se pudo generar la explicación/),
-    ).toBeInTheDocument();
+      screen.getByText(/Se agotó el presupuesto de IA: no hubo explicación/),
+    ).toHaveTextContent("los calculó SegurIA");
+    expect(screen.getByText("Proveedor no disponible")).toBeInTheDocument();
+    expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
+    expect(screen.getByText(/DeepSeek real \(deepseek-chat\)/)).toBeVisible();
     await waitFor(() => expect(ai.listInteractions).toHaveBeenCalledTimes(2));
   });
 
@@ -740,7 +772,7 @@ describe("M05 Agentes IA", () => {
     jest
       .mocked(ai.listInteractions)
       .mockRejectedValue(apiError(503, "AI_STORAGE_UNAVAILABLE"));
-    jest.mocked(ai.getAgents).mockResolvedValue({ mode: "disabled", agents });
+    jest.mocked(ai.getAgents).mockResolvedValue(catalog("disabled"));
     renderAgents();
     expect(
       await screen.findByText(/no tiene requisitos confirmados/),
@@ -754,6 +786,84 @@ describe("M05 Agentes IA", () => {
     ).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(ai.listInteractions).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("proveedor y modo efectivo", () => {
+  it.each([
+    ["live", "DeepSeek real", /La respuesta la redacta DeepSeek real/],
+    ["simulated", SIMULATED, /no provienen de un modelo de IA/],
+    ["disabled", "Proveedor no disponible", /Proveedor no disponible en este/],
+  ] as const)(
+    "identifica el modo %s en el aviso y el catálogo",
+    async (mode, notice, detail) => {
+      jest.mocked(ai.getAgents).mockResolvedValue(catalog(mode));
+      renderAgents();
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      expect(screen.getAllByText(detail).length).toBeGreaterThan(0);
+      expect(screen.getAllByText("Agente determinista.")).toHaveLength(2);
+      expect(screen.getAllByText("Usa modelo de IA.")).toHaveLength(4);
+      if (mode !== "live")
+        expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([renderCopilot, () => renderAnalysis()])(
+    "muestra el modelo real y avisa si no se pudo confirmar el proveedor",
+    async (renderPage) => {
+      jest.mocked(ai.getAgents).mockResolvedValue(catalog("live"));
+      const view = renderPage();
+      expect(
+        await screen.findByText(/Modelo deepseek-chat\./),
+      ).toHaveTextContent("verifíquela con las citas");
+      view.unmount();
+
+      jest.mocked(ai.getAgents).mockRejectedValue(new Error("sin red"));
+      renderPage();
+      expect(
+        await screen.findByText(/No pudimos confirmar el proveedor/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
+    },
+  );
+
+  it.each([
+    ["live", false, "DeepSeek real"],
+    ["live", true, "DeepSeek real"],
+    ["simulated", true, SIMULATED],
+    ["none", false, "Para esta respuesta no se consultó ningún modelo de IA."],
+    [
+      "none",
+      true,
+      "Agente determinista: calculado por SegurIA, sin consultar un modelo de IA.",
+    ],
+  ] as const)("ModeNotice %s (cálculo: %s)", (mode, calculation, text) => {
+    render(<ModeNotice mode={mode} calculation={calculation} />);
+    expect(screen.getByText(text)).toBeInTheDocument();
+  });
+
+  it("un fallo del proveedor nunca se presenta como IA real", () => {
+    render(<ModeNotice mode="live" status="provider_error" />);
+    expect(screen.getByText("Proveedor no disponible")).toBeInTheDocument();
+    expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [503, "AI_UNAVAILABLE", /Proveedor no disponible/],
+    [502, "AI_PROVIDER_ERROR", /Proveedor no disponible/],
+    [502, "AI_INVALID_RESPONSE", /no superó la validación/],
+    [502, "AI_TRUNCATED", /incompleta/],
+    [504, "AI_TIMEOUT", /tardó demasiado/],
+    [429, "AI_BUSY", /muchas consultas/],
+    [429, "RATE_LIMITED", /Demasiadas solicitudes/],
+    [429, "AI_QUOTA_EXCEEDED", /límite diario/],
+    [429, "AI_BUDGET_EXHAUSTED", /presupuesto/],
+    [422, "AI_INPUT_TOO_LARGE", /supera el límite/],
+    [403, "AI_CONSENT_REQUIRED", /Debe autorizar/],
+  ])("explica el error %i %s en español", (status, code, expected) => {
+    expect(describeAiError(apiError(status, code), "Genérico")).toMatch(
+      expected,
+    );
   });
 });
 
