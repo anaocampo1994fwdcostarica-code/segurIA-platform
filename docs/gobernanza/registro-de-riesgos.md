@@ -241,4 +241,7 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R80 (abierto, medio):** la protección ante prompt injection (datos delimitados, sin herramientas, contrato estricto, citas verificadas) no es completa; un documento hostil puede degradar el resultado.
 - **R81 (abierto, medio):** perder `POLICY_NUMBER_ENCRYPTION_KEY` deja ilegibles resultados y conversaciones (clave derivada).
 - **R82 (abierto, bajo):** límites de frecuencia y concurrencia en memoria del proceso; no sirven para varias instancias. La cuota diaria puede excederse levemente con peticiones simultáneas.
-- **R83 (abierto, medio):** la exportación de datos personales no incluye aún cláusulas ni conversaciones, y no hay retención automática.
+- **R83 actualizado (abierto, medio):** la exportación v2 incluye pólizas/cláusulas propias, metadatos de documentos, reclamos, finanzas, interacciones y conversaciones. No existe retención automática; validar plazos y borrado con asesoría jurídica antes de datos reales.
+- **R84 (abierto, medio):** los plazos de reembolso se registran y muestran, pero aún no generan recordatorios automáticos ni sincronización n8n. La persona titular debe vigilar las fechas hasta implementar y validar las notificaciones.
+- **R85 (abierto, alto):** ClaimAssistant y FinancialInsights usan el simulador validado; no se evaluaron con un proveedor real ni con datos reales. Mantenerlos identificados como simulados y no habilitar transmisión externa antes de revisar consentimiento, contratos y evaluación.
+- **R86 (abierto, medio):** los movimientos son registros manuales del usuario y no estados de cuenta conciliados. Evitar presentarlos como contabilidad certificada o como estado oficial de la aseguradora.

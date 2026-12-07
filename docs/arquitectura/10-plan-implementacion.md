@@ -144,9 +144,11 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 | M09 Gestión documental | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes. |
 | M03 SegurIA Intelligence | Parcial: análisis, cláusulas citadas, confirmación y consultas; modelo real sin ejercitar. |
 | M04 SegurIA Copilot | Parcial: conversación con citas y abstención; modelo real sin ejercitar. |
-| M05 Agentes IA | Parcial: seis de ocho agentes; ClaimAssistant (fase 5) y FinancialInsights (fase 6) pendientes. |
+| M05 Agentes IA | Parcial: ocho agentes catalogados; ClaimAssistant y FinancialInsights operan en modo simulado, sin proveedor real. |
 | M10 SegurIA Knowledge | Parcial: fuentes, versiones, visibilidad y gestión básica; sin procedimientos institucionales desde documentos. |
-| M01, M06–M08, M11–M16 | Pendiente |
+| M07 Reembolsos | Implementado con seguimiento personal, requisitos, adjuntos privados, historial, estados y abonos. Recordatorios pendientes. |
+| M08 SegurIA Finance | Implementado con gastos, resumen determinista por CRC/USD y abonos desde una fuente única. IA real pendiente. |
+| M01, M06, M11–M16 | Pendiente |
 # Condiciones de privacidad para la implementación
 
 Antes de habilitar registro, autenticación, módulos privados o capacidades de
@@ -171,8 +173,8 @@ fechas sin evidencia oficial del cronograma de FWD.
 | 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Parcial: M02 y M09 en alcance base; IA, workflows y notificaciones pendientes |
 | 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Parcial: proveedor (real sin ejercitar), PolicyReader, extracción, validación, trazabilidad y límites; n8n, Resend y control de costos monetarios pendientes |
 | 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Implementada en desarrollo con modo simulado; evaluación con el modelo real pendiente |
-| 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento, ClaimAssistant, DocumentCheck, estados, requisitos y recordatorios | Pendiente |
-| 6 | Finanzas | 6.1–6.7: Finance, CostAdvisor, FinancialInsights, gastos, deducibles, monedas y cálculos deterministas | Pendiente |
+| 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento personal, requisitos, documentos privados, montos y abonos; ClaimAssistant/DocumentCheck simulados | Implementada en backend y frontend con pruebas dirigidas; recordatorios/n8n pendientes |
+| 6 | Finanzas | 6.1–6.7: gastos, primas pagadas, deducibles, copagos, reembolsos recibidos y agregados por moneda; FinancialInsights simulado | Implementada en backend y frontend con aritmética decimal exacta; proveedor IA real pendiente |
 | 7 | Asistencia y proveedores | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías | Pendiente |
 | 8 | Dashboards, Business y administración | 8.1–8.8: dashboard, Business, gestor, administración, métricas, usuarios, auditoría y notificaciones | Pendiente |
 | 9 | Validación integral y defensa | 9.1–9.9: funcionalidad, integración, E2E, IA, seguridad, privacidad, accesibilidad, staging y defensa | Pendiente |

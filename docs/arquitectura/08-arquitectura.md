@@ -213,11 +213,12 @@ frontend/src/
 | | `policy_beneficiaries` | policy_version_id, name_encrypted, relationship, percentage, source_clause_id (solo vida; lectura) |
 | document-management | `documents` | classification ENUM(`institutional_document`,`individual_policy`,`personal_private`), organization_id, owner_user_id, category, storage_key, original_filename, mime_type, size_bytes, sha256, uploaded_by_user_id, status, timestamps |
 | | `document_processing_jobs` | único (document_id, job_type) — ADR 0022, job_type ENUM(`text_extraction`,`policy_reading`), status ENUM(`queued`,`processing`,`succeeded`,`failed`,`needs_review`), attempts (máx. 3), page_count, character_count, last_error_code, next_retry_at |
-| claims-tracking | `claim_trackings` | user_id, policy_id, claim_type ENUM(`reimbursement`,`indemnity`), event_date, status, amount_claimed, amount_received, amount_not_recognized, currency, external_reference, next_deadline. CHECK: recibido + no reconocido ≤ reclamado |
-| | `claim_tracking_steps` | claim_tracking_id, status, note, occurred_at |
-| | `claim_requirements` | claim_tracking_id, description, is_fulfilled, source_clause_id |
-| | `claim_tracking_documents` | claim_tracking_id, document_id (N:M) |
-| insurance-finance | `personal_expenses` | user_id, policy_id NULL, claim_tracking_id NULL, expense_type ENUM(`premium`,`deductible`,`copay`,`out_of_pocket`,`other`), amount, currency, incurred_on, document_id NULL |
+| claims-tracking | `claim_trackings` | user_id, policy_id, claim_type, insurance_type, status, event_date, submitted_at, next_deadline, amount_requested, amount_approved, amount_received, currency, external_reference. CHECK: recibido ≤ aprobado ≤ solicitado. |
+| | `claim_tracking_steps` | claim_tracking_id, actor_user_id, from_status, to_status, note, occurred_at; historial de cambios |
+| | `claim_requirements` | claim_tracking_id, source_clause_id, title, description, is_fulfilled, fulfilled_at |
+| | `claim_receipts` | claim_tracking_id, amount, currency, received_on, reference, recorded_by_user_id; fuente única de abonos recibidos |
+| | `claim_tracking_documents` | claim_tracking_id, document_id, attached_by_user_id; solo documentos `personal_private` del titular |
+| insurance-finance | `personal_expenses` | user_id, policy_id NULL, claim_tracking_id NULL, expense_type ENUM(`premium`,`deductible`,`copay`,`out_of_pocket`,`other`), amount DECIMAL(12,2), currency CRC/USD, incurred_on |
 | insurance-intelligence | `ai_interactions` | user_id, agent ENUM(8), prompt_version, status ENUM(`answered`,`insufficient_info`,`blocked_by_validator`,`provider_error`), input_tokens, output_tokens |
 | | `ai_citations` | ai_interaction_id, extracted_clause_id NULL, knowledge_article_id NULL (CHECK: exactamente uno), quoted_fragment |
 | | `chat_conversations` / `chat_messages` | user_id / conversation_id, role, content_encrypted |
@@ -307,9 +308,9 @@ erDiagram
 | CoverageAI | Pregunta | Cláusulas de cobertura autorizadas | No garantiza coberturas |
 | ExclusionAI | Pregunta | Exclusiones autorizadas | No decide |
 | CostAdvisor | Vista de costos | **Resultado de `insurance-finance`** | No calcula |
-| ClaimAssistant | Nuevo seguimiento | Requisitos citables | No aprueba reclamos |
+| ClaimAssistant | Seguimiento propio | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos |
 | DocumentCheck | Checklist | **Metadatos** (categoría, fecha), no contenido médico | Orienta; no aprueba documentos ni trámites |
-| FinancialInsights | Dashboard / Finance | Agregados de finance | No calcula |
+| FinancialInsights | Finance propio | Agregados deterministas por moneda y periodo | No calcula ni suma monedas distintas |
 | SeguroChat | Copilot | Cláusulas + Knowledge autorizados | No asesora ni vende |
 
 ### 10.3 Flujo común

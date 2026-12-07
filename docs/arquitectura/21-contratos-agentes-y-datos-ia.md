@@ -1,6 +1,6 @@
 # 21 · Contratos de agentes, endpoints y datos de IA
 
-Fases 3 y 4. Decisiones en `docs/adr/0022-ia-documental-agentes-y-knowledge.md`. El detalle HTTP está en `backend/openapi/seguria.openapi.json` y los esquemas Zod en `modules/insurance-intelligence/`.
+Fases 3–6. Decisiones IA en `docs/adr/0022-ia-documental-agentes-y-knowledge.md`; las reglas deterministas de reclamos y finanzas siguen este contrato complementario. El detalle HTTP está en `backend/openapi/seguria.openapi.json` y los esquemas Zod en `modules/insurance-intelligence/`.
 
 ## 1. Contratos de agentes
 
@@ -12,8 +12,10 @@ Fases 3 y 4. Decisiones en `docs/adr/0022-ia-documental-agentes-y-knowledge.md`.
 | CostAdvisor | versión, moneda, monto, deducible, copago, tope | cálculo (código) y explicación citada | deducibles, copagos, límites, coberturas | calcular con IA ni convertir monedas |
 | DocumentCheck | versión, tipo de trámite, documentos asociados | entregados, faltantes (código) y notas citadas | requisitos confirmados y metadatos | leer contenido o aprobar |
 | SeguroChat | conversación y mensaje (3–800) | igual que CoverageAI, más `route` | cláusulas confirmadas y Knowledge visible | asesorar, vender o calcular |
+| ClaimAssistant | `{claimId, question}` | orientación con puntos citados, faltantes y abstención | seguimiento propio, cláusulas confirmadas de póliza y Knowledge verificado | decidir elegibilidad, aprobar o garantizar indemnización |
+| FinancialInsights | filtros de periodo/moneda | explicación de métricas validadas y citas de origen | agregados deterministas de gastos y abonos propios | calcular con el modelo, sumar CRC/USD o inventar tendencias |
 
-ClaimAssistant y FinancialInsights dependen de las fases 5 y 6: el catálogo los muestra como no disponibles.
+ClaimAssistant y FinancialInsights están disponibles en modo `simulated`; no se configura ni invoca un proveedor real. La selección de fuente y los cálculos se realizan en servicios deterministas.
 
 **Estados de respuesta:** `answered`, `insufficient_info`, `blocked_by_validator`, `provider_error`. **Modo:** `simulated`, `live` o `none` (no se llamó al modelo porque no había evidencia).
 
@@ -28,6 +30,9 @@ Prompts versionados en `prompts.js` (`<agente>.v1`).
 | `GET/POST /api/ai/policies/:p/versions/:v/analysis`, `POST …/confirm` | asegurado | Procesar, consultar, confirmar |
 | `GET /api/ai/policies/:p/versions/:v/pages/:n` | asegurado | Verificar una cita |
 | `POST /api/ai/{coverage,exclusions,cost-advisor,document-check}` | asegurado | Agentes |
+| `/api/claims` (GET/POST), `/api/claims/:id` (GET/PATCH), `.../requirements`, `.../documents`, `.../receipts` | asegurado titular | Seguimiento personal, requisitos, documentos privados, estados e historial de abonos |
+| `GET/POST /api/finance/expenses`, `GET /api/finance/summary` | asegurado | Movimientos pagados, filtros y totales separados por CRC/USD |
+| `POST /api/ai/claims/:claimId/assistant`, `POST /api/ai/claims/:claimId/document-check`, `GET /api/ai/financial-insights` | asegurado titular | Orientación citada y explicaciones de métricas propias |
 | `GET/POST /api/ai/conversations`, `GET/DELETE …/:id`, `POST …/:id/messages` | asegurado | Copilot |
 | `GET /api/knowledge`, `GET /api/knowledge/:id` | asegurado | Lectura según visibilidad |
 | `GET/POST /api/organizations/current/knowledge`, `POST …/:id/publish` | gestor | Contenido de su organización |
@@ -48,7 +53,7 @@ Gestor y administrador no tienen acceso a `/api/ai`. Recurso ajeno → `404`.
 | `chat_messages` | `conversation_id`, `role`, `content_encrypted`, `ai_interaction_id` | Contenido cifrado |
 | `document_processing_jobs` (cambio) | único `(document_id, job_type)` | `policy_reading`: `processing` → `needs_review` → `succeeded`, o `failed` |
 
-Migraciones `20261209000001`–`20261209000004`, reversibles.
+Migraciones IA previas `20261209000001`–`20261209000004`; fases 5–6 agregan `claim_trackings`, `claim_tracking_steps`, `claim_requirements`, `claim_receipts`, `claim_tracking_documents` y `personal_expenses` en las migraciones incrementales `20261209000005`–`20261209000006`. Las restricciones de propietario y moneda se refuerzan con claves foráneas compuestas. Los abonos viven solo en `claim_receipts` y no se duplican como gastos.
 
 ## 4. Trazabilidad de requisitos del anteproyecto
 
@@ -59,8 +64,9 @@ Migraciones `20261209000001`–`20261209000004`, reversibles.
 | RF-29 / HU-29 PolicyReader | Implementado |
 | RF-30 / HU-30 CoverageAI | Implementado |
 | RF-31 / HU-31 ExclusionAI | Implementado |
-| RF-32 / HU-32 CostAdvisor | Implementado sin persistir gastos (fase 6) |
-| RF-34 / HU-34 DocumentCheck | Parcial: sin seguimiento de trámites (fase 5) |
+| RF-32 / HU-32 CostAdvisor | Implementado; los gastos pagados se registran separadamente y el cálculo no usa IA |
+| RF-33 / HU-33 ClaimAssistant | Implementado en modo simulado: orientación, requisitos y citas verificadas; sin decisión de elegibilidad |
+| RF-34 / HU-34 DocumentCheck | Implementado con metadatos de documentos privados asociados a requisitos del seguimiento |
+| RF-35 / HU-35 FinancialInsights | Implementado en modo simulado sobre agregados deterministas separados por moneda |
 | RF-36 / HU-36 SeguroChat | Implementado |
-| RF-33, RF-35 | Pendientes (fases 5 y 6) |
 | RNF-02, 03, 05, 10, 11, 12 | Autorización en servidor, consentimiento, timeout de 60 s, registro de ejecución, validación en backend, citas o abstención |

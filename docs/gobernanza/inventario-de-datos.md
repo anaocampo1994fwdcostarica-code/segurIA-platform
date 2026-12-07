@@ -18,8 +18,9 @@
 | Beneficiarios (vida) | Personal de terceros | Mostrar el dato contractual | Contrato | `policy_beneficiaries` (cifrado) | Ninguno | Igual que la póliza | Solo el usuario |
 | Documentos médicos | **Sensible** | M07 | Consentimiento expreso | Almacenamiento privado | **Ninguno** | Hasta que el usuario lo elimine | Solo el usuario |
 | Documentos financieros personales | Personal | M07, M08 | Consentimiento | Almacenamiento privado | Ninguno | Hasta que el usuario lo elimine | Solo el usuario |
-| Gastos personales | Personal / financiero | M08 | Consentimiento | `personal_expenses` | Agregados a DeepSeek (sin identificadores) | Hasta que el usuario los elimine | Solo el usuario |
-| Seguimiento de trámites | Personal | M07 | Consentimiento | `claim_trackings` y relacionadas | Ninguno | Hasta que el usuario lo elimine | Solo el usuario |
+| Gastos personales | Personal / financiero | M08 | Consentimiento | `personal_expenses` | Ninguno en modo simulado; no se envía a DeepSeek | Hasta que el usuario los elimine | Solo el usuario |
+| Reembolsos recibidos | Personal / financiero | M07, M08 | Consentimiento | `claim_receipts` (fuente única, vinculada al titular y moneda) | Ninguno | Hasta que el usuario los elimine | Solo el usuario |
+| Seguimiento de trámites | Personal | M07 | Consentimiento | `claim_trackings`, pasos, requisitos y adjuntos | Ninguno | Hasta que el usuario lo elimine | Solo el usuario |
 | Mensajes de chat | Personal | M04 | Consentimiento IA | `chat_messages` (cifrado) | DeepSeek | **Propuesta: 90 días** (pendiente) | Solo el usuario |
 | Interacciones y citas de IA | Personal | Trazabilidad | Consentimiento IA | `ai_interactions`, `ai_citations` | Ninguno | Pendiente de definir | Usuario; admin (solo métricas) |
 | Contactos personales | Personal de terceros | M11 | Consentimiento | `personal_contacts` | Ninguno | Hasta que el usuario los elimine | Solo el usuario |
@@ -68,3 +69,7 @@ pendiente de validación jurídica; no es una obligación implementada.
 ## Actualización fases 3 y 4 (2026-12-07)
 
 `extracted_clauses`, `ai_interactions`, `ai_citations`, `chat_conversations` y `chat_messages` están implementadas (ADR 0022). Resultados y mensajes se guardan cifrados. La retención de 90 días propuesta para el chat **no** está automatizada; el titular puede borrar sus conversaciones. Ningún dato ha salido hacia DeepSeek: solo se ejercitó el modo simulado.
+
+### Actualización fases 5 y 6 (2026-12-07)
+
+Los reclamos, requisitos, adjuntos privados, abonos y gastos son datos sintéticos de titular. ClaimAssistant y FinancialInsights permanecen en modo simulado: se validan citas y métricas en el servidor; no se transmiten gastos, documentos ni preguntas a un proveedor externo. Los abonos se conservan en `claim_receipts` y se incluyen en totales sin duplicarlos como gastos. La retención definitiva y la eliminación deben seguir sujetas a validación jurídica; no se implementa borrado automático.
