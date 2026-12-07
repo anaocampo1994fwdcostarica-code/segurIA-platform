@@ -211,8 +211,8 @@ frontend/src/
 | | `policy_versions` | policy_id, version_number, document_id (individual), effective_from, status ENUM(`pending_review`,`active`,`superseded`) |
 | | `extracted_clauses` | product_terms_version_id **o** policy_version_id (CHECK: exactamente uno), clause_type ENUM(`coverage`,`exclusion`,`deductible`,`copay`,`limit`,`requirement`,`waiting_period`), section_ref, page_number, title, extracted_value, corrected_value, amount, currency |
 | | `policy_beneficiaries` | policy_version_id, name_encrypted, relationship, percentage, source_clause_id (solo vida; lectura) |
-| document-management | `documents` | classification ENUM(`institutional_document`,`individual_policy`,`personal_private`), organization_id, owner_user_id, category, storage_key, mime_type, size_bytes, sha256, uploaded_by, deletion_status |
-| | `document_processing_jobs` | document_id, job_type ENUM(`text_extraction`,`policy_reading`), status ENUM(`queued`,`processing`,`succeeded`,`failed`,`needs_review`), attempt_count (máx. 3), last_error_code, next_retry_at |
+| document-management | `documents` | classification ENUM(`institutional_document`,`individual_policy`,`personal_private`), organization_id, owner_user_id, category, storage_key, original_filename, mime_type, size_bytes, sha256, uploaded_by_user_id, status, timestamps |
+| | `document_processing_jobs` | document_id único, job_type ENUM(`text_extraction`,`policy_reading`), status ENUM(`queued`,`processing`,`succeeded`,`failed`,`needs_review`), attempts (máx. 3), page_count, character_count, last_error_code, next_retry_at |
 | claims-tracking | `claim_trackings` | user_id, policy_id, claim_type ENUM(`reimbursement`,`indemnity`), event_date, status, amount_claimed, amount_received, amount_not_recognized, currency, external_reference, next_deadline. CHECK: recibido + no reconocido ≤ reclamado |
 | | `claim_tracking_steps` | claim_tracking_id, status, note, occurred_at |
 | | `claim_requirements` | claim_tracking_id, description, is_fulfilled, source_clause_id |

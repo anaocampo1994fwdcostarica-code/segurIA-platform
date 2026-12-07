@@ -224,3 +224,11 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
   vigente. Coste aceptable en el alcance académico; revisar si crece el volumen.
 - **R73 (abierto, medio):** la nueva migración no se ha aplicado en el entorno local de desarrollo ni en
   Supabase demo; debe ejecutarse con los runners protegidos antes de usar los portales con datos.
+
+### Actualización fase 2 — M02/M09 (2026-12-07)
+
+- **R73 actualizado:** las migraciones de organización de la tarea 1.6 y las dos nuevas migraciones M02/M09 constan aplicadas en desarrollo local y manual. Supabase demo no se modificó en esta tarea; cualquier diferencia de su esquema debe verificarse por separado antes de un despliegue que requiera estas tablas.
+- **R74 (abierto, alto):** los PDF se almacenan localmente y no hay persistencia compartida, copia de respaldo ni alta disponibilidad. La carga está deshabilitada en demo/producción; no habilitarla hasta desplegar y probar un adaptador privado duradero, retención y recuperación.
+- **R75 (abierto, alto):** la pérdida, exposición o rotación descoordinada de las claves de cifrado/HMAC puede exponer o volver irrecuperables números de póliza y romper la detección de duplicados. Mantener las claves fuera de Git; definir respaldo, acceso y rotación antes de producción.
+- **R76 (abierto, medio):** PDF.js extrae texto de PDF sintéticos y convencionales, pero no se usa OCR ni se acredita una revisión antimalware/sanitización. Archivos sin texto quedan en revisión y no pueden publicarse como condiciones ni confirmarse como versión.
+- **R77 (abierto, medio):** la extracción y descarga consumen memoria proporcional al documento; existen límites de 15 MiB, 200 páginas y 1 000 000 de caracteres. Revisar límites, concurrencia y limpieza de archivos temporales antes de habilitar cargas con volumen real.

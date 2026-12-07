@@ -22,6 +22,8 @@ La evidencia de la tarea 1.3 se registra en
 
 ## Organización y evidencia
 
+La validación de M02/M09 se registra en `calidad/2026-12-fase-2-m02-m09.md`; documenta las migraciones locales, pruebas dirigidas y limitaciones sin incluir archivos PDF ni secretos.
+
 - `dependencias/`: auditorías npm y cadenas de dependencias.
 - `calidad/`: pruebas, cobertura y herramientas de calidad.
 - `seguridad/`: criterios y limitaciones de seguridad documental.

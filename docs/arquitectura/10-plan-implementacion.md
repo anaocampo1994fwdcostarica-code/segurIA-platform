@@ -140,7 +140,9 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 
 | Módulo | Estado |
 |---|---|
-| M01–M16 | Pendiente |
+| M02 Mis seguros y pólizas | Parcial: pólizas propias, números cifrados, versiones PDF inmutables, catálogo y condiciones institucionales. Sin IA ni notificaciones. |
+| M09 Gestión documental | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes. |
+| M01, M03–M08, M10–M16 | Pendiente |
 # Condiciones de privacidad para la implementación
 
 Antes de habilitar registro, autenticación, módulos privados o capacidades de
@@ -162,7 +164,7 @@ fechas sin evidencia oficial del cronograma de FWD.
 |---|---|---|---|
 | 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Completada; línea base `691afbb` |
 | 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Cierre técnico 1.8 verificado; pendientes externos documentados |
-| 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Pendiente |
+| 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Parcial: M02 y M09 en alcance base; IA, workflows y notificaciones pendientes |
 | 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
 | 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Pendiente |
 | 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento, ClaimAssistant, DocumentCheck, estados, requisitos y recordatorios | Pendiente |
