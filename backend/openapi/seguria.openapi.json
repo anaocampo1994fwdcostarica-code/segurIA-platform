@@ -3207,6 +3207,1394 @@
           }
         }
       }
+    },
+    "/api/privacy/consents/ai_processing": {
+      "get": {
+        "tags": ["Privacidad"],
+        "summary": "Consultar texto y estado del consentimiento de IA",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      },
+      "put": {
+        "tags": ["Privacidad"],
+        "summary": "Otorgar o revocar el consentimiento de IA",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": ["granted", "revoked"]
+                  }
+                },
+                "required": ["decision"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          }
+        }
+      }
+    },
+    "/api/ai/agents": {
+      "get": {
+        "tags": ["IA"],
+        "summary": "Catálogo de agentes y modo del proveedor (disabled, simulated, live)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      }
+    },
+    "/api/ai/interactions": {
+      "get": {
+        "tags": ["IA"],
+        "summary": "Historial propio de ejecuciones (solo metadatos)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/analysis": {
+      "get": {
+        "tags": ["IA"],
+        "summary": "Estado, resumen y cláusulas del análisis",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      },
+      "post": {
+        "tags": ["IA"],
+        "summary": "PolicyReader: procesar (idempotente; reprocess solo sin confirmar)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "reprocess": {
+                    "type": "boolean"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          },
+          "422": {
+            "description": "Documento sin texto o demasiado grande"
+          },
+          "429": {
+            "description": "Límite de consumo"
+          },
+          "502": {
+            "description": "Fallo del proveedor de IA"
+          },
+          "503": {
+            "description": "IA no disponible"
+          },
+          "504": {
+            "description": "Tiempo de espera del proveedor"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/analysis/confirm": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "Confirmar las cláusulas extraídas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/pages/{pageNumber}": {
+      "get": {
+        "tags": ["IA"],
+        "summary": "Texto minimizado de una página para verificar una cita",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "pageNumber",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/ai/coverage": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "CoverageAI",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["policyId", "versionId", "question"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "429": {
+            "description": "Límite de consumo"
+          },
+          "502": {
+            "description": "Fallo del proveedor de IA"
+          },
+          "503": {
+            "description": "IA no disponible"
+          },
+          "504": {
+            "description": "Tiempo de espera del proveedor"
+          }
+        }
+      }
+    },
+    "/api/ai/exclusions": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "ExclusionAI",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 5,
+                    "maxLength": 800
+                  }
+                },
+                "required": ["policyId", "versionId", "question"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "429": {
+            "description": "Límite de consumo"
+          },
+          "502": {
+            "description": "Fallo del proveedor de IA"
+          },
+          "503": {
+            "description": "IA no disponible"
+          },
+          "504": {
+            "description": "Tiempo de espera del proveedor"
+          }
+        }
+      }
+    },
+    "/api/ai/cost-advisor": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "CostAdvisor: cálculo determinista explicado",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "deductible": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "copayPercent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 100
+                  },
+                  "copayFixed": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "limit": {
+                    "type": ["string", "null"]
+                  },
+                  "clauseIds": {
+                    "type": "array",
+                    "maxItems": 6,
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                },
+                "required": ["policyId", "versionId", "currency", "amount", "deductible"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "429": {
+            "description": "Límite de consumo"
+          },
+          "502": {
+            "description": "Fallo del proveedor de IA"
+          },
+          "503": {
+            "description": "IA no disponible"
+          },
+          "504": {
+            "description": "Tiempo de espera del proveedor"
+          }
+        }
+      }
+    },
+    "/api/ai/document-check": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "DocumentCheck: requisitos y faltantes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "procedureType": {
+                    "type": "string",
+                    "enum": ["reimbursement", "indemnity"]
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "requirementClauseId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "documentId": {
+                          "type": ["string", "null"]
+                        }
+                      },
+                      "required": ["requirementClauseId", "documentId"]
+                    }
+                  }
+                },
+                "required": ["policyId", "versionId", "procedureType"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "429": {
+            "description": "Límite de consumo"
+          },
+          "502": {
+            "description": "Fallo del proveedor de IA"
+          },
+          "503": {
+            "description": "IA no disponible"
+          },
+          "504": {
+            "description": "Tiempo de espera del proveedor"
+          }
+        }
+      }
+    },
+    "/api/ai/conversations": {
+      "get": {
+        "tags": ["Copilot"],
+        "summary": "Listar conversaciones propias",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Copilot"],
+        "summary": "Crear conversación ligada a una versión",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["policyId", "versionId"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          }
+        }
+      }
+    },
+    "/api/ai/conversations/{conversationId}": {
+      "get": {
+        "tags": ["Copilot"],
+        "summary": "Historial con citas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Copilot"],
+        "summary": "Eliminar conversación",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/ai/conversations/{conversationId}/messages": {
+      "post": {
+        "tags": ["Copilot"],
+        "summary": "SeguroChat: preguntar",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 800
+                  }
+                },
+                "required": ["message"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          },
+          "429": {
+            "description": "Límite de consumo"
+          },
+          "502": {
+            "description": "Fallo del proveedor de IA"
+          },
+          "503": {
+            "description": "IA no disponible"
+          },
+          "504": {
+            "description": "Tiempo de espera del proveedor"
+          }
+        }
+      }
+    },
+    "/api/knowledge": {
+      "get": {
+        "tags": ["Knowledge"],
+        "summary": "Artículos publicados visibles",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyType",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      }
+    },
+    "/api/knowledge/{articleId}": {
+      "get": {
+        "tags": ["Knowledge"],
+        "summary": "Detalle de un artículo visible",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/admin/knowledge": {
+      "get": {
+        "tags": ["Knowledge"],
+        "summary": "Listar contenido del alcance propio",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Knowledge"],
+        "summary": "Crear borrador o nueva versión",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 6000
+                  },
+                  "articleType": {
+                    "type": "string",
+                    "enum": ["article", "guide", "procedure"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["platform", "organization_public", "organization_restricted"]
+                  },
+                  "policyType": {
+                    "type": ["string", "null"],
+                    "enum": ["medical", "auto", "life", "travel", "home", null]
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "publisher": {
+                        "type": "string"
+                      },
+                      "referenceUrl": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["name", "publisher"]
+                  },
+                  "seriesId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["title", "content", "articleType", "visibility", "source"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/admin/knowledge/{articleId}/publish": {
+      "post": {
+        "tags": ["Knowledge"],
+        "summary": "Publicar y archivar la versión anterior",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          }
+        }
+      }
+    },
+    "/api/organizations/current/knowledge": {
+      "get": {
+        "tags": ["Knowledge"],
+        "summary": "Listar contenido del alcance propio",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          }
+        }
+      },
+      "post": {
+        "tags": ["Knowledge"],
+        "summary": "Crear borrador o nueva versión",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "content": {
+                    "type": "string",
+                    "minLength": 20,
+                    "maxLength": 6000
+                  },
+                  "articleType": {
+                    "type": "string",
+                    "enum": ["article", "guide", "procedure"]
+                  },
+                  "visibility": {
+                    "type": "string",
+                    "enum": ["platform", "organization_public", "organization_restricted"]
+                  },
+                  "policyType": {
+                    "type": ["string", "null"],
+                    "enum": ["medical", "auto", "life", "travel", "home", null]
+                  },
+                  "source": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "publisher": {
+                        "type": "string"
+                      },
+                      "referenceUrl": {
+                        "type": ["string", "null"]
+                      }
+                    },
+                    "required": ["name", "publisher"]
+                  },
+                  "seriesId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "required": ["title", "content", "articleType", "visibility", "source"]
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Entrada no válida"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/organizations/current/knowledge/{articleId}/publish": {
+      "post": {
+        "tags": ["Knowledge"],
+        "summary": "Publicar y archivar la versión anterior",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "articleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado o falta consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "409": {
+            "description": "Estado no permitido"
+          }
+        }
+      }
     }
   },
   "components": {

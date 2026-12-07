@@ -13,6 +13,12 @@ const { authRouter, legalDocumentsRouter } = require('./modules/identity-access/
 const { sessionRouter } = require('./modules/identity-access/auth.routes');
 const { adminRouter, organizationsRouter } = require('./modules/organizations/organization.routes');
 const { adminPrivacyRouter, privacyRouter } = require('./modules/identity-access/privacy.routes');
+const intelligenceRouter = require('./modules/insurance-intelligence/intelligence.routes');
+const {
+  adminKnowledgeRouter,
+  knowledgeRouter,
+  organizationKnowledgeRouter,
+} = require('./modules/knowledge/knowledge.routes');
 const manualCaptureRouter = require('./modules/notifications/manual-capture.routes');
 const policyRouter = require('./modules/insurance-policies/policy.routes');
 const documentRouter = require('./modules/document-management/document.routes');
@@ -74,6 +80,11 @@ app.use('/api/auth', sessionRouter);
 app.use('/api/policies', policyRouter);
 app.use('/api/documents', documentRouter);
 app.use('/api/insurance-products', insuranceCatalogRouter);
+// Fases 3 y 4: agentes (solo titular) y Knowledge. Antes de /api/organizations y /api/admin.
+app.use('/api/ai', intelligenceRouter);
+app.use('/api/knowledge', knowledgeRouter);
+app.use('/api/organizations/current/knowledge', organizationKnowledgeRouter);
+app.use('/api/admin/knowledge', adminKnowledgeRouter);
 app.use('/api/organizations/current/insurance-products', organizationProductsRouter);
 //    Organizaciones y administración de acceso (tarea 1.6): Bearer + rol/organización desde la base.
 app.use('/api/organizations', organizationsRouter);

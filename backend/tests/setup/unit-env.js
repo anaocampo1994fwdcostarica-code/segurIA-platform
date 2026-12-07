@@ -23,6 +23,11 @@ const SYNTHETIC_ENV = {
   DB_POOL_MAX: '1',
 };
 
+// IA deshabilitada por defecto: cada suite de IA activa el modo simulado. Ninguna clave ni
+// proveedor heredados pueden generar llamadas reales o costos.
+delete process.env.DEEPSEEK_API_KEY;
+delete process.env.LLM_PROVIDER;
+
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('DB_')) delete process.env[name];
 }

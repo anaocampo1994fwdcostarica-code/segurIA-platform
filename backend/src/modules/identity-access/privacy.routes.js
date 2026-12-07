@@ -6,6 +6,7 @@ const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
 const schema = require('./privacy.schema');
 const service = require('./privacy.service');
+const aiConsent = require('./ai-consent.service');
 
 const handle = (fn) => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -44,6 +45,16 @@ privacyRouter.put(
   '/consents/specific_consent',
   handle(async (ctx, req, res) =>
     res.json({ consent: await service.setSpecificConsent(ctx, schema.parseConsentDecision(req.body).decision) }),
+  ),
+);
+privacyRouter.get(
+  '/consents/ai_processing',
+  handle(async (ctx, req, res) => res.json(await aiConsent.getStatus(ctx))),
+);
+privacyRouter.put(
+  '/consents/ai_processing',
+  handle(async (ctx, req, res) =>
+    res.json(await aiConsent.setDecision(ctx, schema.parseConsentDecision(req.body).decision)),
   ),
 );
 privacyRouter.get(

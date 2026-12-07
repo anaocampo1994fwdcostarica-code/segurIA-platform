@@ -20,7 +20,17 @@ module.exports = (sequelize) => {
     { sequelize, modelName: 'Document', tableName: 'documents', underscored: true },
   );
   Document.associate = (models) => {
-    Document.hasOne(models.DocumentProcessingJob, { foreignKey: 'documentId', as: 'processingJob' });
+    // Un trabajo por tipo: extracción (carga) y lectura con IA (fase 3).
+    Document.hasOne(models.DocumentProcessingJob, {
+      foreignKey: 'documentId',
+      as: 'processingJob',
+      scope: { jobType: 'text_extraction' },
+    });
+    Document.hasOne(models.DocumentProcessingJob, {
+      foreignKey: 'documentId',
+      as: 'readingJob',
+      scope: { jobType: 'policy_reading' },
+    });
     Document.hasMany(models.PolicyVersion, { foreignKey: 'documentId', as: 'policyVersions' });
   };
   return Document;

@@ -33,41 +33,52 @@ function validatePdfUpload(file) {
   return { size: file.size, sha256: createHash('sha256').update(file.buffer).digest('hex') };
 }
 
-async function inspectPdf(file) {
-  validatePdfUpload(file);
+// Texto por página para la lectura con IA. No se persiste (ADR 0021).
+async function readPages(buffer) {
+  let pdf;
   try {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const standardFontDataUrl = `${path.resolve(__dirname, '../../../node_modules/pdfjs-dist/standard_fonts')}/`;
-    const task = pdfjs.getDocument({
-      data: new Uint8Array(file.buffer),
+    pdf = await pdfjs.getDocument({
+      data: new Uint8Array(buffer),
       isEvalSupported: false,
       useSystemFonts: false,
       disableFontFace: true,
       stopAtErrors: true,
       standardFontDataUrl,
-    });
-    const pdf = await task.promise;
+    }).promise;
     if (pdf.numPages < 1 || pdf.numPages > 200) throw new Error('page_limit');
+    const pages = [];
     let characterCount = 0;
-    for (let pageNo = 1; pageNo <= pdf.numPages; pageNo += 1) {
-      const page = await pdf.getPage(pageNo);
+    for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
+      const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      characterCount += content.items.reduce(
-        (count, item) => count + (typeof item.str === 'string' ? item.str.length : 0),
-        0,
-      );
+      let text = '';
+      for (const item of content.items) {
+        if (typeof item.str !== 'string') continue;
+        characterCount += item.str.length;
+        text += item.str + (item.hasEOL ? '\n' : '');
+      }
       if (characterCount > 1_000_000) throw new Error('text_limit');
+      pages.push({ pageNumber, text: text.trim() });
       page.cleanup();
     }
-    await pdf.destroy();
-    return { pageCount: pdf.numPages, characterCount, status: characterCount > 0 ? 'succeeded' : 'needs_review' };
+    return { pages, characterCount };
   } catch (error) {
     if (error?.message === 'page_limit' || error?.message === 'text_limit')
       throw new AppError(400, 'PDF_LIMIT_EXCEEDED', 'El documento supera los límites permitidos');
     const wrapped = new AppError(400, 'INVALID_PDF_CONTENT', 'No se pudo validar el documento PDF');
     Object.defineProperty(wrapped, 'cause', { value: error, enumerable: false });
     throw wrapped;
+  } finally {
+    await pdf?.destroy().catch(() => {});
   }
+}
+
+async function inspectPdf(file) {
+  validatePdfUpload(file);
+  const { pages, characterCount } = await readPages(file.buffer);
+  return { pageCount: pages.length, characterCount, status: characterCount > 0 ? 'succeeded' : 'needs_review' };
 }
 
 async function put(file) {
@@ -109,4 +120,4 @@ async function read(key) {
   }
 }
 
-module.exports = { MAX_BYTES, STORAGE_ROOT, inspectPdf, put, read, remove, validatePdfUpload };
+module.exports = { MAX_BYTES, STORAGE_ROOT, inspectPdf, put, read, readPages, remove, validatePdfUpload };

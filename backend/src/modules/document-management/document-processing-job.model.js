@@ -4,7 +4,7 @@ module.exports = (sequelize) => {
   DocumentProcessingJob.init(
     {
       id: { type: DataTypes.UUID, primaryKey: true, defaultValue: sequelize.literal('gen_random_uuid()') },
-      documentId: { type: DataTypes.UUID, allowNull: false, unique: true },
+      documentId: { type: DataTypes.UUID, allowNull: false },
       jobType: { type: DataTypes.STRING(30), allowNull: false },
       status: { type: DataTypes.STRING(20), allowNull: false },
       attempts: { type: DataTypes.INTEGER, allowNull: false },

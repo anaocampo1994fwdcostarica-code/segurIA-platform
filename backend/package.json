@@ -31,6 +31,7 @@
     "db:demo:migrate:status": "node src/config/run-demo-migration.js migrate:status",
     "db:demo:migrate:undo": "node src/config/run-demo-migration.js migrate:undo",
     "db:manual:seed:legal": "node src/config/run-manual-seed.js seed",
+    "db:manual:seed:ai": "node src/config/run-manual-ai-seed.js",
     "db:manual:seed:legal:undo": "node src/config/run-manual-seed.js undo",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --runInBand",
     "test:unit": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --selectProjects unit",

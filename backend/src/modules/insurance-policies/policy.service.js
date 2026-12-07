@@ -228,6 +228,40 @@ async function readVersionDocument(ctx, policyId, versionId) {
   return documents.readOwnPolicyDocument(ctx, version.document.id);
 }
 
+/** Versión propia de una póliza, con lo mínimo que necesitan los agentes. */
+async function getOwnVersion(ctx, policyId, versionId) {
+  const policy = await Policy.findOne({
+    where: { id: policyId, ...ownerScope(ctx, 'ownerUserId') },
+    attributes: ['id', 'policyType', 'insurerOrganizationId', 'insuranceProductId', 'policyNumberEncrypted'],
+  });
+  const version =
+    policy &&
+    (await PolicyVersion.findOne({
+      where: { id: versionId, policyId },
+      include: [{ association: PolicyVersion.associations.document, attributes: ['id'] }],
+    }));
+  if (!version) throw missing();
+  return {
+    policyId: policy.id,
+    policyType: policy.policyType,
+    insurerOrganizationId: policy.insurerOrganizationId,
+    versionId: version.id,
+    versionNumber: version.versionNumber,
+    documentId: version.document.id,
+    // Solo para redactarlo del texto antes de enviarlo; nunca se expone.
+    policyNumber: decryptPolicyNumber(policy.policyNumberEncrypted),
+  };
+}
+
+/** Aseguradoras vinculadas a las pólizas propias (visibilidad restringida de Knowledge). */
+async function listLinkedInsurers(ctx) {
+  const rows = await Policy.findAll({
+    where: ownerScope(ctx, 'ownerUserId'),
+    attributes: ['insurerOrganizationId'],
+  });
+  return [...new Set(rows.map((row) => row.insurerOrganizationId).filter(Boolean))];
+}
+
 async function listProducts(ctx) {
   let where;
   let insurerManager = false;
@@ -397,7 +431,9 @@ module.exports = {
   create,
   createProduct,
   get,
+  getOwnVersion,
   list,
+  listLinkedInsurers,
   listProducts,
   publishProductTerms,
   readProductTerms,

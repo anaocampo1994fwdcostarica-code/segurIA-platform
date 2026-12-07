@@ -1,0 +1,106 @@
+// Ejecución común de agentes (arquitectura §10.3): cuota, proveedor, Zod y trazabilidad.
+// Se registra metadato técnico; el contenido va cifrado y los prompts nunca se guardan.
+const { Op } = require('sequelize');
+const { sequelize, AiInteraction, AiCitation } = require('../../database/models');
+const env = require('../../config/env');
+const AppError = require('../../shared/errors/AppError');
+const { ownerScope } = require('../../shared/access/access-context');
+const { assertAvailable, decryptJson, encryptJson } = require('../../shared/crypto/field-crypto');
+const consent = require('../identity-access/ai-consent.service');
+const provider = require('./deepseek.service');
+const { PROMPTS, buildPrompt } = require('./prompts');
+const { OUTPUT_SCHEMAS } = require('./agent-schemas');
+
+/** Barreras previas a leer o enviar datos: rol, proveedor, cifrado, consentimiento y cuota. */
+async function assertCanRun(ctx) {
+  ownerScope(ctx);
+  if (provider.mode() === 'disabled') throw new AppError(503, 'AI_UNAVAILABLE', 'El servicio de IA no está disponible');
+  assertAvailable();
+  await consent.assertGranted(ctx);
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const used = await AiInteraction.count({ where: { ...ownerScope(ctx), createdAt: { [Op.gte]: since } } });
+  if (used >= env.AI_DAILY_LIMIT)
+    throw new AppError(429, 'AI_QUOTA_EXCEEDED', 'Alcanzó el límite diario de consultas con IA');
+}
+
+async function record(ctx, entry, transaction) {
+  const { citations = [], result, ...fields } = entry;
+  const run = async (t) => {
+    const row = await AiInteraction.create(
+      { ...fields, userId: ctx.userId, resultEncrypted: result === undefined ? null : encryptJson(result) },
+      { transaction: t },
+    );
+    for (const citation of citations) {
+      await AiCitation.create(
+        {
+          aiInteractionId: row.id,
+          extractedClauseId: citation.type === 'clause' ? citation.id : null,
+          knowledgeArticleId: citation.type === 'knowledge' ? citation.id : null,
+          quotedFragment: citation.quote.slice(0, 500),
+        },
+        { transaction: t },
+      );
+    }
+    return row;
+  };
+  return transaction ? run(transaction) : sequelize.transaction(run);
+}
+
+/**
+ * Llama al proveedor y valida el contrato. Registra los fallos y devuelve los metadatos
+ * (`trace`) para que el agente registre el resultado ya validado.
+ */
+async function invoke(ctx, agent, { sections, simulationInput, maxTokens, policyId = null, policyVersionId = null }) {
+  const trace = {
+    agent,
+    policyId,
+    policyVersionId,
+    promptVersion: PROMPTS[agent].version,
+    isSimulated: provider.mode() === 'simulated',
+  };
+  const started = Date.now();
+  try {
+    const reply = await provider.completeJson({ agent, ...buildPrompt(agent, sections), maxTokens, simulationInput });
+    Object.assign(trace, {
+      isSimulated: reply.mode === 'simulated',
+      model: reply.model,
+      inputTokens: reply.usage.input,
+      outputTokens: reply.usage.output,
+      latencyMs: Date.now() - started,
+    });
+    const parsed = OUTPUT_SCHEMAS[agent].safeParse(reply.data);
+    if (!parsed.success) throw new AppError(502, 'AI_INVALID_RESPONSE', 'La respuesta de la IA no fue válida');
+    return { output: parsed.data, trace };
+  } catch (error) {
+    if (error instanceof AppError && error.status >= 500)
+      await record(ctx, { ...trace, latencyMs: Date.now() - started, status: 'provider_error', errorCode: error.code });
+    throw error;
+  }
+}
+
+async function findLatestResult(ctx, agent, policyVersionId) {
+  const row = await AiInteraction.findOne({
+    where: { ...ownerScope(ctx), agent, policyVersionId, resultEncrypted: { [Op.ne]: null } },
+    order: [['createdAt', 'DESC']],
+  });
+  return row ? { row, result: decryptJson(row.resultEncrypted) } : null;
+}
+
+async function list(ctx) {
+  const rows = await AiInteraction.findAll({
+    where: ownerScope(ctx),
+    attributes: ['id', 'agent', 'status', 'isSimulated', 'promptVersion', 'createdAt'],
+    order: [['createdAt', 'DESC']],
+    limit: 50,
+  });
+  return rows.map((row) => ({
+    id: row.id,
+    agent: row.agent,
+    status: row.status,
+    mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    promptVersion: row.promptVersion,
+    createdAt: row.createdAt,
+  }));
+}
+
+module.exports = { assertCanRun, findLatestResult, invoke, list, record };

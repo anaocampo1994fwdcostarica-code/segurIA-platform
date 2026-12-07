@@ -16,6 +16,9 @@ const { randomBytes } = require('node:crypto');
 process.env.POLICY_NUMBER_ENCRYPTION_KEY = randomBytes(32).toString('base64url');
 process.env.POLICY_NUMBER_HMAC_KEY = randomBytes(32).toString('base64url');
 process.env.DOCUMENT_STORAGE_PATH = path.join(os.tmpdir(), 'seguria-synthetic-documents-test');
+delete process.env.DEEPSEEK_API_KEY;
+process.env.LLM_PROVIDER = 'simulated';
+process.env.AI_RATE_LIMIT_PER_MINUTE = '100';
 if (conflicts.length > 0 || unexpected.length > 0) {
   throw new Error(`Variables heredadas incompatibles con .env.test: ${[...conflicts, ...unexpected].join(', ')}`);
 }

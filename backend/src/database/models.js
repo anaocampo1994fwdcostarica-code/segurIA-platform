@@ -21,6 +21,13 @@ const modelDefinitions = [
   require('../modules/insurance-policies/product-terms-version.model'),
   require('../modules/insurance-policies/policy.model'),
   require('../modules/insurance-policies/policy-version.model'),
+  require('../modules/insurance-policies/extracted-clause.model'),
+  require('../modules/knowledge/knowledge-source.model'),
+  require('../modules/knowledge/knowledge-article.model'),
+  require('../modules/insurance-intelligence/ai-interaction.model'),
+  require('../modules/insurance-intelligence/ai-citation.model'),
+  require('../modules/insurance-intelligence/chat-conversation.model'),
+  require('../modules/insurance-intelligence/chat-message.model'),
 ];
 
 const models = {};

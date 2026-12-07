@@ -68,6 +68,19 @@ const envSchema = z.object({
   MANUAL_CAPTURE_TTL_MS: z.coerce.number().int().min(1000).max(86400000).default(900000),
   MANUAL_CAPTURE_MAX_ITEMS: z.coerce.number().int().min(1).max(10).default(10),
 
+  // IA (ADR 0001 y 0022). Deshabilitada por defecto; 'simulated' nunca se presenta como IA real.
+  LLM_PROVIDER: z.enum(['disabled', 'simulated', 'deepseek']).default('disabled'),
+  DEEPSEEK_API_KEY: z.preprocess((value) => (value === '' ? undefined : value), z.string().min(8).optional()),
+  LLM_MODEL: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,60}$/)
+    .default('deepseek-chat'),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(60000),
+  LLM_MAX_TOKENS: z.coerce.number().int().min(256).max(8192).default(4096),
+  AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
+  AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
+  AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),
+
   // Autenticación (ADR 0010).
   JWT_ACCESS_SECRET: signingSecret,
   CSRF_SECRET: signingSecret,
@@ -106,6 +119,16 @@ if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.RESEND_API_KEY) {
 }
 if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.EMAIL_TEST_RECIPIENT) {
   console.error('EMAIL_TEST_RECIPIENT is required when EMAIL_PROVIDER=resend.');
+  process.exit(1);
+}
+if (result.data.LLM_PROVIDER === 'deepseek' && !result.data.DEEPSEEK_API_KEY) {
+  console.error('Configuración de IA inválida: falta DEEPSEEK_API_KEY.');
+  process.exit(1);
+}
+const productionLike = result.data.NODE_ENV === 'production' || ['production', 'demo'].includes(result.data.APP_ENV);
+if (result.data.LLM_PROVIDER !== 'disabled' && productionLike) {
+  // Sin validación jurídica y contractual del proveedor, la IA solo opera en entornos locales.
+  console.error('Configuración insegura: la IA permanece deshabilitada en demo y producción.');
   process.exit(1);
 }
 if (result.data.JWT_ACCESS_SECRET === result.data.CSRF_SECRET) {

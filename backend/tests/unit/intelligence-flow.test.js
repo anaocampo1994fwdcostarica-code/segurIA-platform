@@ -1,0 +1,386 @@
+// Fases 3 y 4 sin PostgreSQL: rutas y services reales, PDF sintético y proveedor simulado.
+process.env.LLM_PROVIDER = 'simulated';
+process.env.AI_RATE_LIMIT_PER_MINUTE = '100';
+process.env.RATE_LIMIT_MAX = '1000';
+
+jest.mock('../../src/database/models', () => {
+  const { createFakeDb } = require('../support/fake-db');
+  return createFakeDb(
+    [
+      'Organization',
+      'OrganizationMembership',
+      'User',
+      'LegalDocument',
+      'LegalDocumentVersion',
+      'UserConsent',
+      'Document',
+      'DocumentProcessingJob',
+      'InsuranceProduct',
+      'ProductTermsVersion',
+      'Policy',
+      'PolicyVersion',
+      'ExtractedClause',
+      'KnowledgeSource',
+      'KnowledgeArticle',
+      'AiInteraction',
+      'AiCitation',
+      'ChatConversation',
+      'ChatMessage',
+      'PrivacyRequest',
+    ],
+    {
+      PolicyVersion: { document: ['Document', 'documentId'] },
+      LegalDocumentVersion: { document: ['LegalDocument', 'legalDocumentId'] },
+      KnowledgeArticle: { source: ['KnowledgeSource', 'sourceId'] },
+    },
+  );
+});
+jest.mock('../../src/middlewares/require-auth', () => () => (req, res, next) => {
+  const [userId, role, organizationId] = String(req.get('x-test-user')).split('|');
+  req.auth = { userId, role, organizationId: organizationId || null, sessionId: userId };
+  next();
+});
+jest.mock('../../src/modules/organizations/organization.service', () => ({
+  getActiveOrganization: jest.fn(async (id) => ({ id })),
+  getOrganization: jest.fn(),
+}));
+
+const { createHash, randomUUID } = require('node:crypto');
+const request = require('supertest');
+const db = require('../../src/database/models');
+const app = require('../../src/app');
+const storage = require('../../src/modules/document-management/document-storage.service');
+const provider = require('../../src/modules/insurance-intelligence/deepseek.service');
+const { encryptPolicyNumber } = require('../../src/shared/crypto/policy-number-crypto');
+const AppError = require('../../src/shared/errors/AppError');
+const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+
+const OWNER = randomUUID();
+const OTHER = randomUUID();
+const ORG = randomUUID();
+const who = {
+  owner: `${OWNER}|insured`,
+  other: `${OTHER}|insured`,
+  manager: `${randomUUID()}|insurer_manager|${ORG}`,
+  admin: `${randomUUID()}|platform_admin`,
+};
+const files = new Map();
+
+const as = (user) => {
+  const call = (method, url, body) => {
+    const pending = request(app)[method](url).set('x-test-user', who[user]);
+    return body === undefined ? pending : pending.send(body);
+  };
+  return {
+    get: (url) => call('get', url),
+    post: (url, body) => call('post', url, body),
+    put: (url, body) => call('put', url, body),
+    delete: (url) => call('delete', url),
+  };
+};
+
+async function seedPolicy(pages, owner = OWNER) {
+  const buffer = createPolicyPdf(pages);
+  const storageKey = `${randomUUID()}.pdf`;
+  files.set(storageKey, buffer);
+  const document = await db.Document.create({
+    ownerUserId: owner,
+    classification: 'individual_policy',
+    category: 'medical',
+    storageKey,
+    originalFilename: 'medical-poliza.pdf',
+    sha256: createHash('sha256').update(buffer).digest('hex'),
+  });
+  const number = encryptPolicyNumber('SINT-12345');
+  const policy = await db.Policy.create({
+    ownerUserId: owner,
+    policyType: 'medical',
+    insurerOrganizationId: null,
+    policyNumberEncrypted: number.encrypted,
+  });
+  const version = await db.PolicyVersion.create({ policyId: policy.id, documentId: document.id, versionNumber: 1 });
+  return { policyId: policy.id, versionId: version.id };
+}
+const base = ({ policyId, versionId }) => `/api/ai/policies/${policyId}/versions/${versionId}`;
+
+let target;
+beforeAll(async () => {
+  const legal = await db.LegalDocument.create({ documentType: 'ai_processing', status: 'published' });
+  await db.LegalDocumentVersion.create({
+    legalDocumentId: legal.id,
+    status: 'published',
+    version: 'synthetic-1.0',
+    content: 'Texto sintético',
+    effectiveFrom: new Date('2026-01-01'),
+    effectiveTo: null,
+  });
+  const source = await db.KnowledgeSource.create({ name: 'Glosario sintético', publisher: 'Pruebas' });
+  await db.KnowledgeArticle.create({
+    seriesId: randomUUID(),
+    versionNumber: 1,
+    title: 'Qué es un deducible',
+    content: 'El deducible es la parte del gasto que asume la persona asegurada.',
+    visibility: 'platform',
+    organizationId: null,
+    policyType: null,
+    status: 'published',
+    sourceId: source.id,
+  });
+  target = await seedPolicy();
+});
+beforeEach(() => {
+  jest.spyOn(storage, 'read').mockImplementation(async (key) => files.get(key));
+});
+
+test('catálogo: seis agentes disponibles, dos pendientes y modo simulado declarado', async () => {
+  const response = await as('owner').get('/api/ai/agents');
+  expect(response.body.mode).toBe('simulated');
+  expect(response.body.agents.filter((a) => a.available)).toHaveLength(6);
+});
+
+test('exige consentimiento vigente antes de leer el documento', async () => {
+  const response = await as('owner').post(`${base(target)}/analysis`, {});
+  expect(response.body.error).toBe('AI_CONSENT_REQUIRED');
+  expect(storage.read).not.toHaveBeenCalled();
+  const status = await as('owner').get('/api/privacy/consents/ai_processing');
+  expect(status.body).toMatchObject({ available: true, granted: false });
+  const revoke = await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'revoked' });
+  expect(revoke.body.error).toBe('CONSENT_NOT_GRANTED');
+  for (let i = 0; i < 2; i += 1) {
+    const granted = await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'granted' });
+    expect(granted.body.granted).toBe(true);
+  }
+  expect(db.UserConsent.rows).toHaveLength(1);
+});
+
+test('un fallo del proveedor no consume intentos ni se sustituye por una simulación', async () => {
+  jest
+    .spyOn(provider, 'completeJson')
+    .mockRejectedValue(new AppError(502, 'AI_PROVIDER_ERROR', 'El proveedor de IA no respondió correctamente'));
+  const response = await as('owner').post(`${base(target)}/analysis`, {});
+  expect(response.status).toBe(502);
+  const analysis = await as('owner').get(`${base(target)}/analysis`);
+  expect(analysis.body).toMatchObject({ status: 'failed', attempts: 0, errorCode: 'AI_PROVIDER_ERROR', clauses: [] });
+  expect(db.AiInteraction.rows.at(-1)).toMatchObject({ status: 'provider_error', resultEncrypted: null });
+});
+
+test('rechaza una salida que no cumple el contrato del agente', async () => {
+  jest.spyOn(provider, 'completeJson').mockResolvedValue({
+    data: { clauses: 'no' },
+    mode: 'live',
+    model: 'modelo',
+    usage: { input: 1, output: 1 },
+  });
+  const response = await as('owner').post(`${base(target)}/analysis`, {});
+  expect(response.body.error).toBe('AI_INVALID_RESPONSE');
+});
+
+test('analiza, es idempotente, confirma y verifica la página citada', async () => {
+  const analysis = await as('owner').post(`${base(target)}/analysis`, {});
+  expect(analysis.body).toMatchObject({ status: 'needs_review', mode: 'simulated' });
+  expect(analysis.body.clauses.length).toBeGreaterThan(8);
+  expect(analysis.body.summary.length).toBeGreaterThan(0);
+  expect((await as('owner').post(`${base(target)}/analysis`, {})).body.attempts).toBe(analysis.body.attempts);
+  const reprocessed = await as('owner').post(`${base(target)}/analysis`, { reprocess: true });
+  expect(reprocessed.body.clauses).toHaveLength(analysis.body.clauses.length);
+  const confirmed = await as('owner').post(`${base(target)}/analysis/confirm`, {});
+  expect(confirmed.body.confirmed).toBe(true);
+  expect((await as('owner').post(`${base(target)}/analysis/confirm`, {})).status).toBe(200);
+  expect((await as('owner').post(`${base(target)}/analysis`, {})).status).toBe(200);
+  const blocked = await as('owner').post(`${base(target)}/analysis`, { reprocess: true });
+  expect(blocked.body.error).toBe('ANALYSIS_ALREADY_CONFIRMED');
+  expect((await as('owner').get(`${base(target)}/pages/2`)).body.pageCount).toBe(2);
+  expect((await as('owner').get(`${base(target)}/pages/9`)).status).toBe(404);
+  expect((await as('owner').get(`${base(target)}/pages/abc`)).status).toBe(404);
+});
+
+test('CoverageAI, ExclusionAI y abstención', async () => {
+  const coverage = await as('owner').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
+  expect(coverage.body.status).toBe('answered');
+  const exclusion = await as('owner').post('/api/ai/exclusions', { ...target, question: 'cirugías estéticas' });
+  expect(exclusion.body.result.points[0].citations[0].pageNumber).toBe(2);
+  const none = await as('owner').post('/api/ai/coverage', { ...target, question: 'asistencia para mascotas' });
+  expect(none.body.status).toBe('insufficient_info');
+  expect((await as('owner').post('/api/ai/coverage', { ...target, question: 'x' })).status).toBe(400);
+});
+
+test('descarta citas inventadas y bloquea lenguaje de aprobación generado', async () => {
+  const reply = (points) => ({
+    data: { outcome: 'answered', points, notFound: [], needsConfirmation: [] },
+    mode: 'live',
+    model: 'modelo',
+    usage: { input: 5, output: 5 },
+  });
+  const spy = jest.spyOn(provider, 'completeJson');
+  spy.mockResolvedValueOnce(
+    reply([{ statement: 'Cubre todo.', citations: [{ ref: 'C1', quote: 'una frase que no existe' }] }]),
+  );
+  const invented = await as('owner').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
+  expect(invented.body).toMatchObject({ status: 'insufficient_info', result: { points: [] } });
+  const real = db.ExtractedClause.rows.find((c) => c.extractedValue.includes('Hospitalización')).extractedValue;
+  spy.mockImplementationOnce(async ({ simulationInput }) =>
+    reply([
+      {
+        statement: 'Su reclamo queda aprobado.',
+        citations: [{ ref: simulationInput.evidence.find((e) => e.text === real).ref, quote: real }],
+      },
+    ]),
+  );
+  const forbidden = await as('owner').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
+  expect(forbidden.body.status).toBe('blocked_by_validator');
+  expect(forbidden.body.result.points).toEqual([]);
+});
+
+test('SeguroChat orquesta, usa Knowledge y guarda el historial cifrado', async () => {
+  const created = await as('owner').post('/api/ai/conversations', target);
+  const url = `/api/ai/conversations/${created.body.conversation.id}`;
+  const cost = await as('owner').post(`${url}/messages`, { message: '¿Cuánto es el deducible?' });
+  expect(cost.body.reply.route).toBe('cost_advisor');
+  expect(cost.body.reply.result.points.flatMap((p) => p.citations.map((c) => c.type))).toEqual(
+    expect.arrayContaining(['clause', 'knowledge']),
+  );
+  const docs = await as('owner').post(`${url}/messages`, { message: 'Requisitos para el reembolso' });
+  expect(docs.body.reply.route).toBe('document_check');
+  const history = await as('owner').get(url);
+  expect(history.body.conversation.messages).toHaveLength(4);
+  expect(db.ChatMessage.rows[0].contentEncrypted).not.toContain('deducible');
+  expect((await as('owner').get('/api/ai/conversations')).body.conversations).toHaveLength(1);
+  expect((await as('other').get(url)).status).toBe(404);
+  expect((await as('other').delete(url)).status).toBe(404);
+  const ids = db.ChatMessage.rows.map((m) => m.aiInteractionId).filter(Boolean);
+  expect((await as('owner').delete(url)).status).toBe(204);
+  expect(db.ChatMessage.rows).toHaveLength(0);
+  expect(db.AiCitation.rows.filter((c) => ids.includes(c.aiInteractionId))).toHaveLength(0);
+  expect(db.AiInteraction.rows.filter((r) => ids.includes(r.id)).every((r) => r.resultEncrypted === null)).toBe(true);
+});
+
+test('CostAdvisor entrega el cálculo incluso si la explicación falla', async () => {
+  const body = { ...target, currency: 'CRC', amount: '500000', deductible: '100000', copayPercent: 20 };
+  const ok = await as('owner').post('/api/ai/cost-advisor', body);
+  expect(ok.body).toMatchObject({ status: 'answered', calculation: { estimatedInsurer: '320000.00' } });
+  jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(504, 'AI_TIMEOUT', 'tardó'));
+  const failed = await as('owner').post('/api/ai/cost-advisor', body);
+  expect(failed.body).toMatchObject({ status: 'provider_error', explanation: [] });
+  expect(failed.body.calculation.estimatedInsurer).toBe('320000.00');
+  jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(429, 'AI_BUSY', 'ocupado'));
+  expect((await as('owner').post('/api/ai/cost-advisor', body)).status).toBe(429);
+  jest.spyOn(provider, 'completeJson').mockResolvedValueOnce({
+    data: { explanation: ['Cálculo orientativo.'], citations: [{ ref: 'C9', quote: 'una cita inventada aquí' }] },
+    mode: 'live',
+    model: 'm',
+    usage: {},
+  });
+  expect((await as('owner').post('/api/ai/cost-advisor', body)).body.status).toBe('blocked_by_validator');
+  jest.spyOn(provider, 'completeJson').mockResolvedValueOnce({
+    data: { explanation: ['Recibirá 999999 colones.'], citations: [] },
+    mode: 'live',
+    model: 'm',
+    usage: {},
+  });
+  expect((await as('owner').post('/api/ai/cost-advisor', body)).body.status).toBe('blocked_by_validator');
+});
+
+test('DocumentCheck calcula faltantes con metadatos propios', async () => {
+  const body = { ...target, procedureType: 'reimbursement' };
+  const first = await as('owner').post('/api/ai/document-check', body);
+  expect(first.body.missing).toHaveLength(2);
+  const document = await db.Document.create({ ownerUserId: OWNER, category: 'personal_private' });
+  const items = [{ requirementClauseId: first.body.missing[0].requirementClauseId, documentId: document.id }];
+  const second = await as('owner').post('/api/ai/document-check', { ...body, items });
+  expect(second.body.provided).toHaveLength(1);
+  const foreign = await db.Document.create({ ownerUserId: OTHER, category: 'personal_private' });
+  const idor = await as('owner').post('/api/ai/document-check', {
+    ...body,
+    items: [{ ...items[0], documentId: foreign.id }],
+  });
+  expect(idor.status).toBe(404);
+  const history = await as('owner').get('/api/ai/interactions');
+  expect(history.body.interactions[0]).not.toHaveProperty('result');
+});
+
+test('aislamiento: otro titular 404; gestor y administrador 403', async () => {
+  await as('other').put('/api/privacy/consents/ai_processing', { decision: 'granted' });
+  for (const response of [
+    await as('other').get(`${base(target)}/analysis`),
+    await as('other').post(`${base(target)}/analysis`, {}),
+    await as('other').post('/api/ai/exclusions', { ...target, question: 'cirugías estéticas' }),
+    await as('other').post('/api/ai/conversations', target),
+  ])
+    expect(response.status).toBe(404);
+  for (const user of ['manager', 'admin']) expect((await as(user).get(`${base(target)}/analysis`)).status).toBe(403);
+});
+
+test('documentos sin texto, sin cláusulas, demasiado largos o alterados fallan de forma controlada', async () => {
+  const empty = await seedPolicy([[]]);
+  expect((await as('owner').post(`${base(empty)}/analysis`, {})).body.error).toBe('DOCUMENT_WITHOUT_TEXT');
+  expect((await as('owner').post(`${base(empty)}/analysis/confirm`, {})).body.error).toBe('ANALYSIS_NOT_READY');
+  const prose = await seedPolicy([['Texto sintético sin encabezados reconocibles.']]);
+  expect((await as('owner').post(`${base(prose)}/analysis`, {})).body.errorCode).toBe('NO_CITABLE_CLAUSES');
+  const long = await seedPolicy(Array.from({ length: 31 }, () => ['Página sintética']));
+  expect((await as('owner').post(`${base(long)}/analysis`, {})).body.error).toBe('AI_INPUT_TOO_LARGE');
+  const altered = await seedPolicy();
+  storage.read.mockResolvedValue(createPolicyPdf([['otro contenido']]));
+  expect((await as('owner').post(`${base(altered)}/analysis`, {})).body.error).toBe('DOCUMENT_INTEGRITY_ERROR');
+});
+
+test('el trabajo en curso y el máximo de intentos se respetan', async () => {
+  const policy = await seedPolicy();
+  const version = db.PolicyVersion.rows.find((v) => v.id === policy.versionId);
+  const job = await db.DocumentProcessingJob.create({
+    documentId: version.documentId,
+    jobType: 'policy_reading',
+    status: 'processing',
+    attempts: 1,
+  });
+  job.updatedAt = new Date();
+  expect((await as('owner').post(`${base(policy)}/analysis`, {})).body.error).toBe('PROCESSING_IN_PROGRESS');
+  Object.assign(job, { status: 'failed', attempts: 3 });
+  expect((await as('owner').post(`${base(policy)}/analysis`, {})).body.error).toBe('PROCESSING_ATTEMPTS_EXCEEDED');
+});
+
+test('cuota diaria de consumo', async () => {
+  const rows = db.AiInteraction.rows;
+  const added = Array.from({ length: 60 }, () => ({ userId: OWNER, createdAt: new Date() }));
+  rows.push(...added);
+  const response = await as('owner').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
+  expect(response.body.error).toBe('AI_QUOTA_EXCEEDED');
+  rows.splice(rows.length - added.length, added.length);
+});
+
+test('Knowledge: borrador, publicación, versión y visibilidad', async () => {
+  const article = (visibility, extra = {}) => ({
+    title: `Artículo ${visibility}`,
+    content: 'Contenido sintético de prueba para la visibilidad.',
+    articleType: 'guide',
+    visibility,
+    source: { name: 'Fuente sintética', publisher: 'Pruebas' },
+    ...extra,
+  });
+  expect((await as('manager').post('/api/organizations/current/knowledge', article('platform'))).body.error).toBe(
+    'INVALID_VISIBILITY',
+  );
+  expect((await as('admin').post('/api/admin/knowledge', { title: 'x' })).status).toBe(400);
+  const draft = await as('manager').post('/api/organizations/current/knowledge', article('organization_restricted'));
+  expect(draft.status).toBe(201);
+  const { id, seriesId } = draft.body.article;
+  const publish = `/api/organizations/current/knowledge/${id}/publish`;
+  expect((await as('manager').post(publish, {})).body.article.status).toBe('published');
+  expect((await as('manager').post(publish, {})).status).toBe(409);
+  expect((await as('admin').post(`/api/admin/knowledge/${id}/publish`, {})).status).toBe(404);
+  const next = await as('manager').post(
+    '/api/organizations/current/knowledge',
+    article('organization_restricted', { seriesId }),
+  );
+  expect(next.body.article.versionNumber).toBe(2);
+  const missing = await as('manager').post(
+    '/api/organizations/current/knowledge',
+    article('organization_restricted', { seriesId: randomUUID() }),
+  );
+  expect(missing.status).toBe(404);
+  expect((await as('manager').get('/api/organizations/current/knowledge')).body.articles).toHaveLength(2);
+  const visible = await as('owner').get('/api/knowledge?policyType=medical');
+  expect(visible.body.articles.map((a) => a.title)).toEqual(['Qué es un deducible']);
+  expect((await as('owner').get(`/api/knowledge/${id}`)).status).toBe(404);
+  expect((await as('owner').get('/api/knowledge/no-uuid')).status).toBe(404);
+  expect((await as('owner').get(`/api/knowledge/${visible.body.articles[0].id}`)).status).toBe(200);
+});

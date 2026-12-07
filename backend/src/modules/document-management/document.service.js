@@ -209,7 +209,111 @@ async function download(ctx, documentId) {
   return { buffer, filename: row.originalFilename };
 }
 
+const STALE_PROCESSING_MS = 5 * 60 * 1000;
+const MAX_ATTEMPTS = 3;
+const inProgress = () => new AppError(409, 'PROCESSING_IN_PROGRESS', 'El documento ya se está procesando');
+
+/** Texto por página de una póliza propia (verifica propiedad e integridad SHA-256). */
+async function extractOwnPolicyPages(ctx, documentId) {
+  const { buffer } = await readOwnPolicyDocument(ctx, documentId);
+  return storage.readPages(buffer);
+}
+
+async function assertOwnPolicyDocument(ctx, documentId, options = {}) {
+  if (ctx.role !== 'insured') throw notFound();
+  const row = await Document.findOne({
+    where: { id: documentId, ownerUserId: ctx.userId, classification: 'individual_policy' },
+    attributes: ['id'],
+    ...options,
+  });
+  if (!row) throw notFound();
+}
+
+async function getReadingJob(ctx, documentId) {
+  await assertOwnPolicyDocument(ctx, documentId);
+  const job = await DocumentProcessingJob.findOne({ where: { documentId, jobType: 'policy_reading' } });
+  return job ? { status: job.status, attempts: job.attempts, lastErrorCode: job.lastErrorCode } : null;
+}
+
+/**
+ * Reserva la lectura de forma atómica (el bloqueo del documento serializa peticiones).
+ * Idempotente: un resultado existente no se reprocesa salvo petición explícita y sin confirmar.
+ */
+async function claimReadingJob(ctx, documentId, { reprocess = false, now = Date.now() } = {}) {
+  return sequelize.transaction(async (transaction) => {
+    await assertOwnPolicyDocument(ctx, documentId, { lock: transaction.LOCK.UPDATE, transaction });
+    const job = await DocumentProcessingJob.findOne({
+      where: { documentId, jobType: 'policy_reading' },
+      transaction,
+    });
+    if (!job) {
+      await DocumentProcessingJob.create(
+        { documentId, jobType: 'policy_reading', status: 'processing', attempts: 1 },
+        { transaction },
+      );
+      return { claimed: true };
+    }
+    if (job.status === 'processing' && now - new Date(job.updatedAt).getTime() < STALE_PROCESSING_MS)
+      throw inProgress();
+    if (job.status === 'succeeded') {
+      if (reprocess)
+        throw new AppError(409, 'ANALYSIS_ALREADY_CONFIRMED', 'El análisis confirmado no se puede reprocesar');
+      return { claimed: false };
+    }
+    if (job.status === 'needs_review' && !reprocess) return { claimed: false };
+    if (job.attempts >= MAX_ATTEMPTS)
+      throw new AppError(409, 'PROCESSING_ATTEMPTS_EXCEEDED', 'Se alcanzó el máximo de intentos para este documento');
+    await job.update({ status: 'processing', attempts: job.attempts + 1, lastErrorCode: null }, { transaction });
+    return { claimed: true };
+  });
+}
+
+/** Bloquea el documento propio dentro de la transacción y devuelve el estado de su lectura. */
+async function lockReadingJob(ctx, documentId, transaction) {
+  await assertOwnPolicyDocument(ctx, documentId, { lock: transaction.LOCK.UPDATE, transaction });
+  const job = await DocumentProcessingJob.findOne({ where: { documentId, jobType: 'policy_reading' }, transaction });
+  return job?.status ?? null;
+}
+
+/** refundAttempt: una indisponibilidad del proveedor no consume intentos del documento. */
+async function finishReadingJob(
+  ctx,
+  documentId,
+  { status, errorCode = null, pageCount, characterCount, refundAttempt = false },
+  transaction,
+) {
+  await assertOwnPolicyDocument(ctx, documentId, { transaction });
+  const job = await DocumentProcessingJob.findOne({ where: { documentId, jobType: 'policy_reading' }, transaction });
+  if (!job) throw notFound();
+  await job.update(
+    {
+      status,
+      lastErrorCode: errorCode,
+      ...(pageCount !== undefined && { pageCount, characterCount }),
+      ...(refundAttempt && { attempts: Math.max(0, job.attempts - 1) }),
+    },
+    { transaction },
+  );
+}
+
+/** Solo metadatos (categoría y fecha) de documentos propios, nunca contenido (DocumentCheck). */
+async function getOwnDocumentMetadata(ctx, ids) {
+  if (ctx.role !== 'insured') throw notFound();
+  const rows = await Document.findAll({
+    where: { id: ids, ownerUserId: ctx.userId },
+    attributes: ['id', 'category', 'createdAt'],
+  });
+  if (rows.length !== new Set(ids).size) throw notFound();
+  return rows.map((row) => ({ id: row.id, category: row.category, createdAt: row.createdAt }));
+}
+
 module.exports = {
+  claimReadingJob,
+  extractOwnPolicyPages,
+  finishReadingJob,
+  getOwnDocumentMetadata,
+  getReadingJob,
+  lockReadingJob,
   createPolicyDocument,
   createInstitutionalDocument,
   download,
