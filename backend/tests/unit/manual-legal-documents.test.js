@@ -66,7 +66,11 @@ describe('manual legal documents seeder', () => {
   });
 
   test('define documentos sintéticos reservados con hashes SHA-256 válidos', () => {
-    expect(seeder.MANUAL_DOCUMENTS).toHaveLength(2);
+    expect(seeder.MANUAL_DOCUMENTS).toHaveLength(3);
+    const specific = seeder.MANUAL_DOCUMENTS.find((document) => document.documentType === 'specific_consent');
+    expect(specific.purpose).toBe('specific_consent');
+    expect(specific.content).toContain('DOCUMENTO SINT\u00c9TICO DE PRUEBA \u2014 SIN VALIDEZ JUR\u00cdDICA.');
+    expect(seeder.expectedDocument(specific).audience).toBe('registration');
     for (const document of seeder.MANUAL_DOCUMENTS) {
       expect(document.content).toContain('DOCUMENTO SINTÉTICO DE PRUEBA — SIN VALIDEZ JURÍDICA.');
       expect(seeder.contentHash(document.content)).toMatch(/^[a-f0-9]{64}$/);
@@ -79,9 +83,9 @@ describe('manual legal documents seeder', () => {
     expect(guard.loadManualMigrationEnv).toHaveBeenCalledTimes(1);
     expect(guard.assertManualTransactionIdentity).toHaveBeenCalledTimes(1);
     expect(queryInterface.sequelize.transaction).toHaveBeenCalledTimes(1);
-    expect(queryInterface.bulkInsert).toHaveBeenCalledTimes(4);
-    expect(queryInterface.state.documents).toHaveLength(2);
-    expect(queryInterface.state.versions).toHaveLength(2);
+    expect(queryInterface.bulkInsert).toHaveBeenCalledTimes(6);
+    expect(queryInterface.state.documents).toHaveLength(3);
+    expect(queryInterface.state.versions).toHaveLength(3);
   });
 
   test('es idempotente y no duplica el conjunto esperado', async () => {
@@ -90,8 +94,28 @@ describe('manual legal documents seeder', () => {
     queryInterface.bulkInsert.mockClear();
     await seeder.up(queryInterface);
     expect(queryInterface.bulkInsert).not.toHaveBeenCalled();
-    expect(queryInterface.state.documents).toHaveLength(2);
-    expect(queryInterface.state.versions).toHaveLength(2);
+    expect(queryInterface.state.documents).toHaveLength(3);
+    expect(queryInterface.state.versions).toHaveLength(3);
+  });
+
+  test('completa el seeder registrado sin reemplazar documentos sintéticos anteriores', async () => {
+    const queryInterface = createQueryInterface();
+    await seeder.up(queryInterface);
+    const previousDocuments = queryInterface.state.documents.filter((row) => row.document_type !== 'specific_consent');
+    const previousVersions = queryInterface.state.versions.filter(
+      (row) => row.legal_document_id !== 'b5000000-0000-4000-8000-000000000003',
+    );
+    queryInterface.state.documents = previousDocuments;
+    queryInterface.state.versions = previousVersions;
+    queryInterface.bulkInsert.mockClear();
+
+    await seeder.up(queryInterface);
+
+    expect(queryInterface.bulkInsert).toHaveBeenCalledTimes(2);
+    expect(queryInterface.state.documents).toEqual(expect.arrayContaining(previousDocuments));
+    expect(queryInterface.state.versions).toEqual(expect.arrayContaining(previousVersions));
+    expect(queryInterface.state.documents).toHaveLength(3);
+    expect(queryInterface.state.versions).toHaveLength(3);
   });
 
   test('valida el conjunto completo sin realizar inserciones', async () => {
@@ -155,6 +179,18 @@ describe('manual legal documents seeder', () => {
     expect(queryInterface.bulkDelete).not.toHaveBeenCalled();
   });
 
+  test('protege el historial de specific_consent frente a undo', async () => {
+    const queryInterface = createQueryInterface();
+    await seeder.up(queryInterface);
+    const specific = seeder.MANUAL_DOCUMENTS.find((document) => document.documentType === 'specific_consent');
+    queryInterface.state.consents.push({ legal_document_version_id: specific.versionId });
+
+    await expect(seeder.down(queryInterface)).rejects.toThrow('consentimientos');
+    expect(queryInterface.bulkDelete).not.toHaveBeenCalled();
+    expect(queryInterface.state.documents).toHaveLength(3);
+    expect(queryInterface.state.versions).toHaveLength(3);
+  });
+
   test('es compatible con las reglas reales del servicio de documentos', () => {
     const versions = seeder.MANUAL_DOCUMENTS.map((document) => {
       const row = seeder.expectedVersion(document, seeder.EFFECTIVE_FROM);
@@ -172,7 +208,7 @@ describe('manual legal documents seeder', () => {
         },
       };
     });
-    expect(legalService.evaluateRegistrationVersions(versions, new Date('2026-12-02T00:00:00.000Z'))).toHaveLength(2);
+    expect(legalService.evaluateRegistrationVersions(versions, new Date('2026-12-02T00:00:00.000Z'))).toHaveLength(3);
   });
 
   test('el wrapper solo acepta seed y undo fijos', () => {

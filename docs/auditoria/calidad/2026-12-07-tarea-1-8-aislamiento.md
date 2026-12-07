@@ -82,9 +82,19 @@ Validación HTTP manual, credenciales no mostradas:
 - Solicitud sintética creada y cancelada; intentar cancelar la solicitud de otro
   asegurado dio 404 y el titular obtuvo 200.
 - Logout de las cinco sesiones: 204; los tokens posteriores dieron 401.
-- Consulta de consentimientos: 200. El cambio de `specific_consent` responde
-  `409 CONSENT_UNAVAILABLE`: no existe una versión sintética publicada para esa
-  finalidad. No se alteraron documentos legales para habilitarla.
+- Consulta de consentimientos: 200. El seeder legal manual registrado agregó
+  idempotentemente `manual-synthetic-specific-consent`, opcional, con audiencia
+  `registration`, finalidad `specific_consent`, versión publicada y el aviso
+  `DOCUMENTO SINTÉTICO DE PRUEBA — SIN VALIDEZ JURÍDICA.`. Los dos documentos y
+  versiones sintéticos previos conservaron sus IDs. No se modificó la regla
+  `CONSENT_UNAVAILABLE`; solo se agregó la versión manual faltante.
+- El endpoint público de documentos registrales expuso la finalidad y el aviso
+  esperado (200); otorgar y revocar el consentimiento respondieron 200. El
+  historial conserva los eventos `granted` y `revoked` con IDs distintos.
+- Una cuenta asegurada no pudo cancelar la solicitud de otra (404); el titular
+  sí pudo cancelarla (200). La cuenta ajena quedó sin consentimiento específico.
+- `undo` del seeder rechaza borrar versiones referenciadas; la prueba focalizada
+  confirma que ningún documento ni evidencia de consentimiento se elimina.
 - Captura manual comprobada desactivada (404). Resend permaneció deshabilitado.
 
 Pruebas frontend focalizadas `frontend/tests/private-routes.test.tsx`: 14/14;
@@ -105,8 +115,8 @@ Para usar las cuentas en la revisión manual:
    rol. Probar una ruta ajena debe devolver a su portal permitido.
 5. En el Centro de Privacidad del asegurado se pueden consultar y exportar los
    datos sintéticos, rectificar el nombre y crear/cancelar solicitudes. La
-   finalidad `specific_consent` no está habilitada mientras falte su versión
-   legal sintética publicada.
+   finalidad `specific_consent` aparece como opcional y permite otorgamiento y
+   revocación; el historial conserva ambas decisiones.
 
 ## Alcance y pendientes
 
@@ -130,7 +140,8 @@ Para usar las cuentas en la revisión manual:
 ## Preparación de cierre
 
 La matriz cubre los controles backend y frontend disponibles para la fase 1;
-se añadió una prueba focalizada para las guardas del seeder manual, sin cambios
-en la autenticación ni en los endpoints del producto.
+se extendió el seeder manual existente con la versión específica y pruebas
+dirigidas de compatibilidad, idempotencia y protección de referencias; no se
+cambiaron controles de autenticación ni endpoints del producto.
 La fase 1 tiene cierre técnico de aislamiento documentado, con las limitaciones
 anteriores abiertas. No se inicia la fase 2.

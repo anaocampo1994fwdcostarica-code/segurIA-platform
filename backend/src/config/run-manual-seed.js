@@ -68,18 +68,11 @@ async function validateRegisteredSeeder(config) {
     logging: false,
   });
   try {
-    await sequelize.transaction(async (transaction) => {
-      await sequelize.query('SELECT pg_advisory_xact_lock(:lockKey)', {
-        replacements: { lockKey: seeder.ADVISORY_LOCK_KEY },
-        transaction,
-      });
-      await assertManualTransactionIdentity(config, sequelize, transaction);
-      await seeder.validateExistingSet(sequelize.getQueryInterface(), transaction);
-    });
+    await seeder.up(sequelize.getQueryInterface());
   } finally {
     await sequelize.close();
   }
-  console.log('Los documentos legales sintéticos ya existen y fueron validados; no se realizaron cambios.');
+  console.log('El seeder legal registrado fue completado o validado de forma idempotente.');
 }
 
 async function inspectUndoWithoutTracking(config) {
