@@ -161,7 +161,7 @@ fechas sin evidencia oficial del cronograma de FWD.
 | Fase | Objetivo | Tareas principales | Estado |
 |---|---|---|---|
 | 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Completada; línea base `691afbb` |
-| 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Pendiente |
+| 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Cierre técnico 1.8 verificado; pendientes externos documentados |
 | 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Pendiente |
 | 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
 | 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Pendiente |
@@ -249,9 +249,9 @@ backend.
   cierre de sesión, y portales iniciales `/asegurado`, `/aseguradora` y `/admin` (sin dashboards
   ni datos simulados).
 
-**Pendiente:** interfaz de administración de organizaciones y gestores (los endpoints existen),
-migración en el entorno local de desarrollo y en Supabase demo (no ejecutadas en esta tarea),
-`AccessContext` (tarea 1.7) y pruebas de aislamiento integrales (tarea 1.8).
+**Pendiente:** interfaz de administración de organizaciones y gestores (los endpoints existen)
+y migración en Supabase demo. Las migraciones locales están aplicadas en desarrollo y manual;
+`AccessContext` y las pruebas de aislamiento automatizadas se completan en 1.7–1.8.
 
 ### 1.7 AccessContext y privacidad
 
@@ -266,7 +266,7 @@ documental y técnico previamente autorizado.
 
 - `AccessContext` centralizado (arquitectura §11.4) y middleware `attachAccessContext`.
 - Migración incremental y reversible `privacy_requests`; aplicada en `seguria_test`
-  (subida, revertida y reaplicada) y en `seguria_dev`. Supabase demo sin cambios.
+  (subida, revertida y reaplicada) y en `seguria_dev`; manual completó sus 11 migraciones el 2026-12-07. Supabase demo conserva 9/11.
 - Endpoints `/api/privacy/*` (solo asegurado: consulta, rectificación del nombre,
   exportación JSON, consentimiento específico append-only, solicitudes de derechos) y
   `/api/admin/privacy-requests` (solo metadatos y estados de atención).
@@ -274,13 +274,17 @@ documental y técnico previamente autorizado.
 
 **Pendiente:** validación jurídica de plazos, procedimientos y conservación; ejecución de
 eliminaciones (manual, nunca automática); rectificación del correo; interfaz administrativa
-de solicitudes; migración en Supabase demo; pruebas de aislamiento integrales (1.8).
+de solicitudes; migración en Supabase demo (9/11); validación autenticada manual de los tres
+roles en navegador, pendiente de cuentas sintéticas autorizadas (1.8).
 
 ### 1.8 Pruebas de aislamiento y cierre
 
-Probar acceso entre usuarios y organizaciones, documentos privados, roles,
-sesiones, consentimientos y errores `404`. Actualizar evidencias, riesgos,
-OpenAPI y criterios de cierre.
+Estado: pruebas automatizadas de aislamiento verificadas en CI y migraciones
+locales manuales completadas (11 aplicadas, 0 pendientes). La matriz de casos,
+resultados y limitaciones manuales está en
+`docs/auditoria/calidad/2026-12-07-tarea-1-8-aislamiento.md`. Esto cierra el
+trabajo técnico de aislamiento de la fase 1; no declara cumplimiento jurídico,
+validación autenticada de los tres roles en navegador ni preparación de producción.
 
 Dependencias de la fase 1: fase 0 estable, decisiones de privacidad, revisión
 de marca y mockups pertinentes, diseño de contratos HTTP, autorización de
