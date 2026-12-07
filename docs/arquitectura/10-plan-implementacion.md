@@ -142,7 +142,11 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 |---|---|
 | M02 Mis seguros y pólizas | Parcial: pólizas propias, números cifrados, versiones PDF inmutables, catálogo y condiciones institucionales. Sin IA ni notificaciones. |
 | M09 Gestión documental | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes. |
-| M01, M03–M08, M10–M16 | Pendiente |
+| M03 SegurIA Intelligence | Parcial: análisis, cláusulas citadas, confirmación y consultas; modelo real sin ejercitar. |
+| M04 SegurIA Copilot | Parcial: conversación con citas y abstención; modelo real sin ejercitar. |
+| M05 Agentes IA | Parcial: seis de ocho agentes; ClaimAssistant (fase 5) y FinancialInsights (fase 6) pendientes. |
+| M10 SegurIA Knowledge | Parcial: fuentes, versiones, visibilidad y gestión básica; sin procedimientos institucionales desde documentos. |
+| M01, M06–M08, M11–M16 | Pendiente |
 # Condiciones de privacidad para la implementación
 
 Antes de habilitar registro, autenticación, módulos privados o capacidades de
@@ -165,8 +169,8 @@ fechas sin evidencia oficial del cronograma de FWD.
 | 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Completada; línea base `691afbb` |
 | 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Cierre técnico 1.8 verificado; pendientes externos documentados |
 | 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Parcial: M02 y M09 en alcance base; IA, workflows y notificaciones pendientes |
-| 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Pendiente |
-| 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Pendiente |
+| 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Parcial: proveedor (real sin ejercitar), PolicyReader, extracción, validación, trazabilidad y límites; n8n, Resend y control de costos monetarios pendientes |
+| 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Implementada en desarrollo con modo simulado; evaluación con el modelo real pendiente |
 | 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento, ClaimAssistant, DocumentCheck, estados, requisitos y recordatorios | Pendiente |
 | 6 | Finanzas | 6.1–6.7: Finance, CostAdvisor, FinancialInsights, gastos, deducibles, monedas y cálculos deterministas | Pendiente |
 | 7 | Asistencia y proveedores | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías | Pendiente |

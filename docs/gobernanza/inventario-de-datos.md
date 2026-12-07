@@ -64,3 +64,7 @@ pendiente de validación jurídica; no es una obligación implementada.
 > Borrador académico; requiere revisión.
 
 "Para explicarte tus pólizas, SegurIA envía fragmentos del texto de tus pólizas y tus preguntas a DeepSeek, un proveedor de inteligencia artificial ubicado fuera de Costa Rica. No enviamos tu nombre, cédula ni número de póliza. Las respuestas son orientativas: no aprueban coberturas, reclamos ni indemnizaciones y no constituyen diagnóstico médico. Conservamos tus conversaciones hasta 90 días y puedes eliminarlas antes. Puedes retirar este consentimiento cuando quieras; las funciones de IA quedarán desactivadas."
+
+## Actualización fases 3 y 4 (2026-12-07)
+
+`extracted_clauses`, `ai_interactions`, `ai_citations`, `chat_conversations` y `chat_messages` están implementadas (ADR 0022). Resultados y mensajes se guardan cifrados. La retención de 90 días propuesta para el chat **no** está automatizada; el titular puede borrar sus conversaciones. Ningún dato ha salido hacia DeepSeek: solo se ejercitó el modo simulado.

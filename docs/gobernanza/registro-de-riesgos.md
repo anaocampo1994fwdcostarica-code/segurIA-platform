@@ -232,3 +232,13 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R75 (abierto, alto):** la pérdida, exposición o rotación descoordinada de las claves de cifrado/HMAC puede exponer o volver irrecuperables números de póliza y romper la detección de duplicados. Mantener las claves fuera de Git; definir respaldo, acceso y rotación antes de producción.
 - **R76 (abierto, medio):** PDF.js extrae texto de PDF sintéticos y convencionales, pero no se usa OCR ni se acredita una revisión antimalware/sanitización. Archivos sin texto quedan en revisión y no pueden publicarse como condiciones ni confirmarse como versión.
 - **R77 (abierto, medio):** la extracción y descarga consumen memoria proporcional al documento; existen límites de 15 MiB, 200 páginas y 1 000 000 de caracteres. Revisar límites, concurrencia y limpieza de archivos temporales antes de habilitar cargas con volumen real.
+
+### Actualización fases 3 y 4 — IA (2026-12-07)
+
+- **R25 (sigue abierto, alto):** el adaptador DeepSeek está implementado pero deshabilitado por defecto y bloqueado en demo/producción. Sin términos, retención ni transferencia verificados no se usan datos reales ni se ha llamado al proveedor.
+- **R78 (abierto, alto):** la cita literal reduce invenciones pero no acredita que la interpretación sea correcta ni completa. Mitigación: confirmación humana, citas visibles, abstención y avisos; falta evaluación con el modelo real.
+- **R79 (abierto, medio):** la redacción por patrones no elimina nombres ni otros identificadores libres. Solo documentos sintéticos.
+- **R80 (abierto, medio):** la protección ante prompt injection (datos delimitados, sin herramientas, contrato estricto, citas verificadas) no es completa; un documento hostil puede degradar el resultado.
+- **R81 (abierto, medio):** perder `POLICY_NUMBER_ENCRYPTION_KEY` deja ilegibles resultados y conversaciones (clave derivada).
+- **R82 (abierto, bajo):** límites de frecuencia y concurrencia en memoria del proceso; no sirven para varias instancias. La cuota diaria puede excederse levemente con peticiones simultáneas.
+- **R83 (abierto, medio):** la exportación de datos personales no incluye aún cláusulas ni conversaciones, y no hay retención automática.

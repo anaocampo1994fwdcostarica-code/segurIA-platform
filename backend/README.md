@@ -102,3 +102,16 @@ codificadas en Base64URL. Genere valores independientes con un CSPRNG, guárdelo
 solo en el gestor de secretos del entorno y resguárdelos antes de usarlos: no se
 registran, versionan ni muestran. La pérdida de la clave AES impide descifrar los
 números; la rotación requiere un procedimiento coordinado para conservar búsquedas.
+
+## Inteligencia artificial (fases 3 y 4)
+
+La IA está **deshabilitada por defecto**. Configure en el `.env` local (nunca en el chat ni en GitHub):
+
+- `LLM_PROVIDER=simulated`: respuestas de prueba identificadas, sin red ni costo.
+- `LLM_PROVIDER=deepseek` y `DEEPSEEK_API_KEY`: modelo real, **solo con datos sintéticos**.
+
+Requiere las claves de póliza (de ellas se deriva el cifrado de resultados). Después de migrar:
+
+- desarrollo: `npx sequelize-cli db:seed --seed 20261209000001-synthetic-ai-content.js`
+- manual: `npm run db:manual:seed:ai`
+- PDF ficticio para probar: `node scripts/synthetic-policy-pdf.js <ruta.pdf>`
