@@ -41,13 +41,15 @@ export default function InsuranceProductsPage() {
       );
       if (mounted.current) setProducts(result.products);
     } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError))
+      if (mounted.current && !(e instanceof StaleSessionError)) {
         setError(
           describeApiError(
             e,
             "No pudimos cargar los productos de su organización.",
           ),
         );
+        setProducts((current) => current ?? []);
+      }
     }
   }, [authorized]);
   useEffect(() => {

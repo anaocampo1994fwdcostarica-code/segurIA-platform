@@ -53,8 +53,10 @@ export function PoliciesPage() {
         setProducts(result.productResult.products);
       }
     } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError))
+      if (mounted.current && !(e instanceof StaleSessionError)) {
         setError(describeApiError(e, "No pudimos cargar sus pólizas."));
+        setPolicies((current) => current ?? []);
+      }
     }
   }, [authorized]);
   useEffect(() => {
@@ -259,8 +261,9 @@ export function PolicyDetailPage() {
       );
       if (mounted.current) setPolicy(result.policy);
     } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError))
+      if (mounted.current && !(e instanceof StaleSessionError)) {
         setError(describeApiError(e, "No pudimos cargar esta póliza."));
+      }
     }
   }, [authorized, policyId]);
   useEffect(() => {

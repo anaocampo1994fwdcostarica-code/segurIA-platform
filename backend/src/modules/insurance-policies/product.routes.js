@@ -85,7 +85,7 @@ organizationRouter.post(
   '/:productId/terms',
   multipart,
   handle(async (req, res) => {
-    const effectiveFrom = parseEffectiveFrom(req.body.effectiveFrom);
+    const effectiveFrom = parseEffectiveFrom(req.body?.effectiveFrom);
     res.status(201).json({
       version: await service.addProductTerms(req.accessContext, id(req.params.productId), effectiveFrom, req.file),
     });

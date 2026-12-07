@@ -28,8 +28,10 @@ export default function DocumentsPage() {
       );
       if (mounted.current) setDocuments(result.documents);
     } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError))
+      if (mounted.current && !(e instanceof StaleSessionError)) {
         setError(describeApiError(e, "No pudimos cargar sus documentos."));
+        setDocuments((current) => current ?? []);
+      }
     }
   }, [authorized]);
   useEffect(() => {

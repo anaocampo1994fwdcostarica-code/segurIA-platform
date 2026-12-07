@@ -1,14 +1,12 @@
 const { z } = require('zod');
 const TYPES = ['medical', 'auto', 'life', 'travel', 'home'];
-const date = z
-  .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((value) => {
-    const parsed = new Date(`${value}T00:00:00Z`);
-    return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;
-  })
-  .optional()
-  .or(z.literal(''));
+const isCalendarDate = (value) => {
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value
+  );
+};
+const date = z.string().refine(isCalendarDate).optional().or(z.literal(''));
 const fields = z
   .object({
     policyType: z.enum(TYPES),
@@ -37,10 +35,7 @@ function parseCreate(body) {
   return { success: true, data: value };
 }
 function parseVersion(body) {
-  const effectiveFrom = z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .safeParse(body?.effectiveFrom);
-  return effectiveFrom.success ? effectiveFrom.data : null;
+  const effectiveFrom = z.string().safeParse(body?.effectiveFrom);
+  return effectiveFrom.success && isCalendarDate(effectiveFrom.data) ? effectiveFrom.data : null;
 }
 module.exports = { TYPES, parseCreate, parseVersion };

@@ -1,12 +1,17 @@
-function createSyntheticPdf(label = 'Synthetic policy') {
-  const stream = `BT /F1 12 Tf 20 100 Td (${label}) Tj ET`;
-  const objects = [
-    '<< /Type /Catalog /Pages 2 0 R >>',
-    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
-    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
-    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
-  ];
+function createSyntheticPdf(label = 'Synthetic policy', pageCount = 1) {
+  if (!Number.isInteger(pageCount) || pageCount < 1) throw new RangeError('pageCount must be a positive integer');
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>'];
+  const kids = Array.from({ length: pageCount }, (_, index) => `${3 + index * 2} 0 R`).join(' ');
+  objects.push(`<< /Type /Pages /Kids [${kids}] /Count ${pageCount} >>`);
+  for (let index = 0; index < pageCount; index += 1) {
+    const pageId = 3 + index * 2;
+    const stream = `BT /F1 12 Tf 20 100 Td (${label}) Tj ET`;
+    objects.push(
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${Math.max(300, label.length * 10 + 40)} 200] /Resources << /Font << /F1 ${3 + pageCount * 2} 0 R >> >> /Contents ${pageId + 1} 0 R >>`,
+      `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+    );
+  }
+  objects.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
   let content = '%PDF-1.4\n';
   const offsets = [0];
   objects.forEach((object, index) => {

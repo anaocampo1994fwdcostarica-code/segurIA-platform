@@ -1,5 +1,7 @@
 // Configuración de autenticación (ADR 0010) con variables sintéticas generadas en memoria.
 const { randomBytes } = require('node:crypto');
+const os = require('node:os');
+const path = require('node:path');
 
 const BASE_ENV = { ...process.env };
 const secret = (bytes = 32) => randomBytes(bytes).toString('base64url');
@@ -77,6 +79,30 @@ describe('config/env: autenticación', () => {
     );
     expect(logged()).toContain('ambas claves');
     expect(logged()).not.toContain(encryption);
+  });
+
+  test('rechaza claves de póliza con formato inválido sin imprimir su contenido', () => {
+    const invalid = 'not-a-base64url-key';
+    expect(() => loadEnv({ POLICY_NUMBER_ENCRYPTION_KEY: invalid, POLICY_NUMBER_HMAC_KEY: secret() })).toThrow(
+      'process.exit(1)',
+    );
+    expect(logged()).toContain('POLICY_NUMBER_ENCRYPTION_KEY');
+    expect(logged()).not.toContain(invalid);
+  });
+
+  test('el almacenamiento documental admite una ruta absoluta externa y rechaza rutas relativas o del repo', () => {
+    expect(
+      loadEnv({ DOCUMENT_STORAGE_PATH: path.join(os.tmpdir(), 'seguria-private-test') }).DOCUMENT_STORAGE_PATH,
+    ).toBe(path.join(os.tmpdir(), 'seguria-private-test'));
+    expect(() => loadEnv({ DOCUMENT_STORAGE_PATH: 'relative-storage' })).toThrow('process.exit(1)');
+    expect(logged()).toContain('DOCUMENT_STORAGE_PATH');
+    const repositoryPath = path.resolve(__dirname, '../../../', 'private-storage');
+    expect(() => loadEnv({ DOCUMENT_STORAGE_PATH: repositoryPath })).toThrow('process.exit(1)');
+  });
+
+  test('HOST 0.0.0.0 se rechaza fuera de demo y producción', () => {
+    expect(() => loadEnv({ HOST: '0.0.0.0' })).toThrow('process.exit(1)');
+    expect(logged()).toContain('HOST=0.0.0.0');
   });
 
   test('exige secretos independientes', () => {
