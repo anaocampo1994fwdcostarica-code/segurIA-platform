@@ -3291,7 +3291,7 @@
     "/api/ai/agents": {
       "get": {
         "tags": ["IA"],
-        "summary": "Catálogo de agentes y modo del proveedor (disabled, simulated, live)",
+        "summary": "Catálogo de agentes y proveedor efectivo",
         "security": [
           {
             "bearerAuth": []
@@ -3303,7 +3303,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object"
+                  "type": "object",
+                  "properties": {
+                    "mode": {
+                      "type": "string",
+                      "enum": ["disabled", "simulated", "live"]
+                    },
+                    "provider": {
+                      "type": ["string", "null"],
+                      "enum": ["deepseek", "simulator", null]
+                    },
+                    "model": {
+                      "type": ["string", "null"]
+                    },
+                    "budgetAvailable": {
+                      "type": "boolean",
+                      "description": "false si no queda presupuesto de IA para consultar"
+                    },
+                    "agents": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "available": {
+                            "type": "boolean"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": ["model", "calculation"]
+                          }
+                        }
+                      }
+                    }
+                  }
                 }
               }
             }
@@ -3320,7 +3358,7 @@
     "/api/ai/interactions": {
       "get": {
         "tags": ["IA"],
-        "summary": "Historial propio de ejecuciones (solo metadatos)",
+        "summary": "Historial propio de ejecuciones (solo metadatos) (incluye mode: live, simulated o none, y el modelo usado)",
         "security": [
           {
             "bearerAuth": []
@@ -3472,10 +3510,10 @@
             "description": "Documento sin texto o demasiado grande"
           },
           "429": {
-            "description": "Límite de consumo"
+            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
           },
           "502": {
-            "description": "Fallo del proveedor de IA"
+            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
           },
           "503": {
             "description": "IA no disponible"
@@ -3662,10 +3700,10 @@
             "description": "Recurso ajeno o inexistente"
           },
           "429": {
-            "description": "Límite de consumo"
+            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
           },
           "502": {
-            "description": "Fallo del proveedor de IA"
+            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
           },
           "503": {
             "description": "IA no disponible"
@@ -3736,10 +3774,10 @@
             "description": "Recurso ajeno o inexistente"
           },
           "429": {
-            "description": "Límite de consumo"
+            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
           },
           "502": {
-            "description": "Fallo del proveedor de IA"
+            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
           },
           "503": {
             "description": "IA no disponible"
@@ -3815,7 +3853,7 @@
         },
         "responses": {
           "200": {
-            "description": "Operación correcta",
+            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice",
             "content": {
               "application/json": {
                 "schema": {
@@ -3837,10 +3875,10 @@
             "description": "Recurso ajeno o inexistente"
           },
           "429": {
-            "description": "Límite de consumo"
+            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
           },
           "502": {
-            "description": "Fallo del proveedor de IA"
+            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
           },
           "503": {
             "description": "IA no disponible"
@@ -3906,7 +3944,7 @@
         },
         "responses": {
           "200": {
-            "description": "Operación correcta",
+            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice",
             "content": {
               "application/json": {
                 "schema": {
@@ -3928,10 +3966,10 @@
             "description": "Recurso ajeno o inexistente"
           },
           "429": {
-            "description": "Límite de consumo"
+            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
           },
           "502": {
-            "description": "Fallo del proveedor de IA"
+            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
           },
           "503": {
             "description": "IA no disponible"
@@ -4172,10 +4210,10 @@
             "description": "Estado no permitido"
           },
           "429": {
-            "description": "Límite de consumo"
+            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
           },
           "502": {
-            "description": "Fallo del proveedor de IA"
+            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
           },
           "503": {
             "description": "IA no disponible"
@@ -4600,44 +4638,88 @@
       "get": {
         "summary": "Lista seguimientos propios",
         "operationId": "listClaims",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Seguimientos del titular autenticado" },
-          "401": { "description": "Autenticación requerida" },
-          "403": { "description": "Rol no autorizado" }
+          "200": {
+            "description": "Seguimientos del titular autenticado"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          }
         }
       },
       "post": {
         "summary": "Registra un seguimiento personal",
         "operationId": "createClaim",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "201": { "description": "Seguimiento creado con requisitos de la póliza propia" },
-          "400": { "description": "Entrada inválida" },
-          "404": { "description": "Póliza ajena o inexistente" }
+          "201": {
+            "description": "Seguimiento creado con requisitos de la póliza propia"
+          },
+          "400": {
+            "description": "Entrada inválida"
+          },
+          "404": {
+            "description": "Póliza ajena o inexistente"
+          }
         }
       }
     },
     "/api/claims/{claimId}": {
       "parameters": [
-        { "name": "claimId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       ],
       "get": {
         "summary": "Consulta seguimiento propio e historial",
         "operationId": "getClaim",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Detalle de seguimiento" },
-          "404": { "description": "Recurso ajeno o inexistente" }
+          "200": {
+            "description": "Detalle de seguimiento"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
         }
       },
       "patch": {
         "summary": "Actualiza campos permitidos del seguimiento",
         "operationId": "updateClaim",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Seguimiento actualizado" },
-          "409": { "description": "Transición o monto no permitido" }
+          "200": {
+            "description": "Seguimiento actualizado"
+          },
+          "409": {
+            "description": "Transición o monto no permitido"
+          }
         }
       }
     },
@@ -4645,10 +4727,18 @@
       "patch": {
         "summary": "Marca un requisito propio como reunido o pendiente",
         "operationId": "updateClaimRequirement",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Requisito actualizado" },
-          "404": { "description": "Recurso ajeno o inexistente" }
+          "200": {
+            "description": "Requisito actualizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
         }
       }
     },
@@ -4656,10 +4746,18 @@
       "post": {
         "summary": "Asocia un documento privado propio al seguimiento",
         "operationId": "attachClaimDocument",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Documento privado asociado" },
-          "404": { "description": "Recurso ajeno o inexistente" }
+          "200": {
+            "description": "Documento privado asociado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
         }
       }
     },
@@ -4667,10 +4765,18 @@
       "post": {
         "summary": "Registra un abono efectivamente recibido",
         "operationId": "recordClaimReceipt",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "201": { "description": "Abono registrado en la fuente canónica" },
-          "400": { "description": "Monto excede el aprobado" }
+          "201": {
+            "description": "Abono registrado en la fuente canónica"
+          },
+          "400": {
+            "description": "Monto excede el aprobado"
+          }
         }
       }
     },
@@ -4678,16 +4784,32 @@
       "get": {
         "summary": "Lista gastos propios",
         "operationId": "listPersonalExpenses",
-        "security": [{ "bearerAuth": [] }],
-        "responses": { "200": { "description": "Movimientos pagados del titular" } }
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Movimientos pagados del titular"
+          }
+        }
       },
       "post": {
         "summary": "Registra un gasto personal pagado",
         "operationId": "createPersonalExpense",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "201": { "description": "Movimiento registrado" },
-          "400": { "description": "Moneda o relación inválida" }
+          "201": {
+            "description": "Movimiento registrado"
+          },
+          "400": {
+            "description": "Moneda o relación inválida"
+          }
         }
       }
     },
@@ -4695,18 +4817,34 @@
       "get": {
         "summary": "Resume gastos y reembolsos por moneda y periodo",
         "operationId": "getFinanceSummary",
-        "security": [{ "bearerAuth": [] }],
-        "responses": { "200": { "description": "Agregados deterministas; CRC y USD separados" } }
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Agregados deterministas; CRC y USD separados"
+          }
+        }
       }
     },
     "/api/finance/policies/{policyId}/summary": {
       "get": {
         "summary": "Resume movimientos de una póliza propia",
         "operationId": "getPolicyFinanceSummary",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Agregados por moneda y periodo" },
-          "404": { "description": "Póliza ajena o inexistente" }
+          "200": {
+            "description": "Agregados por moneda y periodo"
+          },
+          "404": {
+            "description": "Póliza ajena o inexistente"
+          }
         }
       }
     },
@@ -4714,11 +4852,21 @@
       "post": {
         "summary": "Orientación citada del ClaimAssistant",
         "operationId": "askClaimAssistant",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Respuesta simulada o abstención con citas verificadas" },
-          "403": { "description": "Rol o consentimiento no autorizado" },
-          "404": { "description": "Recurso ajeno o inexistente" }
+          "200": {
+            "description": "Respuesta simulada o abstención con citas verificadas"
+          },
+          "403": {
+            "description": "Rol o consentimiento no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
         }
       }
     },
@@ -4726,11 +4874,21 @@
       "post": {
         "summary": "Comprueba requisitos con metadatos de documentos propios",
         "operationId": "checkClaimDocuments",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Requisitos presentes/faltantes y orientación simulada" },
-          "403": { "description": "Rol o consentimiento no autorizado" },
-          "404": { "description": "Recurso ajeno o inexistente" }
+          "200": {
+            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice"
+          },
+          "403": {
+            "description": "Rol o consentimiento no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
         }
       }
     },
@@ -4738,10 +4896,18 @@
       "get": {
         "summary": "Explica métricas financieras propias",
         "operationId": "getFinancialInsights",
-        "security": [{ "bearerAuth": [] }],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
         "responses": {
-          "200": { "description": "Explicación simulada basada en agregados calculados por el servidor" },
-          "403": { "description": "Rol o consentimiento no autorizado" }
+          "200": {
+            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice"
+          },
+          "403": {
+            "description": "Rol o consentimiento no autorizado"
+          }
         }
       }
     }

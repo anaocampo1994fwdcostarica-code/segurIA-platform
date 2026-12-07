@@ -12,19 +12,23 @@ const advisor = require('./advisor.service');
 const chat = require('./chat.service');
 const interactions = require('./interaction.service');
 const provider = require('./deepseek.service');
+const budget = require('./budget.service');
 const claims = require('../claims-tracking/claims.service');
 const policies = require('../insurance-policies/policy.service');
 
-const AGENTS = Object.freeze([
-  { id: 'policy_reader', name: 'PolicyReader', available: true },
-  { id: 'coverage_ai', name: 'CoverageAI', available: true },
-  { id: 'exclusion_ai', name: 'ExclusionAI', available: true },
-  { id: 'cost_advisor', name: 'CostAdvisor', available: true },
-  { id: 'document_check', name: 'DocumentCheck', available: true },
-  { id: 'seguro_chat', name: 'SeguroChat', available: true },
-  { id: 'claim_assistant', name: 'ClaimAssistant', available: true },
-  { id: 'financial_insights', name: 'FinancialInsights', available: true },
-]);
+// kind 'calculation': el código calcula el resultado y el modelo solo lo explica.
+const AGENTS = Object.freeze(
+  [
+    ['policy_reader', 'PolicyReader', 'model'],
+    ['coverage_ai', 'CoverageAI', 'model'],
+    ['exclusion_ai', 'ExclusionAI', 'model'],
+    ['cost_advisor', 'CostAdvisor', 'calculation'],
+    ['document_check', 'DocumentCheck', 'calculation'],
+    ['seguro_chat', 'SeguroChat', 'model'],
+    ['claim_assistant', 'ClaimAssistant', 'model'],
+    ['financial_insights', 'FinancialInsights', 'calculation'],
+  ].map(([id, name, kind]) => Object.freeze({ id, name, available: true, kind })),
+);
 
 const handle = (fn) => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -62,7 +66,14 @@ const version = '/policies/:policyId/versions/:versionId';
 const ids = (req) => [schema.parseId(req.params.policyId), schema.parseId(req.params.versionId)];
 const conversationId = (req) => schema.parseId(req.params.conversationId);
 
-router.get('/agents', (req, res) => res.json({ mode: provider.mode(), agents: AGENTS }));
+router.get(
+  '/agents',
+  handle(async (ctx, req, res) => {
+    const effective = provider.describeProvider();
+    const budgetAvailable = effective.mode !== 'live' || (await budget.hasFunds());
+    return res.json({ ...effective, budgetAvailable, agents: AGENTS });
+  }),
+);
 router.get(
   '/financial-insights',
   consumption,

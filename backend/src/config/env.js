@@ -8,6 +8,7 @@ const { isManualWrapperAuthorized } = require('./manual-runtime-context');
 const { SSL_MODES, resolveCa } = require('./db-tls');
 const { checkDemoServerConfig } = require('./demo-config');
 const { checkRemotePassword } = require('./remote-password');
+const { PRICES } = require('./ai-pricing');
 
 // Secretos de firma (ADR 0010): base64url SIN relleno de 32 a 96 bytes aleatorios
 // (43 a 128 caracteres). Sin valores por defecto: si faltan, el servidor no arranca.
@@ -23,6 +24,17 @@ const signingSecret = z
     'no parece generado aleatoriamente',
   );
 const publicIdentifier = z.string().regex(/^[a-z0-9-]{3,64}$/, 'solo minúsculas, dígitos y guiones');
+
+const AI_AGENTS = [
+  'policy_reader',
+  'coverage_ai',
+  'exclusion_ai',
+  'cost_advisor',
+  'document_check',
+  'seguro_chat',
+  'claim_assistant',
+  'financial_insights',
+];
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -74,9 +86,27 @@ const envSchema = z.object({
   LLM_MODEL: z
     .string()
     .regex(/^[A-Za-z0-9._-]{1,60}$/)
-    .default('deepseek-chat'),
+    .default('deepseek-flash'),
   LLM_TIMEOUT_MS: z.coerce.number().int().min(1000).max(60000).default(60000),
-  LLM_MAX_TOKENS: z.coerce.number().int().min(256).max(8192).default(4096),
+  LLM_MAX_TOKENS: z.coerce.number().int().min(256).max(8192).default(8192),
+  AI_MAX_INPUT_TOKENS: z.coerce.number().int().min(1000).max(200000).default(100000),
+  // Presupuesto GLOBAL acumulado en USD (ADR 0024). Con 0 no se llama al proveedor real.
+  AI_BUDGET_USD: z
+    .string()
+    .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
+    .default('0'),
+  // Agentes que se consultan sin razonamiento (lista separada por comas). Por defecto, los de
+  // cálculo: solo explican un resultado ya calculado (medición en el ADR 0024).
+  AI_THINKING_DISABLED_AGENTS: z
+    .string()
+    .default('cost_advisor,document_check,financial_insights')
+    .transform((value) =>
+      value
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.enum(AI_AGENTS))),
   AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),
@@ -123,6 +153,11 @@ if (result.data.EMAIL_PROVIDER === 'resend' && !result.data.EMAIL_TEST_RECIPIENT
 }
 if (result.data.LLM_PROVIDER === 'deepseek' && !result.data.DEEPSEEK_API_KEY) {
   console.error('Configuración de IA inválida: falta DEEPSEEK_API_KEY.');
+  process.exit(1);
+}
+if (result.data.LLM_PROVIDER === 'deepseek' && !Object.hasOwn(PRICES, result.data.LLM_MODEL)) {
+  // Sin precio conocido no se puede estimar ni limitar el gasto.
+  console.error('Configuración de IA inválida: LLM_MODEL no tiene un precio registrado.');
   process.exit(1);
 }
 const productionLike = result.data.NODE_ENV === 'production' || ['production', 'demo'].includes(result.data.APP_ENV);

@@ -35,6 +35,16 @@ jest.mock('../../src/database/models', () => {
     },
   );
 });
+// La cuota atómica usa PostgreSQL (se prueba en integración); aquí, su equivalente en memoria.
+jest.mock('../../src/modules/insurance-intelligence/quota.service', () => {
+  const check = async (ctx) => {
+    const db = jest.requireMock('../../src/database/models');
+    const AppError = require('../../src/shared/errors/AppError');
+    if (db.AiInteraction.rows.filter((row) => row.userId === ctx.userId).length >= 60)
+      throw new AppError(429, 'AI_QUOTA_EXCEEDED', 'Alcanzó el límite diario de consultas con IA');
+  };
+  return { assertAvailable: check, consume: check };
+});
 jest.mock('../../src/middlewares/require-auth', () => () => (req, res, next) => {
   const [userId, role, organizationId] = String(req.get('x-test-user')).split('|');
   req.auth = { userId, role, organizationId: organizationId || null, sessionId: userId };
@@ -164,6 +174,21 @@ test('un fallo del proveedor no consume intentos ni se sustituye por una simulac
   expect(db.AiInteraction.rows.at(-1)).toMatchObject({ status: 'provider_error', resultEncrypted: null });
 });
 
+test('un reanálisis fallido conserva las cláusulas pendientes de confirmar', async () => {
+  const policy = await seedPolicy();
+  expect((await as('owner').post(`${base(policy)}/analysis`, {})).body.status).toBe('needs_review');
+  jest
+    .spyOn(provider, 'completeJson')
+    .mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto'));
+  const failed = await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
+  expect(failed.body.error).toBe('AI_BUDGET_EXHAUSTED');
+  const kept = await as('owner').get(`${base(policy)}/analysis`);
+  expect(kept.body).toMatchObject({ status: 'needs_review', errorCode: 'AI_BUDGET_EXHAUSTED' });
+  expect(kept.body.clauses.length).toBeGreaterThan(0);
+  expect(db.AiInteraction.rows.at(-1)).toMatchObject({ status: 'provider_error', promptVersion: 'sin-llamada' });
+  expect((await as('owner').post(`${base(policy)}/analysis/confirm`, {})).body.status).toBe('succeeded');
+});
+
 test('rechaza una salida que no cumple el contrato del agente', async () => {
   jest.spyOn(provider, 'completeJson').mockResolvedValue({
     data: { clauses: 'no' },
@@ -272,8 +297,15 @@ test('CostAdvisor entrega el cálculo incluso si la explicación falla', async (
   const failed = await as('owner').post('/api/ai/cost-advisor', body);
   expect(failed.body).toMatchObject({ status: 'provider_error', explanation: [] });
   expect(failed.body.calculation.estimatedInsurer).toBe('320000.00');
-  jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(429, 'AI_BUSY', 'ocupado'));
-  expect((await as('owner').post('/api/ai/cost-advisor', body)).status).toBe(429);
+  for (const code of ['AI_BUSY', 'AI_BUDGET_EXHAUSTED']) {
+    jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(429, code, 'sin capacidad'));
+    const degraded = await as('owner').post('/api/ai/cost-advisor', body);
+    expect(degraded.body).toMatchObject({ status: 'provider_error', mode: 'none', errorCode: code });
+    expect(degraded.body.notice).toContain('sin explicación');
+    expect(degraded.body.calculation.estimatedInsurer).toBe('320000.00');
+  }
+  jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(422, 'AI_INPUT_TOO_LARGE', 'grande'));
+  expect((await as('owner').post('/api/ai/cost-advisor', body)).status).toBe(422);
   jest.spyOn(provider, 'completeJson').mockResolvedValueOnce({
     data: { explanation: ['Cálculo orientativo.'], citations: [{ ref: 'C9', quote: 'una cita inventada aquí' }] },
     mode: 'live',

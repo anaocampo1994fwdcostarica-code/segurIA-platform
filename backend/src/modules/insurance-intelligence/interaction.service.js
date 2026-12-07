@@ -2,12 +2,12 @@
 // Se registra metadato técnico; el contenido va cifrado y los prompts nunca se guardan.
 const { Op } = require('sequelize');
 const { sequelize, AiInteraction, AiCitation } = require('../../database/models');
-const env = require('../../config/env');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { assertAvailable, decryptJson, encryptJson } = require('../../shared/crypto/field-crypto');
 const consent = require('../identity-access/ai-consent.service');
 const provider = require('./deepseek.service');
+const quota = require('./quota.service');
 const { PROMPTS, buildPrompt } = require('./prompts');
 const { OUTPUT_SCHEMAS } = require('./agent-schemas');
 
@@ -17,10 +17,7 @@ async function assertCanRun(ctx) {
   if (provider.mode() === 'disabled') throw new AppError(503, 'AI_UNAVAILABLE', 'El servicio de IA no está disponible');
   assertAvailable();
   await consent.assertGranted(ctx);
-  const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
-  const used = await AiInteraction.count({ where: { ...ownerScope(ctx), createdAt: { [Op.gte]: since } } });
-  if (used >= env.AI_DAILY_LIMIT)
-    throw new AppError(429, 'AI_QUOTA_EXCEEDED', 'Alcanzó el límite diario de consultas con IA');
+  await quota.assertAvailable(ctx);
 }
 
 async function record(ctx, entry, transaction) {
@@ -46,11 +43,14 @@ async function record(ctx, entry, transaction) {
   return transaction ? run(transaction) : sequelize.transaction(run);
 }
 
+// Rechazos propios previos a la llamada: quedan en el historial sin atribuirse al modelo.
+const NOT_CALLED = new Set(['AI_BUDGET_EXHAUSTED', 'AI_BUSY']);
+
 /**
  * Llama al proveedor y valida el contrato. Registra los fallos y devuelve los metadatos
  * (`trace`) para que el agente registre el resultado ya validado.
  */
-async function invoke(ctx, agent, { sections, simulationInput, maxTokens, policyId = null, policyVersionId = null }) {
+async function invoke(ctx, agent, { sections, simulationInput, policyId = null, policyVersionId = null }) {
   const trace = {
     agent,
     policyId,
@@ -60,7 +60,14 @@ async function invoke(ctx, agent, { sections, simulationInput, maxTokens, policy
   };
   const started = Date.now();
   try {
-    const reply = await provider.completeJson({ agent, ...buildPrompt(agent, sections), maxTokens, simulationInput });
+    const reply = await provider.completeJson({
+      agent,
+      ...buildPrompt(agent, sections),
+      schema: OUTPUT_SCHEMAS[agent],
+      simulationInput,
+      // El cupo se consume de forma atómica solo cuando de verdad se va a llamar.
+      beforeCall: () => quota.consume(ctx),
+    });
     Object.assign(trace, {
       isSimulated: reply.mode === 'simulated',
       model: reply.model,
@@ -68,12 +75,27 @@ async function invoke(ctx, agent, { sections, simulationInput, maxTokens, policy
       outputTokens: reply.usage.output,
       latencyMs: Date.now() - started,
     });
+    // Segunda barrera: nada sin contrato válido llega al agente.
     const parsed = OUTPUT_SCHEMAS[agent].safeParse(reply.data);
     if (!parsed.success) throw new AppError(502, 'AI_INVALID_RESPONSE', 'La respuesta de la IA no fue válida');
     return { output: parsed.data, trace };
   } catch (error) {
-    if (error instanceof AppError && error.status >= 500)
-      await record(ctx, { ...trace, latencyMs: Date.now() - started, status: 'provider_error', errorCode: error.code });
+    if (error instanceof AppError && NOT_CALLED.has(error.code))
+      await record(ctx, {
+        ...trace,
+        promptVersion: 'sin-llamada',
+        isSimulated: false,
+        status: 'provider_error',
+        errorCode: error.code,
+      });
+    else if (error instanceof AppError && error.status >= 500)
+      await record(ctx, {
+        ...trace,
+        ...(error.usage && { model: error.model, inputTokens: error.usage.input, outputTokens: error.usage.output }),
+        latencyMs: Date.now() - started,
+        status: 'provider_error',
+        errorCode: error.code,
+      });
     throw error;
   }
 }
@@ -89,7 +111,7 @@ async function findLatestResult(ctx, agent, policyVersionId) {
 async function list(ctx) {
   const rows = await AiInteraction.findAll({
     where: ownerScope(ctx),
-    attributes: ['id', 'agent', 'status', 'isSimulated', 'promptVersion', 'createdAt'],
+    attributes: ['id', 'agent', 'status', 'isSimulated', 'model', 'promptVersion', 'createdAt'],
     order: [['createdAt', 'DESC']],
     limit: 50,
   });
@@ -98,6 +120,7 @@ async function list(ctx) {
     agent: row.agent,
     status: row.status,
     mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    model: row.model ?? null,
     promptVersion: row.promptVersion,
     createdAt: row.createdAt,
   }));

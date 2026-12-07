@@ -69,7 +69,7 @@ async function readRedactedPages(ctx, version) {
   return { pages: pages.map((p) => ({ pageNumber: p.pageNumber, text: redact(p.text, version) })), characterCount };
 }
 
-async function runReading(ctx, version) {
+async function runReading(ctx, version, hadReview) {
   const { pages, characterCount } = await readRedactedPages(ctx, version);
   if (characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (posible documento escaneado)');
@@ -77,7 +77,6 @@ async function runReading(ctx, version) {
   const { output, trace } = await interactions.invoke(ctx, 'policy_reader', {
     policyId: version.policyId,
     policyVersionId: version.versionId,
-    maxTokens: 4096,
     sections: { documento: pages.map((p) => `[PÁGINA ${p.pageNumber}]\n${p.text}`).join('\n\n') },
     simulationInput: { pages },
   });
@@ -100,7 +99,7 @@ async function runReading(ctx, version) {
       ctx,
       version.documentId,
       {
-        status: found ? 'needs_review' : 'failed',
+        status: found || hadReview ? 'needs_review' : 'failed',
         errorCode: found ? null : 'NO_CITABLE_CLAUSES',
         pageCount: pages.length,
         characterCount,
@@ -113,15 +112,17 @@ async function runReading(ctx, version) {
 async function analyze(ctx, policyId, versionId, { reprocess = false } = {}) {
   await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
-  const { claimed } = await documents.claimReadingJob(ctx, version.documentId, { reprocess });
+  const { claimed, hadReview = false } = await documents.claimReadingJob(ctx, version.documentId, { reprocess });
   if (claimed) {
     try {
-      await runReading(ctx, version);
+      await runReading(ctx, version, hadReview);
     } catch (error) {
+      // El intento solo se devuelve si el proveedor no llegó a generar (no hubo gasto).
+      const unavailable = !(error instanceof AppError) || error.status >= 500 || error.status === 429;
       await documents.finishReadingJob(ctx, version.documentId, {
-        status: 'failed',
+        status: hadReview ? 'needs_review' : 'failed',
         errorCode: error instanceof AppError ? error.code.slice(0, 40) : 'PROCESSING_ERROR',
-        refundAttempt: !(error instanceof AppError) || error.status >= 500 || error.status === 429,
+        refundAttempt: unavailable && !(error.usage?.output > 0),
       });
       throw error;
     }

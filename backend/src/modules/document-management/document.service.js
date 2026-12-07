@@ -263,8 +263,10 @@ async function claimReadingJob(ctx, documentId, { reprocess = false, now = Date.
     if (job.status === 'needs_review' && !reprocess) return { claimed: false };
     if (job.attempts >= MAX_ATTEMPTS)
       throw new AppError(409, 'PROCESSING_ATTEMPTS_EXCEEDED', 'Se alcanzó el máximo de intentos para este documento');
+    // Si había cláusulas pendientes de confirmar, un reanálisis fallido no debe perderlas.
+    const hadReview = job.status === 'needs_review';
     await job.update({ status: 'processing', attempts: job.attempts + 1, lastErrorCode: null }, { transaction });
-    return { claimed: true };
+    return { claimed: true, hadReview };
   });
 }
 

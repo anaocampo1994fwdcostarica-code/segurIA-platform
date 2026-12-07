@@ -21,8 +21,37 @@ const traceWithoutCall = (agent, version) => ({
   isSimulated: false,
 });
 
+// Fallos tras los que el resultado calculado por el código se entrega sin explicación.
+const WITHOUT_EXPLANATION = new Set([
+  'AI_PROVIDER_ERROR',
+  'AI_INVALID_RESPONSE',
+  'AI_TRUNCATED',
+  'AI_TIMEOUT',
+  'AI_BUSY',
+  'AI_BUDGET_EXHAUSTED',
+]);
+
+function degraded(error) {
+  if (!WITHOUT_EXPLANATION.has(error.code)) throw error;
+  return {
+    status: 'provider_error',
+    mode: 'none',
+    errorCode: error.code,
+    notice: `${error.message}. El resultado calculado por SegurIA se muestra sin explicación.`,
+  };
+}
+
 /** Explicación opcional: el cálculo determinista se entrega aunque la IA falle. */
 async function explain(ctx, version, calculation, evidence) {
+  // Sin cláusulas que citar no hay nada que explicar: no se llama al modelo.
+  if (evidence.length === 0) {
+    await interactions.record(ctx, {
+      ...traceWithoutCall('cost_advisor', version),
+      status: 'insufficient_info',
+      result: { calculation },
+    });
+    return { status: 'insufficient_info', mode: 'none', explanation: [], citations: [] };
+  }
   try {
     const { output, trace } = await interactions.invoke(ctx, 'cost_advisor', {
       policyId: version.policyId,
@@ -44,8 +73,7 @@ async function explain(ctx, version, calculation, evidence) {
       citations,
     };
   } catch (error) {
-    if (!(error.status >= 500)) throw error;
-    return { status: 'provider_error', mode: 'none', explanation: [], citations: [] };
+    return { ...degraded(error), explanation: [], citations: [] };
   }
 }
 
@@ -86,25 +114,34 @@ async function checkDocuments(ctx, input) {
   let status = 'insufficient_info';
   let mode = 'none';
   let trace = traceWithoutCall('document_check', version);
+  let failure = {};
   if (requirements.length > 0) {
-    const reply = await interactions.invoke(ctx, 'document_check', {
-      policyId: version.policyId,
-      policyVersionId: version.versionId,
-      sections: { tramite: input.procedureType, requisitos: describe(requirements) },
-      simulationInput: { evidence: requirements },
-    });
-    trace = reply.trace;
-    mode = trace.isSimulated ? 'simulated' : 'live';
-    notes = validatePoints(reply.output.notes, requirements).filter((n) => !hasForbiddenLanguage(n.statement));
-    status = 'answered';
+    try {
+      const reply = await interactions.invoke(ctx, 'document_check', {
+        policyId: version.policyId,
+        policyVersionId: version.versionId,
+        sections: { tramite: input.procedureType, requisitos: describe(requirements) },
+        simulationInput: { evidence: requirements },
+      });
+      trace = reply.trace;
+      mode = trace.isSimulated ? 'simulated' : 'live';
+      notes = validatePoints(reply.output.notes, requirements).filter((n) => !hasForbiddenLanguage(n.statement));
+      status = 'answered';
+    } catch (error) {
+      const { errorCode, notice, ...state } = degraded(error);
+      ({ status, mode } = state);
+      failure = { errorCode, notice };
+    }
   }
-  await interactions.record(ctx, {
-    ...trace,
-    status,
-    citations: notes.flatMap((n) => n.citations),
-    result: { provided: lists.provided.length, missing: lists.missing.length },
-  });
-  return { status, mode, ...lists, notes, disclaimer: CHECK_DISCLAIMER };
+  // Un fallo del proveedor ya quedó registrado por invoke.
+  if (status !== 'provider_error')
+    await interactions.record(ctx, {
+      ...trace,
+      status,
+      citations: notes.flatMap((n) => n.citations),
+      result: { provided: lists.provided.length, missing: lists.missing.length },
+    });
+  return { status, mode, ...lists, notes, ...failure, disclaimer: CHECK_DISCLAIMER };
 }
 
 async function checkClaimDocuments(ctx, claimId, items) {
@@ -126,16 +163,40 @@ async function checkClaimDocuments(ctx, claimId, items) {
   });
 }
 
+const INSIGHTS_DISCLAIMER =
+  'Orientación informativa. Los movimientos registrados pueden estar incompletos y no constituyen asesoría financiera.';
+
 async function financialInsights(ctx, filters) {
   await interactions.assertCanRun(ctx);
   const metrics = await financeService.summary(ctx, filters);
-  const { output, trace } = await interactions.invoke(ctx, 'financial_insights', {
-    sections: { indicadores_calculados: JSON.stringify(metrics) },
-    simulationInput: { metrics },
-  });
+  const empty = { metrics, observations: [], disclaimer: INSIGHTS_DISCLAIMER };
+  // Sin movimientos no hay indicadores que explicar: no se llama al modelo.
+  if (metrics.currencies.length === 0 && metrics.monthly.length === 0) {
+    const summary = 'No hay movimientos registrados para el periodo y los filtros seleccionados.';
+    const interaction = await interactions.record(ctx, {
+      agent: 'financial_insights',
+      promptVersion: 'sin-llamada',
+      isSimulated: false,
+      status: 'insufficient_info',
+      result: { summary, observations: [] },
+    });
+    return { ...empty, interactionId: interaction.id, status: 'insufficient_info', mode: 'none', summary };
+  }
+  // Los identificadores internos no viajan al proveedor.
+  const indicators = { ...metrics, policyId: undefined };
+  let reply;
+  try {
+    reply = await interactions.invoke(ctx, 'financial_insights', {
+      sections: { indicadores_calculados: JSON.stringify(indicators) },
+      simulationInput: { metrics },
+    });
+  } catch (error) {
+    return { ...empty, ...degraded(error), summary: '' };
+  }
+  const { output, trace } = reply;
   const clean =
     !hasForbiddenLanguage(output.summary) &&
-    numbersSupported(output.summary, [JSON.stringify(metrics)]) &&
+    numbersSupported(output.summary, [JSON.stringify(indicators)]) &&
     output.observations.every(
       ({ statement, source }) =>
         !hasForbiddenLanguage(statement) && numbersSupported(statement, [JSON.stringify(metrics[source])]),
@@ -151,8 +212,7 @@ async function financialInsights(ctx, filters) {
     mode: trace.isSimulated ? 'simulated' : 'live',
     metrics,
     ...result,
-    disclaimer:
-      'Orientación informativa. Los movimientos registrados pueden estar incompletos y no constituyen asesoría financiera.',
+    disclaimer: INSIGHTS_DISCLAIMER,
   };
 }
 
