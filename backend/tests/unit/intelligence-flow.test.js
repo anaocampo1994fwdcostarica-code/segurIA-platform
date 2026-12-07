@@ -243,6 +243,16 @@ test('SeguroChat orquesta, usa Knowledge y guarda el historial cifrado', async (
   expect(docs.body.reply.route).toBe('document_check');
   const history = await as('owner').get(url);
   expect(history.body.conversation.messages).toHaveLength(4);
+
+  const chat = require('../../src/modules/insurance-intelligence/chat.service');
+  const ctx = Object.freeze({ userId: OWNER, role: 'insured', organizationId: null });
+  const { id } = created.body.conversation;
+  const [first, second] = await Promise.allSettled([
+    chat.send(ctx, id, '¿Cubre hospitalización?'),
+    chat.send(ctx, id, '¿Cubre hospitalización?'),
+  ]);
+  expect([first.status, second.status].sort()).toEqual(['fulfilled', 'rejected']);
+  expect((first.reason ?? second.reason).code).toBe('PROCESSING_IN_PROGRESS');
   expect(db.ChatMessage.rows[0].contentEncrypted).not.toContain('deducible');
   expect((await as('owner').get('/api/ai/conversations')).body.conversations).toHaveLength(1);
   expect((await as('other').get(url)).status).toBe(404);

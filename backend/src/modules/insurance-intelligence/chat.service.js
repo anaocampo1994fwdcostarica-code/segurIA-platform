@@ -116,9 +116,24 @@ async function saveExchange(conversation, message, assistant, aiInteractionId) {
   });
 }
 
+// Un envío a la vez por conversación: evita dos llamadas al proveedor por el mismo mensaje.
+const sending = new Set();
+
 async function send(ctx, id, message) {
   await interactions.assertCanRun(ctx);
   const conversation = await findOwn(ctx, id);
+  if (sending.has(id))
+    throw new AppError(409, 'PROCESSING_IN_PROGRESS', 'La consulta anterior todavía se está procesando');
+  sending.add(id);
+  try {
+    return await exchange(ctx, conversation, message);
+  } finally {
+    sending.delete(id);
+  }
+}
+
+async function exchange(ctx, conversation, message) {
+  const { id } = conversation;
   const version = await policies.getOwnVersion(ctx, conversation.policyId, conversation.policyVersionId);
   const previous = await history(id);
   if (previous.length >= MAX_MESSAGES)
