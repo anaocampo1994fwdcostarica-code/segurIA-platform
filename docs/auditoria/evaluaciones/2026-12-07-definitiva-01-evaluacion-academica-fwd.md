@@ -137,8 +137,8 @@ Protección de datos: identificadores eliminados antes del envío (`advisor.serv
 - Despliegue HTTPS (previsto para el 15–16 de diciembre): no verificado en producción.
 - Ejecución real de DeepSeek y Resend: no se consumieron; se citan los registros
   `2026-12-07-ia-real-deepseek.md` y `2026-12-07-m16-cierre.md`.
-- Pull requests y CI en GitHub: `gh` no está instalado; se toma la CI #67 aprobada como dato de la
-  responsable y los merges `691afbb` y `6200d90` del historial.
+- Pull requests en GitHub: `gh` no está instalado; se toman los merges `691afbb` y `6200d90` del
+  historial. La CI #67 (`a18912d`, `success`) se verificó en la API pública de GitHub Actions.
 - Mockups de escritorio y móvil: se comprobó su inventario, no cada pantalla.
 
 ## Aviso

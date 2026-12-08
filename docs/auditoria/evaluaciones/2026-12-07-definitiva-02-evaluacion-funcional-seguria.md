@@ -152,4 +152,4 @@ prueba con tiempo excedido. Plan: `2026-12-07-definitiva-05-plan-cierre-acelerad
 
 ## Limitaciones
 
-Sin consumo de DeepSeek ni Resend; los niveles 6 se basan en registros documentados. Sin `gh`: PR : los PR no se consultaron en línea; la CI #67 sí (API pública) (la CI #67 sí, por la API pública). Ninguna HU puntuada como NV.
+Sin consumo de DeepSeek ni Resend; los niveles 6 se basan en registros documentados. Los PR no se consultaron en línea (sin `gh`); la CI #67 sí, por la API pública. Ninguna HU puntuada como NV.
