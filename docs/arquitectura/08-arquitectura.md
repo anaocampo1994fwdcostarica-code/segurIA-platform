@@ -303,11 +303,11 @@ erDiagram
 
 ### 10.1 Principios
 
-- Agente = **service especializado** que se ejecuta por petición. No es autónomo, no persiste, no tiene herramientas que escriban.
+- Agente = definición ejecutada por el **motor compartido** a petición del titular: el modelo elige herramientas de solo lectura en un ciclo acotado, con memoria (ADR 0032, `23-motor-de-agentes.md`). No hay procesos autónomos ni en segundo plano.
 - `deepseek.service.js` es la **única** puerta a DeepSeek (`LLM_PROVIDER` como configuración, sin otros proveedores).
-- Prompts versionados en `prompts/`; salidas validadas con Zod en `schemas/`.
+- Instrucciones versionadas y salidas validadas con Zod.
 - El texto de los PDF es **dato, nunca instrucción**.
-- Selección de contexto simple: pólizas del usuario + tipo de cláusula + búsqueda de texto completo nativa de PostgreSQL. **Sin embeddings, bases vectoriales, RAG avanzado, MCP ni agentes persistentes.**
+- Selección de contexto simple: pólizas del usuario + tipo de cláusula + búsqueda de texto completo nativa de PostgreSQL. **Sin embeddings, bases vectoriales, RAG avanzado, MCP ni agentes que permanezcan en ejecución.** La memoria persistente del ADR 0032 no implica ejecución permanente.
 
 ### 10.2 Los ocho agentes
 
@@ -325,13 +325,13 @@ erDiagram
 ### 10.3 Flujo común
 
 1. Validar entrada (Zod), autenticación, rate limit y consentimiento `ai_processing`.
-2. `context-builder` selecciona **solo** fuentes que el `AccessContext` puede leer.
+2. El motor ofrece herramientas que alcanzan **solo** las fuentes que el `AccessContext` puede leer; el modelo decide cuáles consultar.
 3. Minimizar: sin nombres, cédulas ni números de póliza.
-4. `deepseek.service` solicita JSON.
+4. `deepseek.service` pide una decisión (llamada a función); se repite hasta finalizar o llegar a un límite.
 5. Validar la salida con Zod.
 6. Validar citas: **existencia · autorización · versión · correspondencia** del fragmento con la evidencia.
 7. Bloquear lenguaje de aprobación, garantía o diagnóstico; descartar cifras no provenientes de finance.
-8. Guardar `ai_interactions` / `ai_citations`; responder o devolver "información insuficiente".
+8. Guardar `ai_interactions` / `ai_citations`, la traza `agent_runs` y, si procede, `agent_memories`; responder o devolver "información insuficiente".
 
 > Zod y la validación de citas **reducen el riesgo** de respuestas mal formadas o sin respaldo. **No garantizan** interpretaciones correctas. Por eso se muestran las citas, se diferencian hechos de estimaciones y existe la respuesta de información insuficiente.
 

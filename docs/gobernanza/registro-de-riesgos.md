@@ -341,3 +341,11 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R119 (abierto, medio):** la IA en demo (ADR 0030) está apagada; activarla requiere decisión expresa y validación del proveedor (R43/R89). La restricción a cuentas sintéticas no impide escribir datos reales a mano.
 - **R120 (abierto, bajo):** el estado de integraciones refleja la última ejecución registrada; no detecta una caída posterior ni distingue n8n del disparo manual.
 - **R121 (abierto, bajo):** los limitadores y la concurrencia de IA viven en memoria: válidos para una sola instancia.
+
+## Riesgos del motor de agentes (ADR 0032)
+
+- **R122 (abierto, alto):** el motor de agentes solo se validó con el simulador. Con DeepSeek real no se ha comprobado `tool_choice: required`, la calidad de las decisiones ni el costo. No presentarlo como validado.
+- **R123 (abierto, medio):** un bucle consume varias llamadas por consulta (PolicyReader reenvía lo leído): el presupuesto vigente puede agotarse antes. Medir en la validación real.
+- **R124 (abierto, medio):** la memoria episódica contiene respuestas derivadas de pólizas (puede incluir salud). Mitigado con cifrado, aislamiento, 90 días, invalidación y borrado; no habilita datos reales.
+- **R125 (abierto, medio):** una cita literal válida no prueba que la afirmación se siga de ella, y la memoria puede arrastrar esa interpretación. La memoria nunca es citable y se invalida al cambiar la fuente.
+- **R126 (abierto, bajo):** sin conjunto de evaluación de agentes con métricas (entregable 3 del curso).

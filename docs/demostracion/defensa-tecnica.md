@@ -20,6 +20,13 @@ solo puede usar su `*.service.js`.
 **¿Todas las capas tienen controladores?** No. Identidad usa controladores; el resto resuelve la
 petición en el manejador de la ruta y delega en el servicio. Es una desviación conocida (C21).
 
+## Agentes de IA
+
+**¿Son agentes?** Sí por arquitectura (ADR 0032): modelo, herramientas, memoria y bucle con
+condiciones de parada. **Simulado:** hasta ahora las decisiones las toma un simulador; falta validar
+con DeepSeek. Matriz, diagramas, demostración y protocolo real en
+`docs/arquitectura/23-motor-de-agentes.md`.
+
 ## Decisiones tecnológicas
 
 | Pregunta | Respuesta |

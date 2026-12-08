@@ -16,7 +16,7 @@ con las 9 primeras de las 30 migraciones y sin datos.
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
 | M01 Panel · M02 Pólizas · M09 Documentos | Sí | Almacenamiento duradero remoto; sin OCR (fuera de alcance) |
-| M03–M05 Inteligencia, Copilot y 8 agentes | Sí, con proveedor simulado y validado con DeepSeek en local | Validación jurídica; evaluación sistemática de agentes |
+| M03–M05 Inteligencia, Copilot y 8 agentes | Sí: motor de agentes con herramientas, memoria y bucle (ADR 0032), validado solo con el proveedor simulado. DeepSeek real se validó con la versión anterior, sin bucle | Validación real del motor; validación jurídica; evaluación sistemática de agentes |
 | M06 Asistencia · M10 Knowledge · M11 Proveedores | Sí | Contactos sintéticos |
 | M07 Reembolsos · M08 Finanzas | Sí (control personal) | — |
 | M12 Notificaciones | Bandeja, preferencias y estado de entrega por aviso | Correo real desactivado; webhook de Resend inactivo («entregado» solo con eventos sintéticos) |
@@ -83,7 +83,7 @@ cifrado de pólizas, IA y correo: [backend/README.md](backend/README.md) y las p
 
 | Integración | Uso | Estado por defecto |
 | ----------- | --- | ------------------ |
-| DeepSeek | Ocho agentes, con citas validadas y presupuesto | `LLM_PROVIDER=disabled` |
+| DeepSeek | Ocho agentes con *tool calling*, citas validadas y presupuesto (`docs/arquitectura/23-motor-de-agentes.md`) | `LLM_PROVIDER=disabled` |
 | Resend | Correo transaccional en texto | `EMAIL_PROVIDER=disabled` |
 | n8n | Procesamiento, recordatorios y vencimientos | Workflows sin publicar |
 | Supabase | PostgreSQL de demostración | Preparado; migraciones pendientes |

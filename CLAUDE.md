@@ -25,7 +25,7 @@ Instrucciones específicas para Claude Code en este proyecto. Complementan (no r
 0. **Gobernanza de privacidad:** privacidad y seguridad por diseño y por defecto; desarrollo, pruebas, CI y demostraciones académicas usan exclusivamente datos sintéticos. Los datos reales requieren validaciones jurídica, técnica, contractual y operativa verificables.
 
 1. **Privacidad:** clasificaciones `institutional_document`, `individual_policy`, `personal_private`; `AccessContext` obligatorio; recurso ajeno → `404`.
-2. **IA:** solo mediante `deepseek.service.js`; prompts versionados; Zod; validación de citas; nunca aprueba, garantiza, diagnostica ni calcula montos.
+2. **IA:** solo mediante `deepseek.service.js`; prompts versionados; Zod; validación de citas; nunca aprueba, garantiza, diagnostica ni calcula montos. Los agentes usan el motor compartido (ADR 0032): herramientas de solo lectura, límites y memoria aislada por titular.
 3. **Correo:** solo `notifications.service` envía con Resend.
 4. **Datos:** solo sintéticos; secretos solo en `.env`.
 5. **Dependencias:** una por una, con paquete, versión, propósito, compatibilidad y comando, esperando autorización.
@@ -48,7 +48,7 @@ Instrucciones específicas para Claude Code en este proyecto. Complementan (no r
 
 ## Fuera del alcance
 
-Los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, agentes persistentes, múltiples proveedores de IA, pagos, venta, cotización, intermediación y microservicios.
+Los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, agentes en ejecución permanente o en segundo plano (la memoria persistente del ADR 0032 sí está autorizada), múltiples proveedores de IA, pagos, venta, cotización, intermediación y microservicios.
 
 ## Credenciales
 
