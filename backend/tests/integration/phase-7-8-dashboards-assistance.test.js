@@ -7,6 +7,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
+const { createTestUser } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -44,7 +45,7 @@ async function clear() {
 }
 
 async function createUser(local, role, organizationId = null) {
-  const user = await models.User.create({
+  const user = await createTestUser(models.User, {
     fullName: `Persona sintética ${local}`,
     email: `${local}${DOMAIN}`,
     passwordHash,

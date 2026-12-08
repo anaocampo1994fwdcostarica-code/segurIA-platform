@@ -3,11 +3,12 @@ const { Op } = require('sequelize');
 const request = require('supertest');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
-const { sequelize, Organization, OrganizationMembership, User, UserRole } = require('../../src/database/models');
+const { sequelize, Organization, OrganizationMembership, User } = require('../../src/database/models');
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
+const { createTestUser, setTestRole } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -33,7 +34,7 @@ const createOrg = (suffix, isActive = true) =>
   Organization.create({ name: `Aseguradora Sintética ${suffix}`, legalId: `${LEGAL_PREFIX}${suffix}`, isActive });
 
 async function createUser(local, role = 'insured', organizationId = null, overrides = {}) {
-  const user = await User.create({
+  const user = await createTestUser(User, {
     fullName: `Persona Sintética ${local}`,
     email: `${local}${DOMAIN}`,
     passwordHash,
@@ -114,7 +115,7 @@ describe('autorización por rol (denegación por defecto)', () => {
   });
 
   test('el rol se lee de la base: degradar en BD surte efecto sin nuevo token', async () => {
-    await UserRole.update({ roleCode: 'insured' }, { where: { userId: users.admin.id } });
+    setTestRole(users.admin.id, 'insured');
     expect((await get('/api/admin/organizations', await token('admin'))).status).toBe(403);
   });
 });

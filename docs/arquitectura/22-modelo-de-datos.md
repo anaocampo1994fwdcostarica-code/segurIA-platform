@@ -1999,5 +1999,6 @@ Restricciones:
 
 Disparadores:
 
+- `users_identity_guard` → `users_identity_guard()`
 - `users_role_guard` → `users_role_guard()`
 - `users_seed_role` → `users_seed_role()`
