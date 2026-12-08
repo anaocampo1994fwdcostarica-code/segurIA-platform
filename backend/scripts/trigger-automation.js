@@ -1,8 +1,9 @@
-// Dispara un workflow SIN n8n, ejecutando su propio nodo de firma (misma lógica, sin copiarla).
-// Solo hacia una API local. El secreto se lee del entorno y nunca se imprime.
+// Dispara un workflow SIN n8n: toma la ruta y el método del JSON versionado y firma con la misma
+// función que usa el backend para verificar. Solo hacia una API local. El secreto no se imprime.
 // Uso: SEGURIA_AUTOMATION_SECRET=... node scripts/trigger-automation.js claim-deadlines [url]
 const fs = require('node:fs');
 const path = require('node:path');
+const { sign } = require('../src/modules/notifications/automation-signature');
 
 const WORKFLOWS = Object.freeze({
   'policy-processing': '01-procesamiento-polizas.json',
@@ -16,14 +17,14 @@ function buildRequest(name, { secret, apiUrl }) {
     throw new Error(`Workflow desconocido. Use: ${Object.keys(WORKFLOWS).join(', ')}`);
   if (!secret) throw new Error('Falta SEGURIA_AUTOMATION_SECRET en el entorno.');
   if (!['127.0.0.1', 'localhost'].includes(new URL(apiUrl).hostname)) throw new Error('Solo se admite una API local.');
-  const workflow = JSON.parse(fs.readFileSync(path.join(DIRECTORY, WORKFLOWS[name]), 'utf8'));
-  const sign = new Function('require', '$env', workflow.nodes[1].parameters.jsCode);
-  const [{ json }] = sign(require, { SEGURIA_AUTOMATION_SECRET: secret, SEGURIA_API_URL: apiUrl });
+  const { nodes } = JSON.parse(fs.readFileSync(path.join(DIRECTORY, WORKFLOWS[name]), 'utf8'));
+  const route = nodes[1].parameters.assignments.assignments.find((item) => item.name === 'path').value;
+  const timestamp = Math.floor(Date.now() / 1000).toString();
   return {
-    url: json.url,
+    url: new URL(route, apiUrl).href,
     options: {
-      method: workflow.nodes[2].parameters.method,
-      headers: { 'X-SegurIA-Timestamp': json.timestamp, 'X-SegurIA-Signature': json.signature },
+      method: nodes[3].parameters.method,
+      headers: { 'X-SegurIA-Timestamp': timestamp, 'X-SegurIA-Signature': sign(secret, timestamp, route) },
     },
   };
 }
