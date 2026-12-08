@@ -405,7 +405,7 @@ Un archivo externo no se recupera con un `ROLLBACK` de PostgreSQL. Procedimiento
 
 **Workflows oficiales:**
 
-1. **Procesamiento de pólizas y notificación:** documento subido → n8n llama al endpoint de procesamiento → PolicyReader → el backend notifica por correo.
+1. **Procesamiento de pólizas y notificación:** el titular inicia PolicyReader con su sesión y consentimiento → n8n llama periódicamente al endpoint → el backend avisa de las lecturas terminadas (ADR 0025; n8n no inicia la lectura, pendiente de confirmación).
 2. **Recordatorios de trámites:** cron → n8n llama al endpoint → el backend selecciona plazos próximos y envía (con `dedupe_key`).
 3. **Recordatorios de renovación:** cron → n8n llama al endpoint → el backend selecciona pólizas próximas a vencer y envía (con `dedupe_key`).
 

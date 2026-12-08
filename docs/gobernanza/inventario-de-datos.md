@@ -90,3 +90,10 @@ fecha y confirmación del gestor responsable. No se afirma que SegurIA haya vali
 independientemente al proveedor. Los dashboards consumen servicios de dominio y no
 exponen pólizas individuales, documentos personales, conversaciones ni datos de salud
 o finanzas a gestores o administradores. No se incorporan datos reales.
+
+## Actualización M12 (2026-12-07, ADR 0025)
+
+- `notifications`: titular, tipo, texto genérico, fechas de lectura e intentos de envío. Sin nombres, números de póliza, montos ni datos de salud. Se elimina con la cuenta; sin purga automática; incluida en la exportación (los 50 avisos más recientes).
+- `notification_preferences`: tipo y activación de correo, apagada por defecto.
+- Hacia Resend solo saldría la dirección autorizada y un texto genérico; hoy el envío está deshabilitado. La prueba A/B usó un token falso y no se conservan direcciones ni identificadores.
+- n8n no recibe datos personales: dispara y obtiene conteos.

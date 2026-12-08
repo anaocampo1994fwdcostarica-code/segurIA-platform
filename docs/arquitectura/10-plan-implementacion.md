@@ -660,3 +660,9 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
   `.env.demo*`, asignación y verificación con reintento acotado); procedimiento en `docs/despliegue/supabase-demo.md`.
 - **Pendiente (fase de despliegue):** rewrites Vercel → Render y `TRUST_PROXY` (hoy `false`), `migrate:undo` remoto
   no ejecutado, `USAGE` residual sobre `public` aceptado, seeders no ejecutados.
+
+## Actualización M12 y correo (2026-12-07, ADR 0025)
+
+- M12: backend implementado (avisos, preferencias, tres disparos firmados, correo en texto). Pendiente: bandeja y preferencias en la interfaz, y activación del correo.
+- M16: tres workflows versionados e inactivos; n8n no instalado.
+- Resend: sin activar.

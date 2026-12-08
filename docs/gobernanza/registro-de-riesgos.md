@@ -257,3 +257,14 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R73 actualizado:** migración `20261209000008-create-assistance-directory.js` aplicada a `seguria_test` (up, down y reaplicación), `seguria_dev` y `seguria_manual`. Supabase demo no se modificó.
 - **R87 (abierto, medio):** los datos del directorio son confirmados por el gestor de la organización; SegurIA no comprueba la legitimidad, disponibilidad ni vigencia real de cada proveedor. Mostrar fuente/fecha y distinguir los datos sintéticos; no presentarlos como recomendación certificada.
 - **R88 (abierto, bajo):** la bandeja de notificaciones, la consulta de auditoría y n8n no están integrados en estos paneles. La interfaz informa su estado/no disponibilidad y no simula su funcionamiento.
+
+### Actualización correo y M12 (2026-12-07, ADR 0025)
+
+- **R42 (abierto):** confirmado experimentalmente que con HTML hubo reescritura de enlaces y píxel de apertura. Mitigación: correo solo en texto. No depende de una garantía del proveedor.
+- **R43 (mitigado parcialmente, no aceptado):** en texto plano no se observó reescritura. Los tokens siguen bloqueados con remitente `@resend.dev` hasta aprobación expresa (`EMAIL_AUTH_RESEND_DEV_APPROVED`). Sustituye «no se enviarán tokens válidos» solo si esa aprobación se registra.
+- **R44 (abierto):** open tracking observado en HTML; no observado en texto plano.
+- **R89 (abierto, medio):** Resend almacena y muestra el contenido, token incluido, 30 días; evitarlo es de pago. Mitigación: cuentas sintéticas, enlace a localhost, vencimiento y uso único.
+- **R90 (abierto, medio):** el proveedor puede cambiar el tratamiento del texto plano sin aviso. Repetir la prueba inocua antes de cada activación.
+- **R91 (abierto, bajo):** la firma de n8n no usa nonce; una repetición dentro de 300 s solo vuelve a ejecutar un proceso deduplicado.
+- **R92 (abierto, bajo):** workflows no ejecutados en un n8n real; requieren `crypto` y acceso a `$env` en el nodo Code.
+- **R93 (abierto, bajo):** la migración de notificaciones solo está aplicada en `seguria_test`.

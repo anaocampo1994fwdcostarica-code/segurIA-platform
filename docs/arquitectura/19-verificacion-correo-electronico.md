@@ -45,6 +45,13 @@ verificada de open/click tracking, prueba de enlace sin reescritura, entorno
 aislado, credenciales seguras, flujo integral real, revisión jurídica y
 contractual, entregabilidad y manejo de errores.
 
+## Actualización 2026-12-07 (ADR 0025)
+
+Los correos de verificación, reenvío y recuperación se envían solo en texto plano. Una prueba con
+token falso mostró reescritura de enlaces y píxel de apertura en HTML, y ninguna de las dos en
+texto plano. Es evidencia experimental. Los tokens siguen bloqueados con `onboarding@resend.dev`
+hasta aprobación expresa.
+
 ## Endpoints
 
 - `POST /api/auth/verify-email`: consume el token mediante POST, activa una
