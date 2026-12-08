@@ -98,7 +98,7 @@ test('el modelo elige la herramienta, observa el resultado y decide finalizar', 
   expect(requests[1].messages.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'tool']);
   expect(mockQuota).toHaveBeenCalledTimes(1);
   expect(mockConsent).toHaveBeenCalledTimes(2);
-  expect(mockRecordRun).toHaveBeenCalledWith(result.run, 'final');
+  expect(mockRecordRun).toHaveBeenCalledWith(result.run, 'final', undefined);
 });
 
 test('finaliza antes de tiempo sin recorrer el máximo de pasos', async () => {
@@ -329,4 +329,47 @@ test('a mitad del bucle espera un hueco de concurrencia en lugar de perder lo co
   mockDecide.mockRejectedValueOnce(new AppError(429, 'AI_BUSY', 'ocupado'));
   script(abstain());
   await expect(run()).resolves.toMatchObject({ kind: 'abstention' });
+});
+
+// Límites acumulados (ADR 0032): el medidor es uno por ejecución de usuario.
+test('padre, especialista y cierre comparten el mismo medidor; la delegación no lo reinicia', async () => {
+  const meters = [];
+  const capture = (step) => (request) => {
+    meters.push(request.meter);
+    return step;
+  };
+  script(
+    capture(turn('delegar_agente', { agente: 'exclusion_ai', consulta: 'cirugías estéticas' })),
+    capture(abstain()),
+    capture(abstain()),
+  );
+  const result = await run('seguro_chat');
+  expect(meters).toHaveLength(3);
+  expect(new Set(meters).size).toBe(1);
+  expect(meters[0]).toBe(result.run.shared.meter);
+  const consumption = result.run.steps.filter((step) => step.kind === 'consumption');
+  expect(consumption).toHaveLength(1);
+  expect(consumption[0]).toHaveProperty('providerCalls');
+});
+
+test.each([
+  ['calls', 'step_limit'],
+  ['output', 'token_limit'],
+  ['cost', 'token_limit'],
+  ['time', 'time_limit'],
+])('sin capacidad (%s) termina de forma segura como %s y deja el motivo', async (limit, stopReason) => {
+  script(search());
+  mockDecide.mockRejectedValueOnce(Object.assign(new Error('límite'), { code: 'RUN_LIMIT', limit }));
+  const result = await run();
+  expect(result).toMatchObject({ kind: 'limit', stopReason });
+  expect(mockRecordRun).toHaveBeenLastCalledWith(result.run, stopReason, `RUN_${limit.toUpperCase()}_LIMIT`);
+});
+
+test('el consumo de un intento fallido queda en la traza de la ejecución', async () => {
+  script(search());
+  mockDecide.mockRejectedValueOnce(
+    Object.assign(new AppError(502, 'AI_TRUNCATED', 'incompleta'), { usage: { input: 40, output: 9 } }),
+  );
+  const error = await run().catch((caught) => caught);
+  expect(error.agentRun.usage).toEqual({ input: 40, output: 9 });
 });

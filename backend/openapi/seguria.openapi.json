@@ -3711,7 +3711,8 @@
           "504": {
             "description": "Tiempo de espera del proveedor"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/exclusions": {
@@ -3785,7 +3786,8 @@
           "504": {
             "description": "Tiempo de espera del proveedor"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/cost-advisor": {
@@ -3886,7 +3888,8 @@
           "504": {
             "description": "Tiempo de espera del proveedor"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/document-check": {
@@ -3977,7 +3980,8 @@
           "504": {
             "description": "Tiempo de espera del proveedor"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/conversations": {
@@ -4222,7 +4226,7 @@
             "description": "Tiempo de espera del proveedor"
           }
         },
-        "description": "SeguroChat es un agente (ADR 0032): el modelo decide qué consultar o a qué especialista delegar. La respuesta incluye status, mode (simulated|live|none), route, result, activity (acciones verificables: herramienta, etiqueta y agente), y opcionalmente clarification y calculation."
+        "description": "SeguroChat es un agente (ADR 0032): el modelo decide qué consultar o a qué especialista delegar. La respuesta incluye status, mode (simulated|live|none), route, result, activity (acciones verificables: herramienta, etiqueta y agente), y opcionalmente clarification y calculation. La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/knowledge": {
@@ -4868,7 +4872,8 @@
           "404": {
             "description": "Recurso ajeno o inexistente"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/claims/{claimId}/document-check": {
@@ -4890,7 +4895,8 @@
           "404": {
             "description": "Recurso ajeno o inexistente"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/financial-insights": {
@@ -4909,7 +4915,8 @@
           "403": {
             "description": "Rol o consentimiento no autorizado"
           }
-        }
+        },
+        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/assistance": {
@@ -7307,7 +7314,8 @@
           "403": {
             "description": "Rol no autorizado"
           }
-        }
+        },
+        "description": "Una ejecución iniciada antes de este borrado no puede volver a escribir memoria."
       }
     },
     "/api/ai/memory/{memoryId}": {
@@ -7343,7 +7351,8 @@
           "404": {
             "description": "Recurso ajeno o inexistente"
           }
-        }
+        },
+        "description": "Una ejecución iniciada antes de este borrado no puede volver a escribir memoria."
       }
     }
   },

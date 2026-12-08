@@ -89,7 +89,7 @@ describe('RF-26 · integraciones', () => {
     });
     await mailer.sendAccountDeletionNotice({ to: `titular${DOMAIN}`, deletionId: users.titular.id });
     await expect(
-      deepseek.completeJson({ agent: 'coverage_ai', system: 'x'.repeat(400_000), user: 'y' }),
+      deepseek.decide({ agent: 'coverage_ai', messages: [{ role: 'user', content: 'x'.repeat(400_000) }], tools: [] }),
     ).rejects.toMatchObject({ code: 'AI_INPUT_TOO_LARGE' });
     const rows = await models.IntegrationLog.findAll({ raw: true });
     expect(rows).toEqual(

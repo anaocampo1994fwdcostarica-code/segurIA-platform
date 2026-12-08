@@ -6,7 +6,6 @@ const provider = require('../deepseek.service');
 const quota = require('../quota.service');
 const consent = require('../../identity-access/ai-consent.service');
 const memory = require('../agent-memory.service');
-const { inputTokenBound } = require('../../../config/ai-pricing');
 const { CONTROL, abstainSchema, clarifySchema, controlTools, describeIssues, parseArguments } = require('./contracts');
 const { describeTools, executeTool, toolsFor } = require('./tool-registry');
 const { INVALID_LIMIT, REPEAT_LIMIT, AGENT_LIMITS, createSharedBudget, exhausted } = require('./limits');
@@ -32,6 +31,7 @@ function reject(run, messages, call, message) {
 }
 
 const BUSY_WAIT_MS = 250;
+const STOP_BY_RUN_LIMIT = { calls: 'step_limit', time: 'time_limit' };
 
 async function decideWhenFree(run, request) {
   for (let attempt = 0; ; attempt += 1) {
@@ -47,12 +47,12 @@ async function decideWhenFree(run, request) {
 
 async function decideOnce(run, messages, tools) {
   const { shared, agent, ctx } = run;
-  const bytes = inputTokenBound(JSON.stringify(messages), JSON.stringify(tools));
   const request = {
     agent: agent.id,
     messages,
     tools,
     deadline: shared.deadline,
+    meter: shared.meter,
     simulation: { objective: run.state.objective, userText: shared.userText, state: run.state, input: run.input },
     // El consentimiento se revalida antes de CADA decisión (una revocación detiene el bucle).
     // El cupo diario se consume una sola vez por ejecución de usuario, delegaciones incluidas.
@@ -63,9 +63,16 @@ async function decideOnce(run, messages, tools) {
       shared.quotaConsumed = true;
     },
   };
-  const reply = await decideWhenFree(run, request);
+  let reply;
+  try {
+    reply = await decideWhenFree(run, request);
+  } catch (error) {
+    // Un intento fallido también consumió: queda en la traza.
+    run.usage.input = addTokens(run.usage.input, error.usage?.input);
+    run.usage.output = addTokens(run.usage.output, error.usage?.output);
+    throw error;
+  }
   shared.decisions += 1;
-  shared.inputTokens += reply.usage.input ?? bytes;
   run.state.decisions += 1;
   run.mode = reply.mode;
   run.model = reply.model;
@@ -147,7 +154,15 @@ async function loop(run) {
     // En la última decisión posible solo se ofrecen las de control: obliga a cerrar.
     const last = state.decisions === limits.decisions - 1 || shared.decisions === shared.maxDecisions - run.depth - 1;
     const offered = last ? [] : domain;
-    const reply = await decideOnce(run, messages, [...describeTools(offered), ...control]);
+    let reply;
+    try {
+      reply = await decideOnce(run, messages, [...describeTools(offered), ...control]);
+    } catch (error) {
+      if (error.code !== 'RUN_LIMIT') throw error;
+      // Sin capacidad para otra llamada: parada segura, sin consumir nada más.
+      run.limit = `RUN_${error.limit.toUpperCase()}_LIMIT`;
+      return { kind: 'limit', stopReason: STOP_BY_RUN_LIMIT[error.limit] ?? 'token_limit' };
+    }
     const [call] = reply.calls;
     if (!call) reject(run, messages, null, 'La respuesta anterior no contenía una llamada.');
     else if (Object.values(CONTROL).includes(call.name)) {
@@ -203,9 +218,12 @@ async function runAgent({
   try {
     const outcome = await loop(run);
     const stopReason = outcome.stopReason ?? STOP_BY_KIND[outcome.kind];
-    await memory.recordRun(run, stopReason);
+    // La ejecución raíz deja el consumo acumulado de todo su árbol (delegaciones y reintentos).
+    if (!parent) run.steps.push({ kind: 'consumption', ...run.shared.meter.snapshot() });
+    await memory.recordRun(run, stopReason, run.limit);
     return { ...outcome, stopReason, run };
   } catch (error) {
+    if (!parent) run.steps.push({ kind: 'consumption', ...run.shared.meter.snapshot() });
     await memory.recordRun(run, 'error', error.code).catch(() => {});
     error.agentRun = run;
     throw error;

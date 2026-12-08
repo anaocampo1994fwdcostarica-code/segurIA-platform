@@ -1,12 +1,15 @@
 // Adaptador del proveedor con fetch simulado: ninguna prueba sale a la red.
 const KEY = 'clave-sintetica-no-valida';
-const { z } = require('zod');
 
 const mockBudget = { reserve: jest.fn(), settle: jest.fn() };
 jest.mock('../../src/modules/insurance-intelligence/budget.service', () => mockBudget);
 
 beforeEach(() => {
-  mockBudget.reserve.mockImplementation(async (request) => ({ id: 'r', model: request.model, amountNano: 1n }));
+  mockBudget.reserve.mockImplementation(async (request) => ({
+    id: 'r',
+    model: request.model,
+    amountNano: request.amountNano,
+  }));
   mockBudget.settle.mockImplementation(async () => {});
 });
 
@@ -22,177 +25,146 @@ function load(variables) {
 }
 
 const live = (extra) => load({ LLM_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: KEY, ...extra });
-const input = { agent: 'seguro_chat', system: 's', user: 'u', simulationInput: { question: 'x', evidence: [] } };
+const request = {
+  agent: 'seguro_chat',
+  messages: [{ role: 'user', content: 'u' }],
+  tools: [{ type: 'function', function: { name: 'abstenerse', parameters: { type: 'object' } } }],
+  simulation: { objective: 'x', userText: '', input: {}, state: null },
+};
+const call = { id: 'c1', type: 'function', function: { name: 'abstenerse', arguments: '{"motivo":"sin datos"}' } };
 const response = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
-const completion = (content, finish = 'stop') =>
+const reply = (calls = [call], finish = 'tool_calls', usage = { prompt_tokens: 3, completion_tokens: 2 }) =>
   response({
     model: 'deepseek-flash',
-    choices: [{ finish_reason: finish, message: { content } }],
-    usage: { prompt_tokens: 3, completion_tokens: 2 },
+    choices: [{ finish_reason: finish, message: { content: null, tool_calls: calls, reasoning_content: 'privado' } }],
+    usage,
   });
-
-afterEach(() => {
-  delete global.fetch.mockRestore;
-});
+const sent = (spy, index) => JSON.parse(spy.mock.calls[index][1].body);
+const settlements = () => mockBudget.settle.mock.calls.map(([, result]) => [result.status, result.outcome]);
+const failureOf = (promise) =>
+  promise.then(
+    () => null,
+    (error) => error,
+  );
 
 test('deshabilitado: responde indisponible sin llamar a la red', async () => {
   const spy = jest.spyOn(global, 'fetch');
   const service = load({ LLM_PROVIDER: 'disabled' });
   expect(service.mode()).toBe('disabled');
-  await expect(service.completeJson(input)).rejects.toMatchObject({ status: 503, code: 'AI_UNAVAILABLE' });
+  await expect(service.decide(request)).rejects.toMatchObject({ status: 503, code: 'AI_UNAVAILABLE' });
   expect(spy).not.toHaveBeenCalled();
 });
 
-test('simulado: identifica el modo y no usa la red', async () => {
-  const spy = jest.spyOn(global, 'fetch');
-  const service = load({ LLM_PROVIDER: 'simulated' });
-  await expect(service.completeJson(input)).resolves.toMatchObject({ mode: 'simulated', model: 'simulador-local' });
-  expect(spy).not.toHaveBeenCalled();
-});
-
-test('real: envía JSON con límites y devuelve uso', async () => {
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(completion('{"a":1}'));
-  const service = live();
-  await expect(service.completeJson({ ...input, maxTokens: 99999 })).resolves.toMatchObject({
-    data: { a: 1 },
-    mode: 'live',
-    usage: { input: 3, output: 2 },
-  });
+test('decisión real: herramientas obligatorias, sin razonamiento ni modo JSON, con límites y reserva', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(reply());
+  const result = await live().decide({ ...request, maxTokens: 99_999 });
   const [url, options] = spy.mock.calls[0];
   expect(url).toBe('https://api.deepseek.com/chat/completions');
   expect(options.redirect).toBe('error');
-  expect(JSON.parse(options.body)).toMatchObject({ max_tokens: 8192, response_format: { type: 'json_object' } });
+  expect(sent(spy, 0)).toMatchObject({
+    tool_choice: 'required',
+    thinking: { type: 'disabled' },
+    temperature: 0.1,
+    max_tokens: 8192,
+    model: 'deepseek-flash',
+    tools: request.tools,
+  });
+  expect(sent(spy, 0)).not.toHaveProperty('response_format');
+  expect(result).toMatchObject({ mode: 'live', usage: { input: 3, output: 2 } });
+  expect(result.calls).toEqual([{ id: 'c1', name: 'abstenerse', arguments: '{"motivo":"sin datos"}' }]);
+  expect(JSON.stringify(result)).not.toContain('privado');
+  expect(mockBudget.reserve).toHaveBeenCalled();
+  expect(settlements()).toEqual([['settled', 'ok']]);
 });
 
 test('reintenta una sola vez ante 429/5xx y no reintenta un 401', async () => {
   const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response({}, 429));
-  await expect(live().completeJson(input)).rejects.toMatchObject({ status: 502 });
+  await expect(live().decide(request)).rejects.toMatchObject({ status: 502 });
   expect(spy).toHaveBeenCalledTimes(2);
-  expect(mockBudget.settle.mock.calls.map(([, result]) => result.status)).toEqual(['released', 'released']);
+  expect(mockBudget.reserve.mock.calls.map(([item]) => item.attempt)).toEqual([1, 2]);
+  expect(settlements()).toEqual([
+    ['released', 'http_429'],
+    ['released', 'http_429'],
+  ]);
   spy.mockClear().mockResolvedValue(response({}, 401));
-  await expect(live().completeJson(input)).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
+  await expect(live().decide(request)).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
   expect(spy).toHaveBeenCalledTimes(1);
 });
 
 test.each([
   ['tiempo agotado', () => Promise.reject(Object.assign(new Error(), { name: 'TimeoutError' })), 'AI_TIMEOUT'],
   ['red caída', () => Promise.reject(new TypeError('fetch failed')), 'AI_PROVIDER_ERROR'],
-  ['salida truncada', () => Promise.resolve(completion('{}', 'length')), 'AI_TRUNCATED'],
-  ['JSON inválido', () => Promise.resolve(completion('no json')), 'AI_PROVIDER_ERROR'],
+  ['salida truncada', () => Promise.resolve(reply([call], 'length')), 'AI_TRUNCATED'],
+  ['filtrada', () => Promise.resolve(reply([call], 'content_filter')), 'AI_PROVIDER_ERROR'],
 ])('%s: error controlado sin filtrar detalles', async (_name, implementation, code) => {
   jest.spyOn(global, 'fetch').mockImplementation(implementation);
-  const error = await live()
-    .completeJson(input)
-    .catch((caught) => caught);
+  const error = await failureOf(live().decide(request));
   expect(error.code).toBe(code);
   expect(error.message).not.toContain(KEY);
 });
 
-const sent = (spy, call) => JSON.parse(spy.mock.calls[call][1].body);
-const schema = z.strictObject({ a: z.number() });
-
-test.each([
-  ['truncada', completion('{"a":1}', 'length'), 'truncated'],
-  ['vacía', completion('   '), 'empty'],
-  ['con JSON inválido', completion('{"ok":Q}'), 'bad_json'],
-  ['fuera de esquema', completion('{"b":1}'), 'bad_schema'],
-])('respuesta %s: un reintento, y cada intento se reserva y liquida', async (_name, bad, outcome) => {
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValueOnce(bad).mockResolvedValueOnce(completion('{"a":2}'));
-  const reply = await live().completeJson({ ...input, schema });
-  expect(reply).toMatchObject({ data: { a: 2 }, usage: { input: 6, output: 4 } });
-  expect(spy).toHaveBeenCalledTimes(2);
-  expect(mockBudget.reserve.mock.calls.map(([request]) => request.attempt)).toEqual([1, 2]);
-  expect(mockBudget.settle.mock.calls.map(([, result]) => [result.status, result.outcome])).toEqual([
-    ['settled', outcome],
-    ['settled', 'ok'],
-  ]);
+test('sin llamada a función se devuelve vacía y el motor decide', async () => {
+  jest.spyOn(global, 'fetch').mockResolvedValue(reply(null, 'stop'));
+  await expect(live().decide(request)).resolves.toMatchObject({ calls: [] });
 });
 
-test('tras un truncamiento amplía el tope de salida; nunca hay un tercer intento', async () => {
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(completion('{', 'length'));
-  const error = await live()
-    .completeJson(input)
-    .catch((caught) => caught);
+test('tras un truncamiento amplía el tope de salida y suma el consumo; nunca hay un tercer intento', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(reply([call], 'length'));
+  const error = await failureOf(live().decide(request));
   expect(error).toMatchObject({ code: 'AI_TRUNCATED', usage: { input: 6, output: 4 } });
   expect(spy).toHaveBeenCalledTimes(2);
   expect([sent(spy, 0).max_tokens, sent(spy, 1).max_tokens]).toEqual([2048, 4096]);
 });
 
-test('esquema incumplido dos veces: error de contrato', async () => {
-  jest.spyOn(global, 'fetch').mockResolvedValue(completion('{"b":1}'));
-  await expect(live().completeJson({ ...input, schema })).rejects.toMatchObject({ code: 'AI_INVALID_RESPONSE' });
+test('truncada sin margen para ampliar: no repite la misma petición', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(reply([call], 'length'));
+  await expect(live({ LLM_MAX_TOKENS: '2048' }).decide(request)).rejects.toMatchObject({ code: 'AI_TRUNCATED' });
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(mockBudget.reserve).toHaveBeenCalledTimes(1);
 });
 
 test('sin presupuesto no se llama al proveedor; sin saldo para reintentar se informa la causa', async () => {
   const AppError = require('../../src/shared/errors/AppError');
   const exhausted = new AppError(429, 'AI_BUDGET_EXHAUSTED', 'sin saldo');
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(completion('no json'));
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response({}, 500));
+  const beforeCall = jest.fn();
   mockBudget.reserve.mockRejectedValueOnce(exhausted);
-  await expect(live().completeJson(input)).rejects.toMatchObject({ code: 'AI_BUDGET_EXHAUSTED' });
+  await expect(live().decide({ ...request, beforeCall })).rejects.toMatchObject({ code: 'AI_BUDGET_EXHAUSTED' });
   expect(spy).not.toHaveBeenCalled();
+  expect(beforeCall).not.toHaveBeenCalled();
   mockBudget.reserve.mockResolvedValueOnce({ id: 'r' }).mockRejectedValueOnce(exhausted);
-  await expect(live().completeJson(input)).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
+  await expect(live().decide(request)).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
   expect(spy).toHaveBeenCalledTimes(1);
 });
 
 test('liquida según lo que se sabe del cobro', async () => {
   const settled = () => mockBudget.settle.mock.calls.at(-1)[1];
   jest.spyOn(global, 'fetch').mockResolvedValue(response({}, 401));
-  await live()
-    .completeJson(input)
-    .catch(() => {});
+  await failureOf(live().decide(request));
   expect(settled()).toMatchObject({ status: 'released', outcome: 'http_401' });
   global.fetch.mockResolvedValue(response({}, 500));
-  await live()
-    .completeJson(input)
-    .catch(() => {});
+  await failureOf(live().decide(request));
   expect(settled()).toMatchObject({ status: 'uncertain', outcome: 'http_500' });
   global.fetch.mockResolvedValue({ ok: true, status: 200, json: () => Promise.reject(new Error()) });
-  await live()
-    .completeJson(input)
-    .catch(() => {});
+  await failureOf(live().decide(request));
   expect(settled()).toMatchObject({ status: 'uncertain', outcome: 'unreadable' });
-  global.fetch.mockResolvedValue(completion('{}', 'content_filter'));
-  await live()
-    .completeJson(input)
-    .catch(() => {});
+  global.fetch.mockResolvedValue(reply([call], 'content_filter'));
+  await failureOf(live().decide(request));
   expect(settled()).toMatchObject({ status: 'settled', outcome: 'bad_finish' });
 });
 
 test('la cuota se consume tras reservar; si la rechaza, se libera la reserva y no se llama', async () => {
   const spy = jest.spyOn(global, 'fetch');
   const beforeCall = jest.fn().mockRejectedValue(Object.assign(new Error(), { code: 'AI_QUOTA_EXCEEDED' }));
-  await expect(live().completeJson({ ...input, beforeCall })).rejects.toMatchObject({ code: 'AI_QUOTA_EXCEEDED' });
+  await expect(live().decide({ ...request, beforeCall })).rejects.toMatchObject({ code: 'AI_QUOTA_EXCEEDED' });
   expect(mockBudget.settle.mock.calls.at(-1)[1]).toMatchObject({ status: 'released', outcome: 'not_sent' });
   expect(spy).not.toHaveBeenCalled();
 });
 
-test('sin presupuesto no se consume cuota', async () => {
-  const beforeCall = jest.fn();
-  mockBudget.reserve.mockRejectedValueOnce(new Error('sin saldo'));
-  await expect(live().completeJson({ ...input, beforeCall })).rejects.toThrow('sin saldo');
-  expect(beforeCall).not.toHaveBeenCalled();
-});
-
-test('truncada sin margen para ampliar: no repite la misma petición', async () => {
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(completion('{', 'length'));
-  await expect(live({ LLM_MAX_TOKENS: '2048' }).completeJson(input)).rejects.toMatchObject({ code: 'AI_TRUNCATED' });
-  expect(spy).toHaveBeenCalledTimes(1);
-});
-
 test('un fallo al liquidar no pierde la respuesta válida', async () => {
-  jest.spyOn(global, 'fetch').mockResolvedValue(completion('{"a":1}'));
+  jest.spyOn(global, 'fetch').mockResolvedValue(reply());
   mockBudget.settle.mockRejectedValue(new Error('base caída'));
-  await expect(live().completeJson(input)).resolves.toMatchObject({ data: { a: 1 } });
-});
-
-test('razonamiento: activo salvo para los agentes configurados sin él', async () => {
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(completion('{}'));
-  await live({ AI_THINKING_DISABLED_AGENTS: '' }).completeJson(input);
-  expect(sent(spy, 0)).not.toHaveProperty('thinking');
-  expect(sent(spy, 0)).not.toHaveProperty('temperature');
-  await live({ AI_THINKING_DISABLED_AGENTS: 'seguro_chat' }).completeJson(input);
-  expect(sent(spy, 1)).toMatchObject({ thinking: { type: 'disabled' }, temperature: 0.1, model: 'deepseek-flash' });
+  await expect(live().decide(request)).resolves.toMatchObject({ mode: 'live' });
 });
 
 test('identifica proveedor y modelo efectivos sin exponer la clave', () => {
@@ -205,67 +177,111 @@ test('identifica proveedor y modelo efectivos sin exponer la clave', () => {
   expect(load({ LLM_PROVIDER: 'disabled' }).describeProvider()).toMatchObject({ provider: null });
 });
 
-test('limita el tamaño de entrada y la concurrencia', async () => {
+test('limita el tamaño de entrada y la concurrencia sin salir a la red', async () => {
   let release;
-  jest.spyOn(global, 'fetch').mockImplementation(() => new Promise((resolve) => (release = resolve)));
+  const spy = jest.spyOn(global, 'fetch').mockImplementation(() => new Promise((resolve) => (release = resolve)));
   const service = live({ AI_MAX_CONCURRENCY: '1' });
-  await expect(service.completeJson({ ...input, user: 'x'.repeat(100_000) })).rejects.toMatchObject({
-    code: 'AI_INPUT_TOO_LARGE',
-  });
-  const first = service.completeJson(input);
+  await expect(
+    service.decide({ ...request, messages: [{ role: 'user', content: 'x'.repeat(200_000) }] }),
+  ).rejects.toMatchObject({ code: 'AI_INPUT_TOO_LARGE' });
+  expect(spy).not.toHaveBeenCalled();
+  const first = service.decide(request);
   await new Promise((resolve) => setImmediate(resolve));
-  await expect(service.completeJson(input)).rejects.toMatchObject({ status: 429, code: 'AI_BUSY' });
-  release(completion('{}'));
+  await expect(service.decide(request)).rejects.toMatchObject({ status: 429, code: 'AI_BUSY' });
+  release(reply());
   await expect(first).resolves.toMatchObject({ mode: 'live' });
 });
 
-// ADR 0032: decisiones de agente con tool calling nativo.
-const decisionRequest = {
-  agent: 'seguro_chat',
-  messages: [{ role: 'user', content: 'u' }],
-  tools: [{ type: 'function', function: { name: 'abstenerse', parameters: { type: 'object' } } }],
-};
-const toolCalls = (calls, finish = 'tool_calls') =>
-  response({
-    model: 'deepseek-flash',
-    choices: [{ finish_reason: finish, message: { content: null, tool_calls: calls, reasoning_content: 'privado' } }],
-    usage: { prompt_tokens: 3, completion_tokens: 2 },
-  });
-const call = { id: 'c1', type: 'function', function: { name: 'abstenerse', arguments: '{"motivo":"sin datos"}' } };
+// Límites acumulados por ejecución (ADR 0032): el medidor se comparte entre decisiones.
+describe('consumo acumulado de una ejecución', () => {
+  const meterOf = (limits) => {
+    const { createMeter } = require('../../src/modules/insurance-intelligence/agents/meter');
+    return createMeter(limits);
+  };
 
-test('decisión real: herramientas obligatorias, sin razonamiento ni modo JSON, con reserva de presupuesto', async () => {
-  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls([call]));
-  const reply = await live({ AI_THINKING_DISABLED_AGENTS: '' }).decide(decisionRequest);
-  const body = JSON.parse(spy.mock.calls[0][1].body);
-  expect(body).toMatchObject({ tool_choice: 'required', thinking: { type: 'disabled' }, tools: decisionRequest.tools });
-  expect(body).not.toHaveProperty('response_format');
-  expect(reply.calls).toEqual([{ id: 'c1', name: 'abstenerse', arguments: '{"motivo":"sin datos"}' }]);
-  expect(JSON.stringify(reply)).not.toContain('privado');
-  expect(mockBudget.reserve).toHaveBeenCalled();
-  expect(mockBudget.settle).toHaveBeenCalled();
-});
-
-test('decisión real: sin llamada se devuelve vacía; truncada o filtrada es un error controlado', async () => {
-  jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls(undefined, 'stop'));
-  await expect(live().decide(decisionRequest)).resolves.toMatchObject({ calls: [] });
-  jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls([call], 'content_filter'));
-  await expect(live().decide(decisionRequest)).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
-  jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls([call], 'length'));
-  await expect(live({ LLM_MAX_TOKENS: '2048' }).decide(decisionRequest)).rejects.toMatchObject({
-    code: 'AI_TRUNCATED',
+  test('cada reintento cuenta como llamada y el tope lo impide', async () => {
+    const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response({}, 503));
+    const meter = meterOf({ providerCalls: 3 });
+    const service = live();
+    await failureOf(service.decide({ ...request, meter }));
+    expect(meter.snapshot()).toMatchObject({ providerCalls: 2, retries: 1 });
+    // Queda una llamada: el reintento no sale y se informa el fallo original.
+    await expect(service.decide({ ...request, meter })).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
+    expect(spy).toHaveBeenCalledTimes(3);
+    await expect(service.decide({ ...request, meter })).rejects.toMatchObject({ code: 'RUN_LIMIT', limit: 'calls' });
+    expect(spy).toHaveBeenCalledTimes(3);
+    expect(mockBudget.reserve).toHaveBeenCalledTimes(3);
   });
-});
 
-test('decisión: proveedor apagado, entrada excesiva y presupuesto agotado no salen a la red', async () => {
-  const spy = jest.spyOn(global, 'fetch');
-  await expect(load({ LLM_PROVIDER: 'disabled' }).decide(decisionRequest)).rejects.toMatchObject({
-    code: 'AI_UNAVAILABLE',
+  test('recorta la salida al remanente y no llama cuando ya no cabe una respuesta', async () => {
+    const spy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(reply([call], 'tool_calls', { prompt_tokens: 3, completion_tokens: 1800 }));
+    const meter = meterOf({ outputTokens: 4000 });
+    const service = live();
+    await service.decide({ ...request, meter });
+    await service.decide({ ...request, meter });
+    await expect(service.decide({ ...request, meter })).resolves.toBeDefined();
+    expect(sent(spy, 2).max_tokens).toBe(400);
+    await expect(service.decide({ ...request, meter })).rejects.toMatchObject({ code: 'RUN_LIMIT', limit: 'output' });
+    expect(spy).toHaveBeenCalledTimes(3);
   });
-  await expect(
-    live().decide({ ...decisionRequest, messages: [{ role: 'user', content: 'x'.repeat(200_000) }] }),
-  ).rejects.toMatchObject({ code: 'AI_INPUT_TOO_LARGE' });
-  const AppError = require('../../src/shared/errors/AppError');
-  mockBudget.reserve.mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'sin saldo'));
-  await expect(live().decide(decisionRequest)).rejects.toMatchObject({ code: 'AI_BUDGET_EXHAUSTED' });
-  expect(spy).not.toHaveBeenCalled();
+
+  test('uso desconocido: se cuenta el peor caso; rechazo no facturado: nada', async () => {
+    const service = live();
+    jest.spyOn(global, 'fetch').mockResolvedValue(reply([call], 'tool_calls', undefined));
+    mockBudget.settle.mockImplementation(async (reservation) => ({
+      status: 'uncertain',
+      chargedNano: reservation.amountNano,
+    }));
+    const unknown = meterOf();
+    await service.decide({ ...request, meter: unknown });
+    const worst = unknown.snapshot();
+    expect(worst.outputTokens).toBe(2048);
+    expect(worst.inputTokens).toBeGreaterThan(256);
+    expect(worst.chargedNano).toBe(worst.reservedNano);
+
+    global.fetch.mockResolvedValue(response({}, 401));
+    mockBudget.settle.mockImplementation(async () => ({ status: 'released', chargedNano: 0n }));
+    const released = meterOf();
+    await failureOf(service.decide({ ...request, meter: released }));
+    expect(released.snapshot()).toMatchObject({ providerCalls: 1, inputTokens: 0, outputTokens: 0, chargedNano: '0' });
+  });
+
+  test('error de red: el costo reservado queda consumido', async () => {
+    jest.spyOn(global, 'fetch').mockRejectedValue(new TypeError('fetch failed'));
+    mockBudget.settle.mockImplementation(async (reservation, result) => ({
+      status: result.status,
+      chargedNano: reservation.amountNano,
+    }));
+    const meter = meterOf();
+    await failureOf(live().decide({ ...request, meter }));
+    const used = meter.snapshot();
+    expect(used.providerCalls).toBe(1);
+    expect(BigInt(used.chargedNano)).toBeGreaterThan(0n);
+    expect(used.chargedNano).toBe(used.reservedNano);
+  });
+
+  test('sin presupuesto de la ejecución no se reserva ni se llama', async () => {
+    const spy = jest.spyOn(global, 'fetch');
+    const meter = meterOf({ costNano: 1000n });
+    await expect(live().decide({ ...request, meter })).rejects.toMatchObject({ code: 'RUN_LIMIT', limit: 'cost' });
+    await expect(live().decide({ ...request, meter: meterOf({ inputTokens: 10 }) })).rejects.toMatchObject({
+      limit: 'input',
+    });
+    expect(mockBudget.reserve).not.toHaveBeenCalled();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  test('decisiones concurrentes no sobrepasan el tope compartido', async () => {
+    const spy = jest.spyOn(global, 'fetch').mockResolvedValue(reply());
+    const meter = meterOf({ providerCalls: 1 });
+    const service = live({ AI_MAX_CONCURRENCY: '2' });
+    const results = await Promise.allSettled([
+      service.decide({ ...request, meter }),
+      service.decide({ ...request, meter }),
+    ]);
+    expect(results.map((item) => item.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
 });

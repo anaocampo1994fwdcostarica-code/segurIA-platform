@@ -26,17 +26,6 @@ const signingSecret = z
   );
 const publicIdentifier = z.string().regex(/^[a-z0-9-]{3,64}$/, 'solo minúsculas, dígitos y guiones');
 
-const AI_AGENTS = [
-  'policy_reader',
-  'coverage_ai',
-  'exclusion_ai',
-  'cost_advisor',
-  'document_check',
-  'seguro_chat',
-  'claim_assistant',
-  'financial_insights',
-];
-
 // ADR 0025: lista EXACTA de direcciones de prueba autorizadas; nunca todo el dominio resend.dev.
 const RESEND_TEST_RECIPIENTS = Object.freeze(['delivered@resend.dev', 'delivered+seguria@resend.dev']);
 
@@ -137,18 +126,6 @@ const envSchema = z.object({
     .string()
     .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
     .default('0'),
-  // Agentes que se consultan sin razonamiento (lista separada por comas). Por defecto, los de
-  // cálculo: solo explican un resultado ya calculado (medición en el ADR 0024).
-  AI_THINKING_DISABLED_AGENTS: z
-    .string()
-    .default('cost_advisor,document_check,financial_insights')
-    .transform((value) =>
-      value
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.enum(AI_AGENTS))),
   AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),

@@ -20,17 +20,17 @@ async function respond(ctx, agent, { scope, question, sections }) {
 }
 
 async function ask(ctx, agent, { policyId, versionId, question }) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
-  return respond(ctx, agent, { scope: { version }, question });
+  return respond(ctx, agent, { scope: { version, memoryGeneration }, question });
 }
 
 async function askClaimAssistant(ctx, { claimId, versionId, question }) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
   const claims = require('../claims-tracking/claims.service');
   const claim = await claims.get(ctx, claimId);
   const version = await policies.getOwnVersion(ctx, claim.policyId, versionId);
-  return respond(ctx, 'claim_assistant', { scope: { version, claimId }, question });
+  return respond(ctx, 'claim_assistant', { scope: { version, claimId, memoryGeneration }, question });
 }
 
 module.exports = {

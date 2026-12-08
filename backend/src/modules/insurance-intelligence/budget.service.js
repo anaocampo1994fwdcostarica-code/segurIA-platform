@@ -37,6 +37,7 @@ async function reserve({ operationId, attempt, agent, model, thinking, amountNan
 /**
  * Cierra una reserva. `status`: settled (consumo informado), released (rechazo no facturado) o
  * uncertain (se cobra la reserva completa). Repetir la llamada no vuelve a ajustar el saldo.
+ * Devuelve cómo quedó, para que el medidor de la ejecución use la misma cifra.
  */
 async function settle(reservation, { status, outcome, usage }) {
   let final = status;
@@ -74,6 +75,7 @@ async function settle(reservation, { status, outcome, usage }) {
       transaction,
     );
   });
+  return { status: final, chargedNano: charged };
 }
 
 /** ¿Queda saldo para al menos una consulta corta? Solo informativo: la reserva decide. */

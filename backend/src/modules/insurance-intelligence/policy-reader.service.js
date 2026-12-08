@@ -72,7 +72,7 @@ async function readRedactedPages(ctx, version) {
   return { pages: pages.map((p) => ({ pageNumber: p.pageNumber, text: redact(p.text, version) })), characterCount };
 }
 
-async function runReading(ctx, version, hadReview) {
+async function runReading(ctx, version, hadReview, memoryGeneration) {
   const { pages, characterCount } = await readRedactedPages(ctx, version);
   if (characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (posible documento escaneado)');
@@ -107,7 +107,7 @@ async function runReading(ctx, version, hadReview) {
   if (found)
     await memories.remember(
       'policy_reader',
-      { ctx, scope: { version }, input: {} },
+      { ctx, scope: { version, memoryGeneration }, input: {} },
       {
         topics: ['lectura de póliza'],
         statements: reading.summary.slice(0, 3).map((item) => item.statement.slice(0, 300)),
@@ -159,12 +159,12 @@ async function readWithAgent(ctx, version, pages, characterCount) {
 }
 
 async function analyze(ctx, policyId, versionId, { reprocess = false } = {}) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
   const { claimed, hadReview = false } = await documents.claimReadingJob(ctx, version.documentId, { reprocess });
   if (claimed) {
     try {
-      await runReading(ctx, version, hadReview);
+      await runReading(ctx, version, hadReview, memoryGeneration);
     } catch (error) {
       // El intento solo se devuelve si el proveedor no llegó a generar (no hubo gasto).
       const unavailable = !(error instanceof AppError) || error.status >= 500 || error.status === 429;

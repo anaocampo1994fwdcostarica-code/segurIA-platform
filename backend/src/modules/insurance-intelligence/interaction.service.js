@@ -9,13 +9,18 @@ const consent = require('../identity-access/ai-consent.service');
 const provider = require('./deepseek.service');
 const quota = require('./quota.service');
 
-/** Barreras previas a leer o enviar datos: rol, proveedor, cifrado, consentimiento y cuota. */
+/**
+ * Barreras previas a leer o enviar datos: rol, proveedor, cifrado, consentimiento y cuota.
+ * Devuelve la generación de memoria vigente al iniciar, capturada ANTES de leer nada.
+ */
 async function assertCanRun(ctx) {
   ownerScope(ctx);
   if (provider.mode() === 'disabled') throw new AppError(503, 'AI_UNAVAILABLE', 'El servicio de IA no está disponible');
   assertAvailable();
+  const generation = await consent.memoryGeneration(ctx);
   await consent.assertGranted(ctx);
   await quota.assertAvailable(ctx);
+  return generation;
 }
 
 async function record(ctx, entry, transaction) {

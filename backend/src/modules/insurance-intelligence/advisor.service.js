@@ -84,7 +84,7 @@ const unfinished = (outcome) => ({
 });
 
 async function explainCost(ctx, input) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, input.policyId, input.versionId);
   const calculation = finance.estimate(input);
   const reply = (extra) => ({
@@ -108,7 +108,7 @@ async function explainCost(ctx, input) {
   }
   const { currency, amount, deductible, copayPercent, copayFixed, limit, clauseIds } = input;
   const scenario = { currency, amount, deductible, copayPercent, copayFixed, limit };
-  const scope = { version };
+  const scope = { version, memoryGeneration };
   const agentInput = { scenario, clauseIds };
   const result = await runHybrid(
     ctx,
@@ -126,7 +126,7 @@ async function explainCost(ctx, input) {
   if (outcome.kind !== 'final') {
     const state = unfinished(outcome);
     await interactions.record(ctx, { ...trace, status: state.status, result: { calculation } });
-    return reply({ ...state, mode, activity: activity(run) });
+    return reply({ ...state, mode, stopReason: outcome.stopReason, activity: activity(run) });
   }
   const checked = checkExplanation(outcome.output, run.state.evidence.all(), [calculation]);
   const status = checked.clean ? 'answered' : 'blocked_by_validator';
@@ -144,11 +144,11 @@ async function explainCost(ctx, input) {
       run.id,
     );
   const { explanation, citations } = checked;
-  return reply({ status, mode, explanation, citations, activity: activity(run) });
+  return reply({ status, mode, stopReason: outcome.stopReason, explanation, citations, activity: activity(run) });
 }
 
 async function checkDocuments(ctx, input) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, input.policyId, input.versionId);
   const requirements = await sources.searchClauses(ctx, version, { types: ['requirement'], limit: 20 });
   // Solo metadatos propios (categoría y fecha); el contenido de los documentos no se lee.
@@ -172,7 +172,7 @@ async function checkDocuments(ctx, input) {
     });
     return reply({ status: 'insufficient_info' });
   }
-  const scope = { version };
+  const scope = { version, memoryGeneration };
   const agentInput = { procedureType: input.procedureType, items: input.items };
   const result = await runHybrid(
     ctx,
@@ -214,7 +214,7 @@ async function checkDocuments(ctx, input) {
       run.id,
     );
   }
-  return reply({ ...state, mode, notes, activity: activity(run) });
+  return reply({ ...state, mode, stopReason: outcome.stopReason, notes, activity: activity(run) });
 }
 
 async function checkClaimDocuments(ctx, claimId, items) {
@@ -256,7 +256,8 @@ function checkInsights(output, known) {
 }
 
 async function financialInsights(ctx, filters) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
+  const scope = { memoryGeneration };
   const metrics = await financeService.summary(ctx, filters);
   const empty = { metrics, observations: [], activity: [], disclaimer: INSIGHTS_DISCLAIMER };
   // Sin movimientos no hay indicadores que explicar: no se llama al modelo.
@@ -275,7 +276,7 @@ async function financialInsights(ctx, filters) {
   const result = await runHybrid(
     ctx,
     'financial_insights',
-    { input: agentInput, objective: 'Explique mis indicadores de gastos y abonos del periodo solicitado.' },
+    { scope, input: agentInput, objective: 'Explique mis indicadores de gastos y abonos del periodo solicitado.' },
     {},
   );
   if (result.failure) return { ...empty, ...result.failure, summary: '' };
@@ -292,7 +293,7 @@ async function financialInsights(ctx, filters) {
   if (status === 'answered')
     await memories.remember(
       'financial_insights',
-      { ctx, scope: {}, input: agentInput },
+      { ctx, scope, input: agentInput },
       {
         topics: ['indicadores financieros'],
         statements: [content.summary.slice(0, 300)],
@@ -306,6 +307,7 @@ async function financialInsights(ctx, filters) {
     mode,
     metrics,
     ...content,
+    stopReason: outcome.stopReason,
     activity: activity(run),
     disclaimer: INSIGHTS_DISCLAIMER,
   };

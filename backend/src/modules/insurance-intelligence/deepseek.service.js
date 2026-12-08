@@ -5,7 +5,8 @@ const { randomUUID } = require('node:crypto');
 const env = require('../../config/env');
 const AppError = require('../../shared/errors/AppError');
 const budget = require('./budget.service');
-const { estimateNano, inputTokenBound } = require('../../config/ai-pricing');
+const { inputTokenBound } = require('../../config/ai-pricing');
+const { createMeter } = require('./agents/meter');
 const { AGENT_PROFILES } = require('./prompts');
 const simulator = require('./llm-simulator');
 const integrations = require('../platform-administration/integration-log.service');
@@ -15,11 +16,11 @@ const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 // Rechazos previos a la generación: se asume que el proveedor no los factura.
 const NOT_BILLED = new Set([400, 401, 402, 422, 429]);
 const MIN_RETRY_MS = 5_000;
+const MIN_CALL_MS = 1_000;
 let active = 0;
 
 const unavailable = () => new AppError(503, 'AI_UNAVAILABLE', 'El servicio de IA no está disponible');
 const providerError = () => new AppError(502, 'AI_PROVIDER_ERROR', 'El proveedor de IA no respondió correctamente');
-const invalidResponse = () => new AppError(502, 'AI_INVALID_RESPONSE', 'La respuesta de la IA no fue válida');
 const truncated = () => new AppError(502, 'AI_TRUNCATED', 'La respuesta de la IA quedó incompleta');
 const timeout = () => new AppError(504, 'AI_TIMEOUT', 'El proveedor de IA tardó demasiado en responder');
 const isAbort = (error) => error?.name === 'TimeoutError' || error?.name === 'AbortError';
@@ -32,25 +33,6 @@ const describeProvider = () => ({
   provider: { disabled: null, simulated: 'simulator', deepseek: 'deepseek' }[env.LLM_PROVIDER],
   model: env.LLM_PROVIDER === 'deepseek' ? env.LLM_MODEL : null,
 });
-
-/** Interpreta una respuesta 2xx. Devuelve los datos o el motivo por el que no sirve. */
-function readChoice(body, schema) {
-  const choice = body?.choices?.[0];
-  if (choice?.finish_reason === 'length') return { outcome: 'truncated', error: truncated(), retry: true };
-  if (choice?.finish_reason !== 'stop') return { outcome: 'bad_finish', error: providerError(), retry: false };
-  const content = choice.message?.content;
-  if (typeof content !== 'string' || !content.trim()) return { outcome: 'empty', error: providerError(), retry: true };
-  let data;
-  try {
-    data = JSON.parse(content);
-  } catch {
-    return { outcome: 'bad_json', error: providerError(), retry: true };
-  }
-  if (!schema) return { outcome: 'ok', data };
-  const parsed = schema.safeParse(data);
-  if (!parsed.success) return { outcome: 'bad_schema', error: invalidResponse(), retry: true };
-  return { outcome: 'ok', data: parsed.data };
-}
 
 /** Interpreta una decisión de agente (tool calling nativo, ADR 0032). */
 function readDecision(body) {
@@ -71,7 +53,7 @@ function readDecision(body) {
 }
 
 /** Un intento HTTP. Siempre indica cómo debe liquidarse la reserva. */
-async function send(request, signal, read) {
+async function send(request, signal) {
   let response;
   try {
     response = await fetch(ENDPOINT, {
@@ -106,7 +88,7 @@ async function send(request, signal, read) {
     status: 'settled',
     usage: body?.usage,
     model: String(body?.model ?? env.LLM_MODEL).slice(0, 60),
-    ...read(body),
+    ...readDecision(body),
   };
 }
 
@@ -116,37 +98,37 @@ const addUsage = (total, usage) => {
 };
 
 /** Como máximo un reintento, dentro del mismo tiempo total; cada intento paga su reserva. */
-async function callProvider({
-  agent,
-  payload,
-  read,
-  thinking,
-  maxTokens,
-  inputTokens,
-  beforeCall,
-  timeLimitMs = env.LLM_TIMEOUT_MS,
-}) {
+async function callProvider({ agent, payload, maxTokens, inputTokens, beforeCall, timeLimitMs, meter }) {
   const duration = Math.max(1, Math.min(env.LLM_TIMEOUT_MS, timeLimitMs));
   const deadline = Date.now() + duration;
   const signal = AbortSignal.timeout(duration);
   const operationId = randomUUID();
-  let limit = Math.min(maxTokens, env.LLM_MAX_TOKENS);
+  let limit = maxTokens;
   let usage = { input: null, output: null };
   let previous;
 
   for (let attempt = 1; attempt <= 2; attempt += 1) {
+    let ticket;
     let reservation;
     try {
+      // Primero los límites de la ejecución, después la reserva del presupuesto global.
+      ticket = meter.admit({ model: env.LLM_MODEL, inputBound: inputTokens, maxTokens: limit, retry: attempt > 1 });
+      // Repetir una respuesta truncada sin poder ampliarla solo duplicaría el gasto.
+      if (previous?.outcome === 'truncated' && ticket.maxTokens <= previous.maxTokens) {
+        ticket.cancel();
+        break;
+      }
       reservation = await budget.reserve({
         operationId,
         attempt,
         agent,
         model: env.LLM_MODEL,
-        thinking,
-        amountNano: estimateNano(env.LLM_MODEL, { inputTokens, maxTokens: limit }),
+        thinking: false,
+        amountNano: ticket.amountNano,
       });
     } catch (error) {
-      // Sin presupuesto para el reintento se informa la causa original, no la falta de saldo.
+      ticket?.cancel();
+      // Sin margen para el reintento se informa la causa original.
       if (previous) break;
       throw error;
     }
@@ -154,6 +136,7 @@ async function callProvider({
       try {
         await beforeCall();
       } catch (error) {
+        ticket.cancel();
         await budget.settle(reservation, { status: 'released', outcome: 'not_sent' });
         throw error;
       }
@@ -163,24 +146,21 @@ async function callProvider({
         model: env.LLM_MODEL,
         ...payload,
         // El razonamiento está activo por defecto en el proveedor y anula temperature.
-        ...(!thinking && { thinking: { type: 'disabled' }, temperature: 0.1 }),
-        max_tokens: limit,
+        thinking: { type: 'disabled' },
+        temperature: 0.1,
+        max_tokens: ticket.maxTokens,
         stream: false,
       },
       signal,
-      read,
     );
     // Si la liquidación falla, la reserva queda cobrada: nunca se subestima el gasto.
-    await budget.settle(reservation, result).catch(() => {});
+    const settled = await budget.settle(reservation, result).catch(() => ({ status: 'uncertain' }));
+    ticket.close({ status: settled?.status ?? result.status, usage: result.usage, chargedNano: settled?.chargedNano });
     usage = addUsage(usage, result.usage);
     if (result.outcome === 'ok') return { data: result.data, model: result.model, usage };
-    previous = result;
+    previous = { ...result, maxTokens: ticket.maxTokens };
     if (!result.retry || deadline - Date.now() < MIN_RETRY_MS) break;
-    if (result.outcome === 'truncated') {
-      // Sin margen para ampliar, repetir la misma petición solo duplicaría el gasto.
-      if (limit >= env.LLM_MAX_TOKENS) break;
-      limit = Math.min(limit * 2, env.LLM_MAX_TOKENS);
-    }
+    if (result.outcome === 'truncated') limit = ticket.maxTokens * 2;
   }
   throw Object.assign(previous.error, {
     usage,
@@ -190,73 +170,53 @@ async function callProvider({
 }
 
 /**
- * Solicita una salida JSON conforme a `schema`. `simulationInput` alimenta solo el modo simulado.
- * @returns {{ data: unknown, mode: 'simulated'|'live', model: string, usage: object }}
- */
-async function generate({ agent, system, user, maxTokens, schema, simulationInput, beforeCall }) {
-  if (env.LLM_PROVIDER === 'disabled') throw unavailable();
-  const inputTokens = inputTokenBound(system, user);
-  if (inputTokens > env.AI_MAX_INPUT_TOKENS)
-    throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El contenido supera el límite permitido para la IA');
-  if (active >= env.AI_MAX_CONCURRENCY)
-    throw new AppError(429, 'AI_BUSY', 'Hay demasiadas consultas en curso. Intente de nuevo en un momento');
-  active += 1;
-  try {
-    if (env.LLM_PROVIDER === 'simulated') {
-      await beforeCall?.();
-      const data = simulator.simulate(agent, simulationInput);
-      const parsed = schema ? schema.safeParse(data) : { success: true, data };
-      if (!parsed.success) throw Object.assign(invalidResponse(), { providerOutcome: 'bad_schema' });
-      return { data: parsed.data, mode: 'simulated', model: 'simulador-local', usage: { input: null, output: null } };
-    }
-    const reply = await callProvider({
-      agent,
-      payload: {
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
-        response_format: { type: 'json_object' },
-      },
-      read: (body) => readChoice(body, schema),
-      thinking: !env.AI_THINKING_DISABLED_AGENTS.includes(agent),
-      maxTokens: maxTokens ?? AGENT_PROFILES[agent].maxTokens,
-      inputTokens,
-      beforeCall,
-    });
-    return { ...reply, mode: 'live' };
-  } finally {
-    active -= 1;
-  }
-}
-
-/**
  * Una decisión del modelo con herramientas. El razonamiento se desactiva siempre: con él, el
  * proveedor exige reenviar `reasoning_content`, que SegurIA no solicita, guarda ni reenvía.
+ * `meter` es el consumo compartido de la ejecución completa.
  */
-async function generateDecision({ agent, messages, tools, maxTokens, beforeCall, deadline, simulation }) {
+async function generateDecision({
+  agent,
+  messages,
+  tools,
+  maxTokens,
+  beforeCall,
+  deadline,
+  simulation,
+  meter = createMeter(),
+}) {
   if (env.LLM_PROVIDER === 'disabled') throw unavailable();
   const inputTokens = inputTokenBound(JSON.stringify(messages), JSON.stringify(tools));
   if (inputTokens > env.AI_MAX_INPUT_TOKENS)
     throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El contenido supera el límite permitido para la IA');
   if (active >= env.AI_MAX_CONCURRENCY)
     throw new AppError(429, 'AI_BUSY', 'Hay demasiadas consultas en curso. Intente de nuevo en un momento');
+  const limit = maxTokens ?? AGENT_PROFILES[agent].maxTokens;
   active += 1;
   try {
     if (env.LLM_PROVIDER === 'simulated') {
-      await beforeCall?.();
+      const ticket = meter.admit({ inputBound: inputTokens, maxTokens: limit });
+      try {
+        await beforeCall?.();
+      } catch (error) {
+        ticket.cancel();
+        throw error;
+      }
       const calls = simulator.decide(agent, { ...simulation, tools, messages });
+      // El simulador no informa tokens: se contabiliza la cota de entrada y ninguna salida.
+      ticket.close({ status: 'settled', usage: { prompt_tokens: inputTokens, completion_tokens: 0 } });
       return { calls, mode: 'simulated', model: 'simulador-local', usage: { input: null, output: null } };
     }
+    // Con menos de un segundo la llamada se cortaría y se cobraría como incierta: no se envía.
+    if (deadline && deadline - Date.now() < MIN_CALL_MS)
+      throw Object.assign(new Error('Sin tiempo para otra llamada'), { code: 'RUN_LIMIT', limit: 'time' });
     const reply = await callProvider({
       agent,
       payload: { messages, tools, tool_choice: 'required' },
-      read: readDecision,
-      thinking: false,
-      maxTokens: maxTokens ?? AGENT_PROFILES[agent].maxTokens,
+      maxTokens: limit,
       inputTokens,
       beforeCall,
       timeLimitMs: deadline ? deadline - Date.now() : env.LLM_TIMEOUT_MS,
+      meter,
     });
     return { calls: reply.data, model: reply.model, usage: reply.usage, mode: 'live' };
   } finally {
@@ -287,7 +247,6 @@ async function logged(request, run) {
   }
 }
 
-const completeJson = (request) => logged(request, generate);
 const decide = (request) => logged(request, generateDecision);
 
-module.exports = { completeJson, decide, describeProvider, mode };
+module.exports = { decide, describeProvider, mode };

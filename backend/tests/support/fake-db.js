@@ -26,6 +26,13 @@ function matches(row, where = {}) {
 function createFakeDb(names, relations = {}) {
   const sequelize = { transaction: async (fn) => fn({ LOCK: { UPDATE: 'UPDATE' } }) };
   const db = { sequelize };
+  // Única consulta SQL directa que usan los servicios de IA: la generación de memoria del titular.
+  const generations = new Map();
+  sequelize.query = async (sql, { replacements: { userId } }) => {
+    if (!sql.includes('memory_generation')) throw new Error('SQL no simulado');
+    if (sql.startsWith('UPDATE')) generations.set(userId, (generations.get(userId) ?? 0) + 1);
+    return [{ generation: generations.get(userId) ?? 0 }];
+  };
   let clock = Date.parse('2026-12-07T10:00:00Z');
 
   for (const name of names) {

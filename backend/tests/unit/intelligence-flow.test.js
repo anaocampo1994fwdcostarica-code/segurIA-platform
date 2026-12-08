@@ -522,7 +522,9 @@ test('los especialistas recuerdan, comparan y el titular gestiona su memoria', a
 test('un recuerdo se invalida si cambia su fuente, pero no por un fallo transitorio', async () => {
   const memory = require('../../src/modules/insurance-intelligence/agent-memory.service');
   const ctx = Object.freeze({ userId: OWNER, role: 'insured' });
-  const scope = { version: { policyId: target.policyId, versionId: target.versionId } };
+  const scope = { version: { policyId: target.policyId, versionId: target.versionId }, memoryGeneration: 0 };
+  const consent = require('../../src/modules/identity-access/ai-consent.service');
+  scope.memoryGeneration = await consent.memoryGeneration(ctx);
   const content = { topics: [], statements: ['Dato sintético.'] };
   await memory.remember(ctx, 'coverage_ai', { scope, content, source: ['v1'] });
   const failing = async () => Promise.reject(new Error('conexión perdida'));

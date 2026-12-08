@@ -77,6 +77,8 @@ async function execute(ctx, agentId, { scope, question, sections, userHistory = 
         calculation: outcome.run.state.facts.calculation,
         scenario: outcome.run.state.facts.scenario,
       }),
+    // Cómo terminó el bucle (final, aclaración, abstención o un límite).
+    ...(outcome && { stopReason: outcome.stopReason }),
     // Acciones verificables para la interfaz; nunca razonamiento del modelo.
     activity: outcome
       ? outcome.run.state.actions.map(({ tool, label, agent: by }) => ({ tool, label, agent: by }))

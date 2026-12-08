@@ -1,4 +1,4 @@
-// Memoria persistente de los agentes (ADR 0032): episódica y de preferencias, más la traza
+// Memoria persistente de los agentes (ADR 0032): episódica, más la traza
 // técnica de cada ejecución. Aislada por titular, agente y recurso; cifrada; con expiración e
 // invalidación. La memoria es CONTEXTO, nunca evidencia: lo citable se relee de la fuente viva.
 const { createHash } = require('node:crypto');
@@ -52,10 +52,12 @@ async function recordRun(run, stopReason, errorCode = null) {
 }
 
 /**
- * Guarda un episodio. Bloquea la fila del titular y vuelve a exigir consentimiento para que una
- * ejecución en vuelo no recree memoria después de una revocación o una baja.
+ * Guarda un episodio. Con la fila del titular bloqueada exige que su generación de memoria siga
+ * siendo la capturada al iniciar la ejecución (nada se borró entretanto) y que el consentimiento
+ * siga vigente. Sin generación capturada no se escribe. La baja de cuenta la impide un trigger.
  */
-async function remember(ctx, agent, { scope = {}, content, source, type = 'episodic', runId = null }) {
+async function remember(ctx, agent, { scope = {}, content, source, runId = null }) {
+  const type = 'episodic';
   const owner = ownerScope(ctx);
   const resource = {
     policyId: scope.version?.policyId ?? null,
@@ -63,7 +65,8 @@ async function remember(ctx, agent, { scope = {}, content, source, type = 'episo
     claimTrackingId: agent === 'claim_assistant' ? (scope.claimId ?? null) : null,
   };
   await sequelize.transaction(async (transaction) => {
-    await consent.lockOwner(ctx, transaction);
+    const generation = await consent.lockOwner(ctx, transaction);
+    if (!Number.isInteger(scope.memoryGeneration) || scope.memoryGeneration !== generation) return;
     if (!(await consent.getStatus(ctx, transaction)).granted) return;
     // Un mismo hallazgo sobre las mismas fuentes se actualiza, no se acumula.
     await AgentMemory.destroy({
@@ -101,12 +104,12 @@ async function remember(ctx, agent, { scope = {}, content, source, type = 'episo
  * Episodios vigentes del titular para este agente y ESTE recurso. `validate` comprueba contra
  * las fuentes actuales; el que ya no corresponde se marca invalidado y no se devuelve.
  */
-async function recall(ctx, agent, scope, { validate, matches, type = 'episodic', limit = RECALL_LIMIT } = {}) {
+async function recall(ctx, agent, scope, { validate, matches, limit = RECALL_LIMIT } = {}) {
   const rows = await AgentMemory.findAll({
     where: {
       ...ownerScope(ctx),
       agent: READABLE[agent] ?? [agent],
-      memoryType: type,
+      memoryType: 'episodic',
       policyVersionId: scope.version?.versionId ?? null,
       ...(agent === 'claim_assistant' && { claimTrackingId: scope.claimId ?? null }),
       invalidatedAt: null,
@@ -160,26 +163,36 @@ async function listOwn(ctx) {
   return rows.map(serialize);
 }
 
-/** Un recuerdo ajeno o inexistente responde 404 (no revela existencia). */
+// Todo borrado pedido por el titular sube la generación en la misma transacción: ninguna
+// ejecución iniciada antes puede recrear lo borrado, tampoco desde otro proceso.
+
+/** Un recuerdo ajeno o inexistente responde 404 (no revela existencia) y no cambia nada. */
 async function removeOwn(ctx, id) {
-  if (!(await AgentMemory.destroy({ where: { id, ...ownerScope(ctx) } })))
-    throw new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
+  await sequelize.transaction(async (transaction) => {
+    await consent.lockOwner(ctx, transaction);
+    if (!(await AgentMemory.destroy({ where: { id, ...ownerScope(ctx) }, transaction })))
+      throw new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
+    await consent.bumpMemoryGeneration(ctx.userId, transaction);
+  });
 }
 
-/** A petición del titular: serializado con las escrituras en curso. */
 async function forgetOwn(ctx) {
   await sequelize.transaction(async (transaction) => {
     await consent.lockOwner(ctx, transaction);
+    await consent.bumpMemoryGeneration(ctx.userId, transaction);
     await AgentMemory.destroy({ where: ownerScope(ctx), transaction });
   });
 }
 
-/** Borra toda la memoria propia (al revocar el consentimiento de IA). */
+/** Borra toda la memoria propia (al revocar el consentimiento de IA, con el titular bloqueado). */
 async function forget(userId, transaction) {
+  await consent.bumpMemoryGeneration(userId, transaction);
   await AgentMemory.destroy({ where: { userId }, transaction });
 }
 
 async function forgetConversation(ctx, conversationId, transaction) {
+  await consent.lockOwner(ctx, transaction);
+  await consent.bumpMemoryGeneration(ctx.userId, transaction);
   await AgentMemory.destroy({ where: { ...ownerScope(ctx), conversationId }, transaction });
 }
 

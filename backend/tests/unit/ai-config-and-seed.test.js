@@ -33,7 +33,6 @@ test('modelo económico y presupuesto cero por defecto', () => {
   expect(loadEnv({}).env).toMatchObject({
     LLM_MODEL: 'deepseek-flash',
     AI_BUDGET_USD: '0',
-    AI_THINKING_DISABLED_AGENTS: ['cost_advisor', 'document_check', 'financial_insights'],
   });
 });
 
@@ -41,7 +40,6 @@ test('configuración de modelo y presupuesto: se rechaza lo que impediría contr
   const real = { LLM_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: 'clave-sintetica' };
   expect(loadEnv({ ...real, LLM_MODEL: 'deepseek-chat' }).message).toContain('precio');
   expect(loadEnv({ AI_BUDGET_USD: '1e3' }).message).toContain('AI_BUDGET_USD');
-  expect(loadEnv({ AI_THINKING_DISABLED_AGENTS: 'otro' }).message).toContain('AI_THINKING_DISABLED_AGENTS');
 });
 
 // ADR 0030: la excepción de demo exige AI_DEMO_ENABLED; producción sigue bloqueada con ella.

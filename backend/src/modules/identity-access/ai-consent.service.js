@@ -1,6 +1,7 @@
 // Consentimiento específico de procesamiento con IA (arquitectura §10.3, ADR 0022).
 // Historial append-only en user_consents; el cliente nunca elige usuario ni versión.
 // El texto vigente es sintético y no tiene validez jurídica.
+const { QueryTypes } = require('sequelize');
 const audit = require('../platform-administration/audit.service');
 const { sequelize, LegalDocument, LegalDocumentVersion, User, UserConsent } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
@@ -50,9 +51,32 @@ async function getStatus(ctx, transaction) {
   };
 }
 
-/** Bloquea la fila del titular: serializa su consentimiento con lo que dependa de él. */
-async function lockOwner(ctx, transaction) {
-  await User.findOne({ where: ownerScope(ctx, 'id'), attributes: ['id'], lock: transaction.LOCK.UPDATE, transaction });
+// Generación de memoria del titular (ADR 0032): sube con cada borrado. Se consulta con SQL para
+// que la columna no aparezca en las lecturas del usuario.
+const generationSql = 'SELECT memory_generation AS generation FROM users WHERE id = :userId';
+
+async function readGeneration(ctx, transaction, suffix = '') {
+  const { userId } = ownerScope(ctx);
+  const [row] = await sequelize.query(`${generationSql}${suffix}`, {
+    replacements: { userId },
+    type: QueryTypes.SELECT,
+    transaction,
+  });
+  return row?.generation ?? null;
+}
+
+/** Bloquea la fila del titular: serializa su consentimiento y su memoria con las escrituras. */
+const lockOwner = (ctx, transaction) => readGeneration(ctx, transaction, ' FOR UPDATE');
+
+/** Generación vigente, sin bloqueo: se captura al iniciar una operación con IA. */
+const memoryGeneration = (ctx) => readGeneration(ctx);
+
+/** Invalida las escrituras de memoria de toda ejecución iniciada antes de este momento. */
+async function bumpMemoryGeneration(userId, transaction) {
+  await sequelize.query('UPDATE users SET memory_generation = memory_generation + 1 WHERE id = :userId', {
+    replacements: { userId },
+    transaction,
+  });
 }
 
 async function setDecision(ctx, decision, now = new Date()) {
@@ -95,4 +119,12 @@ async function assertGranted(ctx) {
     throw new AppError(403, 'AI_CONSENT_REQUIRED', 'Debe autorizar el procesamiento con IA antes de continuar');
 }
 
-module.exports = { PURPOSE, assertGranted, getStatus, lockOwner, setDecision };
+module.exports = {
+  PURPOSE,
+  assertGranted,
+  bumpMemoryGeneration,
+  getStatus,
+  lockOwner,
+  memoryGeneration,
+  setDecision,
+};

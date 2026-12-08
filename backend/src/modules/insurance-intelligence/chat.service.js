@@ -70,20 +70,37 @@ async function exportOwn(ctx) {
 async function remove(ctx, id) {
   const row = await findOwn(ctx, id);
   await sequelize.transaction(async (transaction) => {
+    // Orden fijo de bloqueos (titular → conversación) para no interbloquear con las escrituras.
+    await memory.forgetConversation(ctx, id, transaction);
+    await ChatConversation.findOne({ where: { id }, lock: transaction.LOCK.UPDATE, transaction });
     const messages = await ChatMessage.findAll({ where: { conversationId: id }, transaction });
     const ids = messages.map((message) => message.aiInteractionId).filter(Boolean);
     // La fila técnica se conserva (cuota y trazabilidad); su contenido y citas se eliminan.
-    await AiCitation.destroy({ where: { aiInteractionId: ids }, transaction });
-    await AiInteraction.update({ resultEncrypted: null }, { where: { id: ids, ...ownerScope(ctx) }, transaction });
+    await discardResults(ctx, ids, transaction);
     await ChatMessage.destroy({ where: { conversationId: id }, transaction });
-    await memory.forgetConversation(ctx, id, transaction);
     await row.destroy({ transaction });
   });
 }
 
-async function saveExchange(conversation, message, assistant, aiInteractionId) {
+/** El contenido y las citas de una respuesta que ya no tendrá mensaje no se conservan. */
+async function discardResults(ctx, ids, transaction) {
+  await AiCitation.destroy({ where: { aiInteractionId: ids }, transaction });
+  await AiInteraction.update({ resultEncrypted: null }, { where: { id: ids, ...ownerScope(ctx) }, transaction });
+}
+
+async function saveExchange(ctx, conversation, message, assistant, aiInteractionId) {
   const now = Date.now();
-  await sequelize.transaction(async (transaction) => {
+  const saved = await sequelize.transaction(async (transaction) => {
+    // La conversación pudo borrarse mientras el modelo respondía.
+    const alive = await ChatConversation.findOne({
+      where: { id: conversation.id, ...ownerScope(ctx) },
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    });
+    if (!alive) {
+      await discardResults(ctx, [aiInteractionId], transaction);
+      return false;
+    }
     const add = (fields, offset) =>
       ChatMessage.create(
         { conversationId: conversation.id, createdAt: new Date(now + offset), ...fields },
@@ -91,22 +108,24 @@ async function saveExchange(conversation, message, assistant, aiInteractionId) {
       );
     await add({ role: 'user', contentEncrypted: encryptJson({ text: message }) }, 0);
     await add({ role: 'assistant', contentEncrypted: encryptJson(assistant), aiInteractionId }, 1);
-    conversation.changed('updatedAt', true);
-    await conversation.save({ transaction });
+    alive.changed('updatedAt', true);
+    await alive.save({ transaction });
+    return true;
   });
+  if (!saved) throw notFound();
 }
 
 // Un envío a la vez por conversación: evita dos llamadas al proveedor por el mismo mensaje.
 const sending = new Set();
 
 async function send(ctx, id, message) {
-  await interactions.assertCanRun(ctx);
+  const memoryGeneration = await interactions.assertCanRun(ctx);
   const conversation = await findOwn(ctx, id);
   if (sending.has(id))
     throw new AppError(409, 'PROCESSING_IN_PROGRESS', 'La consulta anterior todavía se está procesando');
   sending.add(id);
   try {
-    return await exchange(ctx, conversation, message);
+    return await exchange(ctx, conversation, message, memoryGeneration);
   } finally {
     sending.delete(id);
   }
@@ -140,7 +159,7 @@ function routeOf(outcome, question) {
   return outcome.run.state.actions.find((a) => a.agent !== 'seguro_chat')?.agent ?? 'general';
 }
 
-async function exchange(ctx, conversation, message) {
+async function exchange(ctx, conversation, message, memoryGeneration) {
   const { id } = conversation;
   const version = await policies.getOwnVersion(ctx, conversation.policyId, conversation.policyVersionId);
   const previous = await history(id);
@@ -148,7 +167,7 @@ async function exchange(ctx, conversation, message) {
     throw new AppError(409, 'CONVERSATION_FULL', 'La conversación alcanzó su límite; cree una nueva');
   const claimId = await claims.findLatestForPolicy(ctx, conversation.policyId);
   const reply = await execute(ctx, 'seguro_chat', {
-    scope: { version, conversationId: id, claimId },
+    scope: { version, conversationId: id, claimId, memoryGeneration },
     question: message,
     // Turnos anteriores del TITULAR: sirven para comprobar datos que él mismo aportó.
     userHistory: previous
@@ -157,7 +176,7 @@ async function exchange(ctx, conversation, message) {
       .map((m) => redact(m.text, version)),
     sections: { 'historial de esta conversación (contexto, no es evidencia)': shortTerm(previous, version) },
   });
-  const { status, mode, result, activity, clarification, calculation, scenario } = reply;
+  const { status, mode, result, activity, clarification, calculation, scenario, stopReason } = reply;
   const route = routeOf(reply.outcome, message);
   const hint =
     route === 'claim_assistant' && !claimId
@@ -170,11 +189,12 @@ async function exchange(ctx, conversation, message) {
     route,
     result,
     activity,
+    ...(stopReason && { stopReason }),
     ...(clarification && { clarification }),
     ...(calculation && { calculation, scenario }),
     disclaimer: DISCLAIMER,
   };
-  await saveExchange(conversation, message, assistant, reply.interactionId);
+  await saveExchange(ctx, conversation, message, assistant, reply.interactionId);
   return { ...assistant, policyVersion: { id: version.versionId, versionNumber: version.versionNumber } };
 }
 
