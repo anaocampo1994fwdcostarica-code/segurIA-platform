@@ -663,6 +663,6 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 
 ## Actualización M12 y correo (2026-12-07, ADR 0025)
 
-- M12: backend implementado (avisos, preferencias, tres disparos firmados, correo en texto). Pendiente: bandeja y preferencias en la interfaz, y activación del correo.
-- M16: tres workflows versionados e inactivos; n8n no instalado.
+- M12: implementado para asegurados (bandeja, preferencias, resumen en M01, tres disparos firmados y correo en texto). Pendiente: activación del correo.
+- M16: preparado (tres workflows inactivos y disparador local del contrato). Pendiente: instalar y validar n8n.
 - Resend: sin activar.

@@ -24,6 +24,12 @@ seguimiento se configura por dominio y viene desactivado, no documenta el compor
 El comportamiento puede cambiar sin aviso. El contenido enviado, token incluido, se almacena y es
 visible en el panel de Resend durante 30 días.
 
+### Prueba de destinatario sintético (7 de diciembre de 2026)
+
+Con el mismo token falso, Resend **aceptó** los dos formatos (HTML y solo texto) desde
+`onboarding@resend.dev` hacia `delivered+seguria@resend.dev`. Acredita aceptación por la API y que
+la clave existente sigue operativa; no prueba el contenido almacenado ni la entrega a un buzón.
+
 ## Decisión
 
 ### Correo
@@ -38,7 +44,8 @@ visible en el panel de Resend durante 30 días.
 `APP_ENV=manual` sigue exigiendo `EMAIL_PROVIDER=disabled`, con una única excepción que requiere a
 la vez: `EMAIL_RESEND_VALIDATION=true`, `EMAIL_PROVIDER=resend`, `NODE_ENV=development`,
 `HOST=127.0.0.1`, `APP_PUBLIC_URL` local, captura manual apagada, arranque oficial y
-`EMAIL_TEST_RECIPIENT` igual a `delivered@resend.dev` o `delivered+etiqueta@resend.dev`.
+`EMAIL_TEST_RECIPIENT` igual a una dirección de la lista exacta: `delivered@resend.dev` o
+`delivered+seguria@resend.dev`. No se admite ninguna otra etiqueta ni el dominio completo.
 
 ### Notificaciones (M12)
 
@@ -58,11 +65,10 @@ lecturas terminadas.
 
 ## Prueba integral evaluada (no ejecutada)
 
-Es viable sin información privada: una cuenta nueva con correo `delivered+etiqueta@resend.dev`,
+Es viable sin información privada: una cuenta nueva con correo `delivered+seguria@resend.dev`,
 contraseña y datos inventados, en `seguria_manual`. El mensaje se lee en el panel de Resend, sin
-buzón personal. Falta confirmar que el remitente de pruebas acepte esa dirección: la documentación
-oficial limita `resend.dev` al correo propio de la cuenta y, a la vez, sus ejemplos usan las
-direcciones de prueba. Además, `EMAIL_TEST_RECIPIENT` admite una sola dirección.
+buzón personal. La aceptación de esa dirección quedó comprobada. `EMAIL_TEST_RECIPIENT` admite una
+sola dirección por ejecución. La prueba sigue condicionada a aceptar R43 y R89.
 
 ## Consecuencias
 
@@ -71,4 +77,4 @@ direcciones de prueba. Además, `EMAIL_TEST_RECIPIENT` admite una sola direcció
   − Correos sin formato visual.
   − Riesgo residual: el proveedor ve y almacena el token; podría empezar a reescribir texto plano.
   − n8n no está instalado: los workflows se prueban como contrato, no en ejecución.
-  − No hay todavía bandeja de avisos ni preferencias en la interfaz.
+  − Los avisos solo existen para asegurados.

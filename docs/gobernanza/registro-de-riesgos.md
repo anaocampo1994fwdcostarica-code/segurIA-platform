@@ -268,3 +268,4 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R91 (abierto, bajo):** la firma de n8n no usa nonce; una repetición dentro de 300 s solo vuelve a ejecutar un proceso deduplicado.
 - **R92 (abierto, bajo):** workflows no ejecutados en un n8n real; requieren `crypto` y acceso a `$env` en el nodo Code.
 - **R93 (abierto, bajo):** la migración de notificaciones solo está aplicada en `seguria_test`.
+- **R93 (actualización):** la bandeja de M12 requiere esa migración antes de reiniciar un backend con el código nuevo.
