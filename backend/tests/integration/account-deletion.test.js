@@ -15,6 +15,7 @@ const storage = require('../../src/modules/document-management/document-storage.
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
+const { createTestUser, setTestRole } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@baja.example.test';
@@ -27,7 +28,7 @@ const created = [];
 let passwordHash;
 
 async function createUser(local, role = 'insured') {
-  const user = await models.User.create({
+  const user = await createTestUser(models.User, {
     fullName: `Persona Sintética ${local}`,
     email: `${local}${DOMAIN}`,
     passwordHash,
@@ -304,5 +305,5 @@ test('gestor puede darse de baja; la única cuenta administradora no', async () 
   expect(response.body.error).toBe('LAST_PLATFORM_ADMIN');
   await admin.reload();
   expect(admin.status).toBe('active');
-  await models.UserRole.update({ roleCode: 'insured' }, { where: { userId: admin.id } });
+  setTestRole(admin.id, 'insured');
 });

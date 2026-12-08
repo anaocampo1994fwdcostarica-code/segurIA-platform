@@ -15,6 +15,7 @@ const { encryptPolicyNumber } = require('../../src/shared/crypto/policy-number-c
 const { sign } = require('../../src/modules/notifications/automation-signature');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
+const { createTestUser } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -54,7 +55,7 @@ async function clear() {
 }
 
 async function createUser(local, role = 'insured') {
-  return models.User.create({
+  return createTestUser(models.User, {
     fullName: `Persona sintética ${local}`,
     email: `${local}${DOMAIN}`,
     passwordHash: await hashPassword(PASSWORD),

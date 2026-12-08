@@ -10,6 +10,7 @@ const aiSeeder = require('../../src/database/seeders/20261209000001-synthetic-ai
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
+const { createTestUser } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@claims-finance.example.test';
@@ -84,7 +85,7 @@ async function clear() {
 }
 
 async function createUser(local, role = 'insured', organizationId = null) {
-  const user = await models.User.create({
+  const user = await createTestUser(models.User, {
     fullName: `Persona Sintética ${local}`,
     email: `${local}${DOMAIN}`,
     passwordHash,
