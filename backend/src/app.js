@@ -39,6 +39,8 @@ const {
   organizationRouter: organizationProductsRouter,
 } = require('./modules/insurance-policies/product.routes');
 
+const { requestContext } = require('./shared/context/request-context');
+const adminAuditRouter = require('./modules/platform-administration/audit.routes');
 const app = express();
 
 // 1. Seguridad: no revelar la tecnología del servidor (cabecera X-Powered-By).
@@ -48,6 +50,7 @@ app.set('trust proxy', security.TRUST_PROXY);
 
 const { helmetMiddleware, corsMiddleware, limiter } = createSecurityMiddleware();
 app.use(helmetMiddleware);
+app.use(requestContext);
 if (env.MANUAL_CAPTURE_ENABLED) app.use('/__manual/capture', manualCaptureRouter);
 // HU-28: eventos firmados del proveedor de correo (cuerpo crudo y límite propio).
 app.use('/api/webhooks', resendWebhookRouter);
@@ -115,6 +118,7 @@ app.use('/api/organizations', organizationsRouter);
 app.use('/api/privacy', privacyRouter);
 app.use('/api/admin/privacy-requests', adminPrivacyRouter);
 app.use('/api/admin/automation-runs', adminAutomationRouter);
+app.use('/api/admin/audit-logs', adminAuditRouter);
 app.use('/api/admin', adminRouter);
 
 registerDocumentation(app);

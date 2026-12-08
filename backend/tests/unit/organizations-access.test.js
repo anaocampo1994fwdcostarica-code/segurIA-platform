@@ -1,5 +1,10 @@
 // Tarea 1.6: esquemas y servicios de organizaciones y asignación de acceso con modelos simulados
 // (sin base de datos). El comportamiento contra PostgreSQL lo cubren tests/integration/authorization*.
+// La auditoría se prueba contra PostgreSQL (tests/integration/audit.test.js).
+jest.mock('../../src/modules/platform-administration/audit.service', () => ({
+  ...jest.requireActual('../../src/modules/platform-administration/audit.service'),
+  record: jest.fn(),
+}));
 jest.mock('../../src/database/models', () => {
   const transaction = { LOCK: { UPDATE: 'UPDATE', SHARE: 'SHARE' } };
   return {

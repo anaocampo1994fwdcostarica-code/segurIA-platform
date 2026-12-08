@@ -2,6 +2,7 @@
 // Este módulo solo usa sus propios modelos. Lo que afecta a usuarios o sesiones (rol, revocación)
 // vive en identity-access y se coordina mediante servicios públicos y una transacción compartida.
 // Solo se exponen metadatos institucionales; nunca datos privados de asegurados.
+const audit = require('../platform-administration/audit.service');
 const { UniqueConstraintError } = require('sequelize');
 const { sequelize, Organization, OrganizationMembership } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
@@ -52,7 +53,14 @@ async function getOrganizationStatusCounts() {
 
 async function createOrganization({ name, legalId }) {
   try {
-    return toOrganization(await guardDatabase(() => Organization.create({ name, legalId })));
+    const organization = toOrganization(await guardDatabase(() => Organization.create({ name, legalId })));
+    await audit.record({
+      action: 'organization.created',
+      resourceType: 'organization',
+      resourceId: organization.id,
+      organizationId: organization.id,
+    });
+    return organization;
   } catch (error) {
     if (error instanceof UniqueConstraintError) {
       throw new AppError(409, 'ORGANIZATION_EXISTS', 'Ya existe una organización con ese identificador legal');
@@ -72,6 +80,16 @@ async function setOrganizationStatus(organizationId, isActive, { onDeactivate } 
       if (!row) throw notFound();
       if (row.isActive !== isActive) {
         await row.update({ isActive }, { transaction });
+        await audit.record(
+          {
+            action: 'organization.status_changed',
+            resourceType: 'organization',
+            resourceId: row.id,
+            organizationId: row.id,
+            detailCode: isActive ? 'activated' : 'deactivated',
+          },
+          { transaction },
+        );
         if (!isActive && onDeactivate) {
           const members = await OrganizationMembership.findAll({
             where: { organizationId },
@@ -154,3 +172,11 @@ module.exports = {
   setMembership,
   setOrganizationStatus,
 };
+
+/** RF-17: retira la membresía del titular. */
+async function eraseOwn(userId, transaction) {
+  for (const sql of ['DELETE FROM organization_memberships WHERE user_id = :userId']) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;

@@ -97,6 +97,24 @@ async function sendVerificationEmail({ to, token, expiresAt, userId }) {
   if (authTokensBlocked()) return blockedAuthEmail();
   return deliver({ to, message, idempotencyKey: `verify/${userId}/${cryptoHash(token)}` });
 }
+/**
+ * RF-17: aviso final de baja. Texto genérico, sin nombre ni datos; el destinatario solo vive en
+ * memoria (no se crea fila en notifications). Nunca lanza: la baja ya se completó.
+ */
+async function sendAccountDeletionNotice({ to, deletionId }) {
+  if (env.EMAIL_PROVIDER === 'disabled') return 'disabled';
+  if (env.EMAIL_PROVIDER === 'simulated') return 'simulated';
+  const message = {
+    subject: 'Su cuenta fue eliminada | SegurIA',
+    text: 'SegurIA\n\nSu solicitud de eliminación de cuenta se completó. Si usted no la solicitó, comuníquese con la administración de la plataforma.\n\nEquipo SegurIA',
+  };
+  try {
+    const result = await deliver({ to, message, idempotencyKey: `account-deletion/${deletionId}` });
+    return result.accepted ? 'sent' : 'not_sent';
+  } catch {
+    return 'not_sent';
+  }
+}
 // Resend solo hacia EMAIL_TEST_RECIPIENT (fase académica). Nunca se registra el enlace.
 const deliveryError = (message, deliveryCode, recoverable) =>
   Object.assign(new Error(message), { deliveryCode, recoverable });
@@ -150,6 +168,7 @@ module.exports = {
   passwordResetMessage,
   sendPasswordResetEmail,
   sendVerificationEmail,
+  sendAccountDeletionNotice,
   verificationMessage,
   withEmailEmissionLock,
 };

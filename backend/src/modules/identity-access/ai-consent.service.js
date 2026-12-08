@@ -1,6 +1,7 @@
 // Consentimiento específico de procesamiento con IA (arquitectura §10.3, ADR 0022).
 // Historial append-only en user_consents; el cliente nunca elige usuario ni versión.
 // El texto vigente es sintético y no tiene validez jurídica.
+const audit = require('../platform-administration/audit.service');
 const { sequelize, LegalDocument, LegalDocumentVersion, User, UserConsent } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
@@ -69,6 +70,7 @@ async function setDecision(ctx, decision, now = new Date()) {
       { userId: ctx.userId, legalDocumentVersionId: versionId, purpose: PURPOSE, decision, grantedAt: now },
       { transaction },
     );
+    await audit.record({ action: 'privacy.consent_changed', detailCode: decision }, { transaction });
   });
   return getStatus(ctx);
 }

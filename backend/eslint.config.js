@@ -41,6 +41,7 @@ module.exports = [
             RefreshToken: 'identity-access',
             PasswordResetToken: 'identity-access',
             PrivacyRequest: 'identity-access',
+            AuditLog: 'platform-administration',
             Document: 'document-management',
             DocumentProcessingJob: 'document-management',
             InsuranceProduct: 'insurance-policies',

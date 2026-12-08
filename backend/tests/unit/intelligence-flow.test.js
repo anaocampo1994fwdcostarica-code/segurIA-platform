@@ -3,6 +3,11 @@ process.env.LLM_PROVIDER = 'simulated';
 process.env.AI_RATE_LIMIT_PER_MINUTE = '100';
 process.env.RATE_LIMIT_MAX = '1000';
 
+// La auditoría se prueba contra PostgreSQL (tests/integration/audit.test.js).
+jest.mock('../../src/modules/platform-administration/audit.service', () => ({
+  ...jest.requireActual('../../src/modules/platform-administration/audit.service'),
+  record: jest.fn(),
+}));
 jest.mock('../../src/database/models', () => {
   const { createFakeDb } = require('../support/fake-db');
   return createFakeDb(

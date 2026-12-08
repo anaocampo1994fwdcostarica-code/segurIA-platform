@@ -43,7 +43,7 @@ async function getSystemOverview(ctx) {
       'Las pólizas y recursos privados se restringen al titular.',
       'Los gestores se limitan a su organización activa.',
     ],
-    audit: { available: false, reason: 'No existe un registro de auditoría técnica consultable en esta versión.' },
+    audit: { available: true, reason: '' },
     privacy:
       'Este resumen no incluye credenciales, tokens, documentos privados, conversaciones ni información médica o financiera individual.',
   };

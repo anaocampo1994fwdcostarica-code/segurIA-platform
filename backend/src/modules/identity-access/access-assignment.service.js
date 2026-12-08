@@ -6,6 +6,7 @@
 // - Todo cambio efectivo revoca las sesiones vigentes del usuario (motivo 'admin').
 // Orden de bloqueos: users (FOR UPDATE) → organization_memberships → organizations (FOR SHARE) →
 // auth_sessions; compatible con el orden de auth.service (users → auth_sessions).
+const audit = require('../platform-administration/audit.service');
 const { Op } = require('sequelize');
 const { sequelize, AuthSession, User } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
@@ -38,6 +39,7 @@ async function findAccountByEmail(email) {
   return guardDatabase(async () => {
     const user = await User.findOne({ where: { email }, attributes: ['id', 'fullName', 'email', 'role', 'status'] });
     if (!user) throw notFound();
+    await audit.record({ action: 'admin.user_lookup', resourceType: 'user', resourceId: user.id });
     return toAccount(user, await organizations.getMembershipOrganizationId(user.id));
   });
 }
@@ -72,7 +74,7 @@ async function assignAccess(actorUserId, targetUserId, access, now = new Date())
         transaction,
         lock: transaction.LOCK.UPDATE,
       });
-      if (!user) throw notFound();
+      if (!user || ['pending_deletion', 'deleted'].includes(user.status)) throw notFound();
       if (user.role === 'platform_admin') {
         throw new AppError(403, 'FORBIDDEN', 'No tiene permisos para realizar esta acción');
       }
@@ -85,6 +87,17 @@ async function assignAccess(actorUserId, targetUserId, access, now = new Date())
         await organizations.setMembership(user.id, targetOrganizationId, transaction);
         await user.update({ role: access.role }, { transaction });
         await revokeUserSessions([user.id], now, transaction);
+        await audit.record(
+          {
+            action: 'access.user_updated',
+            actorUserId,
+            resourceType: 'user',
+            resourceId: user.id,
+            organizationId: targetOrganizationId,
+            detailCode: access.role,
+          },
+          { transaction },
+        );
       }
       return { ...toAccount(user, targetOrganizationId), sessionsRevoked: changed };
     }),

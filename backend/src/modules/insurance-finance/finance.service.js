@@ -194,3 +194,11 @@ async function exportOwn(ctx) {
 }
 
 module.exports = { createExpense, exportOwn, fromMinor, listExpenses, summary, toMinor };
+
+/** RF-17: borra los movimientos financieros del titular. */
+async function eraseOwn(userId, transaction) {
+  for (const sql of ['DELETE FROM personal_expenses WHERE user_id = :userId']) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;

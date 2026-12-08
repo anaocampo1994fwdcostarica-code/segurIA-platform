@@ -7,6 +7,7 @@
 // Las operaciones de una sola fila (logout, registro de actividad, expiración) bloquean
 // únicamente la sesión y nunca esperan después a users, por lo que no forman ciclos.
 const { getMembershipOrganization } = require('../organizations/organization.service');
+const audit = require('../platform-administration/audit.service');
 const crypto = require('node:crypto');
 const bcrypt = require('bcrypt');
 const { sequelize, AuthSession, RefreshToken, User } = require('../../database/models');
@@ -52,7 +53,11 @@ async function login({ email, password }, now = new Date()) {
   // después: inexistente, contraseña incorrecta o estado no autorizado responden igual.
   const comparedHash = candidate ? candidate.passwordHash : await dummyHash();
   const matches = await comparePassword(password, comparedHash);
-  if (!candidate || !matches || !canAuthenticate(candidate)) throw invalidCredentials();
+  if (!candidate || !matches || !canAuthenticate(candidate)) {
+    // Sin actor ni correo: un intento fallido no identifica a nadie.
+    await audit.record({ action: 'auth.login', outcome: 'denied', actorUserId: null, actorRole: null });
+    throw invalidCredentials();
+  }
 
   return guardDatabase(() =>
     sequelize.transaction(async (transaction) => {
@@ -71,6 +76,7 @@ async function login({ email, password }, now = new Date()) {
         { sessionId: session.id, tokenHash: hashOpaqueToken(refreshToken), createdAt: now },
         { transaction },
       );
+      await audit.record({ action: 'auth.login', actorUserId: user.id, actorRole: user.role }, { transaction });
       return issueSessionTokens({ user, session, refreshToken });
     }),
   );
@@ -133,6 +139,10 @@ async function rotateRefreshToken({ refreshToken, sessionId, userId }, now = new
       if (token.rotatedAt) {
         // Token ya rotado: reutilización. Se revoca la familia completa (rotación estricta).
         await session.update({ revokedAt: now, revokedReason: 'reuse' }, { transaction });
+        await audit.record(
+          { action: 'auth.refresh_reuse', outcome: 'denied', actorUserId: user.id, actorRole: user.role },
+          { transaction },
+        );
         return { outcome: 'rejected', reason: 'reuse' };
       }
       if (!canAuthenticate(user)) return { outcome: 'rejected', reason: 'user' };
@@ -153,10 +163,11 @@ async function rotateRefreshToken({ refreshToken, sessionId, userId }, now = new
 }
 
 // Revoca la sesión con motivo logout. Idempotente: si ya estaba revocada no cambia nada.
-async function revokeSession(sessionId, now = new Date()) {
-  await guardDatabase(() =>
+async function revokeSession(sessionId, now = new Date(), userId = null) {
+  const [count] = await guardDatabase(() =>
     AuthSession.update({ revokedAt: now, revokedReason: 'logout' }, { where: { id: sessionId, revokedAt: null } }),
   );
+  if (count) await audit.record({ action: 'auth.logout', actorUserId: userId });
 }
 
 async function getIdentity(userId) {

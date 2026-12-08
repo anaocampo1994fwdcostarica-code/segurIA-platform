@@ -1,7 +1,7 @@
 const { DataTypes, Model } = require('sequelize');
 
 const ROLES = ['insured', 'insurer_manager', 'platform_admin'];
-const ACCOUNT_STATUSES = ['pending_email_verification', 'active', 'suspended', 'locked', 'pending_deletion'];
+const ACCOUNT_STATUSES = ['pending_email_verification', 'active', 'suspended', 'locked', 'pending_deletion', 'deleted'];
 
 const exported = (sequelize) => {
   class User extends Model {}

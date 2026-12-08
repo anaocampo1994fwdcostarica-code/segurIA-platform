@@ -3,6 +3,7 @@
 // uso único y un solo token utilizable por usuario (índice único parcial).
 // Orden de bloqueos: users FOR UPDATE → password_reset_tokens FOR UPDATE → auth_sessions
 // (ver auth.service.js). Solicitudes y consumos del mismo usuario quedan serializados.
+const audit = require('../platform-administration/audit.service');
 const { Op } = require('sequelize');
 const { sequelize, AuthSession, PasswordResetToken, User } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
@@ -89,6 +90,10 @@ async function resetPassword({ token, password }, now = new Date()) {
       await AuthSession.update(
         { revokedAt: now, revokedReason: 'password_reset' },
         { where: { userId: user.id, revokedAt: null }, transaction },
+      );
+      await audit.record(
+        { action: 'auth.password_reset.completed', actorUserId: user.id, actorRole: user.role },
+        { transaction },
       );
     }),
   );

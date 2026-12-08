@@ -97,6 +97,14 @@ $$;
 -- 4. Aplicación: solo USAGE en 'seguria' y DML (sin TRUNCATE, REFERENCES ni TRIGGER).
 GRANT USAGE ON SCHEMA seguria TO seguria_demo_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA seguria TO seguria_demo_app;
+-- RF-25: la auditoría es de solo inserción también si este script se vuelve a ejecutar.
+DO $$
+BEGIN
+  IF to_regclass('seguria.audit_logs') IS NOT NULL THEN
+    REVOKE UPDATE, DELETE ON seguria.audit_logs FROM seguria_demo_app;
+  END IF;
+END
+$$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA seguria TO seguria_demo_app;
 ALTER DEFAULT PRIVILEGES FOR ROLE seguria_demo_migrator IN SCHEMA seguria
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO seguria_demo_app;

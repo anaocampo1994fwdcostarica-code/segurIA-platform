@@ -160,3 +160,14 @@ async function exportOwn(ctx) {
 }
 
 module.exports = { assertCanRun, exportOwn, findLatestResult, invoke, list, record };
+
+/** RF-17: borra resultados de IA, citas (cascada) y cupo del titular. */
+async function eraseOwn(userId, transaction) {
+  for (const sql of [
+    'DELETE FROM ai_interactions WHERE user_id = :userId',
+    'DELETE FROM ai_quota_usage WHERE user_id = :userId',
+  ]) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;

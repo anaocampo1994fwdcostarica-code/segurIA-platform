@@ -34,6 +34,7 @@ describe('contrato OpenAPI inicial', () => {
   test('documenta los endpoints públicos existentes', () => {
     const contract = readContract();
     expect(Object.keys(contract.paths).sort()).toEqual([
+      '/api/admin/audit-logs',
       '/api/admin/automation-runs',
       '/api/admin/dashboard',
       '/api/admin/knowledge',
@@ -61,6 +62,7 @@ describe('contrato OpenAPI inicial', () => {
       '/api/ai/policies/{policyId}/versions/{versionId}/analysis/confirm',
       '/api/ai/policies/{policyId}/versions/{versionId}/pages/{pageNumber}',
       '/api/assistance',
+      '/api/auth/account/delete',
       '/api/auth/csrf',
       '/api/auth/forgot-password',
       '/api/auth/login',

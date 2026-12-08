@@ -32,7 +32,7 @@ describe('M15: resumen de plataforma', () => {
     expect(result.users.byRole).toEqual({ insured: 10 });
     expect(result.services).toMatchObject({ database: 'available', n8n: 'last_run_succeeded' });
     expect(result.aiConsumption).toMatchObject({ committedUsd: '1.500000000', attempts: 3 });
-    expect(result.audit.available).toBe(false);
+    expect(result.audit.available).toBe(true);
     const json = JSON.stringify(result).toLowerCase();
     expect(json).not.toContain('api_key');
     expect(json).not.toContain('password');

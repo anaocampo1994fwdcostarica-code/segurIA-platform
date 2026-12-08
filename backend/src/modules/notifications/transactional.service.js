@@ -62,6 +62,8 @@ async function notify({ userId, type, eventKey }) {
     });
   } catch (error) {
     if (error instanceof UniqueConstraintError) return { created: 0, duplicates: 1 };
+    // RF-17: la cuenta entró en baja entre la selección y el aviso; no se interrumpe el lote.
+    if (error?.original?.code === 'SG001') return { created: 0, duplicates: 0 };
     throw error;
   }
   return { created: 1, duplicates: 0 };
@@ -348,3 +350,14 @@ module.exports = {
   recordProviderEvent,
   setPreference,
 };
+
+/** RF-17: borra avisos y preferencias del titular. */
+async function eraseOwn(userId, transaction) {
+  for (const sql of [
+    'DELETE FROM notifications WHERE user_id = :userId',
+    'DELETE FROM notification_preferences WHERE user_id = :userId',
+  ]) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;

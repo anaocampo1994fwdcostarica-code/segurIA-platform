@@ -3,6 +3,7 @@
 // Alcance preliminar, sujeto a validación jurídica (Ley 8968): consulta, rectificación del
 // nombre, exportación, consentimiento específico (otorgar/revocar) y registro de solicitudes.
 // Ninguna solicitud ejecuta eliminaciones: solo se registran y se atienden manualmente.
+const audit = require('../platform-administration/audit.service');
 const { UniqueConstraintError } = require('sequelize');
 const {
   sequelize,
@@ -138,6 +139,7 @@ async function exportMyData(ctx, now = new Date()) {
       ),
     })),
   );
+  await audit.record({ action: 'privacy.exported' });
   return {
     format: 'seguria.personal-data.v2',
     generatedAt: now.toISOString(),
@@ -158,7 +160,10 @@ async function exportMyData(ctx, now = new Date()) {
 /** Rectificación: solo el nombre. El correo exige verificación y queda fuera de esta tarea. */
 async function rectifyMyData(ctx, { fullName }) {
   const account = await findOwnAccount(ctx);
-  await User.update({ fullName }, { where: { id: account.id } });
+  // Solo cuentas activas: una petición en vuelo no puede restaurar el nombre tras la baja.
+  const [updated] = await User.update({ fullName }, { where: { id: account.id, status: 'active' } });
+  if (updated === 0) throw notFound();
+  await audit.record({ action: 'privacy.rectified' });
   return serializeAccount({ ...account.get(), fullName });
 }
 
@@ -200,6 +205,7 @@ async function setSpecificConsent(ctx, decision, now = new Date()) {
       { userId: ctx.userId, legalDocumentVersionId: versionId, purpose: REVOCABLE_PURPOSE, decision, grantedAt: now },
       { transaction },
     );
+    await audit.record({ action: 'privacy.consent_changed', detailCode: decision }, { transaction });
     const withVersion = await UserConsent.findByPk(created.id, {
       include: [
         {
@@ -218,6 +224,12 @@ async function setSpecificConsent(ctx, decision, now = new Date()) {
 async function createRequest(ctx, requestType) {
   try {
     const row = await PrivacyRequest.create({ ...ownerScope(ctx), requestType, status: 'received' });
+    await audit.record({
+      action: 'privacy.request_created',
+      resourceType: 'privacy_request',
+      resourceId: row.id,
+      detailCode: requestType,
+    });
     return serializeRequest(row);
   } catch (error) {
     if (error instanceof UniqueConstraintError) {
@@ -233,7 +245,10 @@ async function cancelRequest(ctx, requestId, now = new Date()) {
     { status: 'cancelled', resolvedAt: now },
     { where: { id: requestId, ...ownerScope(ctx), status: 'received' }, returning: true },
   );
-  if (count === 1) return serializeRequest(rows[0]);
+  if (count === 1) {
+    await audit.record({ action: 'privacy.request_cancelled', resourceType: 'privacy_request', resourceId: requestId });
+    return serializeRequest(rows[0]);
+  }
   const exists = await PrivacyRequest.findOne({ where: { id: requestId, ...ownerScope(ctx) }, attributes: ['id'] });
   if (!exists) throw notFound();
   throw new AppError(409, 'PRIVACY_REQUEST_NOT_CANCELLABLE', 'La solicitud ya no puede cancelarse');
@@ -266,13 +281,36 @@ async function getAdminRequestStatusCounts(ctx) {
 async function transitionRequest(ctx, requestId, status, now = new Date()) {
   if (ctx?.role !== 'platform_admin') throw notFound();
   return sequelize.transaction(async (transaction) => {
+    // Orden de bloqueos users → privacy_requests, igual que la baja propia (RF-17).
+    const target = await PrivacyRequest.findByPk(requestId, { attributes: ['userId'], transaction });
+    if (!target) throw notFound();
+    const owner = await User.findByPk(target.userId, {
+      attributes: ['status'],
+      lock: transaction.LOCK.SHARE,
+      transaction,
+    });
     const row = await PrivacyRequest.findByPk(requestId, { lock: transaction.LOCK.UPDATE, transaction });
     if (!row) throw notFound();
     if (!(ADMIN_TRANSITIONS[row.status] ?? []).includes(status)) {
       throw new AppError(409, 'INVALID_STATUS_TRANSITION', 'La transición de estado no es válida');
     }
+    // RF-17: la baja la ejecuta el titular; no puede declararse atendida sin haberse ejecutado.
+    if (row.requestType === 'deletion') {
+      if (status === 'completed' || owner?.status === 'pending_deletion') {
+        throw new AppError(409, 'DELETION_IS_SELF_SERVICE', 'La baja se ejecuta desde la cuenta del titular');
+      }
+    }
     await row.update(
       { status, handledByUserId: ctx.userId, resolvedAt: OPEN_STATUSES.includes(status) ? null : now },
+      { transaction },
+    );
+    await audit.record(
+      {
+        action: 'privacy.request_transitioned',
+        resourceType: 'privacy_request',
+        resourceId: row.id,
+        detailCode: status,
+      },
       { transaction },
     );
     return { ...serializeRequest(row), userId: row.userId };

@@ -1,6 +1,11 @@
 // Flujo HTTP de sesión con modelos simulados: ramas de error, 503 y contratos de respuesta.
 // Las garantías transaccionales reales se prueban contra PostgreSQL en tests/integration.
 const transaction = { LOCK: { UPDATE: 'UPDATE', SHARE: 'SHARE' } };
+// La auditoría se prueba contra PostgreSQL (tests/integration/audit.test.js).
+jest.mock('../../src/modules/platform-administration/audit.service', () => ({
+  ...jest.requireActual('../../src/modules/platform-administration/audit.service'),
+  record: jest.fn(),
+}));
 jest.mock('../../src/database/models', () => ({
   sequelize: { transaction: jest.fn((callback) => callback(transaction)) },
   User: { findOne: jest.fn(), findByPk: jest.fn() },

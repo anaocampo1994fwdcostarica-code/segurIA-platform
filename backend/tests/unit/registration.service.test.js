@@ -1,3 +1,8 @@
+// La auditoría se prueba contra PostgreSQL (tests/integration/audit.test.js).
+jest.mock('../../src/modules/platform-administration/audit.service', () => ({
+  ...jest.requireActual('../../src/modules/platform-administration/audit.service'),
+  record: jest.fn(),
+}));
 jest.mock('../../src/database/models', () => ({
   sequelize: { transaction: jest.fn() },
   User: { create: jest.fn() },

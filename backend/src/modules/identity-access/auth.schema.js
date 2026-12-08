@@ -46,8 +46,14 @@ function parse(schema, body, message) {
   return result.data;
 }
 
+const accountDeletionSchema = z.strictObject({
+  password: z.string().min(1).max(256),
+  confirmation: z.literal('ELIMINAR MI CUENTA'),
+});
+
 module.exports = {
   normalizeEmail,
+  parseAccountDeletion: (body) => parse(accountDeletionSchema, body, 'Confirme la eliminación de la cuenta'),
   parseLogin: (body) => {
     const data = parse(loginSchema, body, 'La solicitud de inicio de sesión no es válida');
     return { ...data, email: normalizeEmail(data.email) };

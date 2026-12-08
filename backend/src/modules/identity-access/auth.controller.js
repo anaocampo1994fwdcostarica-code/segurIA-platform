@@ -3,6 +3,7 @@
 const AppError = require('../../shared/errors/AppError');
 const notifications = require('../notifications/notifications.service');
 const { unauthenticated } = require('./access-token.service');
+const accountDeletion = require('./account-deletion.service');
 const cookies = require('./auth-cookies');
 const auth = require('./auth.service');
 const passwordReset = require('./password-reset.service');
@@ -103,10 +104,28 @@ async function logout(req, res, next) {
     // Una sesión ya revocada o expirada se trata como cerrada: no exige CSRF.
     if (found && auth.isSessionActive(found.session, now)) {
       if (!cookies.isValidCsrf(req, found.session.id)) throw csrfInvalid();
-      await auth.revokeSession(found.session.id, now);
+      await auth.revokeSession(found.session.id, now, found.session.userId);
     }
     cookies.clearAuthCookies(res);
     return res.status(204).end();
+  } catch (error) {
+    return next(error);
+  }
+}
+
+// RF-17: exige la cookie de la MISMA sesión y su token CSRF además del Bearer. La cuenta a
+// eliminar sale siempre de la sesión: el cuerpo no admite identificadores.
+async function deleteAccount(req, res, next) {
+  noStore(res);
+  try {
+    const found = await auth.findCookieSession(cookies.readRefreshToken(req));
+    if (!found || found.session.id !== req.auth.sessionId || !cookies.isValidCsrf(req, found.session.id)) {
+      throw csrfInvalid();
+    }
+    const { password } = schema.parseAccountDeletion(req.body);
+    const result = await accountDeletion.deleteOwnAccount({ userId: req.auth.userId, password });
+    cookies.clearAuthCookies(res);
+    return res.status(result.status === 'completed' ? 200 : 202).json(result);
   } catch (error) {
     return next(error);
   }
@@ -147,4 +166,4 @@ async function resetPassword(req, res, next) {
   }
 }
 
-module.exports = { csrf, forgotPassword, login, logout, me, refresh, resetPassword };
+module.exports = { csrf, deleteAccount, forgotPassword, login, logout, me, refresh, resetPassword };

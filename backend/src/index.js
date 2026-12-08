@@ -2,6 +2,7 @@
 const env = require('./config/env');
 const app = require('./app');
 const { sequelize } = require('./database/models');
+const accountDeletion = require('./modules/identity-access/account-deletion.service');
 const envGuard = require('./config/environment-guard');
 const { markManualDatabaseIdentityVerified } = require('./config/manual-runtime-context');
 const { clearCaptures } = require('./modules/notifications/manual-capture.service');
@@ -27,6 +28,23 @@ async function start() {
   const server = app.listen(env.PORT, env.HOST, () => {
     console.log(`SegurIA API escuchando en http://${env.HOST}:${env.PORT} (${env.NODE_ENV}/${env.APP_ENV})`);
   });
+
+  // RF-17: termina las bajas que quedaron a medias, al arrancar y cada diez minutos, sin
+  // solapar ejecuciones. Solo se registra el tipo de error.
+  let isResuming = false;
+  async function resumeDeletions() {
+    if (isResuming) return;
+    isResuming = true;
+    try {
+      await accountDeletion.resumePendingDeletions();
+    } catch (error) {
+      console.error(`No se pudieron reanudar bajas pendientes: ${error.name}`);
+    } finally {
+      isResuming = false;
+    }
+  }
+  resumeDeletions();
+  setInterval(resumeDeletions, 10 * 60 * 1000).unref();
 
   server.on('error', (err) => {
     console.error(`No se pudo iniciar el servidor: ${err.code ?? err.message}`);

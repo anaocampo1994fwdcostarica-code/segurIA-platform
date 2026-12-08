@@ -6419,6 +6419,389 @@
           }
         }
       }
+    },
+    "/api/admin/audit-logs": {
+      "get": {
+        "summary": "Auditoría técnica sin contenido privado (solo administración, RF-25)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auth.login",
+                "auth.logout",
+                "auth.refresh_reuse",
+                "auth.password_reset.completed",
+                "auth.registered",
+                "auth.email_verified",
+                "access.user_updated",
+                "admin.user_lookup",
+                "organization.created",
+                "organization.status_changed",
+                "privacy.consent_changed",
+                "privacy.request_created",
+                "privacy.request_cancelled",
+                "privacy.request_transitioned",
+                "privacy.exported",
+                "privacy.rectified",
+                "account.deletion.requested",
+                "account.deletion.reauth_denied",
+                "account.deletion.failed",
+                "account.deletion.completed",
+                "account.deletion.notice"
+              ]
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["success", "denied", "failure"]
+            }
+          },
+          {
+            "name": "actorId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de eventos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["items", "page", "pageSize", "total"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "occurredAt",
+                          "actorUserId",
+                          "actorRole",
+                          "action",
+                          "outcome",
+                          "resourceType",
+                          "resourceId",
+                          "organizationId",
+                          "correlationId",
+                          "detailCode"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "occurredAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "actorUserId": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "actorRole": {
+                            "type": ["string", "null"]
+                          },
+                          "action": {
+                            "type": "string",
+                            "enum": [
+                              "auth.login",
+                              "auth.logout",
+                              "auth.refresh_reuse",
+                              "auth.password_reset.completed",
+                              "auth.registered",
+                              "auth.email_verified",
+                              "access.user_updated",
+                              "admin.user_lookup",
+                              "organization.created",
+                              "organization.status_changed",
+                              "privacy.consent_changed",
+                              "privacy.request_created",
+                              "privacy.request_cancelled",
+                              "privacy.request_transitioned",
+                              "privacy.exported",
+                              "privacy.rectified",
+                              "account.deletion.requested",
+                              "account.deletion.reauth_denied",
+                              "account.deletion.failed",
+                              "account.deletion.completed",
+                              "account.deletion.notice"
+                            ]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["success", "denied", "failure"]
+                          },
+                          "resourceType": {
+                            "type": ["string", "null"]
+                          },
+                          "resourceId": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "organizationId": {
+                            "type": ["string", "null"],
+                            "format": "uuid"
+                          },
+                          "correlationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "detailCode": {
+                            "type": ["string", "null"]
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/account/delete": {
+      "post": {
+        "summary": "Eliminar la cuenta propia con reautenticación (RF-17)",
+        "description": "Requiere Bearer, cookie de la misma sesión, cabecera x-csrf-token y origen de confianza. La cuenta sale siempre de la sesión.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "x-csrf-token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["password", "confirmation"],
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  },
+                  "confirmation": {
+                    "type": "string",
+                    "enum": ["ELIMINAR MI CUENTA"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Baja completada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["status", "notice"],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["completed"]
+                    },
+                    "notice": {
+                      "type": "string",
+                      "enum": ["sent", "simulated", "disabled", "not_sent"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "Cuenta cerrada; el borrado quedó pendiente y se reanuda",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["status"],
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["pending"]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud no válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Contraseña incorrecta, CSRF u origen no válidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Única cuenta administradora activa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Base de datos no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {

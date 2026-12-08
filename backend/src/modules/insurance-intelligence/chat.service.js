@@ -185,3 +185,11 @@ async function exchange(ctx, conversation, message) {
 }
 
 module.exports = { create, exportOwn, get, list, remove, routeQuestion, send };
+
+/** RF-17: borra conversaciones y mensajes (cascada). */
+async function eraseOwn(userId, transaction) {
+  for (const sql of ['DELETE FROM chat_conversations WHERE user_id = :userId']) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;

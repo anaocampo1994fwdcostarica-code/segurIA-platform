@@ -57,6 +57,19 @@ router.post('/refresh', sameOriginRequired, limiter({ limit: 30, code: 'REFRESH_
 router.post('/logout', sameOriginRequired, limiter({ limit: 30, code: 'LOGOUT_RATE_LIMITED' }), controller.logout);
 router.get('/csrf', limiter({ limit: 30, code: 'CSRF_RATE_LIMITED' }), controller.csrf);
 router.get('/me', requireAuth(), controller.me);
+// RF-17: cualquier rol, solo sobre su propia cuenta. Cinco intentos fallidos por usuario.
+router.post(
+  '/account/delete',
+  sameOriginRequired,
+  requireAuth(),
+  limiter({
+    limit: 5,
+    code: 'ACCOUNT_DELETION_RATE_LIMITED',
+    keyGenerator: (req) => req.auth.userId,
+    skipSuccessfulRequests: true,
+  }),
+  controller.deleteAccount,
+);
 router.post(
   '/forgot-password',
   sameOriginOptional,

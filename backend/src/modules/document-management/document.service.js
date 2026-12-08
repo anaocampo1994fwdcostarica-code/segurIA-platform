@@ -385,3 +385,23 @@ module.exports = {
   removePreparedFile: storage.remove,
   upload,
 };
+
+/** RF-17: borra las filas de documentos privados; los archivos se eliminan antes. */
+async function eraseOwn(userId, transaction) {
+  for (const sql of [
+    'DELETE FROM document_processing_jobs WHERE document_id IN (SELECT id FROM documents WHERE owner_user_id = :userId)',
+    'DELETE FROM documents WHERE owner_user_id = :userId',
+  ]) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;
+
+/** RF-17: claves de los archivos privados del titular (los institucionales no tienen propietario). */
+async function listOwnStorageKeys(userId) {
+  const [rows] = await sequelize.query('SELECT storage_key FROM documents WHERE owner_user_id = :userId', {
+    replacements: { userId },
+  });
+  return rows.map((row) => row.storage_key);
+}
+module.exports.listOwnStorageKeys = listOwnStorageKeys;
