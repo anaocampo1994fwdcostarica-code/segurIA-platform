@@ -3,6 +3,8 @@ const env = require('./config/env');
 const app = require('./app');
 const { sequelize } = require('./database/models');
 const accountDeletion = require('./modules/identity-access/account-deletion.service');
+const integrationLogs = require('./modules/platform-administration/integration-log.service');
+const documentStorage = require('./modules/document-management/document-storage.service');
 const envGuard = require('./config/environment-guard');
 const { markManualDatabaseIdentityVerified } = require('./config/manual-runtime-context');
 const { clearCaptures } = require('./modules/notifications/manual-capture.service');
@@ -25,6 +27,7 @@ async function verifyDemoIdentity() {
 async function start() {
   await verifyManualIdentity();
   await verifyDemoIdentity();
+  await documentStorage.verifyStorage();
   const server = app.listen(env.PORT, env.HOST, () => {
     console.log(`SegurIA API escuchando en http://${env.HOST}:${env.PORT} (${env.NODE_ENV}/${env.APP_ENV})`);
   });
@@ -45,6 +48,12 @@ async function start() {
   }
   resumeDeletions();
   setInterval(resumeDeletions, 10 * 60 * 1000).unref();
+
+  // RF-26: retención de 90 días de la evidencia de integraciones.
+  const purgeIntegrationLogs = () =>
+    integrationLogs.purge().catch((error) => console.error(`No se pudo purgar integration_logs: ${error.name}`));
+  purgeIntegrationLogs();
+  setInterval(purgeIntegrationLogs, 24 * 60 * 60 * 1000).unref();
 
   server.on('error', (err) => {
     console.error(`No se pudo iniciar el servidor: ${err.code ?? err.message}`);

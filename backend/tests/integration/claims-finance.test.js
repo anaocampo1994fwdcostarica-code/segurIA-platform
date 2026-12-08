@@ -10,7 +10,7 @@ const aiSeeder = require('../../src/database/seeders/20261209000001-synthetic-ai
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@claims-finance.example.test';
@@ -22,6 +22,7 @@ let tokens;
 let organization;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(models.sequelize, async (transaction) => {
     const people = await models.User.findAll({
       where: { email: { [Op.endsWith]: DOMAIN } },

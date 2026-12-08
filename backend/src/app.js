@@ -41,6 +41,8 @@ const {
 
 const { requestContext } = require('./shared/context/request-context');
 const adminAuditRouter = require('./modules/platform-administration/audit.routes');
+const adminIntegrationRouter = require('./modules/platform-administration/integration.routes');
+const accountRouter = require('./modules/identity-access/profile.routes');
 const app = express();
 
 // 1. Seguridad: no revelar la tecnología del servidor (cabecera X-Powered-By).
@@ -116,9 +118,12 @@ app.use('/api/organizations/current/insurance-products', organizationProductsRou
 app.use('/api/organizations', organizationsRouter);
 //    Centro de Privacidad (tarea 1.7): AccessContext; antes de /api/admin para no autenticar dos veces.
 app.use('/api/privacy', privacyRouter);
+//    RF-15: perfil propio, para cualquier rol autenticado.
+app.use('/api/account', accountRouter);
 app.use('/api/admin/privacy-requests', adminPrivacyRouter);
 app.use('/api/admin/automation-runs', adminAutomationRouter);
 app.use('/api/admin/audit-logs', adminAuditRouter);
+app.use('/api/admin/integrations', adminIntegrationRouter);
 app.use('/api/admin', adminRouter);
 
 registerDocumentation(app);

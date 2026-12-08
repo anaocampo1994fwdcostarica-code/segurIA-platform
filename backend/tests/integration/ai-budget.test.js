@@ -9,11 +9,13 @@ const budget = require('../../src/modules/insurance-intelligence/budget.service'
 const quota = require('../../src/modules/insurance-intelligence/quota.service');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
+const { releaseTestAdmins } = require('../support/test-admin');
 
 const DOMAIN = '@budget.example.test';
 let userId;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     await sequelize.query('DELETE FROM ai_provider_attempts', { transaction });
     await sequelize.query('UPDATE ai_budget SET committed_nano = 0 WHERE id = 1', { transaction });

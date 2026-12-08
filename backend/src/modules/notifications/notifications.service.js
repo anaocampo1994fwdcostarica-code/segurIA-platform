@@ -1,6 +1,7 @@
 const env = require('../../config/env');
 const { capturePasswordReset, captureVerification } = require('./manual-capture.service');
 const { withEmailEmissionLock } = require('./manual-emission-lock');
+const integrations = require('../platform-administration/integration-log.service');
 // ADR 0025: los correos son SOLO TEXTO. Con HTML, Resend reescribió el enlace (token incluido)
 // y añadió un píxel de apertura; con texto plano no se observó ninguna de las dos cosas.
 function verificationMessage({ token }) {
@@ -57,7 +58,30 @@ function canEmail(to) {
   if (env.EMAIL_PROVIDER === 'simulated') return true;
   return env.EMAIL_PROVIDER === 'resend' && !!normalize(to) && normalize(to) === normalize(env.EMAIL_TEST_RECIPIENT);
 }
-async function sendTransactionalEmail({ to, type, notificationId }) {
+const emailMode = () => (env.EMAIL_PROVIDER === 'resend' ? 'live' : env.EMAIL_PROVIDER);
+function outcomeOf(result) {
+  if (result.disabled) return { outcome: 'blocked', errorCode: 'provider_disabled' };
+  if (result.blocked) return { outcome: 'blocked', errorCode: result.reason ?? 'recipient_not_allowed' };
+  // «success» significa aceptado por el proveedor (o simulado), nunca entregado.
+  return { outcome: 'success' };
+}
+/** RF-26: evidencia de cada correo, sin destinatario, enlace, token ni contenido. */
+async function tracked(operation, send) {
+  const log = (values) => integrations.record({ service: 'resend', operation, mode: emailMode(), ...values });
+  let result;
+  try {
+    result = await send();
+  } catch (error) {
+    await log({ outcome: 'failure', errorCode: error.deliveryCode ?? 'provider_error' });
+    throw error;
+  }
+  await log(outcomeOf(result));
+  return result;
+}
+const sendTransactionalEmail = (input) => tracked('notification', () => transactionalEmail(input));
+const sendPasswordResetEmail = (input) => tracked('password_reset', () => passwordResetEmail(input));
+const sendVerificationEmail = (input) => tracked('verification', () => verificationEmail(input));
+async function transactionalEmail({ to, type, notificationId }) {
   if (env.EMAIL_PROVIDER === 'disabled') return { accepted: false, disabled: true };
   if (env.EMAIL_PROVIDER === 'simulated') return { accepted: true, simulated: true };
   return deliver({
@@ -68,7 +92,7 @@ async function sendTransactionalEmail({ to, type, notificationId }) {
     tags: [{ name: 'notification_id', value: notificationId }],
   });
 }
-async function sendPasswordResetEmail({ to, token, expiresAt, issuedAt, userId }) {
+async function passwordResetEmail({ to, token, expiresAt, issuedAt, userId }) {
   if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated') {
     const capture = capturePasswordReset({ to, token, expiresAt, issuedAt });
     return {
@@ -84,7 +108,7 @@ async function sendPasswordResetEmail({ to, token, expiresAt, issuedAt, userId }
     idempotencyKey: `reset/${userId}/${cryptoHash(token)}`,
   });
 }
-async function sendVerificationEmail({ to, token, expiresAt, userId }) {
+async function verificationEmail({ to, token, expiresAt, userId }) {
   const message = verificationMessage({ token, expiresAt });
   if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated') {
     const capture = captureVerification({ to, token, expiresAt });
@@ -102,14 +126,18 @@ async function sendVerificationEmail({ to, token, expiresAt, userId }) {
  * memoria (no se crea fila en notifications). Nunca lanza: la baja ya se completó.
  */
 async function sendAccountDeletionNotice({ to, deletionId }) {
-  if (env.EMAIL_PROVIDER === 'disabled') return 'disabled';
-  if (env.EMAIL_PROVIDER === 'simulated') return 'simulated';
   const message = {
     subject: 'Su cuenta fue eliminada | SegurIA',
     text: 'SegurIA\n\nSu solicitud de eliminación de cuenta se completó. Si usted no la solicitó, comuníquese con la administración de la plataforma.\n\nEquipo SegurIA',
   };
   try {
-    const result = await deliver({ to, message, idempotencyKey: `account-deletion/${deletionId}` });
+    const result = await tracked('account_deletion', async () => {
+      if (env.EMAIL_PROVIDER === 'disabled') return { accepted: false, disabled: true };
+      if (env.EMAIL_PROVIDER === 'simulated') return { accepted: true, simulated: true };
+      return deliver({ to, message, idempotencyKey: `account-deletion/${deletionId}` });
+    });
+    if (result.disabled) return 'disabled';
+    if (result.simulated) return 'simulated';
     return result.accepted ? 'sent' : 'not_sent';
   } catch {
     return 'not_sent';

@@ -222,13 +222,47 @@ const serialize = (row) => ({
   createdAt: row.createdAt,
 });
 
+// RF-14 / HU-14: estado del correo gemelo de cada aviso. «accepted» (el proveedor recibió el
+// mensaje) nunca se presenta como «delivered», que solo llega por un evento firmado del proveedor.
+const NOT_SENT_REASONS = Object.freeze({
+  provider_disabled: 'provider_disabled',
+  preference_off: 'preference_off',
+  recipient_not_eligible: 'not_eligible',
+  recipient_not_allowed: 'not_eligible',
+});
+function describeDelivery(email) {
+  if (!email) return { status: 'not_sent', reason: 'not_requested', updatedAt: null };
+  const updatedAt = email.deliveryUpdatedAt ?? null;
+  if (['pending', 'accepted', 'delivered', 'failed'].includes(email.deliveryStatus))
+    return { status: email.deliveryStatus, reason: null, updatedAt };
+  if (email.deliveryStatus === 'simulated') return { status: 'not_sent', reason: 'simulated', updatedAt };
+  if (email.deliveryStatus === 'disabled')
+    return { status: 'not_sent', reason: NOT_SENT_REASONS[email.deliveryErrorCode] ?? null, updatedAt };
+  return { status: 'unknown', reason: null, updatedAt };
+}
+
+const twinKey = (row) => row.dedupeKey.replace(/:in_app$/, ':email');
+
+/** Una sola consulta, siempre acotada al titular. */
+async function withDelivery(ctx, rows) {
+  const keys = rows.map(twinKey);
+  const emails = keys.length
+    ? await Notification.findAll({
+        where: { ...ownerScope(ctx), channel: 'email', dedupeKey: keys },
+        attributes: ['dedupeKey', 'deliveryStatus', 'deliveryErrorCode', 'deliveryUpdatedAt'],
+      })
+    : [];
+  const byKey = new Map(emails.map((email) => [email.dedupeKey, email]));
+  return rows.map((row) => ({ ...serialize(row), emailDelivery: describeDelivery(byKey.get(twinKey(row))) }));
+}
+
 async function list(ctx) {
   const rows = await Notification.findAll({
     where: { ...ownerScope(ctx), channel: 'in_app' },
     order: [['createdAt', 'DESC']],
     limit: 50,
   });
-  return rows.map(serialize);
+  return withDelivery(ctx, rows);
 }
 
 // Resumen para el panel M01.
@@ -247,7 +281,7 @@ async function markRead(ctx, notificationId, now = new Date()) {
   });
   if (!row) throw new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
   if (!row.readAt) await row.update({ readAt: now });
-  return serialize(row);
+  return (await withDelivery(ctx, [row]))[0];
 }
 
 async function markAllRead(ctx, now = new Date()) {

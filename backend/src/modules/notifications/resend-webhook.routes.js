@@ -6,6 +6,9 @@ const { rateLimit } = require('express-rate-limit');
 const env = require('../../config/env');
 const AppError = require('../../shared/errors/AppError');
 const transactional = require('./transactional.service');
+const integrations = require('../platform-administration/integration-log.service');
+
+const FAILED_EVENTS = new Set(['email.bounced', 'email.complained', 'email.failed', 'email.suppressed']);
 
 const TOLERANCE_SECONDS = 300;
 
@@ -64,7 +67,19 @@ router.post(
         });
       if (!authentic) throw new AppError(401, 'UNAUTHENTICATED', 'Autenticación requerida');
       // Eventos de correos que no son avisos (verificación, recuperación) se aceptan sin efecto.
-      await transactional.recordProviderEvent(parseEvent(req.body));
+      const event = parseEvent(req.body);
+      await transactional.recordProviderEvent(event);
+      // Aperturas, retrasos y otros eventos no dicen si la integración funciona.
+      const failed = FAILED_EVENTS.has(event.type);
+      if (failed || event.type === 'email.delivered') {
+        await integrations.record({
+          service: 'resend',
+          operation: 'delivery_event',
+          mode: 'live',
+          outcome: failed ? 'failure' : 'success',
+          errorCode: failed ? event.type.replace('email.', 'provider_') : null,
+        });
+      }
       return res.status(204).end();
     } catch (error) {
       return next(error);

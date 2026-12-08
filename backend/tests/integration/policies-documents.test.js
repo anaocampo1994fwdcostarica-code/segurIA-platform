@@ -20,7 +20,7 @@ const storage = require('../../src/modules/document-management/document-storage.
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@policy-docs.example.test';
@@ -33,6 +33,7 @@ let otherOrganization;
 let tokens;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, attributes: ['id'], transaction });
     const userIds = users.map((row) => row.id);

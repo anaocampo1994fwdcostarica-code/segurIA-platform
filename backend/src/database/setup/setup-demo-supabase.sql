@@ -105,6 +105,9 @@ BEGIN
   IF to_regclass('seguria.audit_logs') IS NOT NULL THEN
     REVOKE UPDATE, DELETE, TRUNCATE ON seguria.audit_logs FROM seguria_demo_app;
   END IF;
+  IF to_regclass('seguria.integration_logs') IS NOT NULL THEN
+    REVOKE UPDATE, TRUNCATE ON seguria.integration_logs FROM seguria_demo_app;
+  END IF;
   IF to_regclass('seguria.roles') IS NOT NULL THEN
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON seguria.roles FROM seguria_demo_app;
   END IF;

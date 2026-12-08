@@ -25,4 +25,14 @@ async function createTestUser(User, attributes) {
   return user.reload();
 }
 
-module.exports = { createTestUser, setTestRole };
+/**
+ * R110: la aplicación no puede borrar un administrador. Antes de una limpieza, el migrador de
+ * pruebas retira ese rol. Se llama FUERA de la transacción de limpieza (evita autobloqueos).
+ */
+async function releaseTestAdmins() {
+  const { User } = require('../../src/database/models');
+  const admins = await User.findAll({ where: { role: 'platform_admin' }, attributes: ['id'] });
+  for (const { id } of admins) setTestRole(id, 'insured');
+}
+
+module.exports = { createTestUser, releaseTestAdmins, setTestRole };

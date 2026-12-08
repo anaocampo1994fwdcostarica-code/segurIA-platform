@@ -1186,7 +1186,7 @@
       "post": {
         "summary": "Inicia sesión",
         "operationId": "login",
-        "description": "Respuesta 401 genérica e idéntica para correo inexistente, contraseña incorrecta, correo no verificado y cuentas suspendidas, bloqueadas o pendientes de eliminación. Límites: 10 solicitudes por IP y 5 intentos fallidos por cuenta cada 15 minutos (en memoria, una instancia). Campos adicionales → 400. Solo JSON (formularios → 415).",
+        "description": "Respuesta 401 genérica e idéntica para correo inexistente, contraseña incorrecta, correo no verificado y cuentas suspendidas, bloqueadas o pendientes de eliminación. Límites: 10 solicitudes por IP y 5 intentos fallidos por cuenta cada 15 minutos (en memoria, una instancia). Campos adicionales → 400. Solo JSON (formularios → 415). Límites por 15 minutos: 30 solicitudes por IP, 10 fallidas por IP y 5 fallidas por cuenta.",
         "parameters": [
           {
             "name": "Origin",
@@ -5724,7 +5724,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Cada aviso incluye emailDelivery (RF-14). «accepted» no equivale a «delivered»."
       }
     },
     "/api/notifications/preferences": {
@@ -6792,6 +6793,462 @@
           },
           "503": {
             "description": "Base de datos no disponible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/profile": {
+      "get": {
+        "summary": "Perfil propio de cualquier rol (RF-15)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Perfil",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["profile"],
+                  "properties": {
+                    "profile": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["fullName", "email", "role"],
+                      "properties": {
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": ["insured", "insurer_manager", "platform_admin"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Cuenta no activa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Actualiza solo el nombre propio (RF-15); no admite rol, organización ni correo",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["fullName"],
+                "properties": {
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 150
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Perfil actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["profile"],
+                  "properties": {
+                    "profile": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": ["fullName", "email", "role"],
+                      "properties": {
+                        "fullName": {
+                          "type": "string"
+                        },
+                        "email": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string",
+                          "enum": ["insured", "insurer_manager", "platform_admin"]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Datos no válidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Cuenta no activa",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/integrations": {
+      "get": {
+        "summary": "Estado de DeepSeek, Resend y n8n según la evidencia registrada (RF-26). No llama a proveedores",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Estado por servicio",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["integrations"],
+                  "properties": {
+                    "integrations": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "service",
+                          "configured",
+                          "mode",
+                          "credentialPresent",
+                          "state",
+                          "lastSuccessAt",
+                          "lastIssue",
+                          "last30Days"
+                        ],
+                        "properties": {
+                          "service": {
+                            "type": "string",
+                            "enum": ["deepseek", "resend", "n8n"]
+                          },
+                          "configured": {
+                            "type": "boolean"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": ["disabled", "simulated", "live"]
+                          },
+                          "credentialPresent": {
+                            "type": "boolean"
+                          },
+                          "deliveryWebhookEnabled": {
+                            "type": "boolean"
+                          },
+                          "state": {
+                            "type": "string",
+                            "enum": ["disabled", "simulated", "operational", "error", "no_evidence", "unknown"]
+                          },
+                          "lastSuccessAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "lastIssue": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["at", "outcome", "errorCode", "operation", "mode"],
+                                "properties": {
+                                  "at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                  },
+                                  "outcome": {
+                                    "type": "string",
+                                    "enum": ["failure", "blocked"]
+                                  },
+                                  "errorCode": {
+                                    "type": "string"
+                                  },
+                                  "operation": {
+                                    "type": "string"
+                                  },
+                                  "mode": {
+                                    "type": "string",
+                                    "enum": ["disabled", "simulated", "live"]
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "last30Days": {
+                            "oneOf": [
+                              {
+                                "type": "null"
+                              },
+                              {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["success", "failure", "blocked"],
+                                "properties": {
+                                  "success": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "failure": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  },
+                                  "blocked": {
+                                    "type": "integer",
+                                    "minimum": 0
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/integrations/events": {
+      "get": {
+        "summary": "Eventos técnicos de integraciones, paginados (RF-26)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "service",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["deepseek", "resend", "n8n"]
+            }
+          },
+          {
+            "name": "outcome",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["success", "failure", "blocked"]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de eventos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["items", "page", "pageSize", "total"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "id",
+                          "service",
+                          "operation",
+                          "mode",
+                          "outcome",
+                          "errorCode",
+                          "correlationId",
+                          "createdAt"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "service": {
+                            "type": "string",
+                            "enum": ["deepseek", "resend", "n8n"]
+                          },
+                          "operation": {
+                            "type": "string"
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": ["disabled", "simulated", "live"]
+                          },
+                          "outcome": {
+                            "type": "string",
+                            "enum": ["success", "failure", "blocked"]
+                          },
+                          "errorCode": {
+                            "type": ["string", "null"]
+                          },
+                          "correlationId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
             "content": {
               "application/json": {
                 "schema": {

@@ -169,7 +169,7 @@ describe('correo', () => {
 
 describe('titular', () => {
   test('lista, marca y configura solo con su identificador', async () => {
-    const row = { id: 'n-1', readAt: null, update: jest.fn() };
+    const row = { id: 'n-1', dedupeKey: 'evento:in_app', readAt: null, update: jest.fn() };
     Notification.findAll.mockResolvedValue([row]);
     Notification.findOne.mockResolvedValue(row);
     NotificationPreference.findAll.mockResolvedValue([{ type: 'claim_deadline', emailEnabled: true }]);

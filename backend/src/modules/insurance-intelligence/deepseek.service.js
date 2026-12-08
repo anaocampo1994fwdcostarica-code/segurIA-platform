@@ -8,6 +8,7 @@ const budget = require('./budget.service');
 const { estimateNano, inputTokenBound } = require('../../config/ai-pricing');
 const { AGENT_PROFILES } = require('./prompts');
 const { simulate } = require('./llm-simulator');
+const integrations = require('../platform-administration/integration-log.service');
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions';
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
@@ -158,14 +159,18 @@ async function callProvider({ agent, system, user, maxTokens, schema, inputToken
       limit = Math.min(limit * 2, env.LLM_MAX_TOKENS);
     }
   }
-  throw Object.assign(previous.error, { usage, model: previous.model ?? env.LLM_MODEL });
+  throw Object.assign(previous.error, {
+    usage,
+    model: previous.model ?? env.LLM_MODEL,
+    providerOutcome: previous.outcome,
+  });
 }
 
 /**
  * Solicita una salida JSON conforme a `schema`. `simulationInput` alimenta solo el modo simulado.
  * @returns {{ data: unknown, mode: 'simulated'|'live', model: string, usage: object }}
  */
-async function completeJson({ agent, system, user, maxTokens, schema, simulationInput, beforeCall }) {
+async function generate({ agent, system, user, maxTokens, schema, simulationInput, beforeCall }) {
   if (env.LLM_PROVIDER === 'disabled') throw unavailable();
   const inputTokens = inputTokenBound(system, user);
   if (inputTokens > env.AI_MAX_INPUT_TOKENS)
@@ -178,7 +183,7 @@ async function completeJson({ agent, system, user, maxTokens, schema, simulation
       await beforeCall?.();
       const data = simulate(agent, simulationInput);
       const parsed = schema ? schema.safeParse(data) : { success: true, data };
-      if (!parsed.success) throw invalidResponse();
+      if (!parsed.success) throw Object.assign(invalidResponse(), { providerOutcome: 'bad_schema' });
       return { data: parsed.data, mode: 'simulated', model: 'simulador-local', usage: { input: null, output: null } };
     }
     const reply = await callProvider({
@@ -193,6 +198,29 @@ async function completeJson({ agent, system, user, maxTokens, schema, simulation
     return { ...reply, mode: 'live' };
   } finally {
     active -= 1;
+  }
+}
+
+/**
+ * RF-26: cada solicitud deja un resultado saneado. Sin salida hacia el proveedor (apagado, sin
+ * presupuesto, límites o requisito previo) queda como «blocked», no como fallo del proveedor.
+ */
+async function completeJson(request) {
+  const log = (outcome, errorCode) =>
+    integrations.record({
+      service: 'deepseek',
+      operation: request.agent,
+      mode: env.LLM_PROVIDER === 'deepseek' ? 'live' : env.LLM_PROVIDER,
+      outcome,
+      errorCode,
+    });
+  try {
+    const reply = await generate(request);
+    await log('success');
+    return reply;
+  } catch (error) {
+    await log(error.providerOutcome ? 'failure' : 'blocked', error.providerOutcome ?? error.code);
+    throw error;
   }
 }
 

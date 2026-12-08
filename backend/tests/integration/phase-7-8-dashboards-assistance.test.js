@@ -7,7 +7,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -21,6 +21,7 @@ let organizationB;
 let tokens;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(models.sequelize, async (transaction) => {
     const organizations = await models.Organization.findAll({
       where: { legalId: { [Op.startsWith]: LEGAL_PREFIX } },

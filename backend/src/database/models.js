@@ -41,6 +41,7 @@ const modelDefinitions = [
   require('../modules/notifications/notification-preference.model'),
   require('../modules/notifications/automation-run.model'),
   require('../modules/platform-administration/audit-log.model'),
+  require('../modules/platform-administration/integration-log.model'),
 ];
 
 const models = {};

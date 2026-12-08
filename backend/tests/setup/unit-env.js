@@ -32,3 +32,10 @@ for (const name of Object.keys(process.env)) {
   if (name.startsWith('DB_')) delete process.env[name];
 }
 Object.assign(process.env, SYNTHETIC_ENV);
+
+// RF-26: ninguna prueba unitaria escribe evidencia de integraciones en PostgreSQL. La suite propia
+// del servicio usa jest.requireActual.
+jest.mock('../../src/modules/platform-administration/integration-log.service', () => ({
+  ...jest.requireActual('../../src/modules/platform-administration/integration-log.service'),
+  record: async () => {},
+}));

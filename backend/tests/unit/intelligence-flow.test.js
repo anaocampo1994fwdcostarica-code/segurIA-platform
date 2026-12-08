@@ -4,6 +4,8 @@ process.env.AI_RATE_LIMIT_PER_MINUTE = '100';
 process.env.RATE_LIMIT_MAX = '1000';
 
 // La auditoría se prueba contra PostgreSQL (tests/integration/audit.test.js).
+// La primera lectura carga PDF.js en frío: con la máquina ocupada supera los 5 s predeterminados.
+jest.setTimeout(30_000);
 jest.mock('../../src/modules/platform-administration/audit.service', () => ({
   ...jest.requireActual('../../src/modules/platform-administration/audit.service'),
   record: jest.fn(),

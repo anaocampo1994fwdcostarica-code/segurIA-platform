@@ -11,6 +11,7 @@ const {
 } = require('../../src/database/models');
 const { registerInsured } = require('../../src/modules/identity-access/registration.service');
 const { withTestDatabase } = require('../support/assert-test-database');
+const { releaseTestAdmins } = require('../support/test-admin');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 
 const password = 'contraseña suficientemente larga';
@@ -40,6 +41,7 @@ async function legalFixtures() {
 }
 
 async function clearIdentityFixtures() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     await EmailVerificationToken.destroy({ where: {}, transaction });
     await UserConsent.destroy({ where: {}, transaction });

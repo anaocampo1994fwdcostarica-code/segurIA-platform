@@ -15,7 +15,7 @@ const storage = require('../../src/modules/document-management/document-storage.
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
-const { createTestUser, setTestRole } = require('../support/test-admin');
+const { createTestUser, setTestRole, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@baja.example.test';
@@ -93,6 +93,7 @@ const exists = (key) =>
   );
 
 async function clear() {
+  await releaseTestAdmins();
   const people = await models.User.findAll({
     where: { email: { [Op.endsWith]: DOMAIN } },
     attributes: ['id'],

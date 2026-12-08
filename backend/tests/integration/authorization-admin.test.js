@@ -8,7 +8,7 @@ const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -19,6 +19,7 @@ const PASSWORD = 'frase sintética de autorización 2026';
 let passwordHash;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, transaction });
     const ids = users.map((row) => row.id);

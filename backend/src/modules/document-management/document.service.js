@@ -124,6 +124,9 @@ async function createDocument(scopeData, prepared, transaction) {
   return document;
 }
 
+// Nombre de descarga en español: el ramo interno no se muestra a la persona usuaria.
+const FILE_CATEGORY = { medical: 'medico', auto: 'automovil', life: 'vida', travel: 'viaje', home: 'hogar' };
+
 async function preparePdf(file) {
   const fileInfo = storage.validatePdfUpload(file);
   const pdf = await storage.inspectPdf(file);
@@ -139,7 +142,7 @@ async function createPolicyDocument(ctx, category, prepared, transaction) {
       organizationId: null,
       category,
       storageKey: prepared.key,
-      originalFilename: `${category}-poliza.pdf`,
+      originalFilename: `poliza-${FILE_CATEGORY[category] ?? 'seguro'}.pdf`,
       mimeType: 'application/pdf',
       sizeBytes: prepared.size,
       sha256: prepared.sha256,

@@ -34,9 +34,12 @@ describe('contrato OpenAPI inicial', () => {
   test('documenta los endpoints públicos existentes', () => {
     const contract = readContract();
     expect(Object.keys(contract.paths).sort()).toEqual([
+      '/api/account/profile',
       '/api/admin/audit-logs',
       '/api/admin/automation-runs',
       '/api/admin/dashboard',
+      '/api/admin/integrations',
+      '/api/admin/integrations/events',
       '/api/admin/knowledge',
       '/api/admin/knowledge/{articleId}/publish',
       '/api/admin/organizations',

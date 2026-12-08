@@ -170,7 +170,7 @@ WITH
     ('auth_sessions'), ('automation_runs'), ('chat_conversations'), ('chat_messages'),
     ('claim_receipts'), ('claim_requirements'), ('claim_tracking_documents'), ('claim_tracking_steps'),
     ('claim_trackings'), ('document_processing_jobs'), ('documents'), ('email_verification_tokens'),
-    ('extracted_clauses'), ('insurance_products'), ('knowledge_articles'), ('knowledge_sources'),
+    ('extracted_clauses'), ('insurance_products'), ('integration_logs'), ('knowledge_articles'), ('knowledge_sources'),
     ('legal_document_versions'), ('legal_documents'), ('notification_preferences'), ('notifications'),
     ('organization_memberships'), ('organizations'), ('password_reset_tokens'), ('personal_expenses'),
     ('policies'), ('policy_versions'), ('privacy_requests'), ('product_terms_versions'),
@@ -187,7 +187,8 @@ WITH
     ('audit_logs_no_truncate'), ('documents_open_account'), ('policies_open_account'), ('claim_trackings_open_account'),
     ('personal_expenses_open_account'), ('ai_interactions_open_account'), ('chat_conversations_open_account'), ('ai_quota_usage_open_account'),
     ('notifications_open_account'), ('notification_preferences_open_account'), ('privacy_requests_open_account'), ('user_consents_open_account'),
-    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account')
+    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account'),
+    ('users_admin_guard'), ('audit_logs_stamp')
   ),
   funciones AS (
     SELECT p.proname::text AS nombre, p.prosecdef, p.proconfig, p.proacl
@@ -204,7 +205,15 @@ SELECT 'post: todas las tablas son del migrador',
 UNION ALL
 SELECT 'post: app con SELECT/INSERT/UPDATE/DELETE en las demás tablas', NOT EXISTS (
   SELECT 1 FROM tablas t CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
-  WHERE t.nombre NOT IN ('audit_logs', 'roles') AND NOT has_table_privilege('seguria_demo_app', t.oid, p.priv))
+  WHERE t.nombre NOT IN ('audit_logs', 'integration_logs', 'roles')
+    AND NOT has_table_privilege('seguria_demo_app', t.oid, p.priv))
+UNION ALL
+SELECT 'post: evidencia de integraciones sin UPDATE/TRUNCATE', COALESCE((
+  SELECT has_table_privilege('seguria_demo_app', oid, 'SELECT')
+     AND has_table_privilege('seguria_demo_app', oid, 'INSERT')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'UPDATE')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'TRUNCATE')
+  FROM tablas WHERE nombre = 'integration_logs'), false)
 UNION ALL
 SELECT 'post: auditoría de solo inserción (sin UPDATE/DELETE/TRUNCATE)', COALESCE((
   SELECT has_table_privilege('seguria_demo_app', oid, 'SELECT')

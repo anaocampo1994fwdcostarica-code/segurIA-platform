@@ -43,6 +43,7 @@ module.exports = [
             PasswordResetToken: 'identity-access',
             PrivacyRequest: 'identity-access',
             AuditLog: 'platform-administration',
+            IntegrationLog: 'platform-administration',
             Document: 'document-management',
             DocumentProcessingJob: 'document-management',
             InsuranceProduct: 'insurance-policies',

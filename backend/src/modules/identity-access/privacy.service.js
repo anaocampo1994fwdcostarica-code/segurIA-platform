@@ -18,6 +18,7 @@ const { ownerScope } = require('../../shared/access/access-context');
 const { evaluateRegistrationVersions, findRegistrationVersions } = require('./legal-document.service');
 const policies = require('../insurance-policies/policy.service');
 const clauses = require('../insurance-policies/clause.service');
+const profile = require('./profile.service');
 const documents = require('../document-management/document.service');
 const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
@@ -160,10 +161,7 @@ async function exportMyData(ctx, now = new Date()) {
 /** Rectificación: solo el nombre. El correo exige verificación y queda fuera de esta tarea. */
 async function rectifyMyData(ctx, { fullName }) {
   const account = await findOwnAccount(ctx);
-  // Solo cuentas activas: una petición en vuelo no puede restaurar el nombre tras la baja.
-  const [updated] = await User.update({ fullName }, { where: { id: account.id, status: 'active' } });
-  if (updated === 0) throw notFound();
-  await audit.record({ action: 'privacy.rectified' });
+  await profile.updateFullName(account.id, fullName);
   return serializeAccount({ ...account.get(), fullName });
 }
 

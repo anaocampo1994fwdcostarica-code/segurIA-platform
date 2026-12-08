@@ -233,6 +233,14 @@ const TABLES = Object.freeze({
     'Solo inserción; sin contenido privado',
     KEEP,
   ),
+  integration_logs: t(
+    'governance',
+    'Evidencia técnica de DeepSeek, Resend y n8n (RF-26).',
+    'Interno técnico',
+    'Solo `platform_admin`',
+    'Sin usuarios, destinatarios ni contenido; la aplicación no la modifica',
+    'Purga automática a los 90 días',
+  ),
 });
 
 module.exports = { GROUPS, TABLES };
