@@ -202,6 +202,11 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
   expect(checked.body.status).toBe('answered');
   expect(checked.body.provided).toHaveLength(1);
   expect((await as('other').post(`/api/claims/${claimId}/documents`, { documentId })).status).toBe(404);
+  // Regresión: el titular adjunta su documento y repetirlo no lo duplica.
+  const attach = () => as('insured').post(`/api/claims/${claimId}/documents`, { documentId });
+  expect((await attach()).status).toBeLessThan(300);
+  expect((await attach()).status).toBeLessThan(300);
+  expect(await models.ClaimTrackingDocument.count({ where: { claimTrackingId: claimId } })).toBe(1);
   expect(
     (
       await as('insured').patch(`/api/claims/${claimId}/requirements/${claimResponse.body.claim.requirements[0].id}`, {

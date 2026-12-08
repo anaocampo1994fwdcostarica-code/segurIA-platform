@@ -312,11 +312,19 @@ async function attachDocument(ctx, claimId, documentId) {
   const claim = await findOwn(ctx, claimId);
   await documents.getOwnDocumentMetadata(ctx, [documentId]);
   await sequelize.transaction(async (transaction) => {
-    const [, created] = await ClaimTrackingDocument.findOrCreate({
+    // Sin findOrCreate: Sequelize crea una función temporal y el rol de aplicación no tiene ese
+    // permiso (500). El bloqueo del trámite serializa adjuntos simultáneos del mismo documento.
+    await ClaimTracking.findByPk(claim.id, { attributes: ['id'], lock: transaction.LOCK.UPDATE, transaction });
+    const existing = await ClaimTrackingDocument.findOne({
       where: { claimTrackingId: claim.id, documentId },
-      defaults: { claimTrackingId: claim.id, documentId, attachedByUserId: ctx.userId },
       transaction,
     });
+    const created = !existing;
+    if (created)
+      await ClaimTrackingDocument.create(
+        { claimTrackingId: claim.id, documentId, attachedByUserId: ctx.userId },
+        { transaction },
+      );
     if (created)
       await ClaimTrackingStep.create(
         {
@@ -449,3 +457,17 @@ module.exports = {
   setRequirement,
   update,
 };
+
+/** RF-17: borra los trámites del titular en orden de dependencias. */
+async function eraseOwn(userId, transaction) {
+  for (const sql of [
+    'DELETE FROM claim_tracking_documents WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
+    'DELETE FROM claim_receipts WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
+    'DELETE FROM claim_requirements WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
+    'DELETE FROM claim_tracking_steps WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
+    'DELETE FROM claim_trackings WHERE user_id = :userId',
+  ]) {
+    await sequelize.query(sql, { replacements: { userId }, transaction });
+  }
+}
+module.exports.eraseOwn = eraseOwn;
