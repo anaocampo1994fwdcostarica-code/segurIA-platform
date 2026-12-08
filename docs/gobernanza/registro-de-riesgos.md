@@ -269,3 +269,10 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R92 (abierto, bajo):** workflows no ejecutados en un n8n real; requieren `crypto` y acceso a `$env` en el nodo Code.
 - **R93 (abierto, bajo):** la migración de notificaciones solo está aplicada en `seguria_test`.
 - **R93 (actualización):** la bandeja de M12 requiere esa migración antes de reiniciar un backend con el código nuevo.
+
+### Actualización M12 y M16 (2026-12-07)
+
+- **R92 (actualización):** los workflows ya no necesitan `crypto` ni `$env`; siguen sin ejecutarse en un n8n real.
+- **R93 (cerrado en local):** migración aplicada en `seguria_manual`; sigue pendiente en `seguria_dev` y en la demostración.
+- **R94 (abierto, medio):** RF-27/HU-27 sin cubrir: el administrador no puede consultar las ejecuciones de los workflows.
+- **R95 (abierto, bajo):** `backend/.env.manual` y su secreto de automatización están dentro de una carpeta sincronizada por OneDrive.

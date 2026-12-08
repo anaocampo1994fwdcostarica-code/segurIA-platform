@@ -56,12 +56,32 @@ la vez: `EMAIL_RESEND_VALIDATION=true`, `EMAIL_PROVIDER=resend`, `NODE_ENV=devel
 - n8n llama a `/api/internal/notifications/*` con firma HMAC-SHA256 y sin cuerpo. Sin
   `AUTOMATION_HMAC_SECRET` esos endpoints responden 404.
 
-### Cambio frente a la arquitectura (pendiente de confirmación)
+### Inicio de PolicyReader (aprobado por la responsable el 7 de diciembre de 2026)
 
-La arquitectura §12 describía que n8n iniciaba PolicyReader. La lectura exige la sesión del
-titular, su consentimiento de IA y cuota, y consume DeepSeek. **No se implementa** el
-procesamiento sin sesión: la lectura la sigue iniciando el titular y el workflow 1 solo avisa de
-lecturas terminadas.
+El backend inicia la lectura tras verificar titularidad, consentimiento y presupuesto. n8n actúa
+después del procesamiento, sin acceder a documentos privados ni provocar llamadas a DeepSeek.
+
+#### Contraste con los documentos oficiales
+
+El proyecto final de FWD pide tres workflows de n8n que repliquen procesos del sistema, de elección
+libre, exportados al repositorio con disparador, pasos y problema que resuelven: se cumple con los
+JSON y su README, pendiente de ejecutarlos en n8n. El plan de producción pide que los tres se
+ejecuten correctamente: **pendiente**.
+
+| Anteproyecto de SegurIA                                          | Implementación                                  | Estado               |
+| ---------------------------------------------------------------- | ----------------------------------------------- | -------------------- |
+| WF-01: carga de PDF → webhook firmado → extracción y análisis    | Disparo periódico posterior a la lectura        | Desviación aprobada  |
+| WF-01 a 03: el flujo termina en Resend                           | El backend envía; Resend sin activar            | Pendiente            |
+| WF-02 y 03: horario diario                                       | Cada hora, para reintentar dentro de 23 h       | Desviación           |
+| Variables `N8N_WEBHOOK_URL` y `N8N_WEBHOOK_SECRET`               | `AUTOMATION_HMAC_SECRET`; no hay webhook de n8n | Desviación           |
+| RF-27 / HU-27: el administrador consulta ejecuciones             | No existe registro consultable en SegurIA       | **Brecha pendiente** |
+| HU-28: registrar identificador y estado de entrega del proveedor | Solo fecha de envío e intentos                  | **Brecha pendiente** |
+
+### Ejecución local de n8n (preparada, no instalada)
+
+Docker Desktop con la imagen fijada `3.4.5`, solo en `127.0.0.1`, volumen fuera de OneDrive y firma
+con el nodo Crypto sobre una credencial cifrada, sin nodos de código ni acceso al entorno. Se
+descartó npm porque n8n 3.x no se publica allí y la línea 2.x deja de ser la estable.
 
 ## Prueba integral evaluada (no ejecutada)
 
@@ -76,5 +96,6 @@ sola dirección por ejecución. La prueba sigue condicionada a aceptar R43 y R89
 - Un cambio de configuración no basta para enviar tokens: hace falta una aprobación separada.
   − Correos sin formato visual.
   − Riesgo residual: el proveedor ve y almacena el token; podría empezar a reescribir texto plano.
-  − n8n no está instalado: los workflows se prueban como contrato, no en ejecución.
+  − n8n no está instalado: los workflows se prueban como contrato, no en ejecución, y los parámetros
+  de sus nodos se tomaron del código fuente de n8n.
   − Los avisos solo existen para asegurados.
