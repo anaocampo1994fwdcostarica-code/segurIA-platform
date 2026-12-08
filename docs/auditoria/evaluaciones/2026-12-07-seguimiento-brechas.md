@@ -150,3 +150,16 @@ Pruebas: la evidencia automatizada es la CI citada y
 | C19 · RNF-14 | **Parcial** | Respaldos cifrados y restauración | Copia externa, periodicidad y recuperación desplegada |
 
 Pruebas locales: ver `docs/auditoria/calidad/2026-12-08-bloque-ampliado.md`.
+
+## Cierre de la dimensión de IA (2026-12-08)
+
+**Sin recalcular porcentajes.**
+
+| Brecha | Estado | Evidencia | Lo que falta |
+| ------ | ------ | --------- | ------------ |
+| Entregable 3 · evaluación de agentes | Implementado y ejecutado **en simulado** | `24-evaluacion-de-agentes.md`; `backend/evals/` | Modelo real; cantidad de casos y juez según rúbrica |
+| Carrera de memoria | Corregida | `agents-race.test.js` | — |
+| Límites acumulados | Implementados | `agents/meter.js`; `deepseek-service.test.js` | Ajustarlos con mediciones reales |
+| Validación real del motor | **Pendiente** | Protocolo preparado | Autorización de consumo |
+| RF-29 a RF-36 | Sin cambio de nivel | Matriz en `23-motor-de-agentes.md` | Modelo real y despliegue |
+| RNF-14 | **Parcial** | — | Copia externa, periodicidad y recuperación desplegada |

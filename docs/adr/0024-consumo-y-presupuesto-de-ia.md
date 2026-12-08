@@ -39,3 +39,9 @@ La muestra es pequeña: no justifica desactivarlo en agentes que interpretan tex
 - No hay presupuesto por usuario, alertas, panel ni purga del registro.
 - La concurrencia y el candado de envío del chat viven en memoria: valen para un solo proceso.
 - **Pendiente:** validación jurídica y contractual de DeepSeek (conservación, entrenamiento, transferencia internacional). Solo datos sintéticos.
+
+## Nota posterior (2026-12-08, ADR 0032)
+
+El punto 10 y `AI_THINKING_DISABLED_AGENTS` quedaron sin efecto: las decisiones de los agentes van
+siempre sin razonamiento. El resto del control de presupuesto sigue vigente y se complementa con
+límites acumulados por ejecución.

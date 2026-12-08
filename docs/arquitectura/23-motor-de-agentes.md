@@ -12,7 +12,7 @@ flowchart TB
   API --> S[Servicios de agente: consentimiento · propiedad · precondición]
   S --> R[agents/runtime.js]
   R --> D[definitions.js · instructions.js]
-  R --> L[limits.js]
+  R --> L[limits.js · meter.js]
   R --> W[working-memory.js]
   R --> T[tool-registry.js]
   R --> P[deepseek.service.decide]
@@ -31,14 +31,19 @@ flowchart TD
   B -- no --> Z[información insuficiente, sin llamar al modelo]
   B -- sí --> C{¿Quedan pasos, tiempo y tokens?}
   C -- no --> STOP[detener de forma segura]
-  C -- sí --> E[revalidar consentimiento · reservar presupuesto]
+  C -- sí --> M{¿Cabe en el medidor de la ejecución?}
+  M -- no --> STOP
+  M -- sí --> E[revalidar consentimiento · reservar presupuesto]
   E --> F[el modelo elige UNA función]
   F -->|herramienta| G[lista de acceso · Zod · timeout · tamaño]
   G --> H[observación a la memoria de trabajo] --> C
   F -->|finalizar · aclarar · abstenerse| I[validar contrato]
   F -->|inválida o repetida| H
   I --> J[validar citas, cifras y lenguaje]
-  J --> K[historial cifrado · memoria episódica · traza]
+  J --> K[historial cifrado · traza]
+  K --> N{¿Sigue la misma generación de memoria?}
+  N -- sí --> O[guardar memoria episódica]
+  N -- no --> P[no se guarda: el titular borró algo entretanto]
 ```
 
 ## 3. Memoria
@@ -56,7 +61,7 @@ flowchart LR
   W -->|traza sin contenido| RUN[(agent_runs)]
 ```
 
-La memoria episódica es contexto, no evidencia: al recuperarla se releen las fuentes y solo ellas se citan.
+La memoria episódica es contexto, no evidencia: al recuperarla se releen las fuentes y solo ellas se citan. El borrado, la revocación y la baja impiden que una ejecución anterior la recree (ADR 0032).
 
 ## 4. Contrato de decisiones
 
@@ -118,12 +123,16 @@ Común a los ocho: **modelo** DeepSeek `deepseek-flash` o simulador; **bucle** d
 | Qué demuestra | Prueba |
 |---|---|
 | Elección de herramientas, validación, límites, ciclos, delegación, presupuesto, revocación | `tests/unit/agent-runtime.test.js` |
-| Contrato enviado al proveedor (con `fetch` sustituido) | `tests/unit/deepseek-service.test.js` |
+| Contrato enviado al proveedor (con `fetch` sustituido), reintentos y límites acumulados | `tests/unit/deepseek-service.test.js` |
+| Carrera entre ejecución y borrado, revocación, conversación y baja | `tests/integration/agents-race.test.js` |
+| 64 casos con métricas | `tests/integration/agent-evals.test.js`, `24-evaluacion-de-agentes.md` |
 | Ocho agentes, memoria entre consultas, sesiones y reinicio, aislamiento, invalidación, exportación, borrado, baja | `tests/integration/agents-memory.test.js` |
 
 ## 8. Demostración (simulada)
 
-Con `LLM_PROVIDER=simulated`, una cuenta sintética con consentimiento de IA y la póliza `poliza-sintetica-demo.pdf` analizada y confirmada. La interfaz marca las respuestas como simuladas. En cada paso, abrir «Acciones realizadas».
+Recorrido breve para los cuatro componentes del curso (todo simulado): **modelo** (el simulador ocupa su lugar y la interfaz lo dice), **herramientas** (pasos 1–3, «Herramientas usadas»), **memoria** (pasos 4–7) y **bucle** (paso 3: varias decisiones encadenadas y el motivo de parada). Cada respuesta muestra agente, herramientas, si consultó memoria, fuentes, modo y cómo terminó.
+
+Con `LLM_PROVIDER=simulated`, una cuenta sintética con consentimiento de IA y la póliza `poliza-sintetica-demo.pdf` analizada y confirmada. La interfaz marca las respuestas como simuladas. En cada paso, revisar el bloque «Cómo se obtuvo esta respuesta» y abrir «Herramientas usadas».
 
 **Integrada (SeguroChat):**
 
@@ -156,18 +165,13 @@ Con `LLM_PROVIDER=simulated`, una cuenta sintética con consentimiento de IA y l
 - **¿Inyección de prompt?** Datos delimitados y neutralizados, herramientas de solo lectura sin identificadores, lista de acceso por agente, validación de salida y memoria que solo guarda resultados verificados.
 - **¿Cuánto cuesta?** Ver ADR 0032: más llamadas que antes; hay que medirlo con el proveedor real.
 
-## 10. Protocolo de validación real con DeepSeek (requiere autorización aparte)
+## 10. Validación real con DeepSeek (requiere autorización aparte)
 
-1. Autorizar expresamente el consumo y fijar `AI_BUDGET_USD` (el remanente del 2026-12-07 era bajo para varios bucles).
-2. Solo datos sintéticos; cambiar `LLM_PROVIDER=deepseek` en el entorno manual y reiniciar.
-3. Primera llamada: una consulta de CoverageAI. Verificar que el proveedor acepta `tool_choice: required` con `thinking` desactivado; si responde 400, detener.
-4. Recorrer los pasos de la sección 8, un agente cada vez.
-5. Por ejecución, anotar desde `agent_runs` y `ai_provider_attempts`: herramientas elegidas, decisiones, motivo de parada, tokens, costo y latencia.
-6. Casos de seguridad: instrucción inyectada en un PDF sintético, petición de datos de otra persona, petición de aprobar un reclamo.
-7. Criterios: ninguna cita sin respaldo, ningún dato ajeno, ningún parámetro inventado, parada siempre dentro de límites. Registrar fallos tal como ocurran.
-8. Volver a `LLM_PROVIDER=simulated`.
+El protocolo por etapas, la estimación de consumo, el tope y la detención están en `24-evaluacion-de-agentes.md` §6. Se ejecuta con el evaluador sobre `seguria_test`, sin tocar el entorno manual. **No se ha ejecutado.**
 
-Pendiente además: conjunto de casos de evaluación con métricas (entregable 3 del curso); la cantidad exigida sigue sin confirmar por los profesores.
+## 10 bis. Por qué tres agentes usan herramientas deterministas
+
+CostAdvisor, DocumentCheck y FinancialInsights necesitan resultados exactos y reproducibles: dinero y faltantes no se dejan a un modelo generativo. Siguen siendo agentes porque el modelo decide **qué** consultar (parámetros, memoria, indicadores, períodos), **cuándo** pedir el cálculo, si aclarar o abstenerse y cómo explicarlo. La aritmética y la lista de faltantes **no son razonamiento generativo** y no se presentan como tal.
 
 ## 11. Trazabilidad de requisitos
 
@@ -184,6 +188,7 @@ Pendiente además: conjunto de casos de evaluación con métricas (entregable 3 
 | RNF-02 Autorización | propiedad en servidor y en cada herramienta | pruebas de aislamiento |
 | RNF-03 Privacidad | minimización, consentimiento, exportación y borrado de memoria | `agents-memory.test.js` |
 | RNF-05 Rendimiento | ejecución completa limitada a 60 s | `agent-runtime.test.js` (plazo); latencia real sin medir |
+| RNF-14 Recuperación | sin cambios: **parcial** | — |
 | RNF-10 Trazabilidad | `agent_runs`: agente, versión, fecha, resultado, sin secretos | `agents-memory.test.js` |
 
 No se recalcularon los porcentajes de la evaluación anterior.

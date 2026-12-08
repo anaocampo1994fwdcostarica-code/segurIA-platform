@@ -167,6 +167,7 @@ erDiagram
     timestamp_with_time_zone email_verified_at
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    integer memory_generation
   }
 ```
 
@@ -738,7 +739,7 @@ Memoria episódica de los agentes, con expiración de 90 días e invalidación.
 Restricciones:
 
 - `agent_memories_agent_ck`: `CHECK (((agent)::text = ANY ((ARRAY['policy_reader'::character varying, 'coverage_ai'::character varying, 'exclusion_ai'::character varying, 'cost_advisor'::character varying, 'document_check'::character varying, 'seguro_chat'::character varying, 'claim_assistant'::character varying, 'financial_insights'::character varying])::text[])))`
-- `agent_memories_type_ck`: `CHECK (((memory_type)::text = ANY ((ARRAY['episodic'::character varying, 'preference'::character varying])::text[])))`
+- `agent_memories_type_ck`: `CHECK (((memory_type)::text = 'episodic'::text))`
 - `agent_memories_claim_tracking_id_fkey`: `FOREIGN KEY (claim_tracking_id) REFERENCES claim_trackings(id) ON DELETE CASCADE`
 - `agent_memories_conversation_id_fkey`: `FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id) ON DELETE CASCADE`
 - `agent_memories_policy_id_fkey`: `FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE`
@@ -2169,6 +2170,7 @@ Cuentas de la plataforma.
 | email_verified_at | timestamp with time zone | sí |  |  |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| memory_generation | integer | no | 0 |  |
 
 Restricciones:
 

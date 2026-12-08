@@ -11,12 +11,12 @@ Full Stack de FWD Costa Rica, 2026. Responsable: Ana María Ocampo Esquivel.
 
 **Nada de la aplicación está desplegado.** Todo lo marcado como implementado funciona en local y está
 cubierto por pruebas automatizadas. El único recurso remoto es un proyecto Supabase de demostración
-con las 9 primeras de las 30 migraciones y sin datos.
+con las 9 primeras de las 32 migraciones y sin datos.
 
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
 | M01 Panel · M02 Pólizas · M09 Documentos | Sí | Almacenamiento duradero remoto; sin OCR (fuera de alcance) |
-| M03–M05 Inteligencia, Copilot y 8 agentes | Sí: motor de agentes con herramientas, memoria y bucle (ADR 0032), validado solo con el proveedor simulado. DeepSeek real se validó con la versión anterior, sin bucle | Validación real del motor; validación jurídica; evaluación sistemática de agentes |
+| M03–M05 Inteligencia, Copilot y 8 agentes | Sí: motor de agentes con herramientas, memoria y bucle (ADR 0032), validado solo con el proveedor simulado, con 64 casos de evaluación (`docs/arquitectura/24-evaluacion-de-agentes.md`). DeepSeek real se validó con la versión anterior, sin bucle | Validación real del motor; validación jurídica |
 | M06 Asistencia · M10 Knowledge · M11 Proveedores | Sí | Contactos sintéticos |
 | M07 Reembolsos · M08 Finanzas | Sí (control personal) | — |
 | M12 Notificaciones | Bandeja, preferencias y estado de entrega por aviso | Correo real desactivado; webhook de Resend inactivo («entregado» solo con eventos sintéticos) |

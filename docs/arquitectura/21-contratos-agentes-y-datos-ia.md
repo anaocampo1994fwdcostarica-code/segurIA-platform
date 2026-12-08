@@ -2,7 +2,7 @@
 
 Fases 3–6. Decisiones IA en `docs/adr/0022-ia-documental-agentes-y-knowledge.md`; las reglas deterministas de reclamos y finanzas siguen este contrato complementario. El detalle HTTP está en `backend/openapi/seguria.openapi.json` y los esquemas Zod en `modules/insurance-intelligence/`.
 
-> **Desde el ADR 0032** los ocho agentes se ejecutan en el motor compartido (`23-motor-de-agentes.md`): lo que sigue sobre una sola llamada y selección determinista describe la versión anterior. Se mantienen las entradas, las salidas validadas y las prohibiciones. Las respuestas añaden `activity` y, en SeguroChat, `clarification` y `calculation`. Rutas nuevas: `GET` y `DELETE /api/ai/memory`, `DELETE /api/ai/memory/{memoryId}`.
+> **Desde el ADR 0032** los ocho agentes se ejecutan en el motor compartido (`23-motor-de-agentes.md`): lo que sigue sobre una sola llamada y selección determinista describe la versión anterior. Se mantienen las entradas, las salidas validadas y las prohibiciones. Las respuestas añaden `activity`, `stopReason` (cómo terminó el bucle) y, en SeguroChat, `clarification` y `calculation`. Rutas nuevas: `GET` y `DELETE /api/ai/memory`, `DELETE /api/ai/memory/{memoryId}`.
 
 ## 1. Contratos de agentes
 

@@ -24,8 +24,17 @@ petición en el manejador de la ruta y delega en el servicio. Es una desviación
 
 **¿Son agentes?** Sí por arquitectura (ADR 0032): modelo, herramientas, memoria y bucle con
 condiciones de parada. **Simulado:** hasta ahora las decisiones las toma un simulador; falta validar
-con DeepSeek. Matriz, diagramas, demostración y protocolo real en
-`docs/arquitectura/23-motor-de-agentes.md`.
+con DeepSeek. Matriz, diagramas y demostración en `docs/arquitectura/23-motor-de-agentes.md`.
+
+**¿Cómo demuestran que funciona?** 64 casos sintéticos (8 por agente) con resultados esperados fijados
+antes de ejecutar y 17 métricas deterministas: `docs/arquitectura/24-evaluacion-de-agentes.md`. En
+simulado aprueban 61; los tres que fallan (abstención) se explican. No son resultados de DeepSeek.
+
+**¿Cuánto puede gastar una consulta?** Como máximo 10 llamadas, 24 576 tokens de salida y USD 0,10,
+compartidos con delegaciones y reintentos, además del presupuesto global.
+
+**¿Y si borro mi memoria mientras un agente responde?** No la recrea: cada borrado cambia la generación
+de memoria del titular y la escritura la comprueba bajo bloqueo.
 
 ## Decisiones tecnológicas
 

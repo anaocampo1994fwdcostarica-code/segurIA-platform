@@ -349,3 +349,13 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R124 (abierto, medio):** la memoria episódica contiene respuestas derivadas de pólizas (puede incluir salud). Mitigado con cifrado, aislamiento, 90 días, invalidación y borrado; no habilita datos reales.
 - **R125 (abierto, medio):** una cita literal válida no prueba que la afirmación se siga de ella, y la memoria puede arrastrar esa interpretación. La memoria nunca es citable y se invalida al cambiar la fuente.
 - **R126 (abierto, bajo):** sin conjunto de evaluación de agentes con métricas (entregable 3 del curso).
+
+### Actualización 2026-12-08 · cierre de la dimensión de IA
+
+- **Carrera de borrado de memoria (declarada en el ADR 0032): cerrada.** Generación por titular verificada bajo bloqueo; `agents-race.test.js` reproduce borrado total, individual, de conversación, revocación, delegación y baja con ejecuciones en vuelo.
+- **R122 (abierto, alto):** sin cambios: solo simulado. Hay protocolo, estimación y tope; falta la autorización.
+- **R123 (abierto, bajo; antes medio):** ahora hay límites acumulados de llamadas, tokens, salida y costo por ejecución. El consumo real sigue sin medirse.
+- **R126 (reducido, bajo):** existe el conjunto de 64 casos con métricas y regresión en CI. Falta ejecutarlo con el modelo real, confirmar la cantidad exigida y decidir sobre el LLM como juez.
+- **R124 y R125:** sin cambios. EXC-02 de la evaluación ilustra R125.
+- **R127 (abierto, bajo):** los límites por ejecución de llamadas, salida y costo (10, 24 576 y USD 0,10) son propuestas sin medición real y podrían cortar lecturas largas de PolicyReader.
+- **R128 (abierto, bajo):** en simulación, «abstención correcta» queda en 75 % (umbral 90 %) por las reglas del simulador (EXC-02, CA-08 y SC-08).

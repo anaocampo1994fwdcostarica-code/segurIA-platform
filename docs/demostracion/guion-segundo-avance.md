@@ -72,6 +72,12 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 | 6–8 | Gestor A | Productos, proveedores, Knowledge, estadísticas | Solo Norte y cifras agregadas |
 | 8–10 | Admin | Indicadores, estado técnico, auditoría, automatizaciones | Metadatos sin contenido privado |
 
+## 3 bis. Demostración de agentes (5 minutos, simulado)
+
+Seguir `docs/arquitectura/23-motor-de-agentes.md` §8: modelo (simulador, señalado en pantalla),
+herramientas, memoria entre sesiones y bucle con motivo de parada. Cerrar mostrando «Memoria de los
+agentes» y `cd backend; npm run eval -- --cases=SC-03,COV-08` (usa solo `seguria_test`).
+
 ## 4. Versión completa (30 minutos)
 
 ### 4.1 Asegurado
