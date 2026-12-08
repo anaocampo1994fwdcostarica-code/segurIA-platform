@@ -53,6 +53,61 @@ Detener sin borrar datos: `docker compose -f automation\local\docker-compose.yml
 
 Evidencia: `docs/auditoria/calidad/2026-12-07-m16-n8n.md`.
 
+## Probar el disparo automático sin publicar de forma permanente
+
+Requiere autorización de la responsable. Condiciones: `EMAIL_PROVIDER=disabled`, backend en
+`127.0.0.1:3001` y n8n arrancado. WF-01 no llama a DeepSeek ni envía correos.
+
+```powershell
+$n8n = 'seguria-n8n-n8n-1'
+docker exec $n8n n8n publish:workflow --id=seguria-policy-processing
+docker restart $n8n        # garantiza que la publicación quede aplicada
+# Esperar al siguiente cuarto de hora (:00, :15, :30, :45) y revisar el panel de administración.
+docker exec $n8n n8n unpublish:workflow --id=seguria-policy-processing
+docker restart $n8n
+docker exec $n8n n8n list:workflow --active=true   # no debe listar nada
+```
+
+Si la prueba se interrumpe, ejecutar igualmente las tres últimas líneas. WF-02 y WF-03 usan el mismo
+programador con horario diario; su hora se revisa en el nodo «Programacion».
+
+Al publicar de forma definitiva, publicar los tres: los correos fallidos de WF-02 y WF-03 solo se
+reintentan mediante WF-01.
+
+## Respaldar la clave de cifrado de n8n
+
+La clave está en `%LOCALAPPDATA%\SegurIA\n8n\encryption-key`, fuera de OneDrive y del repositorio.
+El respaldo lo hace solo la responsable, en una ventana propia de PowerShell (sin asistentes,
+grabación ni pantalla compartida).
+
+Guardar la copia en un **gestor de contraseñas**, como nota segura. No guardarla en OneDrive ni en
+otra carpeta sincronizada, el repositorio, correo, chat, capturas o archivos sueltos. Comprobar que
+Escritorio y Documentos no se usen como destino: OneDrive puede sincronizarlos.
+
+1. Desactivar el historial y la sincronización del portapapeles de Windows
+   (Configuración → Sistema → Portapapeles).
+2. Copiar la clave sin mostrarla:
+   `$f = "$env:LOCALAPPDATA\SegurIA\n8n\encryption-key"; Set-Clipboard -Value (Get-Content -Raw $f)`
+3. Pegarla en la nota segura y guardar.
+4. Comprobar la copia: copiarla desde el gestor y ejecutar
+   `(Get-Clipboard -Raw).Trim() -ceq (Get-Content -Raw $f).Trim()`, que debe responder `True`.
+5. Limpiar el portapapeles: `Set-Clipboard -Value ' '`
+
+Restaurar: solo si el archivo no existe, con n8n detenido y la clave copiada desde el gestor.
+
+```powershell
+$d = "$env:LOCALAPPDATA\SegurIA\n8n"; $f = "$d\encryption-key"
+if (Test-Path $f) { 'Ya existe: no se reemplaza.' } else {
+  New-Item -ItemType Directory -Force $d | Out-Null
+  [IO.File]::WriteAllText($f, (Get-Clipboard -Raw).Trim())
+}
+Set-Clipboard -Value ' '
+```
+
+La clave no respalda los datos de n8n, que viven en un volumen de Docker. Los workflows están
+versionados aquí y la credencial se reimporta con `-Action import`. La contraseña de la cuenta
+propietaria conviene guardarla en el mismo gestor.
+
 ## Probar el contrato sin n8n
 
 Con la misma clave en la variable `SEGURIA_AUTOMATION_SECRET`, desde `backend/`:
