@@ -3,13 +3,15 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {
+  checkEncrypted,
   checkFiles,
   countCopyRows,
   recoveryBase,
   removeRunDirectory,
   sourceFromListing,
   succeeded,
-} = require('../../scripts/recovery-drill');
+} = require('../../scripts/recovery-guards');
+const { encryptPolicyNumber } = require('../../src/shared/crypto/policy-number-crypto');
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'seguria-drill-test-'));
 
@@ -82,4 +84,24 @@ test('no aprueba un simulacro con diferencias o sin limpieza', () => {
   expect(succeeded({ ...ok, archivos: { ausentes: 0, alterados: 1 } })).toBe(false);
   const cifrado = { descifrado: 'verificado', campos: [{ cifrados: 2, descifrados: 0 }] };
   expect(succeeded({ ...ok, cifrado })).toBe(false);
+});
+
+test('el descifrado usa el mismo formato que la aplicación y detecta una clave distinta', async () => {
+  const base = temp();
+  const key = () => require('node:crypto').randomBytes(32).toString('base64url');
+  const keys = { POLICY_NUMBER_ENCRYPTION_KEY: key(), POLICY_NUMBER_HMAC_KEY: key() };
+  const { encrypted } = encryptPolicyNumber('SINT-001', keys);
+  const client = { query: async (sql) => ({ rows: sql.includes('FROM policies') ? [{ value: encrypted }] : [] }) };
+  const envFile = path.join(base, 'claves');
+
+  const check = async (value) => {
+    fs.writeFileSync(envFile, `POLICY_NUMBER_ENCRYPTION_KEY=${value}\n`);
+    return (await checkEncrypted(client, envFile)).campos[0];
+  };
+  expect(await check(keys.POLICY_NUMBER_ENCRYPTION_KEY)).toMatchObject({ cifrados: 1, descifrados: 1 });
+  expect(await check(key())).toMatchObject({ cifrados: 1, descifrados: 0 });
+  expect((await checkEncrypted(client)).descifrado).toMatch(/no verificado/);
+  fs.writeFileSync(envFile, 'OTRA=1\n');
+  await expect(checkEncrypted(client, envFile)).rejects.toThrow(/POLICY_NUMBER_ENCRYPTION_KEY/);
+  fs.rmSync(base, { recursive: true, force: true });
 });
