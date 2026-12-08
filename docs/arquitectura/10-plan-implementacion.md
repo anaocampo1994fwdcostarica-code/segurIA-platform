@@ -672,3 +672,8 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 - M16: n8n 3.4.5 local instalado y los tres workflows ejecutados con datos sintéticos; siguen sin publicar (el disparo por horario no se ha probado).
 - RF-27/HU-27 y HU-28: implementados. El webhook de Resend queda preparado e inactivo.
 - Pendiente: publicar los workflows tras la revisión de la responsable, activar el correo (R43/R89) y desplegar.
+
+## Cierre de validación M16 (2026-12-07)
+
+- Validados el panel de ejecuciones, la interfaz de n8n y el disparo por horario de WF-01; los tres workflows siguen sin publicar. Evidencia: `docs/auditoria/calidad/2026-12-07-m16-cierre.md`.
+- Pendiente: publicación definitiva, validación real de Resend (preparada) y despliegue.

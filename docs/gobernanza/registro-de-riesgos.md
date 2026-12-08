@@ -288,3 +288,9 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R97 (abierto, bajo):** perder la clave de cifrado de n8n deja ilegibles sus credenciales. Mitigación: copia segura de la clave; si se pierde, regenerar y reimportar.
 - **R98 (abierto, bajo):** un fallo en el que n8n no llega al backend no aparece en el panel; solo en n8n.
 - **R99 (abierto, bajo):** el webhook de Resend no se ha probado con eventos reales y requiere URL HTTPS pública y autorización.
+
+### Cierre de validación M16 (2026-12-07)
+
+- **R92 (cerrado en local):** el disparo por horario de WF-01 se comprobó con publicación temporal. Los horarios diarios de WF-02 y WF-03 se verificaron en su configuración, sin esperar su disparo.
+- **R97 (abierto, bajo):** procedimiento de respaldo documentado en `automation/n8n-workflows/README.md`; la copia la debe hacer la responsable.
+- **R100 (abierto, bajo):** el README de workflows se revirtió sin causa determinada durante el cierre. Revisar `git diff` antes de cada commit.
