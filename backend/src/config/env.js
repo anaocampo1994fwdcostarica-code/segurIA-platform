@@ -36,6 +36,8 @@ const AI_AGENTS = [
   'financial_insights',
 ];
 
+const SYNTHETIC_RESEND_RECIPIENT = /^delivered(\+[a-z0-9-]{1,40})?@resend\.dev$/i;
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   APP_ENV: z.enum(['development', 'manual', 'production', 'demo']).default('development'),
@@ -65,6 +67,16 @@ const envSchema = z.object({
     z.string().trim().email().optional(),
   ),
   APP_PUBLIC_URL: z.string().url().default('http://localhost:5173'),
+  // ADR 0025: activación explícita de la validación real de Resend en el entorno manual.
+  EMAIL_RESEND_VALIDATION: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  // R43: aceptación explícita del riesgo de enviar tokens válidos con un remitente @resend.dev.
+  EMAIL_AUTH_RESEND_DEV_APPROVED: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
   DOCUMENT_STORAGE_PATH: z.preprocess((value) => (value === '' ? undefined : value), z.string().optional()),
   // Claves independientes para cifrado autenticado y búsqueda exacta de números de póliza.
   POLICY_NUMBER_ENCRYPTION_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
@@ -110,6 +122,9 @@ const envSchema = z.object({
   AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),
+
+  // M12 (ADR 0025): secreto de firma de n8n. Vacío: los endpoints internos no existen.
+  AUTOMATION_HMAC_SECRET: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
 
   // Autenticación (ADR 0010).
   JWT_ACCESS_SECRET: signingSecret,
@@ -166,6 +181,10 @@ if (result.data.LLM_PROVIDER !== 'disabled' && productionLike) {
   console.error('Configuración insegura: la IA permanece deshabilitada en demo y producción.');
   process.exit(1);
 }
+if ([result.data.JWT_ACCESS_SECRET, result.data.CSRF_SECRET].includes(result.data.AUTOMATION_HMAC_SECRET)) {
+  console.error('Configuración insegura: AUTOMATION_HMAC_SECRET debe ser independiente.');
+  process.exit(1);
+}
 if (result.data.JWT_ACCESS_SECRET === result.data.CSRF_SECRET) {
   console.error('Configuración insegura: JWT_ACCESS_SECRET y CSRF_SECRET deben ser independientes.');
   process.exit(1);
@@ -179,7 +198,27 @@ if ((result.data.NODE_ENV === 'production' || result.data.APP_ENV === 'productio
   process.exit(1);
 }
 if (result.data.APP_ENV === 'manual' && result.data.EMAIL_PROVIDER !== 'disabled') {
-  console.error('Configuración insegura: APP_ENV=manual requiere EMAIL_PROVIDER=disabled.');
+  // ADR 0025: solo Resend, solo con activación explícita, en loopback, desde el arranque
+  // oficial, sin captura y hacia una dirección sintética de prueba de Resend.
+  const publicHost = new URL(result.data.APP_PUBLIC_URL).hostname;
+  const allowed =
+    result.data.EMAIL_PROVIDER === 'resend' &&
+    result.data.EMAIL_RESEND_VALIDATION &&
+    result.data.NODE_ENV === 'development' &&
+    result.data.HOST === '127.0.0.1' &&
+    ['localhost', '127.0.0.1'].includes(publicHost) &&
+    !result.data.MANUAL_CAPTURE_ENABLED &&
+    isManualWrapperAuthorized() &&
+    SYNTHETIC_RESEND_RECIPIENT.test(result.data.EMAIL_TEST_RECIPIENT ?? '');
+  if (!allowed) {
+    console.error(
+      'Configuración insegura: APP_ENV=manual requiere EMAIL_PROVIDER=disabled o la validación de Resend del ADR 0025.',
+    );
+    process.exit(1);
+  }
+}
+if (result.data.EMAIL_AUTH_RESEND_DEV_APPROVED && result.data.APP_ENV !== 'manual') {
+  console.error('Configuración insegura: EMAIL_AUTH_RESEND_DEV_APPROVED solo se admite en APP_ENV=manual.');
   process.exit(1);
 }
 

@@ -1,4 +1,4 @@
-const { UniqueConstraintError } = require('sequelize');
+const { Op, UniqueConstraintError } = require('sequelize');
 const { sequelize, InsuranceProduct, Policy, PolicyVersion, ProductTermsVersion } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
@@ -460,7 +460,23 @@ async function readProductTerms(ctx, productId, versionId) {
   });
 }
 
+// Selección de sistema para M12: solo identificadores, titular y fecha. Nunca en rutas de usuario.
+async function listUpcomingRenewals({ from, to, afterId = null, limit }) {
+  const range = { [Op.between]: [from, to] };
+  const rows = await Policy.findAll({
+    where: {
+      [Op.or]: [{ renewalDate: range }, { renewalDate: null, endDate: range }],
+      ...(afterId && { id: { [Op.gt]: afterId } }),
+    },
+    attributes: ['id', 'ownerUserId', 'renewalDate', 'endDate'],
+    order: [['id', 'ASC']],
+    limit,
+  });
+  return rows.map((row) => ({ id: row.id, userId: row.ownerUserId, date: row.renewalDate ?? row.endDate }));
+}
+
 module.exports = {
+  listUpcomingRenewals,
   addProductTerms,
   addVersion,
   confirmVersion,

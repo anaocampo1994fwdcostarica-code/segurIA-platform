@@ -1,0 +1,99 @@
+{
+  "name": "SegurIA 3 · Recordatorios de renovación",
+  "active": false,
+  "nodes": [
+    {
+      "id": "programacion",
+      "name": "Programacion",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "firmar",
+      "name": "Firmar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "const crypto = require('crypto');\nconst timestamp = Math.floor(Date.now() / 1000).toString();\nconst path = '/api/internal/notifications/policy-renewals';\nconst signature = 'sha256=' + crypto.createHmac('sha256', $env.SEGURIA_AUTOMATION_SECRET).update(timestamp + '.POST.' + path).digest('hex');\nreturn [{ json: { url: $env.SEGURIA_API_URL + path, timestamp, signature } }];"
+      }
+    },
+    {
+      "id": "disparar-backend",
+      "name": "Disparar backend",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-SegurIA-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-SegurIA-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Programacion": {
+      "main": [
+        [
+          {
+            "node": "Firmar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firmar": {
+      "main": [
+        [
+          {
+            "node": "Disparar backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Costa_Rica"
+  }
+}

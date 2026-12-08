@@ -19,9 +19,9 @@ const base = {
 };
 test('plantilla escapa valores y modo deshabilitado no usa red', async () => {
   const service = loadService(base);
-  expect(service.escapeHtml('<x>')).toBe('&lt;x&gt;');
   const message = service.verificationMessage({ token: 'a'.repeat(43) });
-  expect(message.html).toContain('SegurIA');
+  expect(message).not.toHaveProperty('html');
+  expect(message.text).toContain('SegurIA');
   expect(message.text).toContain('#token=');
   await expect(
     service.sendVerificationEmail({ to: 'x@example.test', token: 'a'.repeat(43), userId: 'u' }),
@@ -146,4 +146,52 @@ test('recuperación con Resend solo hacia el destinatario de prueba', async () =
   ).resolves.toEqual({ accepted: false, blocked: true });
   await service.sendPasswordResetEmail({ to: 'prueba@example.test', token: 'r'.repeat(43), userId: 'u' });
   expect(fetch.mock.calls[0][1].headers['Idempotency-Key']).toMatch(/^reset\/u\/[0-9a-f]{64}$/);
+});
+
+const resend = {
+  ...base,
+  EMAIL_PROVIDER: 'resend',
+  RESEND_API_KEY: 'synthetic',
+  EMAIL_TEST_RECIPIENT: 'delivered+prueba@resend.dev',
+  EMAIL_FROM: 'SegurIA <onboarding@resend.dev>',
+};
+const authData = { to: 'delivered+prueba@resend.dev', token: 't'.repeat(43), userId: 'u' };
+
+test.each(['sendVerificationEmail', 'sendPasswordResetEmail'])(
+  '%s no envía tokens con remitente resend.dev sin aprobación del riesgo',
+  async (method) => {
+    global.fetch = jest.fn();
+    await expect(loadService(resend)[method](authData)).resolves.toEqual({
+      accepted: false,
+      blocked: true,
+      reason: 'risk-not-approved',
+    });
+    expect(global.fetch).not.toHaveBeenCalled();
+    delete global.fetch;
+  },
+);
+
+test.each(['sendVerificationEmail', 'sendPasswordResetEmail'])(
+  '%s aprobado envía solo texto, sin HTML',
+  async (method) => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200 });
+    await loadService({ ...resend, EMAIL_AUTH_RESEND_DEV_APPROVED: true })[method](authData);
+    const body = JSON.parse(global.fetch.mock.calls[0][1].body);
+    expect(Object.keys(body).sort()).toEqual(['from', 'subject', 'text', 'to']);
+    expect(body.text).toContain(`#token=${authData.token}`);
+    delete global.fetch;
+  },
+);
+
+test('un rechazo del proveedor no escribe token, clave ni destinatario en los registros', async () => {
+  const spies = ['log', 'info', 'warn', 'error'].map((level) =>
+    jest.spyOn(console, level).mockImplementation(() => {}),
+  );
+  global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 422 });
+  const error = await loadService({ ...resend, EMAIL_AUTH_RESEND_DEV_APPROVED: true })
+    .sendVerificationEmail(authData)
+    .catch((caught) => caught);
+  const written = [error.message, ...spies.flatMap((spy) => spy.mock.calls.flat())].join(' ');
+  for (const secret of [authData.token, 'synthetic', authData.to]) expect(written).not.toContain(secret);
+  delete global.fetch;
 });

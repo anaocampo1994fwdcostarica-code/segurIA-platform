@@ -420,7 +420,23 @@ async function exportOwn(ctx) {
   return Promise.all(rows.map((row) => get(ctx, row.id)));
 }
 
+// Selección de sistema para M12: solo identificadores, titular y fecha. Nunca en rutas de usuario.
+async function listUpcomingDeadlines({ from, to, afterId = null, limit }) {
+  const rows = await ClaimTracking.findAll({
+    where: {
+      nextDeadline: { [Op.between]: [from, to] },
+      status: { [Op.notIn]: ['rejected', 'paid', 'closed'] },
+      ...(afterId && { id: { [Op.gt]: afterId } }),
+    },
+    attributes: ['id', 'userId', 'nextDeadline'],
+    order: [['id', 'ASC']],
+    limit,
+  });
+  return rows.map((row) => ({ id: row.id, userId: row.userId, date: row.nextDeadline }));
+}
+
 module.exports = {
+  listUpcomingDeadlines,
   TRANSITIONS,
   addReceipt,
   aggregateReceipts,

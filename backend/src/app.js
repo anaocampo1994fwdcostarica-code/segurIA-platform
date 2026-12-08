@@ -30,6 +30,8 @@ const {
   providersRouter,
 } = require('./modules/assistance/assistance.routes');
 const dashboardRouter = require('./modules/dashboard/dashboard.routes');
+const automationRouter = require('./modules/notifications/internal.routes');
+const notificationsRouter = require('./modules/notifications/notifications.routes');
 const {
   catalogRouter: insuranceCatalogRouter,
   organizationRouter: organizationProductsRouter,
@@ -47,6 +49,8 @@ app.use(helmetMiddleware);
 if (env.MANUAL_CAPTURE_ENABLED) app.use('/__manual/capture', manualCaptureRouter);
 app.use(corsMiddleware);
 app.use(limiter);
+// M12: disparos de n8n firmados y sin cuerpo (antes del contrato JSON).
+app.use('/api/internal', automationRouter);
 
 // 2. Contrato JSON: un cuerpo con otro tipo de contenido → 415 (decisión D1).
 //    Las futuras rutas multipart (carga de documentos) se registrarán ANTES de esta línea.
@@ -90,6 +94,7 @@ app.use('/api/documents', documentRouter);
 app.use('/api/claims', claimsRouter);
 app.use('/api/finance', financeRouter);
 app.use('/api/dashboard', dashboardRouter);
+app.use('/api/notifications', notificationsRouter);
 app.use('/api/assistance', assistanceRouter);
 app.use('/api/providers', providersRouter);
 app.use('/api/organizations/current', assistanceManagerRouter);

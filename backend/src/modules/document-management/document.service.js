@@ -1,4 +1,5 @@
 const { createHash } = require('node:crypto');
+const { Op } = require('sequelize');
 const { sequelize, Document, DocumentProcessingJob } = require('../../database/models');
 const { ACTIONS, assertAccess } = require('../../shared/access/access-context');
 const AppError = require('../../shared/errors/AppError');
@@ -339,7 +340,33 @@ async function exportOwn(ctx) {
   }));
 }
 
+// Selección de sistema para M12: lecturas terminadas, sin nombres ni contenido de documentos.
+async function listFinishedReadingJobs({ since, afterId = null, limit }) {
+  const rows = await DocumentProcessingJob.findAll({
+    where: {
+      jobType: 'policy_reading',
+      status: ['needs_review', 'failed'],
+      updatedAt: { [Op.gte]: since },
+      ...(afterId && { id: { [Op.gt]: afterId } }),
+    },
+    attributes: ['id', 'updatedAt'],
+    include: [
+      {
+        model: Document,
+        as: 'document',
+        attributes: ['ownerUserId'],
+        where: { classification: 'individual_policy' },
+        required: true,
+      },
+    ],
+    order: [['id', 'ASC']],
+    limit,
+  });
+  return rows.map((row) => ({ id: row.id, userId: row.document.ownerUserId, finishedAt: row.updatedAt }));
+}
+
 module.exports = {
+  listFinishedReadingJobs,
   claimReadingJob,
   extractOwnPolicyPages,
   exportOwn,

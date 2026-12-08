@@ -22,6 +22,7 @@ const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
 const interactions = require('../insurance-intelligence/interaction.service');
 const conversations = require('../insurance-intelligence/chat.service');
+const notifications = require('../notifications/transactional.service');
 
 const OPEN_STATUSES = ['received', 'in_review'];
 // Transiciones que puede registrar la administración. Ninguna borra datos.
@@ -115,7 +116,7 @@ async function getMyData(ctx) {
 /** Exportación portable (JSON). Mismo contenido que la consulta, con fecha de generación. */
 async function exportMyData(ctx, now = new Date()) {
   ownerScope(ctx);
-  const [core, ownPolicies, ownDocuments, ownClaims, ownExpenses, ownInteractions, ownConversations] =
+  const [core, ownPolicies, ownDocuments, ownClaims, ownExpenses, ownInteractions, ownConversations, ownNotices] =
     await Promise.all([
       getMyData(ctx),
       policies.exportOwn(ctx),
@@ -124,6 +125,7 @@ async function exportMyData(ctx, now = new Date()) {
       finance.exportOwn(ctx),
       interactions.exportOwn(ctx),
       conversations.exportOwn(ctx),
+      notifications.exportOwn(ctx),
     ]);
   const policiesWithClauses = await Promise.all(
     ownPolicies.map(async (policy) => ({
@@ -146,6 +148,7 @@ async function exportMyData(ctx, now = new Date()) {
     financialMovements: ownExpenses,
     aiInteractions: ownInteractions,
     conversations: ownConversations,
+    notifications: ownNotices,
     exclusions: [
       'Credenciales, hashes de contraseñas, tokens y datos de terceros no forman parte de esta exportación.',
     ],

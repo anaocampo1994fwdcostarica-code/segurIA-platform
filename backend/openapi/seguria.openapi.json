@@ -4913,7 +4913,7 @@
     },
     "/api/assistance": {
       "get": {
-        "summary": "Consulta gu?as institucionales verificadas y asistencia vinculada a p?lizas",
+        "summary": "Consulta guías institucionales verificadas y asistencia vinculada a pólizas",
         "security": [
           {
             "bearerAuth": []
@@ -4932,7 +4932,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -4942,7 +4942,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -4966,7 +4966,7 @@
     },
     "/api/dashboard": {
       "get": {
-        "summary": "Dashboard del asegurado, solo lectura y sin llamadas autom?ticas a IA",
+        "summary": "Dashboard del asegurado, solo lectura y sin llamadas automáticas a IA",
         "security": [
           {
             "bearerAuth": []
@@ -4985,7 +4985,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -4995,7 +4995,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5009,7 +5009,7 @@
     },
     "/api/providers": {
       "get": {
-        "summary": "Directorio de proveedores visibles asociados a p?lizas propias",
+        "summary": "Directorio de proveedores visibles asociados a pólizas propias",
         "security": [
           {
             "bearerAuth": []
@@ -5028,7 +5028,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5038,7 +5038,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5052,7 +5052,7 @@
     },
     "/api/organizations/current/business": {
       "get": {
-        "summary": "Dashboard Business agregado de la organizaci?n activa",
+        "summary": "Dashboard Business agregado de la organización activa",
         "security": [
           {
             "bearerAuth": []
@@ -5071,7 +5071,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5081,7 +5081,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5095,7 +5095,7 @@
     },
     "/api/organizations/current/providers": {
       "get": {
-        "summary": "Lista proveedores administrados por la organizaci?n activa",
+        "summary": "Lista proveedores administrados por la organización activa",
         "security": [
           {
             "bearerAuth": []
@@ -5114,7 +5114,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5124,7 +5124,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5136,7 +5136,7 @@
         }
       },
       "post": {
-        "summary": "Crea proveedor institucional o sint?tico con fuente y confirmaci?n",
+        "summary": "Crea proveedor institucional o sintético con fuente y confirmación",
         "security": [
           {
             "bearerAuth": []
@@ -5230,7 +5230,7 @@
             }
           },
           "400": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5240,7 +5240,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5250,7 +5250,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5358,7 +5358,7 @@
             }
           },
           "400": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5368,7 +5368,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5378,7 +5378,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5388,7 +5388,7 @@
             }
           },
           "404": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5402,7 +5402,7 @@
     },
     "/api/organizations/current/providers/{providerId}/contacts": {
       "post": {
-        "summary": "A?ade un contacto con fuente, fecha y confirmaci?n",
+        "summary": "Añade un contacto con fuente, fecha y confirmación",
         "security": [
           {
             "bearerAuth": []
@@ -5462,7 +5462,7 @@
             }
           },
           "400": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5472,7 +5472,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5482,7 +5482,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5556,7 +5556,7 @@
             }
           },
           "400": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5566,7 +5566,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5576,7 +5576,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5586,7 +5586,7 @@
             }
           },
           "404": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5619,7 +5619,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5629,7 +5629,7 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5643,7 +5643,7 @@
     },
     "/api/admin/system-status": {
       "get": {
-        "summary": "Estado t?cnico e integraciones configuradas sin exponer credenciales",
+        "summary": "Estado técnico e integraciones configuradas sin exponer credenciales",
         "security": [
           {
             "bearerAuth": []
@@ -5662,7 +5662,7 @@
             }
           },
           "401": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
             "content": {
               "application/json": {
                 "schema": {
@@ -5672,7 +5672,415 @@
             }
           },
           "403": {
-            "description": "Error de acceso o validaci?n",
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications": {
+      "get": {
+        "summary": "Avisos propios del asegurado (M12)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin autenticación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/preferences": {
+      "get": {
+        "summary": "Preferencias de correo propias",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin autenticación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Activa o desactiva el correo de un tipo de aviso",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["type", "emailEnabled"],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": ["policy_processed", "claim_deadline", "policy_renewal"]
+                  },
+                  "emailEnabled": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Preferencia no válida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin autenticación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/notifications/{notificationId}/read": {
+      "post": {
+        "summary": "Marca como leído un aviso propio",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin autenticación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Aviso inexistente o ajeno",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/notifications/policy-processing": {
+      "post": {
+        "summary": "n8n: avisa de lecturas de póliza terminadas",
+        "security": [
+          {
+            "automationSignature": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-SegurIA-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No admite cuerpo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Firma o fecha no válidas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Automatización sin configurar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/notifications/claim-deadlines": {
+      "post": {
+        "summary": "n8n: recordatorios de plazos de trámites (7 días)",
+        "security": [
+          {
+            "automationSignature": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-SegurIA-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No admite cuerpo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Firma o fecha no válidas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Automatización sin configurar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/internal/notifications/policy-renewals": {
+      "post": {
+        "summary": "n8n: recordatorios de renovación (30 días)",
+        "security": [
+          {
+            "automationSignature": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-SegurIA-Timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Respuesta autorizada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutomationResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No admite cuerpo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Firma o fecha no válidas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Automatización sin configurar",
             "content": {
               "application/json": {
                 "schema": {
@@ -6563,6 +6971,48 @@
             "type": "object"
           }
         }
+      },
+      "AutomationResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["selected", "created", "duplicates", "emails", "emailMode"],
+        "properties": {
+          "selected": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "duplicates": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "emails": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["sent", "failed", "skipped"],
+            "properties": {
+              "sent": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "skipped": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "emailMode": {
+            "type": "string",
+            "enum": ["disabled", "simulated", "resend"]
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -6576,6 +7026,12 @@
         "in": "cookie",
         "name": "seguria_rt",
         "description": "Cookie HttpOnly de refresh (__Secure-seguria_rt en producción). Nunca accesible desde JavaScript."
+      },
+      "automationSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-SegurIA-Signature",
+        "description": "sha256=<hex> de HMAC-SHA256 sobre \"<X-SegurIA-Timestamp>.POST.<ruta>\". Tolerancia de 300 s."
       }
     }
   }
