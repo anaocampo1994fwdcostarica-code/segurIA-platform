@@ -79,7 +79,7 @@ function checkFiles(documents, storageDir, copyDir) {
   return result;
 }
 
-async function checkEncrypted(client, keyEnvFile) {
+async function checkEncrypted(client, keyEnvFile, recoveredKey) {
   const columns = [
     ['policies', 'policy_number_encrypted'],
     ['ai_interactions', 'result_encrypted'],
@@ -91,9 +91,9 @@ async function checkEncrypted(client, keyEnvFile) {
     values.push({ campo: `${table}.${column}`, filas: rows.map((row) => row.value) });
   }
   const summary = values.map(({ campo, filas }) => ({ campo, cifrados: filas.length }));
-  if (!keyEnvFile) return { descifrado: 'no verificado (sin --key-env-file)', campos: summary };
+  if (!keyEnvFile && !recoveredKey) return { descifrado: 'no verificado (sin --key-env-file)', campos: summary };
 
-  const master = parseEnv(fs.readFileSync(keyEnvFile, 'utf8')).POLICY_NUMBER_ENCRYPTION_KEY;
+  const master = recoveredKey ?? parseEnv(fs.readFileSync(keyEnvFile, 'utf8')).POLICY_NUMBER_ENCRYPTION_KEY;
   if (!master) throw new Error('El archivo indicado no define POLICY_NUMBER_ENCRYPTION_KEY');
   const policyKey = Buffer.from(master, 'base64url');
   const aiKey = Buffer.from(crypto.hkdfSync('sha256', policyKey, Buffer.alloc(0), 'seguria:ai-data:v1', 32));
@@ -126,6 +126,9 @@ function succeeded(report) {
     report.relaciones?.usuarios_sin_rol_coherente === 0 &&
     Object.values(report.privilegios ?? { ninguno: false }).every(Boolean) &&
     report.limpieza.carpetaEliminada &&
+    (report.aplicacion === undefined || report.aplicacion.correcta === true) &&
+    // Desde un paquete se recuperan las claves: el descifrado es obligatorio.
+    (report.paquete === undefined || report.cifrado?.descifrado === 'verificado') &&
     (typeof report.archivos !== 'object' || (report.archivos.ausentes === 0 && report.archivos.alterados === 0)) &&
     (report.cifrado?.descifrado !== 'verificado' ||
       report.cifrado.campos.every((field) => field.descifrados === field.cifrados))

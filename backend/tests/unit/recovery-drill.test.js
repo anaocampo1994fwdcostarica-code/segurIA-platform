@@ -105,3 +105,19 @@ test('el descifrado usa el mismo formato que la aplicación y detecta una clave 
   await expect(checkEncrypted(client, envFile)).rejects.toThrow(/POLICY_NUMBER_ENCRYPTION_KEY/);
   fs.rmSync(base, { recursive: true, force: true });
 });
+
+test('desde un paquete no se aprueba sin descifrado verificado', () => {
+  const report = {
+    datos: { diferencias: [] },
+    esquema: { sin_validar: 0, indices_invalidos: 0 },
+    migraciones: { historialCoherente: true, trasActualizar: 28, disponibles: 28 },
+    relaciones: { usuarios_sin_rol_coherente: 0 },
+    privilegios: { auditoria: true },
+    limpieza: { carpetaEliminada: true },
+    cifrado: { descifrado: 'verificado', campos: [] },
+    paquete: { entradas: 1 },
+  };
+  expect(succeeded(report)).toBe(true);
+  expect(succeeded({ ...report, cifrado: { descifrado: 'no verificado', campos: [] } })).toBe(false);
+  expect(succeeded({ ...report, aplicacion: { correcta: false } })).toBe(false);
+});
