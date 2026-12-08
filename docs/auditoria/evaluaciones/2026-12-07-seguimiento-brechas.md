@@ -46,3 +46,18 @@ través de DocumentCheck (requiere IA), por lo que ese adjunto se probó por API
 ## Pendientes
 
 C05, C07, C08 y las P2 y P3.
+
+## Cierre acelerado del segundo avance (2026-12-08)
+
+| ID | Estado | Detalle y evidencia |
+|---|---|---|
+| C05 | **En curso** | `develop`, ramas `feature/*` y `fix/*` y CI ampliada. Se cierra al fusionar los PR en `develop` y `main` (`docs/gobernanza/flujo-git.md`) |
+| C07 | **Parcial** | README actualizado. Anteproyecto **sin versionar**, a la espera de decisión (R112) |
+| C08 | Cerrado en documentación; sin ensayo | `docs/demostracion/guion-segundo-avance.md` |
+| C19 · RNF-14 | **Parcial** | Restauración de PostgreSQL probada; falta recuperación integral (`docs/despliegue/respaldo-y-restauracion.md`) |
+| R107 | Mitigado en el código | ADR 0028, enmienda; riesgo residual R110 |
+| R108 | Cerrado | `frontend/tests/post-login-redirect.test.tsx` |
+| R109 | Reducido | `verify-demo-supabase.sql`; sin ejecución remota |
+
+Sin recalcular porcentajes. Siguen parciales además: RF-14 (webhook), RF-15, RF-26, RF-27 (workflows
+sin publicar), RNF-05, RNF-06, RNF-07, despliegue y validación jurídica.

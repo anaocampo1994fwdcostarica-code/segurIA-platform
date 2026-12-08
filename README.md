@@ -1,28 +1,134 @@
+# SegurIA — Tu guía inteligente en seguros
 
-# SegurIA — Instrucciones del proyecto
+Plataforma web Full Stack de autoservicio para que personas aseguradas en Costa Rica comprendan y den
+seguimiento a sus seguros (médico, automóvil, vida, viaje y hogar), con apoyo de IA. Proyecto final
+Full Stack de FWD Costa Rica, 2026. Responsable: Ana María Ocampo Esquivel.
 
-La evidencia de calidad y auditoría de la tarea 0.7 se conserva en
-`docs/auditoria/` y se relaciona con ADR 0014, ADR 0016 y el registro de riesgos.
+> **Solo datos sintéticos.** SegurIA no emite ni vende pólizas, no aprueba ni paga reclamos, no
+> diagnostica y no tiene integración con aseguradoras.
 
-## 1. Descripción del proyecto
+## Estado: implementado frente a desplegado
 
-SegurIA es una plataforma web Full Stack InsurTech de
-autoservicio inteligente para asegurados en Costa Rica.
+**Nada de la aplicación está desplegado.** Todo lo marcado como implementado funciona en local y está
+cubierto por pruebas automatizadas. El único recurso remoto es un proyecto Supabase de demostración
+con las 9 primeras de las 28 migraciones y sin datos.
 
-Permite comprender, consultar y gestionar información
-relacionada con cinco tipos de seguros:
+| Módulo | Implementado (local) | Pendiente o parcial |
+| ------ | -------------------- | ------------------- |
+| M01 Panel · M02 Pólizas · M09 Documentos | Sí | Almacenamiento duradero remoto; sin OCR (fuera de alcance) |
+| M03–M05 Inteligencia, Copilot y 8 agentes | Sí, con proveedor simulado y validado con DeepSeek en local | Validación jurídica; evaluación sistemática de agentes |
+| M06 Asistencia · M10 Knowledge · M11 Proveedores | Sí | Contactos sintéticos |
+| M07 Reembolsos · M08 Finanzas | Sí (control personal) | — |
+| M12 Notificaciones | Bandeja y preferencias | Correo real desactivado; webhook de Resend inactivo |
+| M13 Seguridad y privacidad | Registro, sesión, recuperación, consentimiento, baja | Conservación sin validación jurídica; perfil parcial (RF-15) |
+| M14 Business · M15 Administración | Sí: catálogo, estadísticas, accesos, privacidad, auditoría | Estado de integraciones solo configurado (RF-26) |
+| M16 Integraciones y automatizaciones | Tres workflows n8n ejecutados en local | Sin publicar |
+| Despliegue (HTTPS) | No | Programado después del segundo avance |
+| Respaldo y restauración (RNF-14) | Restauración de PostgreSQL probada | Recuperación integral sin probar |
 
-- Médico.
-- Automóvil.
-- Vida.
-- Viaje.
-- Hogar.
+Seguimiento detallado: [brechas](docs/auditoria/evaluaciones/2026-12-07-seguimiento-brechas.md),
+[riesgos](docs/gobernanza/registro-de-riesgos.md) y
+[plan](docs/arquitectura/10-plan-implementacion.md).
 
-Es un proyecto final de Full Stack de FWD Costa Rica,
-con potencial de comercialización futura bajo un modelo
-SaaS B2B2C para compañías aseguradoras.
+## Arquitectura
 
-Eslogan: Tu guía inteligente en seguros.
+```text
+React + TypeScript (Vite)  →  API REST Node.js/Express  →  PostgreSQL 17 + archivos privados
+                                   ├─ DeepSeek (único proveedor de IA; deshabilitado por defecto)
+                                   ├─ Resend (correo; deshabilitado por defecto)
+                                   └─ n8n (3 workflows que llaman endpoints internos firmados)
+```
+
+Monolito modular por dominios (`backend/src/modules/`), capas rutas → middlewares → controladores o
+manejadores → servicios → modelos. Tres roles (`insured`, `insurer_manager`, `platform_admin`) con
+`user_roles` como fuente de verdad. La aplicación usa un usuario de base distinto del de migraciones
+y no puede crear administradores.
+
+| Carpeta | Contenido |
+| ------- | --------- |
+| `backend/` | API, migraciones, seeders, OpenAPI y pruebas ([guía](backend/README.md)) |
+| `frontend/` | Interfaz web y pruebas |
+| `automation/` | Workflows n8n saneados y entorno local |
+| `docs/` | Arquitectura, ADR, gobernanza, legal, despliegue, demostración y auditoría |
+
+## Requisitos previos
+
+- Windows con PowerShell (probado), Node.js 24 o superior, npm y Git.
+- PostgreSQL 17 con `psql` en el PATH.
+- Opcional: Docker Desktop (n8n local).
+
+## Instalación reproducible
+
+```powershell
+git clone https://github.com/anaocampo1994fwdcostarica-code/segurIA-platform
+cd segurIA-platform/backend
+npm ci
+psql -U postgres -h 127.0.0.1 -f src/database/setup/setup-local.sql   # una sola vez
+Copy-Item .env.example .env                        # completar localmente
+Copy-Item .env.migrations.example .env.migrations  # completar localmente
+npm run db:migrate
+npm run db:seed        # datos sintéticos
+npm run dev            # http://127.0.0.1:3000
+
+cd ../frontend
+npm ci
+npm run dev            # http://localhost:5173
+```
+
+Los secretos se generan y guardan solo en los archivos locales ignorados por Git. Variables,
+cifrado de pólizas, IA y correo: [backend/README.md](backend/README.md) y las plantillas
+`*.example`. Documentación interactiva de la API: `http://127.0.0.1:3000/api/docs`.
+
+## Integraciones
+
+| Integración | Uso | Estado por defecto |
+| ----------- | --- | ------------------ |
+| DeepSeek | Ocho agentes, con citas validadas y presupuesto | `LLM_PROVIDER=disabled` |
+| Resend | Correo transaccional en texto | `EMAIL_PROVIDER=disabled` |
+| n8n | Procesamiento, recordatorios y vencimientos | Workflows sin publicar |
+| Supabase | PostgreSQL de demostración | Preparado; migraciones pendientes |
+
+## Pruebas
+
+```powershell
+# Una sola vez: base de pruebas aislada y sus archivos .env.test*
+psql -U postgres -h 127.0.0.1 -f src/database/setup/setup-test.sql
+
+cd backend
+npm run lint; npm run format:check
+npm run test:coverage          # unitarias e integración contra seguria_test
+
+cd ../frontend
+npm run lint; npm run format:check; npm run typecheck
+npm run test:coverage; npm run build
+```
+
+Las pruebas usan proveedores simulados y exigen la identidad de `seguria_test`. Umbrales mínimos de
+cobertura en `jest.config.js`. La [CI](.github/workflows/ci.yml) ejecuta lo mismo con un PostgreSQL
+efímero.
+
+## Documentación
+
+- [Arquitectura](docs/arquitectura/08-arquitectura.md), [decisiones](docs/adr/) y
+  [modelo de datos](docs/arquitectura/22-modelo-de-datos.md).
+- [Guion de demostración](docs/demostracion/guion-segundo-avance.md).
+- [Respaldo y restauración](docs/despliegue/respaldo-y-restauracion.md) y
+  [Supabase demo](docs/despliegue/supabase-demo.md).
+- [Flujo de trabajo con Git](docs/gobernanza/flujo-git.md).
+- [Documentos legales](docs/legal/README.md) (borradores sin validación jurídica).
+
+## Limitaciones conocidas
+
+- Sin despliegue, HTTPS, pruebas de extremo a extremo, medición de rendimiento (RNF-05), respaldo
+  diario (RNF-06) ni auditoría de accesibilidad AA (RNF-07).
+- Tratamiento de datos reales no autorizado: requiere validación jurídica, técnica, contractual y
+  operativa verificable.
+- Limitadores de peticiones en memoria (una sola instancia).
+- El anteproyecto, el libro de marca y los mockups se conservan fuera del repositorio.
+
+---
+
+# Anexo · Reglas de trabajo del proyecto
 
 ## 2. Fuente oficial del alcance
 
@@ -213,32 +319,9 @@ no implementarlas.
 
 ## 10. Control de versiones
 
-Repositorio: seguria-platform.
-
-Rama principal: main.
-Rama de desarrollo: Ana.
-
-Reglas:
-
-- Trabajar exclusivamente en la rama Ana.
-- Verificar la rama activa antes de modificar archivos.
-- No realizar commits directamente en main.
-- No ejecutar merge sin autorización.
-- No ejecutar push sin autorización.
-- No ejecutar force push.
-- No eliminar ramas sin autorización.
-- No modificar el historial de Git.
-- Proponer mensajes de commit claros y descriptivos.
-- Mostrar los cambios realizados antes de cada commit.
-
-Utilizar convenciones como:
-
-- feat: nueva funcionalidad.
-- fix: corrección de errores.
-- docs: documentación.
-- refactor: mejora de código.
-- test: pruebas.
-- chore: configuración y mantenimiento.
+Flujo `main` / `develop` / `feature/*` / `fix/*` con pull requests: ver
+[flujo-git](docs/gobernanza/flujo-git.md). Sin commits directos en `main`, sin force push ni
+reescritura de historial. Commits Conventional Commits en español.
 
 ## 11. Metodología de desarrollo
 
@@ -301,53 +384,11 @@ El objetivo es construir una aplicación funcional,
 segura y profesional que pueda comprender, mantener,
 explicar y defender académicamente.
 
-# Estado actualizado de la tarea 1.1
+## Gobernanza de privacidad
 
-La tarea 1.1 — sistema de diseño e identidad visual — está **COMPLETADA**.
-La línea base técnica es `c0cef37`. La responsable aportó evidencia manual de
-Chrome y de 13 ejecuciones exitosas de GitHub Actions, incluida la ejecución
-#13 para este commit. La siguiente actividad autorizada es la tarea 1.2, que
-no se inicia en este cierre.
-
-# Estado actual de la tarea 1.2
-
-La tarea 1.2 implementa la página pública informativa en `/` con contenido
-sintético. El diagnóstico técnico permanece en `/system-status`; no se habilitan
-registro, autenticación, carga documental ni procesamiento de IA.
-
-La tarea 1.2 está **COMPLETADA dentro de su alcance aprobado**, con línea base
-técnica `4f1571d`. La responsable aprobó visualmente el refinamiento mediante
-Chrome y reportó CI #17 exitoso y 17 ejecuciones remotas consecutivas. La
-siguiente actividad es la tarea 1.3, que permanece sin iniciar.
-
-# Estado de la tarea 1.3
-
-La tarea 1.3 está **COMPLETADA dentro del alcance aprobado**. Se consolidaron
-los componentes públicos reutilizables, la landing pública y la presentación
-empresarial informativa. La validación local quedó aprobada con 8 suites, 29
-pruebas, 84.80 % de statements, 82.24 % de branches, 85.71 % de functions y
-86.93 % de lines; también pasaron TypeScript, ESLint, Prettier, build y
-`git diff --check`. La responsable informó CI #19 para `79d4ad9` y CI #20 para
-`6a45dab`, ambas exitosas; Codex no inspeccionó directamente sus logs.
-
-La presentación empresarial no crea roles, permisos, contratación, pagos ni intermediación de seguros. La tarea 1.4 sigue en curso; la implementación local de 1.4.1–1.4.5 está bajo auditoría y el cierre de 1.4.6 permanece pendiente.
-
-# Gobernanza de privacidad
-
-SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas,
-CI y demostraciones académicas. El tratamiento de datos reales requiere
-validaciones jurídica, técnica, contractual y operativa verificables. La
-aceptación de términos no constituye por sí sola autorización general para
-datos sensibles; la IA y proveedores externos requieren condiciones específicas.
-Los borradores legales están en `docs/legal/` y pendientes de validación.
-
-La fase 0 está formalmente completada con línea base técnica `691afbb`.
-Las tareas 1.1, 1.2 y 1.3 están cerradas dentro de sus alcances aprobados.
-La tarea 1.4 está en curso bajo autorización; el diseño previo se conserva
-documentado pero cuya implementación requiere aprobación posterior.
-
-La integración continua está definida en `.github/workflows/ci.yml` y
-documentada en `docs/arquitectura/12-integracion-continua.md`. Ejecuta calidad,
-pruebas, cobertura, tipado y build sin despliegue automático.
-
-La interfaz pÃºblica en `/` conserva el banner fotogrÃ¡fico automÃ¡tico, la identidad oficial, beneficios, cinco categorÃ­as, pÃ¡ginas informativas, preguntas frecuentes, navegaciÃ³n responsive y pie institucional. Se incorporÃ³ tambiÃ©n la tarjeta de SegurIA Business y `/soluciones-empresariales` con el contacto comercial `+506 8422-9991`. No se habilitan venta, pagos, contrataciÃ³n, roles nuevos ni datos reales. Las tareas 1.2 y 1.3 quedan consolidadas dentro de su alcance; la tarea 1.4 continúa en curso.
+SegurIA utiliza exclusivamente datos sintéticos durante desarrollo, pruebas, CI y demostraciones
+académicas. El tratamiento de datos reales requiere validaciones jurídica, técnica, contractual y
+operativa verificables. La aceptación de términos no constituye por sí sola autorización general
+para datos sensibles; la IA y los proveedores externos requieren condiciones específicas. Los
+borradores legales están en `docs/legal/` y pendientes de validación. La evidencia de calidad y
+auditoría se conserva en `docs/auditoria/`.
