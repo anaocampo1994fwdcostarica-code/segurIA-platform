@@ -2,9 +2,9 @@ name: CI SegurIA
 
 on:
   push:
-    branches: [Ana, main]
+    branches: [Ana, main, develop, 'feature/**', 'fix/**']
   pull_request:
-    branches: [Ana, main]
+    branches: [Ana, main, develop]
   workflow_dispatch:
 
 permissions:

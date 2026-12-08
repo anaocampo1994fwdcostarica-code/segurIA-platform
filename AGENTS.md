@@ -44,12 +44,12 @@ Si un documento no está disponible, se informa antes de asumir su contenido. Si
 
 ## Política de Git
 
-Rama de trabajo: `Ana`. No modificar ni cambiar a `main`.
+Flujo `main` / `develop` / `feature/*` / `fix/*` (C05, `docs/gobernanza/flujo-git.md`). `main` solo se actualiza mediante pull request autorizado; `Ana` se conserva.
 
 ### Antes de comenzar una tarea
 
 1. Verificar el repositorio.
-2. Verificar que la rama activa sea `Ana`.
+2. Verificar la rama activa y, para un cambio nuevo, crear `feature/*` o `fix/*` desde `develop`.
 3. Ejecutar `git status`.
 4. Ejecutar `git fetch origin`.
 5. Revisar si hay cambios nuevos en `origin/main` o `origin/Ana`.
@@ -70,7 +70,7 @@ estados intermedios que rompan frontend o backend.
 4. Preparar con `git add` solo los archivos de la tarea. `git add .` solo si se comprobó que todo lo detectado pertenece a la tarea y puede versionarse.
 5. Revisar `git diff --cached`.
 6. Crear un commit convencional, corto y en español.
-7. Ejecutar `git push origin Ana` y verificar que fue exitoso.
+7. Ejecutar `git push origin <rama de trabajo>`, verificar que fue exitoso y abrir el PR hacia `develop`.
 8. Informar hash, mensaje y estado final de Git.
 
 ### Convenciones de commits

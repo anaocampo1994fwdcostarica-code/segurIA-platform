@@ -5,7 +5,7 @@ GitHub Actions. No implementa despliegue continuo ni modifica `main`.
 
 ## Eventos y controles
 
-- Push a `Ana` y `main`, pull requests hacia esas ramas y ejecución manual.
+- Push a `main`, `develop`, `Ana`, `feature/**` y `fix/**`; pull requests hacia `main`, `develop` y `Ana`; ejecución manual (C05, `docs/gobernanza/flujo-git.md`).
 - `contents: read`, cancelación de ejecuciones obsoletas y límites de tiempo.
 - Node.js 24.x, `npm ci` y los lockfiles existentes.
 - Checkout sin persistencia de credenciales.
