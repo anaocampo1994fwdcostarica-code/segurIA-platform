@@ -78,3 +78,15 @@ La IA simulada se identifica en la interfaz; nunca presentarla como IA real.
 
 Datos reales, producción comercial, dominio propio de correo, alta disponibilidad y validación
 jurídica (Ley 8968), que sigue pendiente.
+
+## Exposición de la API (comprobar sobre la URL desplegada)
+
+Matriz en `docs/arquitectura/25-exposicion-de-la-api.md`.
+
+- [ ] `NODE_ENV=production` y `APP_ENV=demo` configurados.
+- [ ] `/api/docs/` y `/api/docs/openapi.json` responden 404.
+- [ ] `/__manual/capture/verification` responde 404.
+- [ ] `/api/internal/notifications/policy-renewals` responde 404 sin secreto (o 401 sin firma si n8n se activa).
+- [ ] `/api/webhooks/resend` responde 404 mientras no se active.
+- [ ] Una ruta privada sin sesión responde 401 y `/api/ready` no muestra datos de infraestructura.
+- [ ] Antes de arrancar el backend nuevo, migrar hasta `20261215000001`.

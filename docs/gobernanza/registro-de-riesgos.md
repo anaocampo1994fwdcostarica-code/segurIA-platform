@@ -359,3 +359,9 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R124 y R125:** sin cambios. EXC-02 de la evaluación ilustra R125.
 - **R127 (abierto, bajo):** los límites por ejecución de llamadas, salida y costo (10, 24 576 y USD 0,10) son propuestas sin medición real y podrían cortar lecturas largas de PolicyReader.
 - **R128 (abierto, bajo):** en simulación, «abstención correcta» queda en 75 % (umbral 90 %) por las reglas del simulador (EXC-02, CA-08 y SC-08).
+
+### Actualización 2026-12-08 · exposición de la API
+
+- **Documentación interactiva (hallazgo): cerrado.** Se cierra por `APP_ENV` o `NODE_ENV`.
+- **R129 (abierto, bajo):** no se midió si los tiempos de respuesta de recuperación, reenvío o inicio de sesión permiten enumerar cuentas; el webhook de correo (no activado) admite repetir un evento firmado durante 5 minutos.
+- Detalle y matriz por entorno: `docs/arquitectura/25-exposicion-de-la-api.md`. Nada probado desplegado.
