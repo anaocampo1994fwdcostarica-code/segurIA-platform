@@ -79,6 +79,14 @@ describe('config/security con TRUST_PROXY', () => {
     expect(loadSecurity({ TRUST_PROXY: '10.0.0.0/8' }).TRUST_PROXY).toEqual(['10.0.0.0/8']);
   });
 
+  test('límite global: 100 por defecto, 1000 solo en el entorno manual y el valor explícito manda', () => {
+    for (const APP_ENV of ['development', 'demo', 'production']) {
+      expect(loadSecurity({ APP_ENV, RATE_LIMIT_MAX: undefined }).RATE_LIMIT_MAX).toBe(100);
+    }
+    expect(loadSecurity({ APP_ENV: 'manual', RATE_LIMIT_MAX: undefined }).RATE_LIMIT_MAX).toBe(1000);
+    expect(loadSecurity({ APP_ENV: 'manual', RATE_LIMIT_MAX: '50' }).RATE_LIMIT_MAX).toBe(50);
+  });
+
   test("valor inválido o 'true' (en cualquier entorno) impiden cargar la configuración", () => {
     expect(() => loadSecurity({ TRUST_PROXY: 'todo' })).toThrow(/TRUST_PROXY/);
     expect(() => loadSecurity({ RATE_LIMIT_MAX: '0' })).toThrow(/seguridad inválida/);
