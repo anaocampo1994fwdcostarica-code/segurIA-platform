@@ -696,3 +696,12 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 - Migraciones 20261210000001–2 aplicadas en desarrollo y manual con respaldo previo; C01 y C02 validados manualmente con datos sintéticos.
 - C03: `roles` y `user_roles` (20261211000001–2). C04: `22-modelo-de-datos.md`, generado y comprobado por prueba.
 - Pendiente: C05, C07, C08, Supabase demo sin las migraciones 20261210 y 20261211, y validación jurídica.
+
+## Cierre acelerado del segundo avance (2026-12-08)
+
+- Hecho: R107 (migración `20261212000001`), R108, scripts de R109, simulacro de restauración (RNF-14
+  parcial), README y guion de demostración (C08), flujo `main`/`develop`/`feature`/`fix` (C05).
+- C07: anteproyecto versionado como copia académica abreviada, autorizada el 2026-12-08.
+- Pendiente: fusionar los PR y sincronizar `Ana`;
+  aplicar `20261212000001` en desarrollo y manual con respaldo previo; ensayar la demostración;
+  Supabase demo; despliegue.

@@ -40,7 +40,7 @@ Si un documento no está disponible, se informa antes de asumir su contenido. Si
 - No guardar secretos en el código, en `platform_settings` ni en GitHub.
 - No borrar migraciones, datos ni archivos sin autorización.
 - No incorporar funcionalidades fuera del anteproyecto ni los 12 temas complementarios de investigación de FWD.
-- No versionar `docs/fwd/`, `docs/anteproyecto/`, `docs/marca/` ni `docs/mockups/` (referencia local). Nunca usar `git add -f` para evadir el `.gitignore`.
+- No versionar `docs/fwd/`, `docs/anteproyecto/`, `docs/marca/` ni `docs/mockups/` (referencia local). Única excepción autorizada: `docs/anteproyecto/SegurIA_Anteproyecto_Multirramo_version_abreviada.pdf` (`docs/gobernanza/anteproyecto-version-abreviada.md`). Nunca usar `git add -f` para evadir el `.gitignore`.
 
 ## Política de Git
 
