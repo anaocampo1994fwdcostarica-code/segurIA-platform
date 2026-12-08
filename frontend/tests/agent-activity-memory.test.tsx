@@ -2,6 +2,7 @@
 // Todos los datos son sintéticos.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import ActivityLog from "../src/components/intelligence/ActivityLog";
 import AnswerResult from "../src/components/intelligence/AnswerResult";
 import MemoryPanel from "../src/components/intelligence/MemoryPanel";
 import { useResource } from "../src/hooks/useResource";
@@ -71,7 +72,7 @@ describe("respuesta de un agente", () => {
       screen.getByText(/calculada por el código de SegurIA/),
     ).toBeInTheDocument();
     expect(screen.getByText("CRC 810.00")).toBeInTheDocument();
-    const summary = screen.getByText("Acciones realizadas (1)");
+    const summary = screen.getByText("Herramientas usadas (1)");
     expect(summary.closest("details")).not.toHaveAttribute("open");
     await user.click(summary);
     expect(screen.getByText("Herramienta de cálculo ejecutada")).toBeVisible();
@@ -83,11 +84,116 @@ describe("respuesta de un agente", () => {
 
   it("admite mensajes antiguos sin actividad, aclaración ni cálculo", () => {
     render(<AnswerResult answer={answer} />);
-    expect(screen.queryByText(/Acciones realizadas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Herramientas usadas/)).not.toBeInTheDocument();
     expect(screen.queryByText("Estimación de costo")).not.toBeInTheDocument();
     expect(
       screen.getByText("¿A qué cobertura se refiere?"),
     ).toBeInTheDocument();
+  });
+});
+
+/** Valor junto a un término del resumen; null si la fila no aparece. */
+const fact = (term: string) =>
+  screen.queryByText(term, { selector: "dt" })?.nextElementSibling
+    ?.textContent ?? null;
+
+const citation = (id: string): ai.Citation => ({
+  ref: id,
+  type: "clause",
+  id,
+  quote: "Cita sintética.",
+  title: "Cláusula sintética",
+  pageNumber: 1,
+  sectionRef: null,
+  sourceUrl: null,
+  verifiedAt: null,
+});
+const step = (tool: string, agent: string) => ({
+  tool,
+  label: "Acción sintética",
+  agent,
+});
+
+describe("resumen verificable de la ejecución", () => {
+  it("indica agentes, memoria, fuentes sin duplicados, modo y cierre", () => {
+    render(
+      <ActivityLog
+        activity={[
+          step("consultar_poliza", "seguro_chat"),
+          step("consultar_memoria", "coverage_ai"),
+          step("buscar_clausulas", "coverage_ai"),
+        ]}
+        mode="live"
+        status="answered"
+        stopReason="final"
+        citations={[citation("a"), citation("a"), citation("b")]}
+      />,
+    );
+    expect(
+      screen.getByRole("group", { name: "Cómo se obtuvo esta respuesta" }),
+    ).toBeInTheDocument();
+    expect(fact("Agentes")).toBe("SeguroChat, CoverageAI");
+    expect(fact("Memoria")).toBe("Consultó la memoria");
+    expect(fact("Fuentes citadas")).toBe("2");
+    expect(fact("Modo")).toBe("Real (con modelo de IA)");
+    expect(fact("Cierre")).toBe("Respuesta completada");
+  });
+
+  it("cuenta el análisis anterior como memoria y distingue si no se consultó", () => {
+    const { rerender } = render(
+      <ActivityLog
+        activity={[step("recuperar_analisis_anterior", "policy_reader")]}
+        mode="simulated"
+      />,
+    );
+    expect(fact("Agentes")).toBe("PolicyReader");
+    expect(fact("Memoria")).toBe("Consultó la memoria");
+    expect(fact("Modo")).toBe("Simulada (sin modelo de IA)");
+    rerender(
+      <ActivityLog
+        activity={[step("consultar_poliza", "coverage_ai")]}
+        mode="none"
+        citations={[]}
+      />,
+    );
+    expect(fact("Memoria")).toBe("No consultó la memoria");
+    expect(fact("Fuentes citadas")).toBe("Ninguna");
+    expect(fact("Modo")).toBe("Sin llamada a un modelo de IA");
+  });
+
+  it("no inventa datos que la respuesta no trae", () => {
+    render(<ActivityLog mode="none" />);
+    for (const term of ["Agentes", "Memoria", "Fuentes citadas", "Cierre"])
+      expect(fact(term)).toBeNull();
+    expect(screen.queryByText(/Herramientas usadas/)).not.toBeInTheDocument();
+  });
+
+  it.each<[ai.StopReason, string]>([
+    ["clarification", "Pidió una aclaración"],
+    ["abstention", "Se abstuvo"],
+    ["step_limit", "Se detuvo en un límite de seguridad (pasos)"],
+    ["tool_limit", "Se detuvo en un límite de seguridad (herramientas)"],
+    ["time_limit", "Se detuvo en un límite de seguridad (tiempo)"],
+    ["token_limit", "Se detuvo en un límite de seguridad (consumo)"],
+    ["repetition_limit", "Se detuvo en un límite de seguridad (repetición)"],
+    [
+      "invalid_decisions",
+      "Se detuvo en un límite de seguridad (decisiones no válidas)",
+    ],
+  ])("describe el cierre %s", (stopReason, text) => {
+    render(<ActivityLog mode="live" stopReason={stopReason} />);
+    expect(fact("Cierre")).toBe(text);
+  });
+
+  it("no presenta como completada una respuesta descartada por el validador", () => {
+    render(
+      <ActivityLog
+        mode="live"
+        status="blocked_by_validator"
+        stopReason="final"
+      />,
+    );
+    expect(fact("Cierre")).toBe("Terminó, pero el validador descartó el texto");
   });
 });
 

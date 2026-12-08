@@ -103,7 +103,13 @@ export default function AnswerResult({
         title="Confirme con su aseguradora"
         items={needsConfirmation}
       />
-      <ActivityLog activity={answer.activity} />
+      <ActivityLog
+        activity={answer.activity}
+        mode={answer.mode}
+        status={answer.status}
+        stopReason={answer.stopReason}
+        citations={points.flatMap((point) => point.citations)}
+      />
       <p className="ds-note">{answer.disclaimer}</p>
     </div>
   );

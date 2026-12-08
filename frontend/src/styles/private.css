@@ -697,6 +697,34 @@
   margin-block: var(--space-1);
 }
 /* Fuera de .ai-page (reembolsos y finanzas) también debe verse como control. */
+.ai-trace {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.ai-trace p,
+.ai-trace dl,
+.ai-trace dd {
+  margin: 0;
+}
+.ai-trace dl {
+  display: grid;
+  gap: var(--space-2);
+}
+.ai-trace dt {
+  font-weight: 600;
+}
+@media (min-width: 480px) {
+  .ai-trace dl > div {
+    display: grid;
+    grid-template-columns: 11rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+}
 .ai-activity summary {
   min-height: var(--control-height);
   align-content: center;

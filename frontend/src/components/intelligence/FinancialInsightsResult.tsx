@@ -58,7 +58,12 @@ export default function FinancialInsightsResult({
           ))}
         </ul>
       )}
-      <ActivityLog activity={reply.activity} />
+      <ActivityLog
+        activity={reply.activity}
+        mode={reply.mode}
+        status={reply.status}
+        stopReason={reply.stopReason}
+      />
       <p className="ds-note">{reply.disclaimer}</p>
     </div>
   );

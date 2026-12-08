@@ -34,7 +34,13 @@ export default function CostResult({
         <p key={index}>{text}</p>
       ))}
       <Citations citations={reply.citations} target={target} />
-      <ActivityLog activity={reply.activity} />
+      <ActivityLog
+        activity={reply.activity}
+        mode={reply.mode}
+        status={reply.status}
+        stopReason={reply.stopReason}
+        citations={reply.citations}
+      />
       <p className="ds-note">{reply.disclaimer}</p>
     </div>
   );

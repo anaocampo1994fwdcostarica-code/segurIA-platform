@@ -5,6 +5,7 @@ import {
   type ReplyMode,
   type ReplyStatus,
   type Activity,
+  type StopReason,
 } from "./intelligenceService";
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const query = (filters: object) => {
@@ -53,6 +54,7 @@ export interface FinanceSummary {
 }
 export interface FinancialInsights {
   activity?: Activity[];
+  stopReason?: StopReason;
   status: ReplyStatus;
   mode: ReplyMode;
   metrics: FinanceSummary;

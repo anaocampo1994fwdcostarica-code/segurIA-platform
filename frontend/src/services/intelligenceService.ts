@@ -104,6 +104,17 @@ export interface Activity {
   label: string;
   agent: string;
 }
+/** Cómo terminó la ejecución. Ausente sin llamada al modelo o en historial antiguo. */
+export type StopReason =
+  | "final"
+  | "clarification"
+  | "abstention"
+  | "step_limit"
+  | "tool_limit"
+  | "time_limit"
+  | "token_limit"
+  | "repetition_limit"
+  | "invalid_decisions";
 /** Valores con los que se ejecutó la herramienta de cálculo. */
 export interface CostScenario {
   currency: "CRC" | "USD";
@@ -126,6 +137,7 @@ export interface CostCalculation {
 export interface Answer {
   /** Ausente en mensajes antiguos del historial. */
   activity?: Activity[];
+  stopReason?: StopReason;
   /** Pregunta del agente al titular para poder responder. */
   clarification?: string;
   calculation?: CostCalculation;
@@ -150,6 +162,7 @@ export interface CostInput extends Target {
 }
 export interface CostReply {
   activity?: Activity[];
+  stopReason?: StopReason;
   calculation: CostCalculation;
   status: ReplyStatus;
   mode: ReplyMode;
@@ -172,6 +185,7 @@ export interface Requirement {
 }
 export interface DocumentCheckReply {
   activity?: Activity[];
+  stopReason?: StopReason;
   status: ReplyStatus;
   mode: ReplyMode;
   provided: Array<

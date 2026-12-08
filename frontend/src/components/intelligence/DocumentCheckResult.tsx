@@ -101,7 +101,17 @@ export default function DocumentCheckResult({
         points={reply.notes}
         target={target}
       />
-      <ActivityLog activity={reply.activity} />
+      <ActivityLog
+        activity={reply.activity}
+        mode={reply.mode}
+        status={reply.status}
+        stopReason={reply.stopReason}
+        citations={
+          reply.notes.length > 0
+            ? reply.notes.flatMap((note) => note.citations)
+            : undefined
+        }
+      />
       <p className="ds-note">{reply.disclaimer}</p>
     </div>
   );

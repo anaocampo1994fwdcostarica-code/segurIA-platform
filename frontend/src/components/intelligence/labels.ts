@@ -1,5 +1,9 @@
 import type { PolicyType } from "../../services/insuranceService";
-import type { ClauseType } from "../../services/intelligenceService";
+import type {
+  ClauseType,
+  ReplyMode,
+  StopReason,
+} from "../../services/intelligenceService";
 
 export const POLICY_TYPES: Record<PolicyType, string> = {
   medical: "Médico",
@@ -39,6 +43,23 @@ export const STATUS_LABELS: Record<string, string> = {
   insufficient_info: "Información insuficiente",
   blocked_by_validator: "Descartada por el validador",
   provider_error: "Error del proveedor",
+};
+export const MODE_LABELS: Record<ReplyMode, string> = {
+  live: "Real (con modelo de IA)",
+  simulated: "Simulada (sin modelo de IA)",
+  none: "Sin llamada a un modelo de IA",
+};
+const limit = (what: string) => `Se detuvo en un límite de seguridad (${what})`;
+export const STOP_LABELS: Record<StopReason, string> = {
+  final: "Respuesta completada",
+  clarification: "Pidió una aclaración",
+  abstention: "Se abstuvo",
+  step_limit: limit("pasos"),
+  tool_limit: limit("herramientas"),
+  time_limit: limit("tiempo"),
+  token_limit: limit("consumo"),
+  repetition_limit: limit("repetición"),
+  invalid_decisions: limit("decisiones no válidas"),
 };
 export const formatDate = (value: string) =>
   new Date(value).toLocaleString("es-CR", {
