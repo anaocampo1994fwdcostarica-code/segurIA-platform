@@ -1,5 +1,7 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import AutomationRuns from "../../components/admin/AutomationRuns";
+import { describeN8n } from "../../components/admin/automationLabels";
 import { Alert, Button, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import { useAction } from "../../hooks/useAction";
@@ -178,7 +180,7 @@ export default function PlatformAdminPage() {
                         ? "Correo"
                         : "Base de datos"}
                 </dt>
-                <dd>{value}</dd>
+                <dd>{key === "n8n" ? describeN8n(value) : value}</dd>
               </div>
             ))}
           </dl>
@@ -358,6 +360,7 @@ export default function PlatformAdminPage() {
           <p>No hay solicitudes de privacidad pendientes.</p>
         )}
       </Card>
+      <AutomationRuns />
       <nav className="dashboard-links" aria-label="Administración">
         <Link to="/admin/conocimiento">Fuentes globales</Link>
         <Link to="/aseguradora">Portal Business (rol requerido)</Link>

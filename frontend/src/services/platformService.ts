@@ -94,3 +94,60 @@ export const updatePrivacyRequest = (
     body: { status },
     headers: auth(token),
   });
+
+export type AutomationWorkflow =
+  "policy-processing" | "claim-deadlines" | "policy-renewals";
+export type AutomationRunStatus = "running" | "succeeded" | "failed";
+export type EmailMode = "disabled" | "simulated" | "resend";
+export interface AutomationRun {
+  id: string;
+  workflow: AutomationWorkflow;
+  status: AutomationRunStatus;
+  startedAt: string;
+  finishedAt: string | null;
+  durationMs: number | null;
+  correlationId: string | null;
+  errorCode: string | null;
+  result: {
+    selected: number;
+    created: number;
+    duplicates: number;
+    emails: { sent: number; failed: number; skipped: number };
+    emailMode: EmailMode;
+  } | null;
+}
+export interface EmailDelivery {
+  pending: number;
+  accepted: number;
+  delivered: number;
+  failed: number;
+  disabled: number;
+  simulated: number;
+}
+export interface AutomationRunPage {
+  items: AutomationRun[];
+  page: number;
+  pageSize: number;
+  total: number;
+  emailDelivery: EmailDelivery;
+}
+/** Los filtros vacíos no se envían: la API solo recibe los parámetros elegidos. */
+export const listAutomationRuns = (
+  token: string,
+  filters: {
+    workflow?: AutomationWorkflow | "";
+    status?: AutomationRunStatus | "";
+    page?: number;
+    pageSize?: number;
+  } = {},
+) => {
+  const query = new URLSearchParams(
+    Object.entries(filters)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => [key, String(value)]),
+  ).toString();
+  return apiRequest<AutomationRunPage>(
+    `/api/admin/automation-runs${query ? `?${query}` : ""}`,
+    { headers: auth(token) },
+  );
+};

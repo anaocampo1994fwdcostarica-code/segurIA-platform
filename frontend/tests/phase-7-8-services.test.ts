@@ -109,3 +109,28 @@ test("servicios de dashboards y M15 mantienen Bearer, cuerpos y rol permitido", 
     '{"role":"insurer_manager","organizationId":"organization/a"}',
   );
 });
+
+test("las ejecuciones de automatizaciones omiten filtros vacíos y usan Bearer", async () => {
+  await platform.listAutomationRuns("token");
+  await platform.listAutomationRuns("token", {
+    workflow: "",
+    status: "",
+    page: 1,
+    pageSize: 10,
+  });
+  await platform.listAutomationRuns("token", {
+    workflow: "claim-deadlines",
+    status: "failed",
+    page: 2,
+  });
+  expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+    "/api/admin/automation-runs",
+    "/api/admin/automation-runs?page=1&pageSize=10",
+    "/api/admin/automation-runs?workflow=claim-deadlines&status=failed&page=2",
+  ]);
+  expect(
+    fetchMock.mock.calls.every(
+      ([, init]) => init.headers.Authorization === "Bearer token",
+    ),
+  ).toBe(true);
+});

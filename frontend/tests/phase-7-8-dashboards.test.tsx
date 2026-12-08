@@ -63,6 +63,20 @@ jest.mock("../src/services/platformService", () => ({
   listPrivacyRequests: jest.fn(),
   updatePrivacyRequest: jest.fn(),
   updateOrganization: jest.fn(),
+  listAutomationRuns: jest.fn(async () => ({
+    items: [],
+    page: 1,
+    pageSize: 10,
+    total: 0,
+    emailDelivery: {
+      pending: 0,
+      accepted: 0,
+      delivered: 0,
+      failed: 0,
+      disabled: 0,
+      simulated: 0,
+    },
+  })),
 }));
 
 const dashboardMock = jest.mocked(getInsuredDashboard);
@@ -698,7 +712,7 @@ test("M15 presenta únicamente estado agregado y declara integraciones pendiente
       services: {
         database: "available",
         email: "disabled",
-        n8n: "not_integrated",
+        n8n: "not_configured",
         aiProvider: "deepseek",
       },
       aiConsumption: {
@@ -720,7 +734,7 @@ test("M15 presenta únicamente estado agregado y declara integraciones pendiente
   expect(
     await screen.findByRole("heading", { name: "Administración del sistema" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("not_integrated")).toBeInTheDocument();
+  expect(screen.getByText("Sin configurar")).toBeInTheDocument();
   expect(
     screen.getByText(/no existe registro de auditoría consultable/i),
   ).toBeInTheDocument();
@@ -740,7 +754,7 @@ test("M15 administra organizaciones, solicitudes y roles permitidos desde la int
       services: {
         database: "available",
         email: "disabled",
-        n8n: "not_integrated",
+        n8n: "not_configured",
         aiProvider: "simulated",
       },
       aiConsumption: {
