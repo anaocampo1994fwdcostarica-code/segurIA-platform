@@ -2,15 +2,17 @@ const policies = require('../insurance-policies/policy.service');
 const documents = require('../document-management/document.service');
 const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
+const notifications = require('../notifications/transactional.service');
 const { ownerScope } = require('../../shared/access/access-context');
 
 async function getInsuredDashboard(ctx, now = new Date()) {
   ownerScope(ctx);
-  const [ownPolicies, ownDocuments, ownClaims, financialSummary] = await Promise.all([
+  const [ownPolicies, ownDocuments, ownClaims, financialSummary, unread] = await Promise.all([
     policies.list(ctx),
     documents.list(ctx),
     claims.list(ctx),
     finance.summary(ctx),
+    notifications.listUnread(ctx),
   ]);
   const today = now.toISOString().slice(0, 10);
   const horizon = new Date(now);
@@ -39,11 +41,7 @@ async function getInsuredDashboard(ctx, now = new Date()) {
     documents: { total: ownDocuments.length },
     claims: { total: ownClaims.length, byStatus: claimsByStatus, upcomingDeadlines },
     finance: financialSummary,
-    notifications: {
-      available: false,
-      items: [],
-      reason: 'El módulo de notificaciones no ofrece actualmente una bandeja disponible.',
-    },
+    notifications: { available: true, items: unread, reason: '' },
     quickLinks: [
       { label: 'Mis pólizas', href: '/asegurado/polizas' },
       { label: 'Reembolsos e indemnizaciones', href: '/asegurado/reembolsos' },

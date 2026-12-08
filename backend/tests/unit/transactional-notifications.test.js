@@ -176,6 +176,14 @@ describe('titular', () => {
     expect(preferences.filter((item) => item.emailEnabled)).toHaveLength(1);
   });
 
+  test('el resumen del panel solo incluye avisos propios sin leer', async () => {
+    await service.listUnread(ctx);
+    expect(Notification.findAll.mock.calls[0][0]).toMatchObject({
+      where: { userId: 'user-a', channel: 'in_app', readAt: null },
+      limit: 5,
+    });
+  });
+
   test('un aviso ajeno responde 404 y otro rol no tiene avisos', async () => {
     Notification.findOne.mockResolvedValue(null);
     await expect(service.markRead(ctx, 'n-2')).rejects.toMatchObject({ status: 404 });

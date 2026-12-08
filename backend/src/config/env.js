@@ -36,7 +36,8 @@ const AI_AGENTS = [
   'financial_insights',
 ];
 
-const SYNTHETIC_RESEND_RECIPIENT = /^delivered(\+[a-z0-9-]{1,40})?@resend\.dev$/i;
+// ADR 0025: lista EXACTA de direcciones de prueba autorizadas; nunca todo el dominio resend.dev.
+const RESEND_TEST_RECIPIENTS = Object.freeze(['delivered@resend.dev', 'delivered+seguria@resend.dev']);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -209,7 +210,7 @@ if (result.data.APP_ENV === 'manual' && result.data.EMAIL_PROVIDER !== 'disabled
     ['localhost', '127.0.0.1'].includes(publicHost) &&
     !result.data.MANUAL_CAPTURE_ENABLED &&
     isManualWrapperAuthorized() &&
-    SYNTHETIC_RESEND_RECIPIENT.test(result.data.EMAIL_TEST_RECIPIENT ?? '');
+    RESEND_TEST_RECIPIENTS.includes((result.data.EMAIL_TEST_RECIPIENT ?? '').toLowerCase());
   if (!allowed) {
     console.error(
       'Configuración insegura: APP_ENV=manual requiere EMAIL_PROVIDER=disabled o la validación de Resend del ADR 0025.',

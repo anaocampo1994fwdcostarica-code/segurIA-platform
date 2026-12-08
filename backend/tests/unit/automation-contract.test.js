@@ -24,3 +24,58 @@ test.each(files)('%s firma como espera el backend, sin secretos ni acceso direct
   expect(contract.paths).toHaveProperty([endpoint, 'post']);
   expect(verify({ secret, timestamp: json.timestamp, signature: json.signature, path: endpoint })).toBe(true);
 });
+
+describe('disparador local (preparación de M16)', () => {
+  const { WORKFLOWS, buildRequest } = require('../../scripts/trigger-automation');
+  const options = { secret, apiUrl: 'http://127.0.0.1:3001' };
+
+  test('cubre los tres workflows versionados', () => {
+    expect(Object.values(WORKFLOWS).sort()).toEqual([...files].sort());
+  });
+
+  test.each(Object.keys(WORKFLOWS))('%s produce una petición que el backend verifica', (name) => {
+    const { url, options: request } = buildRequest(name, options);
+    expect(request.method).toBe('POST');
+    expect(
+      verify({
+        secret,
+        timestamp: request.headers['X-SegurIA-Timestamp'],
+        signature: request.headers['X-SegurIA-Signature'],
+        path: new URL(url).pathname,
+      }),
+    ).toBe(true);
+  });
+
+  test.each([
+    ['otro', options],
+    ['claim-deadlines', { ...options, secret: undefined }],
+    ['claim-deadlines', { ...options, apiUrl: 'https://api.example.test' }],
+  ])('rechaza %s con una configuración insegura', (name, config) => {
+    expect(() => buildRequest(name, config)).toThrow();
+  });
+});
+
+describe('ejecución del disparador', () => {
+  const { main } = require('../../scripts/trigger-automation');
+  const previous = process.env.SEGURIA_AUTOMATION_SECRET;
+  afterEach(() => {
+    delete global.fetch;
+    process.exitCode = 0;
+    if (previous === undefined) delete process.env.SEGURIA_AUTOMATION_SECRET;
+    else process.env.SEGURIA_AUTOMATION_SECRET = previous;
+  });
+
+  test.each([
+    [200, 0],
+    [401, 1],
+  ])('informa la respuesta %i sin imprimir el secreto', async (status, exitCode) => {
+    process.env.SEGURIA_AUTOMATION_SECRET = secret;
+    global.fetch = jest.fn().mockResolvedValue({ ok: status === 200, status, text: async () => '{}' });
+    const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    await main(['claim-deadlines']);
+    expect(global.fetch.mock.calls[0][0]).toBe('http://127.0.0.1:3001/api/internal/notifications/claim-deadlines');
+    expect(write.mock.calls.flat().join('')).toBe(`${status} {}\n`);
+    expect(global.fetch.mock.calls[0][1].redirect).toBe('error');
+    expect(process.exitCode ?? 0).toBe(exitCode);
+  });
+});

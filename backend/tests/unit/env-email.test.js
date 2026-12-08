@@ -41,7 +41,7 @@ describe('validación de Resend en el entorno manual (ADR 0025)', () => {
     DB_APP_USER: 'seguria_manual_app',
     EMAIL_PROVIDER: 'resend',
     RESEND_API_KEY: 'synthetic-key',
-    EMAIL_TEST_RECIPIENT: 'delivered+prueba@resend.dev',
+    EMAIL_TEST_RECIPIENT: 'delivered+seguria@resend.dev',
     EMAIL_RESEND_VALIDATION: 'true',
     APP_PUBLIC_URL: 'http://localhost:5173',
     MANUAL_CAPTURE_ENABLED: 'false',
@@ -71,12 +71,18 @@ describe('validación de Resend en el entorno manual (ADR 0025)', () => {
   test.each([
     ['sin activación explícita', { EMAIL_RESEND_VALIDATION: 'false' }],
     ['destinatario no sintético', { EMAIL_TEST_RECIPIENT: 'persona@example.test' }],
+    ['una etiqueta no autorizada', { EMAIL_TEST_RECIPIENT: 'delivered+otra@resend.dev' }],
+    ['un subdominio parecido', { EMAIL_TEST_RECIPIENT: 'delivered@resend.dev.example.test' }],
     ['dirección de prueba distinta de delivered', { EMAIL_TEST_RECIPIENT: 'bounced@resend.dev' }],
     ['URL pública no local', { APP_PUBLIC_URL: 'https://seguria.example' }],
     ['host expuesto', { HOST: '0.0.0.0' }],
     ['proveedor simulado', { EMAIL_PROVIDER: 'simulated' }],
   ])('se rechaza con %s', (_name, values) => {
     expect(() => attempt(values)).toThrow('exit');
+  });
+
+  test('también admite la dirección de prueba sin etiqueta', () => {
+    expect(attempt({ EMAIL_TEST_RECIPIENT: 'delivered@resend.dev' }).EMAIL_PROVIDER).toBe('resend');
   });
 
   test('se rechaza fuera del arranque oficial', () => {

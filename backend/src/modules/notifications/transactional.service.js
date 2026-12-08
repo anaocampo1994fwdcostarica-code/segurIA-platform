@@ -163,6 +163,16 @@ async function list(ctx) {
   return rows.map(serialize);
 }
 
+// Resumen para el panel M01.
+async function listUnread(ctx, limit = 5) {
+  const rows = await Notification.findAll({
+    where: { ...ownerScope(ctx), channel: 'in_app', readAt: null },
+    order: [['createdAt', 'DESC']],
+    limit,
+  });
+  return rows.map(serialize);
+}
+
 async function markRead(ctx, notificationId, now = new Date()) {
   const row = await Notification.findOne({
     where: { id: notificationId, ...ownerScope(ctx), channel: 'in_app' },
@@ -205,6 +215,7 @@ module.exports = {
   exportOwn,
   getPreferences,
   list,
+  listUnread,
   markRead,
   notify,
   setPreference,

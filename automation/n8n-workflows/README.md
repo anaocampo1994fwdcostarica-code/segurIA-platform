@@ -20,6 +20,16 @@ contienen reglas de negocio, no acceden a la base de datos y no envían correos.
 La frecuencia permite reintentar correos fallidos y enviar los que exceden el lote de 20 antes
 de que venza la ventana de 23 horas.
 
+## Probar el contrato sin n8n
+
+1. Genere un secreto de 32 bytes y configúrelo como `AUTOMATION_HMAC_SECRET` en el backend
+   (la responsable, en su archivo local; nunca en el repositorio ni en un chat).
+2. Aplique las migraciones y reinicie el backend.
+3. Con la misma clave en `SEGURIA_AUTOMATION_SECRET`, desde `backend/`:
+   `node scripts/trigger-automation.js claim-deadlines`
+
+El disparador ejecuta el nodo de firma de cada JSON y solo admite una API local.
+
 ## Requisitos de n8n (todavía no instalado ni probado)
 
 - `SEGURIA_API_URL` y `SEGURIA_AUTOMATION_SECRET` como variables de entorno de n8n. El secreto

@@ -11,6 +11,7 @@ jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
 jest.mock('../../src/modules/document-management/document.service', () => ({ list: jest.fn() }));
 jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ list: jest.fn() }));
 jest.mock('../../src/modules/insurance-finance/finance.service', () => ({ summary: jest.fn() }));
+jest.mock('../../src/modules/notifications/transactional.service', () => ({ listUnread: jest.fn() }));
 jest.mock('../../src/modules/knowledge/knowledge.service', () => ({ listVisible: jest.fn(), listManaged: jest.fn() }));
 jest.mock('../../src/modules/organizations/organization.service', () => ({ getActiveOrganization: jest.fn() }));
 jest.mock('../../src/modules/assistance/assistance.service', () => ({
@@ -24,6 +25,7 @@ const policies = require('../../src/modules/insurance-policies/policy.service');
 const documents = require('../../src/modules/document-management/document.service');
 const claims = require('../../src/modules/claims-tracking/claims.service');
 const finance = require('../../src/modules/insurance-finance/finance.service');
+const notices = require('../../src/modules/notifications/transactional.service');
 const knowledge = require('../../src/modules/knowledge/knowledge.service');
 const organizations = require('../../src/modules/organizations/organization.service');
 const assistance = require('../../src/modules/assistance/assistance.service');
@@ -143,7 +145,9 @@ describe('M01: dashboard de solo lectura', () => {
         { currency: 'USD', expenses: '2.00' },
       ],
     });
+    notices.listUnread.mockResolvedValue([{ id: 'n1' }]);
     const result = await getInsuredDashboard(insured, now);
+    expect(result.notifications).toEqual({ available: true, items: [{ id: 'n1' }], reason: '' });
     expect(result.policies).toMatchObject({ active: 1, total: 1 });
     expect(result.documents.total).toBe(1);
     expect(result.claims.upcomingDeadlines).toHaveLength(1);
