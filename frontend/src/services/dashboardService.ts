@@ -1,5 +1,6 @@
 import { apiRequest } from "./api";
 import type { FinanceSummary } from "./financeService";
+import type { AppNotification } from "./notificationService";
 
 export interface InsuredDashboard {
   generatedAt: string;
@@ -27,7 +28,11 @@ export interface InsuredDashboard {
     }>;
   };
   finance: FinanceSummary;
-  notifications: { available: boolean; items: unknown[]; reason: string };
+  notifications: {
+    available: boolean;
+    items: AppNotification[];
+    reason: string;
+  };
   quickLinks: Array<{ label: string; href: string }>;
   ai: { automaticRequests: false };
 }

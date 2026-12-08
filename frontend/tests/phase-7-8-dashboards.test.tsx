@@ -215,6 +215,12 @@ test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Fina
     screen.getByText("Aún no hay movimientos para resumir."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Notificaciones:/)).not.toBeInTheDocument();
+  expect(
+    screen.getByText("No tiene notificaciones sin leer."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Ver notificaciones" }),
+  ).toHaveAttribute("href", "/asegurado/notificaciones");
 });
 
 test("M06 comunica 911 y ausencia de información verificada sin inventar proveedores", async () => {

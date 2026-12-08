@@ -736,3 +736,68 @@
 .ai-row {
   display: contents;
 }
+
+/* M12: notificaciones. Sin leer usa texto, borde grueso y peso, además del color. */
+.notification-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.notification-item {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  overflow-wrap: anywhere;
+}
+.notification-item--unread {
+  border-inline-start: 0.35rem solid var(--color-accent-text);
+}
+.notification-item > .phase-heading-row {
+  justify-self: stretch;
+}
+.notification-item h3,
+.notification-item p {
+  margin: 0;
+}
+.notification-item h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.notification-item--unread h3 {
+  font-weight: 800;
+}
+.notification-preferences {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: 0;
+  margin: var(--space-4) 0 0;
+  border: 0;
+}
+.notification-preferences legend {
+  margin-bottom: var(--space-3);
+  font-weight: 700;
+}
+.notification-preferences small {
+  display: block;
+  padding-left: calc(1.25rem + var(--space-2));
+}
+.dashboard-list.notification-summary > li {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+.notification-item [aria-disabled="true"],
+.notification-preferences [aria-disabled="true"],
+.phase-heading-row .ds-button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

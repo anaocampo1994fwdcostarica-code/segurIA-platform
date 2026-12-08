@@ -34,6 +34,7 @@ import InsuredDashboardPage from "../pages/private/InsuredDashboardPage";
 import AssistancePage from "../pages/private/AssistancePage";
 import BusinessDashboardPage from "../pages/private/BusinessDashboardPage";
 import PlatformAdminPage from "../pages/private/PlatformAdminPage";
+import NotificationsPage from "../pages/private/NotificationsPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -100,6 +101,10 @@ function Routing() {
                 <Route
                   path="/asegurado/documentos"
                   element={<DocumentsPage />}
+                />
+                <Route
+                  path="/asegurado/notificaciones"
+                  element={<NotificationsPage />}
                 />
                 <Route
                   path="/asegurado/privacidad"

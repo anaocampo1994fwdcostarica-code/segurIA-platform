@@ -38,6 +38,7 @@ export default function PrivateLayout() {
                 <NavLink to="/asegurado/copilot">Copilot</NavLink>
                 <NavLink to="/asegurado/agentes">Agentes IA</NavLink>
                 <NavLink to="/asegurado/conocimiento">Conocimiento</NavLink>
+                <NavLink to="/asegurado/notificaciones">Notificaciones</NavLink>
                 <NavLink to="/asegurado/privacidad">Privacidad</NavLink>
               </>
             )}

@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
+import UnreadNotifications from "../../components/notifications/UnreadNotifications";
 import { useResource } from "../../hooks/useResource";
 import { getInsuredDashboard } from "../../services/dashboardService";
 
@@ -74,6 +75,7 @@ export default function InsuredDashboardPage() {
           <small>análisis de pólizas</small>
         </Card>
       </section>
+      <UnreadNotifications notifications={dashboard.notifications} />
       <div className="dashboard-columns">
         <Card>
           <h2>Próximos vencimientos</h2>
@@ -160,11 +162,6 @@ export default function InsuredDashboardPage() {
           ))}
         </nav>
       </Card>
-      {!dashboard.notifications.available && (
-        <p className="phase-muted" role="status">
-          Notificaciones: {dashboard.notifications.reason}
-        </p>
-      )}
       <p className="phase-muted">
         El panel no hace consultas automáticas a inteligencia artificial.
       </p>

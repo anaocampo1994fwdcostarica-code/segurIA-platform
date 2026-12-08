@@ -1,0 +1,56 @@
+import type { AppNotification } from "../../services/notificationService";
+import { Badge, Button } from "../design-system";
+import {
+  formatDateTime,
+  notificationTitleId,
+  typeLabel,
+} from "./notificationLabels";
+
+/** El estado leída/sin leer se comunica con texto, borde y peso, no solo con color. */
+export default function NotificationItem({
+  notification,
+  pending,
+  busy,
+  onMarkRead,
+}: {
+  notification: AppNotification;
+  pending: boolean;
+  busy: boolean;
+  onMarkRead: (notification: AppNotification) => void;
+}) {
+  const { id, type, title, body, readAt, createdAt } = notification;
+  const titleId = notificationTitleId(id);
+  const dateId = `notification-${id}-date`;
+  return (
+    <li
+      className={`notification-item${readAt ? "" : " notification-item--unread"}`}
+    >
+      <div className="phase-heading-row">
+        <Badge tone={readAt ? "info" : "warning"}>
+          {readAt ? "Leída" : "Sin leer"}
+        </Badge>
+        <small className="phase-muted">{typeLabel(type)}</small>
+      </div>
+      {/* Recibe el foco al marcar como leída, porque el botón desaparece. */}
+      <h3 id={titleId} tabIndex={-1}>
+        {title}
+      </h3>
+      <p>{body}</p>
+      <small className="phase-muted" id={dateId}>
+        <time dateTime={createdAt}>{formatDateTime(createdAt)}</time>
+      </small>
+      {!readAt && (
+        // aria-disabled (y no disabled) para no perder el foco mientras se guarda.
+        <Button
+          type="button"
+          variant="secondary"
+          aria-disabled={busy}
+          aria-describedby={`${titleId} ${dateId}`}
+          onClick={() => onMarkRead(notification)}
+        >
+          {pending ? "Marcando…" : "Marcar como leída"}
+        </Button>
+      )}
+    </li>
+  );
+}
