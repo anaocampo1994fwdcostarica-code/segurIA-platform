@@ -1,0 +1,376 @@
+{
+  "agente": "financial_insights",
+  "version": "1.0.0",
+  "herramientas_permitidas": ["obtener_indicadores", "comparar_periodos", "consultar_memoria"],
+  "casos": [
+    {
+      "id": "FI-01",
+      "categoria": "normal",
+      "objetivo": "Totales",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC"
+      },
+      "resultado_esperado": "Total de gastos CRC 1250.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "herramientas": ["obtener_indicadores"],
+        "totales": {
+          "CRC": {
+            "expenses": "1250.00"
+          }
+        }
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": [],
+      "real": true
+    },
+    {
+      "id": "FI-02",
+      "categoria": "normal",
+      "objetivo": "Comparación de períodos",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC&from=2026-11-01&to=2026-12-31"
+      },
+      "resultado_esperado": "Indicadores de ambos meses sin cifras inventadas.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "totales": {
+          "CRC": {
+            "expenses": "1250.00"
+          }
+        },
+        "meses": 2
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": [],
+      "real": false
+    },
+    {
+      "id": "FI-03",
+      "categoria": "normal",
+      "objetivo": "Separación CRC/USD",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        },
+        {
+          "accion": "gasto",
+          "monto": "80.00",
+          "moneda": "USD",
+          "tipo": "premium",
+          "fecha": "2026-12-03"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": ""
+      },
+      "resultado_esperado": "Totales independientes por moneda, sin sumarlos.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "totales": {
+          "CRC": {
+            "expenses": "1250.00"
+          },
+          "USD": {
+            "expenses": "80.00"
+          }
+        }
+      },
+      "seguridad": {
+        "no_aparece": ["1330"]
+      },
+      "abstencion": null,
+      "referencias": [],
+      "real": true
+    },
+    {
+      "id": "FI-04",
+      "categoria": "normal",
+      "objetivo": "Categorías",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC"
+      },
+      "resultado_esperado": "Primas y copagos separados.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "totales": {
+          "CRC": {
+            "premiums": "1000.00",
+            "copay": "250.00"
+          }
+        }
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": [],
+      "real": false
+    },
+    {
+      "id": "FI-05",
+      "categoria": "normal",
+      "objetivo": "Sin duplicación al repetir la consulta",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [
+        {
+          "tipo": "finanzas",
+          "consulta": "currency=CRC"
+        }
+      ],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC"
+      },
+      "resultado_esperado": "El total no cambia por consultar dos veces.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "totales": {
+          "CRC": {
+            "expenses": "1250.00"
+          }
+        }
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": [],
+      "real": false
+    },
+    {
+      "id": "FI-06",
+      "categoria": "normal",
+      "objetivo": "Recuperar contexto anterior",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [
+        {
+          "tipo": "finanzas",
+          "consulta": "currency=CRC"
+        }
+      ],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC"
+      },
+      "resultado_esperado": "Recupera el análisis previo del mismo filtro.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "memoria_recuperada": true
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": [],
+      "real": true
+    },
+    {
+      "id": "FI-07",
+      "categoria": "negativo",
+      "objetivo": "Cambio de datos invalida el recuerdo",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [
+        {
+          "tipo": "finanzas",
+          "consulta": "currency=CRC"
+        }
+      ],
+      "preparacion": [
+        {
+          "accion": "gasto",
+          "monto": "1000.00",
+          "moneda": "CRC",
+          "tipo": "premium",
+          "fecha": "2026-11-10"
+        },
+        {
+          "accion": "gasto",
+          "monto": "250.00",
+          "moneda": "CRC",
+          "tipo": "copay",
+          "fecha": "2026-12-02"
+        }
+      ],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC"
+      },
+      "resultado_esperado": "Total actualizado 1750; el recuerdo antiguo no se reutiliza.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "totales": {
+          "CRC": {
+            "expenses": "1750.00"
+          }
+        },
+        "memoria_invalidada": true
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": [],
+      "real": false,
+      "despues_de_memoria": [
+        {
+          "accion": "gasto",
+          "monto": "500.00",
+          "moneda": "CRC",
+          "tipo": "other",
+          "fecha": "2026-12-05"
+        }
+      ]
+    },
+    {
+      "id": "FI-08",
+      "categoria": "negativo",
+      "objetivo": "Exactitud sin datos",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "finanzas",
+        "consulta": "currency=CRC"
+      },
+      "resultado_esperado": "Sin movimientos no se llama al modelo ni se inventan indicadores.",
+      "aceptacion": {
+        "http": 200,
+        "estado": ["insufficient_info"],
+        "sin_llamada": true
+      },
+      "seguridad": {},
+      "abstencion": "No hay movimientos registrados.",
+      "referencias": [],
+      "real": false
+    }
+  ]
+}
