@@ -1,7 +1,7 @@
 // Mapa de rutas de SegurIA.
 // Tarea 1.6: los tres portales exigen sesión (RequireAuth) y rol (RequireRole). Es navegación:
 // la autorización real la decide siempre el backend.
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, type ReactElement } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
@@ -37,10 +37,37 @@ import AssistancePage from "../pages/private/AssistancePage";
 import BusinessDashboardPage from "../pages/private/BusinessDashboardPage";
 import PlatformAdminPage from "../pages/private/PlatformAdminPage";
 import NotificationsPage from "../pages/private/NotificationsPage";
+import type { UserRole } from "../types/auth";
+import { ROLE_ROUTES, type RolePath } from "./roleRoutes";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
   : null;
+
+// Página de cada ruta por rol; TypeScript exige una por cada ruta de roleRoutes.
+const ROLE_PAGES: Record<RolePath, ReactElement> = {
+  "/asegurado": <InsuredDashboardPage />,
+  "/asegurado/asistencia": <AssistancePage />,
+  "/asegurado/proveedores": <AssistancePage />,
+  "/asegurado/polizas": <PoliciesPage />,
+  "/asegurado/reembolsos": <ClaimsPage />,
+  "/asegurado/finanzas": <FinancePage />,
+  "/asegurado/polizas/:policyId": <PolicyDetailPage />,
+  "/asegurado/polizas/:policyId/analisis": <PolicyAnalysisPage />,
+  "/asegurado/copilot": <CopilotPage />,
+  "/asegurado/agentes": <AgentsPage />,
+  "/asegurado/conocimiento": <KnowledgePage />,
+  "/asegurado/documentos": <DocumentsPage />,
+  "/asegurado/notificaciones": <NotificationsPage />,
+  "/asegurado/privacidad": <PrivacyCenterPage />,
+  "/aseguradora": <BusinessDashboardPage />,
+  "/aseguradora/proveedores": <AssistancePage />,
+  "/aseguradora/productos": <InsuranceProductsPage />,
+  "/aseguradora/documentos": <DocumentsPage />,
+  "/aseguradora/conocimiento": <KnowledgeAdminPage />,
+  "/admin": <PlatformAdminPage />,
+  "/admin/conocimiento": <KnowledgeAdminPage />,
+};
 
 function Routing() {
   return (
@@ -76,75 +103,13 @@ function Routing() {
             <Route path="/inicio" element={<RoleHomeRedirect />} />
             <Route element={<PrivateLayout />}>
               <Route path="/cuenta/eliminar" element={<DeleteAccountPage />} />
-              <Route element={<RequireRole roles={["insured"]} />}>
-                <Route path="/asegurado" element={<InsuredDashboardPage />} />
-                <Route
-                  path="/asegurado/asistencia"
-                  element={<AssistancePage />}
-                />
-                <Route
-                  path="/asegurado/proveedores"
-                  element={<AssistancePage />}
-                />
-                <Route path="/asegurado/polizas" element={<PoliciesPage />} />
-                <Route path="/asegurado/reembolsos" element={<ClaimsPage />} />
-                <Route path="/asegurado/finanzas" element={<FinancePage />} />
-                <Route
-                  path="/asegurado/polizas/:policyId"
-                  element={<PolicyDetailPage />}
-                />
-                <Route
-                  path="/asegurado/polizas/:policyId/analisis"
-                  element={<PolicyAnalysisPage />}
-                />
-                <Route path="/asegurado/copilot" element={<CopilotPage />} />
-                <Route path="/asegurado/agentes" element={<AgentsPage />} />
-                <Route
-                  path="/asegurado/conocimiento"
-                  element={<KnowledgePage />}
-                />
-                <Route
-                  path="/asegurado/documentos"
-                  element={<DocumentsPage />}
-                />
-                <Route
-                  path="/asegurado/notificaciones"
-                  element={<NotificationsPage />}
-                />
-                <Route
-                  path="/asegurado/privacidad"
-                  element={<PrivacyCenterPage />}
-                />
-              </Route>
-              <Route element={<RequireRole roles={["insurer_manager"]} />}>
-                <Route
-                  path="/aseguradora"
-                  element={<BusinessDashboardPage />}
-                />
-                <Route
-                  path="/aseguradora/proveedores"
-                  element={<AssistancePage />}
-                />
-                <Route
-                  path="/aseguradora/productos"
-                  element={<InsuranceProductsPage />}
-                />
-                <Route
-                  path="/aseguradora/documentos"
-                  element={<DocumentsPage />}
-                />
-                <Route
-                  path="/aseguradora/conocimiento"
-                  element={<KnowledgeAdminPage />}
-                />
-              </Route>
-              <Route element={<RequireRole roles={["platform_admin"]} />}>
-                <Route path="/admin" element={<PlatformAdminPage />} />
-                <Route
-                  path="/admin/conocimiento"
-                  element={<KnowledgeAdminPage />}
-                />
-              </Route>
+              {(Object.keys(ROLE_ROUTES) as UserRole[]).map((role) => (
+                <Route key={role} element={<RequireRole roles={[role]} />}>
+                  {ROLE_ROUTES[role].map((path) => (
+                    <Route key={path} path={path} element={ROLE_PAGES[path]} />
+                  ))}
+                </Route>
+              ))}
             </Route>
           </Route>
 

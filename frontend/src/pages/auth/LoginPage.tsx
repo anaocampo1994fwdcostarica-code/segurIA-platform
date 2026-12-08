@@ -8,7 +8,7 @@ import {
   PasswordField,
 } from "../../components/auth/AuthParts";
 import { useAuth } from "../../auth/useAuth";
-import { safeInternalPath } from "../../auth/safeRedirect";
+import { postLoginPath } from "../../auth/postLoginPath";
 import { describeApiError, errorCategory } from "../../services/apiErrors";
 import { normalizeEmail } from "../../services/authService";
 
@@ -18,9 +18,7 @@ export default function LoginPage() {
   const auth = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const destination = safeInternalPath(
-    (location.state as { from?: unknown } | null)?.from,
-  );
+  const from = (location.state as { from?: unknown } | null)?.from;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{
@@ -40,7 +38,7 @@ export default function LoginPage() {
   }, []);
 
   if (auth.status === "authenticated")
-    return <Navigate to={destination} replace />;
+    return <Navigate to={postLoginPath(from, auth.user?.role)} replace />;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,8 +55,9 @@ export default function LoginPage() {
     submittingRef.current = true;
     setSubmitting(true);
     try {
-      await auth.login(normalized, password);
-      if (mounted.current) navigate(destination, { replace: true });
+      const { role } = await auth.login(normalized, password);
+      if (mounted.current)
+        navigate(postLoginPath(from, role), { replace: true });
     } catch (loginError) {
       if (!mounted.current) return;
       setError(
