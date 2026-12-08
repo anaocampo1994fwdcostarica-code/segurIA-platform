@@ -87,6 +87,8 @@ test('SeguroChat selecciona la especialidad de forma determinista', () => {
   expect(routeQuestion('¿Cuánto es el copago?').route).toBe('cost_advisor');
   expect(routeQuestion('¿Qué documentos presento?').route).toBe('document_check');
   expect(routeQuestion('¿Cubre accidentes?').route).toBe('coverage_ai');
+  expect(routeQuestion('¿Qué cubre mi indemnización?').route).toBe('coverage_ai');
+  expect(routeQuestion('¿Cuál es el estado de mi indemnización?').route).toBe('claim_assistant');
   expect(routeQuestion('Hola').route).toBe('general');
 });
 

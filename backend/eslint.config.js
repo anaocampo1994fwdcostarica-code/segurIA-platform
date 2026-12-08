@@ -60,6 +60,8 @@ module.exports = [
             AiCitation: 'insurance-intelligence',
             ChatConversation: 'insurance-intelligence',
             ChatMessage: 'insurance-intelligence',
+            AssistanceProvider: 'assistance',
+            AssistanceContact: 'assistance',
           },
         },
       ],

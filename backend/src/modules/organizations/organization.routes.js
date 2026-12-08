@@ -7,6 +7,9 @@ const { requireActiveOrganization, requireOrganizationScope, requireRole } = req
 const schema = require('./organization.schema');
 const service = require('./organization.service');
 const accessService = require('../identity-access/access-assignment.service');
+const { attachAccessContext } = require('../../shared/access/access-context');
+const businessService = require('./business.service');
+const platformService = require('../platform-administration/platform.service');
 
 const handle = (fn) => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -20,6 +23,13 @@ const handle = (fn) => async (req, res, next) => {
 // /api/organizations: lectura de metadatos institucionales.
 const organizationsRouter = express.Router();
 organizationsRouter.use(requireAuth());
+organizationsRouter.get(
+  '/current/business',
+  requireRole('insurer_manager'),
+  requireActiveOrganization(),
+  attachAccessContext(),
+  handle(async (req, res) => res.json({ dashboard: await businessService.getBusinessDashboard(req.accessContext) })),
+);
 organizationsRouter.get(
   '/current',
   requireRole('insurer_manager'),
@@ -37,7 +47,15 @@ organizationsRouter.get(
 
 // /api/admin: solo platform_admin. Sin acceso a contenido privado de asegurados.
 const adminRouter = express.Router();
-adminRouter.use(requireAuth(), requireRole('platform_admin'));
+adminRouter.use(requireAuth(), requireRole('platform_admin'), attachAccessContext());
+adminRouter.get(
+  '/dashboard',
+  handle(async (req, res) => res.json({ dashboard: await platformService.getSystemOverview(req.accessContext) })),
+);
+adminRouter.get(
+  '/system-status',
+  handle(async (req, res) => res.json({ status: await platformService.getSystemOverview(req.accessContext) })),
+);
 adminRouter.get(
   '/organizations',
   handle(async (req, res) => res.json({ organizations: await service.listOrganizations() })),

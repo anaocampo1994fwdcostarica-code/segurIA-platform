@@ -250,6 +250,16 @@ async function listRequestsForAdmin(ctx, { status } = {}) {
   return rows.map((row) => ({ ...serializeRequest(row), userId: row.userId }));
 }
 
+async function getAdminRequestStatusCounts(ctx) {
+  if (ctx?.role !== 'platform_admin') throw notFound();
+  const rows = await PrivacyRequest.findAll({
+    attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+    group: ['status'],
+    raw: true,
+  });
+  return Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
+}
+
 async function transitionRequest(ctx, requestId, status, now = new Date()) {
   if (ctx?.role !== 'platform_admin') throw notFound();
   return sequelize.transaction(async (transaction) => {
@@ -272,6 +282,7 @@ module.exports = {
   createRequest,
   exportMyData,
   getMyData,
+  getAdminRequestStatusCounts,
   listConsents,
   listRequests,
   listRequestsForAdmin,

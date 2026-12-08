@@ -34,6 +34,8 @@ const modelDefinitions = [
   require('../modules/insurance-intelligence/ai-citation.model'),
   require('../modules/insurance-intelligence/chat-conversation.model'),
   require('../modules/insurance-intelligence/chat-message.model'),
+  require('../modules/assistance/assistance-provider.model'),
+  require('../modules/assistance/assistance-contact.model'),
 ];
 
 const models = {};

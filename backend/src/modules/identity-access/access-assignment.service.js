@@ -42,6 +42,25 @@ async function findAccountByEmail(email) {
   });
 }
 
+async function getPlatformAccountCounts() {
+  const [roles, statuses] = await Promise.all([
+    User.findAll({
+      attributes: ['role', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      group: ['role'],
+      raw: true,
+    }),
+    User.findAll({
+      attributes: ['status', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      group: ['status'],
+      raw: true,
+    }),
+  ]);
+  return {
+    byRole: Object.fromEntries(roles.map((row) => [row.role, Number(row.count)])),
+    byStatus: Object.fromEntries(statuses.map((row) => [row.status, Number(row.count)])),
+  };
+}
+
 async function assignAccess(actorUserId, targetUserId, access, now = new Date()) {
   if (actorUserId === targetUserId) {
     throw new AppError(403, 'SELF_ACCESS_CHANGE', 'No puede modificar su propio acceso');
@@ -79,4 +98,10 @@ function setOrganizationStatus(organizationId, isActive, now = new Date()) {
   });
 }
 
-module.exports = { assignAccess, findAccountByEmail, revokeUserSessions, setOrganizationStatus };
+module.exports = {
+  assignAccess,
+  findAccountByEmail,
+  getPlatformAccountCounts,
+  revokeUserSessions,
+  setOrganizationStatus,
+};

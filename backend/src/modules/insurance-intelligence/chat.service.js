@@ -19,7 +19,7 @@ const ROUTES = [
   {
     route: 'claim_assistant',
     pattern:
-      /como sigo mi reembols|seguimiento (de(l)? )?(tramite|reembols)|estado (del )?(tramite|reembols)|reclam|indemniz/,
+      /como sigo mi reembols|seguimiento (de(l)? )?(tramite|reembols)|estado (del )?(tramite|reembols)|estado de mi (reclam|indemniz)/,
     types: ['requirement', 'waiting_period'],
   },
   {
@@ -41,7 +41,7 @@ const ROUTES = [
   },
   {
     route: 'coverage_ai',
-    pattern: /cubr|cobertura|incluye|ampara|protege/,
+    pattern: /cubr|cobertura|incluye|ampara|protege|indemniz|reclam/,
     types: ['coverage', 'limit', 'deductible', 'copay', 'waiting_period', 'exclusion'],
   },
 ];

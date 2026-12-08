@@ -39,6 +39,17 @@ async function listOrganizations() {
   return rows.map(toOrganization);
 }
 
+async function getOrganizationStatusCounts() {
+  const rows = await guardDatabase(() =>
+    Organization.findAll({
+      attributes: ['isActive', [sequelize.fn('COUNT', sequelize.col('id')), 'count']],
+      group: ['isActive'],
+      raw: true,
+    }),
+  );
+  return Object.fromEntries(rows.map((row) => [String(row.isActive), Number(row.count)]));
+}
+
 async function createOrganization({ name, legalId }) {
   try {
     return toOrganization(await guardDatabase(() => Organization.create({ name, legalId })));
@@ -137,6 +148,7 @@ module.exports = {
   getMembershipOrganization,
   getMembershipOrganizationId,
   getOrganization,
+  getOrganizationStatusCounts,
   getActiveOrganization,
   listOrganizations,
   setMembership,

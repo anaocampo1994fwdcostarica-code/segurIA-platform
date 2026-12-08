@@ -25,6 +25,12 @@ const documentRouter = require('./modules/document-management/document.routes');
 const claimsRouter = require('./modules/claims-tracking/claims.routes');
 const financeRouter = require('./modules/insurance-finance/finance.routes');
 const {
+  assistanceRouter,
+  managerRouter: assistanceManagerRouter,
+  providersRouter,
+} = require('./modules/assistance/assistance.routes');
+const dashboardRouter = require('./modules/dashboard/dashboard.routes');
+const {
   catalogRouter: insuranceCatalogRouter,
   organizationRouter: organizationProductsRouter,
 } = require('./modules/insurance-policies/product.routes');
@@ -83,6 +89,10 @@ app.use('/api/policies', policyRouter);
 app.use('/api/documents', documentRouter);
 app.use('/api/claims', claimsRouter);
 app.use('/api/finance', financeRouter);
+app.use('/api/dashboard', dashboardRouter);
+app.use('/api/assistance', assistanceRouter);
+app.use('/api/providers', providersRouter);
+app.use('/api/organizations/current', assistanceManagerRouter);
 app.use('/api/insurance-products', insuranceCatalogRouter);
 // Fases 3 y 4: agentes (solo titular) y Knowledge. Antes de /api/organizations y /api/admin.
 app.use('/api/ai', intelligenceRouter);
