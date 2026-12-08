@@ -62,6 +62,7 @@ module.exports = [
             ChatMessage: 'insurance-intelligence',
             Notification: 'notifications',
             NotificationPreference: 'notifications',
+            AutomationRun: 'notifications',
             AssistanceProvider: 'assistance',
             AssistanceContact: 'assistance',
           },

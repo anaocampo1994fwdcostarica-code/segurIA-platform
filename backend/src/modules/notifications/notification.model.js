@@ -15,6 +15,10 @@ module.exports = (sequelize) => {
       readAt: { type: DataTypes.DATE, allowNull: true },
       lastAttemptAt: { type: DataTypes.DATE, allowNull: true },
       attempts: { type: DataTypes.SMALLINT, allowNull: false, defaultValue: 0 },
+      providerMessageId: { type: DataTypes.STRING(64), allowNull: true },
+      deliveryStatus: { type: DataTypes.STRING(12), allowNull: true },
+      deliveryErrorCode: { type: DataTypes.STRING(40), allowNull: true },
+      deliveryUpdatedAt: { type: DataTypes.DATE, allowNull: true },
     },
     { sequelize, modelName: 'Notification', tableName: 'notifications', underscored: true },
   );

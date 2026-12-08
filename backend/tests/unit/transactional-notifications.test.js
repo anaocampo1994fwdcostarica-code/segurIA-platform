@@ -10,6 +10,7 @@ jest.mock('../../src/database/models', () => ({
   Policy: { findAll: jest.fn() },
   DocumentProcessingJob: { findAll: jest.fn() },
   Document: {},
+  AutomationRun: { create: jest.fn(), findOne: jest.fn(), update: jest.fn(), destroy: jest.fn() },
   sequelize: { transaction: jest.fn() },
 }));
 jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ listUpcomingDeadlines: jest.fn() }));
@@ -47,6 +48,7 @@ beforeEach(() => {
   Notification.create.mockResolvedValue({});
   Notification.findAll.mockResolvedValue([]);
   Notification.update.mockResolvedValue([1]);
+  models.AutomationRun.create.mockResolvedValue({ id: 'run-1', startedAt: new Date() });
 });
 
 const keys = () => Notification.create.mock.calls.map(([values]) => values.dedupeKey);
@@ -100,11 +102,15 @@ describe('correo', () => {
     env.EMAIL_PROVIDER = provider;
   });
 
-  test('con el proveedor deshabilitado no se programa ni se envía', async () => {
+  test('con el proveedor deshabilitado se deja constancia y no se envía', async () => {
     env.EMAIL_PROVIDER = 'disabled';
     const send = jest.spyOn(mailer, 'sendTransactionalEmail');
     await service.dispatchClaimDeadlines(NOW);
-    expect(keys()).toEqual(['claim:c-1:2026-12-09:in_app']);
+    expect(keys()).toEqual(['claim:c-1:2026-12-09:in_app', 'claim:c-1:2026-12-09:email']);
+    expect(Notification.create.mock.calls[1][0]).toMatchObject({
+      deliveryStatus: 'disabled',
+      deliveryErrorCode: 'provider_disabled',
+    });
     expect(Notification.findAll).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -154,7 +160,8 @@ describe('correo', () => {
     });
     const [, options] = global.fetch.mock.calls[0];
     expect(options.headers['Idempotency-Key']).toBe('notification/n-1');
-    expect(Object.keys(JSON.parse(options.body)).sort()).toEqual(['from', 'subject', 'text', 'to']);
+    expect(Object.keys(JSON.parse(options.body)).sort()).toEqual(['from', 'subject', 'tags', 'text', 'to']);
+    expect(JSON.parse(options.body).tags).toEqual([{ name: 'notification_id', value: 'n-1' }]);
     delete global.fetch;
     delete env.EMAIL_TEST_RECIPIENT;
   });

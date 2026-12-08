@@ -47,6 +47,7 @@ async function clear() {
     await models.DocumentProcessingJob.destroy({ where: { documentId: documentIds }, transaction });
     await models.Document.destroy({ where: { id: documentIds }, transaction });
     await deleteAuthArtifacts(transaction, userIds);
+    await models.AutomationRun.destroy({ where: {}, transaction });
     // Los avisos y preferencias se borran en cascada con la cuenta.
     await models.User.destroy({ where: { id: userIds }, transaction });
   });
@@ -77,9 +78,12 @@ const as = (role) => ({
   post: (path, body) => request(app).post(path).set('Authorization', `Bearer ${tokens[role]}`).send(body),
 });
 
-function trigger(name, { secret = process.env.AUTOMATION_HMAC_SECRET, age = 0 } = {}) {
+// Cada disparo usa una fecha distinta: repetir la misma firma se rechaza (anti-repetición).
+let sequence = 0;
+function trigger(name, { secret = process.env.AUTOMATION_HMAC_SECRET, age } = {}) {
   const path = `/api/internal/notifications/${name}`;
-  const timestamp = String(Math.floor(Date.now() / 1000) - age);
+  sequence += 1;
+  const timestamp = String(Math.floor(Date.now() / 1000) + (age === undefined ? sequence : -age));
   return request(app)
     .post(path)
     .set('X-SegurIA-Timestamp', timestamp)
@@ -179,7 +183,14 @@ test('los tres disparos crean un aviso genérico por evento y son idempotentes',
   const again = await Promise.all(WORKFLOWS.map((name) => trigger(name)));
   for (const response of again) {
     expect(response.status).toBe(200);
-    expect(Object.keys(response.body).sort()).toEqual(['created', 'duplicates', 'emailMode', 'emails', 'selected']);
+    expect(Object.keys(response.body).sort()).toEqual([
+      'created',
+      'duplicates',
+      'emailMode',
+      'emails',
+      'runId',
+      'selected',
+    ]);
   }
   const rows = await ownRows('in_app');
   expect(rows.map((row) => row.type).sort()).toEqual(['claim_deadline', 'policy_processed', 'policy_renewal']);
@@ -205,4 +216,75 @@ test('solo el titular ve y marca sus avisos', async () => {
   expect(after.body.notifications.every((item) => item.readAt)).toBe(true);
   const exported = await as('owner').get('/api/privacy/export');
   expect(exported.body.notifications.items).toHaveLength(4);
+});
+
+test('rechaza repetir una solicitud firmada, salvo que el intento anterior fallara', async () => {
+  const path = '/api/internal/notifications/policy-renewals';
+  const timestamp = String(Math.floor(Date.now() / 1000) - 200);
+  const signature = sign(process.env.AUTOMATION_HMAC_SECRET, timestamp, path);
+  const replay = () =>
+    request(app)
+      .post(path)
+      .set('X-SegurIA-Timestamp', timestamp)
+      .set('X-SegurIA-Signature', signature)
+      .set('X-SegurIA-Execution-Id', '4711');
+
+  const first = await replay();
+  expect(first.status).toBe(200);
+  const second = await replay();
+  expect(second.status).toBe(409);
+  expect(second.body.error).toBe('REPLAY_REJECTED');
+
+  await models.AutomationRun.update({ status: 'failed' }, { where: { id: first.body.runId } });
+  expect((await replay()).status).toBe(200);
+  const rows = await models.AutomationRun.findAll({ where: { correlationId: '4711' } });
+  expect(rows.map((row) => row.status).sort()).toEqual(['failed', 'succeeded']);
+});
+
+test('solo la administración consulta las ejecuciones, sin datos de titulares', async () => {
+  const url = '/api/admin/automation-runs';
+  expect((await request(app).get(url)).status).toBe(401);
+  expect((await as('owner').get(url)).status).toBe(403);
+  expect((await as('admin').get(`${url}?workflow=otro`)).status).toBe(400);
+  expect((await as('admin').get(`${url}?pageSize=500`)).status).toBe(400);
+
+  const page = await as('admin').get(`${url}?workflow=policy-renewals&status=succeeded&pageSize=1`);
+  expect(page.status).toBe(200);
+  expect(page.body).toMatchObject({ page: 1, pageSize: 1 });
+  expect(page.body.total).toBeGreaterThanOrEqual(1);
+  expect(page.body.items).toHaveLength(1);
+  expect(page.body.items[0]).toMatchObject({ workflow: 'policy-renewals', status: 'succeeded' });
+  expect(page.body.items[0].durationMs).toBeGreaterThanOrEqual(0);
+  expect(page.body.emailDelivery.accepted).toBeGreaterThanOrEqual(1);
+  const text = JSON.stringify(page.body);
+  expect(text).not.toContain(owner.id);
+  expect(text).not.toMatch(/example\.test|signature|confidencial|SINT-M12/i);
+});
+
+test('registra el estado de entrega sin confundir aceptación con entrega', async () => {
+  const [email] = await ownRows('email');
+  expect(email.deliveryStatus).toBe('accepted');
+  const service = require('../../src/modules/notifications/transactional.service');
+  await email.update({ providerMessageId: 'sintetico-1' });
+  const event = (type) => service.recordProviderEvent({ type, providerMessageId: 'sintetico-1' });
+  expect(await event('email.delivery_delayed')).toEqual({ updated: 0 });
+  expect(await event('email.delivered')).toEqual({ updated: 1 });
+  // Un evento posterior contradictorio no degrada una entrega confirmada.
+  expect(await event('email.bounced')).toEqual({ updated: 0 });
+  await email.reload();
+  expect(email.deliveryStatus).toBe('delivered');
+});
+
+test('un rebote adelantado no lo borra la respuesta posterior de la API', async () => {
+  const service = require('../../src/modules/notifications/transactional.service');
+  const [email] = await ownRows('email');
+  await email.update({ deliveryStatus: 'pending', sentAt: null, attempts: 0, lastAttemptAt: null });
+  jest.spyOn(mailer, 'sendTransactionalEmail').mockImplementation(async ({ notificationId }) => {
+    await service.recordProviderEvent({ type: 'email.bounced', notificationId });
+    return { accepted: true };
+  });
+  expect((await trigger('claim-deadlines')).status).toBe(200);
+  await email.reload();
+  expect(email.deliveryStatus).toBe('failed');
+  expect(email.deliveryErrorCode).toBe('provider_bounced');
 });

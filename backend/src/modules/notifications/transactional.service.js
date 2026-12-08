@@ -1,7 +1,7 @@
 // M12 (ADR 0011 y 0025): el backend selecciona, deduplica y envía. n8n solo dispara.
 // Los textos son constantes por tipo: nunca incluyen nombres, números de póliza, montos,
 // fechas, documentos ni datos de salud o finanzas.
-const { Op, UniqueConstraintError, literal } = require('sequelize');
+const { Op, UniqueConstraintError, col, fn, literal } = require('sequelize');
 const env = require('../../config/env');
 const { sequelize, Notification, NotificationPreference } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
@@ -15,7 +15,17 @@ const mailer = require('./notifications.service');
 const TYPES = mailer.NOTIFICATION_TYPES;
 const BATCH = 100;
 const EMAIL_LIMIT = 20;
-const RETRY_AFTER_MS = 5 * 60 * 1000;
+// n8n corta la petición a los 60 s: contado desde que empieza, no se inicia un envío que ya no
+// quepa antes de ese corte.
+const EMAIL_BUDGET_MS = 40 * 1000;
+const REQUEST_BUDGET_MS = 55 * 1000;
+// Resultados finales informados por el proveedor: la respuesta de la API nunca los sustituye.
+const PROVIDER_FINAL_CODES = ['provider_bounced', 'provider_failed', 'provider_suppressed'];
+// Espera creciente para que los tres intentos no se agoten en minutos.
+const FIRST_RETRY_MS = 5 * 60 * 1000;
+const NEXT_RETRY_MS = 2 * 60 * 60 * 1000;
+// Estados que todavía admiten un envío o un resultado de la API.
+const OPEN_DELIVERY = ['pending', 'failed'];
 // Por debajo de la ventana de idempotencia del proveedor (24 h): después no se reintenta.
 const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
@@ -34,14 +44,21 @@ async function notify({ userId, type, eventKey }) {
   const { title, body } = TYPES[type];
   const base = { userId, type, title, body };
   // El correo solo se programa junto al aviso nuevo: activar la preferencia después no
-  // libera avisos atrasados.
-  const withEmail = mailer.canEmail(recipient.email) && (await emailEnabled(userId, type));
+  // libera avisos atrasados. Con el proveedor apagado se deja constancia y nunca se envía.
+  const disabled = env.EMAIL_PROVIDER === 'disabled';
+  const withEmail = (disabled || mailer.canEmail(recipient.email)) && (await emailEnabled(userId, type));
+  const delivery = disabled
+    ? { deliveryStatus: 'disabled', deliveryErrorCode: 'provider_disabled' }
+    : { deliveryStatus: 'pending' };
   try {
     // Ambas filas o ninguna: un fallo intermedio no deja el correo perdido como «duplicado».
     await sequelize.transaction(async (transaction) => {
       await Notification.create({ ...base, channel: 'in_app', dedupeKey: `${eventKey}:in_app` }, { transaction });
       if (withEmail)
-        await Notification.create({ ...base, channel: 'email', dedupeKey: `${eventKey}:email` }, { transaction });
+        await Notification.create(
+          { ...base, ...delivery, channel: 'email', dedupeKey: `${eventKey}:email`, deliveryUpdatedAt: new Date() },
+          { transaction },
+        );
     });
   } catch (error) {
     if (error instanceof UniqueConstraintError) return { created: 0, duplicates: 1 };
@@ -50,51 +67,98 @@ async function notify({ userId, type, eventKey }) {
   return { created: 1, duplicates: 0 };
 }
 
-async function deliverPending(type, now) {
+// El resultado de la API nunca pisa un estado posterior informado por el proveedor.
+const setDelivery = (id, values, now) =>
+  Notification.update(
+    { ...values, deliveryUpdatedAt: now },
+    {
+      where: {
+        id,
+        deliveryStatus: { [Op.in]: OPEN_DELIVERY },
+        // Un rebote puede llegar antes de que se guarde la respuesta de la API.
+        [Op.or]: [{ deliveryErrorCode: null }, { deliveryErrorCode: { [Op.notIn]: PROVIDER_FINAL_CODES } }],
+      },
+    },
+  );
+
+async function sendOne(row, now) {
+  const recipient = await recipients.getRecipient(row.userId);
+  const enabled = recipient && (await emailEnabled(row.userId, row.type));
+  if (!enabled) {
+    const deliveryErrorCode = recipient ? 'preference_off' : 'recipient_not_eligible';
+    await setDelivery(row.id, { attempts: MAX_ATTEMPTS, deliveryStatus: 'disabled', deliveryErrorCode }, now);
+    return 'skipped';
+  }
+  let result;
+  try {
+    result = await mailer.sendTransactionalEmail({ to: recipient.email, type: row.type, notificationId: row.id });
+  } catch (error) {
+    // Sin detalle del proveedor: podría contener el destinatario. Solo un código técnico.
+    const values = { deliveryStatus: 'failed', deliveryErrorCode: error.deliveryCode ?? 'provider_error' };
+    if (error.recoverable === false) values.attempts = MAX_ATTEMPTS;
+    await setDelivery(row.id, values, now);
+    return 'failed';
+  }
+  if (!result.accepted) {
+    const deliveryErrorCode = result.disabled ? 'provider_disabled' : 'recipient_not_allowed';
+    await setDelivery(row.id, { attempts: MAX_ATTEMPTS, deliveryStatus: 'disabled', deliveryErrorCode }, now);
+    return 'skipped';
+  }
+  await Notification.update({ sentAt: now }, { where: { id: row.id } });
+  // «Aceptado» solo significa que la API recibió el mensaje, no que se entregó.
+  await setDelivery(
+    row.id,
+    {
+      deliveryStatus: result.simulated ? 'simulated' : 'accepted',
+      deliveryErrorCode: null,
+      ...(result.providerMessageId && { providerMessageId: result.providerMessageId }),
+    },
+    now,
+  );
+  return 'sent';
+}
+
+async function deliverPending(types, now, startedAt) {
   const totals = { sent: 0, failed: 0, skipped: 0 };
+  const windowStart = new Date(now.getTime() - RETRY_WINDOW_MS);
+  await Notification.update(
+    { deliveryStatus: 'failed', deliveryErrorCode: 'retry_window_expired', deliveryUpdatedAt: now },
+    { where: { channel: 'email', deliveryStatus: 'pending', createdAt: { [Op.lte]: windowStart } } },
+  );
   if (env.EMAIL_PROVIDER === 'disabled') return totals;
   const rows = await Notification.findAll({
     where: {
       channel: 'email',
-      type,
+      type: { [Op.in]: types },
       sentAt: null,
+      deliveryStatus: { [Op.in]: OPEN_DELIVERY },
       attempts: { [Op.lt]: MAX_ATTEMPTS },
-      createdAt: { [Op.gt]: new Date(now.getTime() - RETRY_WINDOW_MS) },
-      [Op.or]: [{ lastAttemptAt: null }, { lastAttemptAt: { [Op.lt]: new Date(now.getTime() - RETRY_AFTER_MS) } }],
+      createdAt: { [Op.gt]: windowStart },
+      [Op.or]: [
+        { lastAttemptAt: null },
+        { attempts: { [Op.lt]: 2 }, lastAttemptAt: { [Op.lt]: new Date(now.getTime() - FIRST_RETRY_MS) } },
+        { lastAttemptAt: { [Op.lt]: new Date(now.getTime() - NEXT_RETRY_MS) } },
+      ],
     },
     order: [['createdAt', 'ASC']],
     limit: EMAIL_LIMIT,
   });
+  const room = Math.min(EMAIL_BUDGET_MS, REQUEST_BUDGET_MS - env.EMAIL_REQUEST_TIMEOUT_MS);
+  const deadline = startedAt + Math.max(room, 5000);
   for (const row of rows) {
+    if (Date.now() >= deadline) break;
     // Reserva atómica: dos ejecuciones simultáneas no envían el mismo aviso.
     const [claimed] = await Notification.update(
       { attempts: literal('attempts + 1'), lastAttemptAt: now },
       { where: { id: row.id, sentAt: null, attempts: row.attempts } },
     );
-    if (!claimed) continue;
-    const recipient = await recipients.getRecipient(row.userId);
-    if (!recipient || !(await emailEnabled(row.userId, type))) {
-      await Notification.update({ attempts: MAX_ATTEMPTS }, { where: { id: row.id } });
-      totals.skipped += 1;
-      continue;
-    }
-    try {
-      const result = await mailer.sendTransactionalEmail({ to: recipient.email, type, notificationId: row.id });
-      if (!result.accepted) {
-        totals.skipped += 1;
-        continue;
-      }
-      await Notification.update({ sentAt: now }, { where: { id: row.id } });
-      totals.sent += 1;
-    } catch {
-      // Sin detalle del proveedor: podría contener el destinatario.
-      totals.failed += 1;
-    }
+    if (claimed) totals[await sendOne(row, now)] += 1;
   }
   return totals;
 }
 
-async function dispatch({ type, select, toEvent, now }) {
+async function dispatch({ type, select, toEvent, now, retryTypes = [type] }) {
+  const startedAt = Date.now();
   const totals = { selected: 0, created: 0, duplicates: 0 };
   let afterId = null;
   for (;;) {
@@ -108,13 +172,15 @@ async function dispatch({ type, select, toEvent, now }) {
     if (items.length < BATCH) break;
     afterId = items[items.length - 1].id;
   }
-  return { ...totals, emails: await deliverPending(type, now), emailMode: env.EMAIL_PROVIDER };
+  return { ...totals, emails: await deliverPending(retryTypes, now, startedAt), emailMode: env.EMAIL_PROVIDER };
 }
 
 const dispatchProcessing = (now = new Date()) =>
   dispatch({
     type: 'policy_processed',
     now,
+    // Es el disparo frecuente: reintenta también los correos de los recordatorios diarios.
+    retryTypes: Object.keys(TYPES),
     select: (page) => documents.listFinishedReadingJobs({ since: new Date(now.getTime() - 2 * DAY_MS), ...page }),
     toEvent: (job) => ({ userId: job.userId, eventKey: `processing:${job.id}:${job.finishedAt.getTime()}` }),
   });
@@ -204,6 +270,52 @@ async function setPreference(ctx, { type, emailEnabled: enabled }) {
   return getPreferences(ctx);
 }
 
+// HU-28: evento firmado del proveedor. «Entregado» solo existe con esta evidencia.
+const PROVIDER_EVENTS = Object.freeze({
+  'email.delivered': { status: 'delivered', from: ['pending', 'accepted', 'failed'], code: null },
+  'email.bounced': { status: 'failed', from: ['pending', 'accepted', 'failed'], code: 'provider_bounced' },
+  'email.failed': { status: 'failed', from: ['pending', 'accepted', 'failed'], code: 'provider_failed' },
+  'email.suppressed': { status: 'failed', from: ['pending', 'accepted', 'failed'], code: 'provider_suppressed' },
+});
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PROVIDER_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+async function recordProviderEvent({ type, providerMessageId, notificationId }, now = new Date()) {
+  const event = Object.hasOwn(PROVIDER_EVENTS, type) ? PROVIDER_EVENTS[type] : null;
+  // La etiqueta llega aunque el evento se adelante a guardar el identificador del proveedor.
+  let target = null;
+  if (UUID.test(notificationId ?? '')) target = { id: notificationId };
+  else if (PROVIDER_ID.test(providerMessageId ?? '')) target = { providerMessageId };
+  if (!event || !target) return { updated: 0 };
+  const [updated] = await Notification.update(
+    {
+      deliveryStatus: event.status,
+      deliveryErrorCode: event.code,
+      deliveryUpdatedAt: now,
+      ...(event.status === 'failed' && { attempts: MAX_ATTEMPTS }),
+    },
+    { where: { ...target, channel: 'email', deliveryStatus: { [Op.in]: event.from } } },
+  );
+  return { updated };
+}
+
+// Conteo agregado de los últimos 30 días para administración: sin usuarios ni destinatarios.
+async function getDeliverySummary(now = new Date()) {
+  const rows = await Notification.findAll({
+    attributes: ['deliveryStatus', [fn('count', col('id')), 'total']],
+    where: {
+      channel: 'email',
+      deliveryStatus: { [Op.ne]: null },
+      createdAt: { [Op.gt]: new Date(now.getTime() - 30 * DAY_MS) },
+    },
+    group: ['deliveryStatus'],
+    raw: true,
+  });
+  const summary = { pending: 0, accepted: 0, delivered: 0, failed: 0, disabled: 0, simulated: 0 };
+  for (const row of rows) summary[row.deliveryStatus] = Number(row.total);
+  return summary;
+}
+
 // Exportación completa (M13): todos los avisos propios, incluidos los envíos de correo.
 async function exportOwn(ctx) {
   const [rows, preferences] = await Promise.all([
@@ -211,7 +323,12 @@ async function exportOwn(ctx) {
     getPreferences(ctx),
   ]);
   return {
-    items: rows.map((row) => ({ ...serialize(row), channel: row.channel, sentAt: row.sentAt })),
+    items: rows.map((row) => ({
+      ...serialize(row),
+      channel: row.channel,
+      sentAt: row.sentAt,
+      deliveryStatus: row.deliveryStatus,
+    })),
     preferences,
   };
 }
@@ -221,11 +338,13 @@ module.exports = {
   dispatchProcessing,
   dispatchRenewals,
   exportOwn,
+  getDeliverySummary,
   getPreferences,
   list,
   listUnread,
   markAllRead,
   markRead,
   notify,
+  recordProviderEvent,
   setPreference,
 };

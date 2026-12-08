@@ -7,16 +7,15 @@
       "name": "Programacion",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
-      "position": [
-        0,
-        0
-      ],
+      "position": [0, 0],
       "parameters": {
         "rule": {
           "interval": [
             {
-              "field": "hours",
-              "hoursInterval": 1
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8,
+              "triggerAtMinute": 15
             }
           ]
         }
@@ -27,10 +26,7 @@
       "name": "Preparar",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [
-        220,
-        0
-      ],
+      "position": [220, 0],
       "parameters": {
         "assignments": {
           "assignments": [
@@ -62,10 +58,7 @@
       "name": "Firmar",
       "type": "n8n-nodes-base.crypto",
       "typeVersion": 2,
-      "position": [
-        440,
-        0
-      ],
+      "position": [440, 0],
       "parameters": {
         "action": "hmac",
         "binaryData": false,
@@ -86,10 +79,7 @@
       "name": "Disparar backend",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [
-        660,
-        0
-      ],
+      "position": [660, 0],
       "parameters": {
         "method": "POST",
         "url": "={{ $json.baseUrl }}{{ $json.path }}",
@@ -103,6 +93,10 @@
             {
               "name": "X-SegurIA-Signature",
               "value": "=sha256={{ $json.signature }}"
+            },
+            {
+              "name": "X-SegurIA-Execution-Id",
+              "value": "={{ $execution.id }}"
             }
           ]
         },
@@ -118,6 +112,14 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
+    },
+    {
+      "id": "manual",
+      "name": "Ejecucion manual",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 180],
+      "parameters": {}
     }
   ],
   "connections": {
@@ -148,6 +150,17 @@
         [
           {
             "node": "Disparar backend",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecucion manual": {
+      "main": [
+        [
+          {
+            "node": "Preparar",
             "type": "main",
             "index": 0
           }

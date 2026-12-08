@@ -32,6 +32,8 @@ const {
 const dashboardRouter = require('./modules/dashboard/dashboard.routes');
 const automationRouter = require('./modules/notifications/internal.routes');
 const notificationsRouter = require('./modules/notifications/notifications.routes');
+const resendWebhookRouter = require('./modules/notifications/resend-webhook.routes');
+const adminAutomationRouter = require('./modules/notifications/automation-admin.routes');
 const {
   catalogRouter: insuranceCatalogRouter,
   organizationRouter: organizationProductsRouter,
@@ -47,6 +49,8 @@ app.set('trust proxy', security.TRUST_PROXY);
 const { helmetMiddleware, corsMiddleware, limiter } = createSecurityMiddleware();
 app.use(helmetMiddleware);
 if (env.MANUAL_CAPTURE_ENABLED) app.use('/__manual/capture', manualCaptureRouter);
+// HU-28: eventos firmados del proveedor de correo (cuerpo crudo y límite propio).
+app.use('/api/webhooks', resendWebhookRouter);
 app.use(corsMiddleware);
 app.use(limiter);
 // M12: disparos de n8n firmados y sin cuerpo (antes del contrato JSON).
@@ -110,6 +114,7 @@ app.use('/api/organizations', organizationsRouter);
 //    Centro de Privacidad (tarea 1.7): AccessContext; antes de /api/admin para no autenticar dos veces.
 app.use('/api/privacy', privacyRouter);
 app.use('/api/admin/privacy-requests', adminPrivacyRouter);
+app.use('/api/admin/automation-runs', adminAutomationRouter);
 app.use('/api/admin', adminRouter);
 
 registerDocumentation(app);

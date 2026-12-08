@@ -127,6 +127,15 @@ const envSchema = z.object({
   // M12 (ADR 0025): secreto de firma de n8n. Vacío: los endpoints internos no existen.
   AUTOMATION_HMAC_SECRET: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
 
+  // HU-28 (ADR 0026): secreto del webhook de Resend. Vacío: la ruta no existe.
+  RESEND_WEBHOOK_SECRET: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(/^whsec_[A-Za-z0-9+/=]{24,}$/)
+      .optional(),
+  ),
+
   // Autenticación (ADR 0010).
   JWT_ACCESS_SECRET: signingSecret,
   CSRF_SECRET: signingSecret,

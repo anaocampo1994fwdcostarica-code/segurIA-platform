@@ -59,8 +59,14 @@ function canEmail(to) {
 }
 async function sendTransactionalEmail({ to, type, notificationId }) {
   if (env.EMAIL_PROVIDER === 'disabled') return { accepted: false, disabled: true };
-  if (env.EMAIL_PROVIDER === 'simulated') return { accepted: true };
-  return deliver({ to, message: notificationMessage(type), idempotencyKey: `notification/${notificationId}` });
+  if (env.EMAIL_PROVIDER === 'simulated') return { accepted: true, simulated: true };
+  return deliver({
+    to,
+    message: notificationMessage(type),
+    idempotencyKey: `notification/${notificationId}`,
+    // Identificador aleatorio propio para correlacionar el estado de entrega.
+    tags: [{ name: 'notification_id', value: notificationId }],
+  });
 }
 async function sendPasswordResetEmail({ to, token, expiresAt, issuedAt, userId }) {
   if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated') {
@@ -92,29 +98,45 @@ async function sendVerificationEmail({ to, token, expiresAt, userId }) {
   return deliver({ to, message, idempotencyKey: `verify/${userId}/${cryptoHash(token)}` });
 }
 // Resend solo hacia EMAIL_TEST_RECIPIENT (fase académica). Nunca se registra el enlace.
-async function deliver({ to, message, idempotencyKey }) {
+const deliveryError = (message, deliveryCode, recoverable) =>
+  Object.assign(new Error(message), { deliveryCode, recoverable });
+async function deliver({ to, message, idempotencyKey, tags }) {
   const allowed = normalize(env.EMAIL_TEST_RECIPIENT);
   if (!allowed || normalize(to) !== allowed) return { accepted: false, blocked: true };
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), env.EMAIL_REQUEST_TIMEOUT_MS);
   try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      signal: controller.signal,
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json',
-        'Idempotency-Key': idempotencyKey,
-      },
-      body: JSON.stringify({
-        from: env.EMAIL_FROM,
-        to: [to],
-        subject: message.subject,
-        text: message.text,
-      }),
-    });
-    if (!response.ok) throw new Error(`Email provider rejected request (${response.status})`);
-    return { accepted: true };
+    let response;
+    try {
+      response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json',
+          'Idempotency-Key': idempotencyKey,
+        },
+        body: JSON.stringify({
+          from: env.EMAIL_FROM,
+          to: [to],
+          subject: message.subject,
+          text: message.text,
+          ...(tags && { tags }),
+        }),
+      });
+    } catch {
+      const code = controller.signal.aborted ? 'provider_timeout' : 'provider_unreachable';
+      throw deliveryError('Email provider unavailable', code, true);
+    }
+    const { status } = response;
+    if (!response.ok) {
+      const recoverable = status >= 500 || [408, 409, 429].includes(status);
+      throw deliveryError(`Email provider rejected request (${status})`, `provider_http_${status}`, recoverable);
+    }
+    // El identificador es evidencia de aceptación; su ausencia no convierte el envío en fallo.
+    const body = await response.json?.().catch(() => null);
+    const providerMessageId = /^[A-Za-z0-9-]{1,64}$/.test(body?.id ?? '') ? body.id : null;
+    return { accepted: true, providerMessageId };
   } finally {
     clearTimeout(timeout);
   }

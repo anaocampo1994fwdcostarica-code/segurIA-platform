@@ -4,6 +4,7 @@ const env = require('../../config/env');
 const AppError = require('../../shared/errors/AppError');
 const { verify } = require('./automation-signature');
 const service = require('./transactional.service');
+const runs = require('./automation-runs.service');
 
 const WORKFLOWS = Object.freeze({
   'policy-processing': 'dispatchProcessing',
@@ -30,7 +31,13 @@ for (const [name, method] of Object.entries(WORKFLOWS)) {
       if (!authentic) throw new AppError(401, 'UNAUTHENTICATED', 'Autenticación requerida');
       if (Number(req.get('content-length') ?? 0) > 0 || req.get('transfer-encoding'))
         throw new AppError(400, 'BODY_NOT_ALLOWED', 'Esta operación no admite cuerpo');
-      return res.json(await service[method]());
+      // Solo las solicitudes auténticas dejan rastro: así no se puede llenar la bitácora.
+      const meta = {
+        workflow: name,
+        signature: req.get('X-SegurIA-Signature'),
+        correlationId: req.get('X-SegurIA-Execution-Id'),
+      };
+      return res.json(await runs.execute(meta, () => service[method]()));
     } catch (error) {
       return next(error);
     }

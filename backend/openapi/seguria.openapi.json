@@ -5922,6 +5922,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-SegurIA-Execution-Id",
+            "in": "header",
+            "required": false,
+            "description": "Identificador de ejecución de n8n para correlación. No va firmado.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
           }
         ],
         "responses": {
@@ -5957,6 +5967,16 @@
           },
           "404": {
             "description": "Automatización sin configurar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Solicitud firmada repetida (REPLAY_REJECTED) o en curso (RUN_IN_PROGRESS)",
             "content": {
               "application/json": {
                 "schema": {
@@ -5984,6 +6004,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-SegurIA-Execution-Id",
+            "in": "header",
+            "required": false,
+            "description": "Identificador de ejecución de n8n para correlación. No va firmado.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
           }
         ],
         "responses": {
@@ -6019,6 +6049,16 @@
           },
           "404": {
             "description": "Automatización sin configurar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Solicitud firmada repetida (REPLAY_REJECTED) o en curso (RUN_IN_PROGRESS)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6046,6 +6086,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-SegurIA-Execution-Id",
+            "in": "header",
+            "required": false,
+            "description": "Identificador de ejecución de n8n para correlación. No va firmado.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
           }
         ],
         "responses": {
@@ -6081,6 +6131,16 @@
           },
           "404": {
             "description": "Automatización sin configurar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Solicitud firmada repetida (REPLAY_REJECTED) o en curso (RUN_IN_PROGRESS)",
             "content": {
               "application/json": {
                 "schema": {
@@ -6124,6 +6184,231 @@
           },
           "403": {
             "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/automation-runs": {
+      "get": {
+        "summary": "Ejecuciones de automatizaciones y estados de correo agregados (solo administración)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "workflow",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["policy-processing", "claim-deadlines", "policy-renewals"]
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["running", "succeeded", "failed"]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Página de ejecuciones y conteo de correos de los últimos 30 días",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["items", "page", "pageSize", "total", "emailDelivery"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AutomationRun"
+                      }
+                    },
+                    "page": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "pageSize": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "emailDelivery": {
+                      "type": "object",
+                      "properties": {
+                        "pending": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "accepted": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "delivered": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "failed": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "disabled": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "simulated": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Filtros no válidos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/webhooks/resend": {
+      "post": {
+        "summary": "Eventos de entrega de Resend (inactivo sin RESEND_WEBHOOK_SECRET)",
+        "security": [
+          {
+            "resendWebhookSignature": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "svix-id",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "svix-timestamp",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Evento aceptado, tenga o no efecto"
+          },
+          "400": {
+            "description": "Evento no válido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Firma o fecha no válidas",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Webhook sin configurar",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiadas solicitudes",
             "content": {
               "application/json": {
                 "schema": {
@@ -7018,8 +7303,12 @@
       "AutomationResult": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["selected", "created", "duplicates", "emails", "emailMode"],
+        "required": ["runId", "selected", "created", "duplicates", "emails", "emailMode"],
         "properties": {
+          "runId": {
+            "type": "string",
+            "format": "uuid"
+          },
           "selected": {
             "type": "integer",
             "minimum": 0
@@ -7056,6 +7345,90 @@
             "enum": ["disabled", "simulated", "resend"]
           }
         }
+      },
+      "AutomationRun": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "workflow",
+          "status",
+          "startedAt",
+          "finishedAt",
+          "durationMs",
+          "correlationId",
+          "errorCode",
+          "result"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "string",
+            "enum": ["policy-processing", "claim-deadlines", "policy-renewals"]
+          },
+          "status": {
+            "type": "string",
+            "enum": ["running", "succeeded", "failed"]
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "durationMs": {
+            "type": ["integer", "null"]
+          },
+          "correlationId": {
+            "type": ["string", "null"]
+          },
+          "errorCode": {
+            "type": ["string", "null"]
+          },
+          "result": {
+            "type": ["object", "null"],
+            "properties": {
+              "selected": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "created": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "duplicates": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "emails": {
+                "type": "object",
+                "properties": {
+                  "sent": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "failed": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "skipped": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                }
+              },
+              "emailMode": {
+                "type": "string",
+                "enum": ["disabled", "simulated", "resend"]
+              }
+            }
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -7075,6 +7448,12 @@
         "in": "header",
         "name": "X-SegurIA-Signature",
         "description": "sha256=<hex> de HMAC-SHA256 sobre \"<X-SegurIA-Timestamp>.POST.<ruta>\". Tolerancia de 300 s."
+      },
+      "resendWebhookSignature": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "svix-signature",
+        "description": "Firma Svix de Resend sobre \"<svix-id>.<svix-timestamp>.<cuerpo>\". Tolerancia de 300 s."
       }
     }
   }

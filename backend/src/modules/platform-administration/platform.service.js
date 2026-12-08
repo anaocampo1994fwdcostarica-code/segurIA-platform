@@ -4,9 +4,10 @@ const env = require('../../config/env');
 const organizations = require('../organizations/organization.service');
 const access = require('../identity-access/access-assignment.service');
 const privacy = require('../identity-access/privacy.service');
+const automation = require('../notifications/automation-runs.service');
 
 async function getSystemOverview(ctx) {
-  const [userCounts, organizationsByStatus, privacyRequestsByStatus, readiness, budgetRows, attempts] =
+  const [userCounts, organizationsByStatus, privacyRequestsByStatus, readiness, budgetRows, attempts, n8n] =
     await Promise.all([
       access.getPlatformAccountCounts(),
       organizations.getOrganizationStatusCounts(),
@@ -19,6 +20,7 @@ async function getSystemOverview(ctx) {
         'SELECT count(*)::int AS total, coalesce(sum(charged_nano), 0)::text AS charged FROM ai_provider_attempts',
         { type: QueryTypes.SELECT },
       ),
+      automation.getStatus(),
     ]);
   const committed = BigInt(budgetRows[0]?.committed ?? '0');
   return {
@@ -28,7 +30,7 @@ async function getSystemOverview(ctx) {
     services: {
       database: readiness.length ? 'available' : 'unavailable',
       email: env.EMAIL_PROVIDER === 'resend' ? 'configured' : env.EMAIL_PROVIDER,
-      n8n: 'not_integrated',
+      n8n,
       aiProvider: env.LLM_PROVIDER,
     },
     aiConsumption: {

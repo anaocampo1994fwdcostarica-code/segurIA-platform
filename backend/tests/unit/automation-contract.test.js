@@ -23,8 +23,14 @@ test.each(files)('%s firma como espera el backend, sin código, secretos ni acce
     'set',
     'crypto',
     'httpRequest',
+    'manualTrigger',
   ]);
-  const [, prepare, signer, http] = workflow.nodes;
+  expect(workflow.connections['Ejecucion manual'].main[0][0].node).toBe('Preparar');
+  const [schedule, prepare, signer, http] = workflow.nodes;
+  // ADR 0026: recordatorios diarios en hora de Costa Rica.
+  expect(workflow.settings.timezone).toBe('America/Costa_Rica');
+  expect(schedule.parameters.rule.interval[0].field).toBe(file.startsWith('01') ? 'minutes' : 'days');
+  expect(http.parameters.headerParameters.parameters.map((h) => h.name)).toContain('X-SegurIA-Execution-Id');
   expect(signer.parameters).toMatchObject({ action: 'hmac', type: 'SHA256', encoding: 'hex' });
   expect(signer.credentials).toEqual({ crypto: { id: 'seguriaHmac', name: 'SegurIA HMAC' } });
   expect(http.parameters.options.redirect.redirect.followRedirects).toBe(false);
@@ -32,7 +38,11 @@ test.each(files)('%s firma como espera el backend, sin código, secretos ni acce
   // Reproduce las expresiones de n8n y comprueba que el backend acepta el resultado.
   const values = Object.fromEntries(prepare.parameters.assignments.assignments.map((a) => [a.name, a.value]));
   values.timestamp = String(Math.floor(Date.now() / 1000));
-  const render = (template) => template.replace(/^=/, '').replace(/\{\{ \$json\.(\w+) \}\}/g, (_, key) => values[key]);
+  const render = (template) =>
+    template
+      .replace(/^=/, '')
+      .replace('{{ $execution.id }}', '1')
+      .replace(/\{\{ \$json\.(\w+) \}\}/g, (_, key) => values[key]);
   values.signature = crypto.createHmac('sha256', secret).update(render(signer.parameters.value)).digest('hex');
   const headers = Object.fromEntries(http.parameters.headerParameters.parameters.map((h) => [h.name, render(h.value)]));
   expect(new URL(render(http.parameters.url)).hostname).toBe('host.docker.internal');

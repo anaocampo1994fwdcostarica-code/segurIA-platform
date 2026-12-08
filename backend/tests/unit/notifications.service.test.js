@@ -64,7 +64,7 @@ test('adaptador Resend usa Bearer e Idempotency-Key sin red real', async () => {
   });
   await expect(
     service.sendVerificationEmail({ to: 'x@example.test', token: 'b'.repeat(43), userId: 'u' }),
-  ).resolves.toEqual({ accepted: true });
+  ).resolves.toEqual({ accepted: true, providerMessageId: null });
   expect(fetch).toHaveBeenCalledWith(
     'https://api.resend.com/emails',
     expect.objectContaining({
@@ -100,7 +100,11 @@ test('adaptador Resend distingue rechazo HTTP y error de red sin registrar cuerp
   });
   await expect(
     service.sendVerificationEmail({ to: 'x@example.test', token: 'd'.repeat(43), userId: 'u' }),
-  ).rejects.toThrow('network timeout');
+  ).rejects.toMatchObject({
+    message: 'Email provider unavailable',
+    deliveryCode: 'provider_unreachable',
+    recoverable: true,
+  });
   delete global.fetch;
 });
 test('bloquea destinatarios no autorizados sin llamar a Resend', async () => {

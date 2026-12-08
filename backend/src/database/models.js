@@ -38,6 +38,7 @@ const modelDefinitions = [
   require('../modules/assistance/assistance-contact.model'),
   require('../modules/notifications/notification.model'),
   require('../modules/notifications/notification-preference.model'),
+  require('../modules/notifications/automation-run.model'),
 ];
 
 const models = {};
