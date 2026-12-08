@@ -1,7 +1,8 @@
 # Preparación de despliegue demo · Render + Vercel
 
 Estado: preparación documental; no se han creado servicios ni publicado la aplicación.
-Rama de referencia: `Ana`.
+Rama de referencia: `main`, tras integrar por PR `Ana` → `develop` → `main`. La lista de actividades
+y bloqueadores para el 15–16 de diciembre está en [lista-despliegue-15-16-diciembre.md](lista-despliegue-15-16-diciembre.md).
 
 ## Decisión de arquitectura
 
@@ -14,9 +15,9 @@ Rama de referencia: `Ana`.
   hacia el hostname HTTPS real de Render; así las solicitudes permanecen bajo el origen
   público del frontend y el backend valida ese origen exacto.
 
-No se añade todavía `vercel.json`: el destino de rewrite depende del hostname real que
-Render asignará al servicio. No se debe versionar un destino ficticio ni introducir un
-hostname manualmente antes de crear el servicio.
+La plantilla reproducible es [`vercel.json.example`](vercel.json.example): al conocer el hostname real
+de Render se copia como `frontend/vercel.json` sustituyendo el marcador. No se versiona un destino
+ficticio como configuración activa.
 
 ## Compatibilidad confirmada
 
@@ -46,7 +47,7 @@ Referencias oficiales consultadas:
 ## Configuración de Render
 
 Crear un **Web Service** desde el repositorio privado conectado, seleccionando la rama
-`Ana` y sin activar despliegues de otras ramas.
+`main` y sin activar despliegues de otras ramas.
 
 Valores del panel:
 
@@ -92,7 +93,15 @@ JWT_AUDIENCE=seguria-web
 COOKIE_SECURE=true
 MANUAL_CAPTURE_ENABLED=false
 TRUST_PROXY=false
+RATE_LIMIT_MAX=1000
+LLM_PROVIDER=disabled
+DOCUMENT_STORAGE_DRIVER=local
 ```
+
+El rewrite **conserva `/api`**: las rutas de Express se montan bajo ese prefijo (la versión anterior de
+esta guía lo quitaba y toda la API habría respondido 404). El segundo rewrite de la plantilla entrega
+`index.html` a las rutas del navegador. `RATE_LIMIT_MAX=1000` es provisional mientras todos compartan la
+IP del proxy (R117). IA y almacenamiento remoto: ADR 0029 y 0030, apagados por defecto.
 
 `TRUST_PROXY=false` es la configuración inicial conservadora. Solo se cambiará a un
 número de saltos o lista IP/CIDR explícita después de observar la topología efectiva
@@ -105,7 +114,7 @@ se regeneran durante este paso.
 
 ## Configuración de Vercel
 
-Crear el proyecto desde el repositorio conectado, seleccionando la rama `Ana`.
+Crear el proyecto desde el repositorio conectado, seleccionando la rama `main`.
 
 | Campo | Valor |
 | --- | --- |
@@ -123,7 +132,7 @@ Vercel un rewrite equivalente a:
 ```json
 {
   "source": "/api/:path*",
-  "destination": "https://<hostname-real-render>/:path*"
+  "destination": "https://<hostname-real-render>/api/:path*"
 }
 ```
 
@@ -135,7 +144,7 @@ placeholder.
 
 1. Confirmar que el uso académico cumple las condiciones del plan gratuito.
 2. Autorizar la conexión de GitHub en Render y Vercel.
-3. Crear el Web Service de Render en la rama `Ana`, sin desplegar aún si el panel permite
+3. Crear el Web Service de Render en la rama `main`, sin desplegar aún si el panel permite
    guardar antes de iniciar.
 4. Introducir variables Render sin mostrarlas ni almacenarlas en archivos del repositorio.
 5. Desplegar Render y comprobar `/api/health` y `/api/ready`.

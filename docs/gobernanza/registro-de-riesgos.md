@@ -326,10 +326,18 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 ## Riesgos del cierre del segundo avance (2026-12-08)
 
-- **R110 (abierto, bajo):** con SQL arbitrario, el rol de la aplicación aún puede suplantar o inutilizar un administrador **existente** (contraseña, sesiones, tokens, estado). Ver ADR 0028.
-- **R111 (reducido, 2026-12-08; medio):** existe respaldo cifrado con PDF y claves protegidas, probado de extremo a extremo, pero no es periódico, permanece en el mismo equipo y la protección DPAPI depende de la cuenta de Windows. Quedan volcados antiguos sin cifrar (RNF-14 parcial).
+- **R110 (reducido, 2026-12-08; bajo):** con SQL arbitrario, el rol de la aplicación ya no puede borrar un administrador, cambiar su estado fuera del ciclo legítimo ni antedatar la auditoría (migración `20261213000002`). Aún puede cambiar su contraseña, crear sesiones o tokens y encadenar la baja. Ver ADR 0028.
+- **R111 (reducido, 2026-12-08; medio):** respaldo cifrado de desarrollo y manual con claves protegidas, restaurado con éxito; eliminados los seis volcados sin cifrar. Sigue sin copia externa, sin periodicidad y sin probar en infraestructura desplegada (RNF-14 parcial).
 - **R112 (cerrado, 2026-12-08):** el anteproyecto original embebe el libro de marca y los mockups, nombres de entidades reales y menciones regulatorias, y el repositorio es público. Con autorización de la responsable se versionó solo una copia abreviada y depurada (`anteproyecto-version-abreviada.md`).
 - **R113 (abierto, bajo):** `main` y `develop` no tienen protección de rama en GitHub.
 - **R114 (reducido, 2026-12-08):** el límite global de 100 peticiones por IP cada 15 minutos bloqueaba la demostración. Corregido solo para el entorno manual (1000). **Antes de desplegar** hay que fijar `RATE_LIMIT_MAX` según el uso real y el proxy.
-- **R115 (abierto, bajo):** la carpeta de la clave de cifrado de n8n hereda lectura para el grupo local `CodexSandboxUsers`. Restringirla requiere decisión de la responsable.
-- **R116 (abierto, bajo):** el límite de 10 inicios de sesión por IP cada 15 minutos cuenta también los correctos y puede interrumpir una demostración con muchos cambios de cuenta.
+- **R115 (cerrado, 2026-12-08):** la carpeta de la clave de n8n quedó restringida a la cuenta propietaria y SYSTEM, y n8n reinició correctamente. También se retiró la lectura del grupo sandbox en `private-storage`, `logs` y `recovery`.
+- **R116 (cerrado, 2026-12-08):** el inicio de sesión aplica por 15 minutos 30 solicitudes por IP (incluidas las correctas), 10 fallidas por IP y 5 fallidas por cuenta, iguales en todos los entornos.
+
+## Riesgos del bloque ampliado (2026-12-08)
+
+- **R117 (abierto, medio):** detrás de Vercel → Render, con `TRUST_PROXY=false` todos los usuarios comparten la IP del proxy: el límite global y los de inicio de sesión se agotan entre todos y no distinguen al atacante. Verificar la topología real tras desplegar y configurar los saltos exactos; nunca `true`.
+- **R118 (abierto, medio):** el adaptador de Supabase Storage (ADR 0029) solo está probado con respuestas simuladas. La clave secreta del proyecto es de alto privilegio. No activar sin la prueba real y el respaldo de `DOCUMENT_ENCRYPTION_KEY`.
+- **R119 (abierto, medio):** la IA en demo (ADR 0030) está apagada; activarla requiere decisión expresa y validación del proveedor (R43/R89). La restricción a cuentas sintéticas no impide escribir datos reales a mano.
+- **R120 (abierto, bajo):** el estado de integraciones refleja la última ejecución registrada; no detecta una caída posterior ni distingue n8n del disparo manual.
+- **R121 (abierto, bajo):** los limitadores y la concurrencia de IA viven en memoria: válidos para una sola instancia.

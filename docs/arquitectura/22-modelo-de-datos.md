@@ -4,7 +4,7 @@
 > aplicar las migraciones. No editar a mano. Sustituye al DER preliminar de `08-arquitectura.md` y
 > al diccionario parcial de `21-contratos-agentes-y-datos-ia.md`.
 
-Esquema `public`: 41 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
+Esquema `public`: 42 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
 sin acceso para el rol de la aplicación.
 
 ## 1. Clasificación, propiedad y conservación
@@ -36,6 +36,7 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `email_verification_tokens` | Identidad, roles y consentimiento | Secreto derivado | Sistema | Solo hash SHA-256 | Se borra |
 | `extracted_clauses` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
 | `insurance_products` | Documentos y pólizas | Institucional | Organización (gestor de la propia) | Control de acceso de la aplicación | Se conserva |
+| `integration_logs` | Privacidad y auditoría | Interno técnico | Solo `platform_admin` | Sin usuarios, destinatarios ni contenido; la aplicación no la modifica | Purga automática a los 90 días |
 | `knowledge_articles` | Conocimiento y asistencia | Institucional | Organización o plataforma | Control de acceso de la aplicación | Se conserva |
 | `knowledge_sources` | Conocimiento y asistencia | Institucional | Organización o plataforma | Control de acceso de la aplicación | Se conserva |
 | `legal_document_versions` | Identidad, roles y consentimiento | Público | Sistema | Hash del contenido | No aplica |
@@ -639,6 +640,16 @@ erDiagram
     uuid correlation_id
     character_varying detail_code
   }
+  integration_logs {
+    uuid id PK
+    character_varying service
+    character_varying operation
+    character_varying mode
+    character_varying outcome
+    character_varying error_code
+    uuid correlation_id
+    timestamp_with_time_zone created_at
+  }
   privacy_requests {
     uuid id PK
     uuid user_id FK
@@ -928,6 +939,7 @@ Disparadores:
 
 - `audit_logs_no_change` → `audit_logs_immutable()`
 - `audit_logs_no_truncate` → `audit_logs_immutable()`
+- `audit_logs_stamp` → `audit_logs_stamp()`
 
 ### auth_sessions
 
@@ -1389,6 +1401,36 @@ Restricciones:
 - `insurance_products_org_active_idx`: `insurance_products USING btree (organization_id, is_active)`
 - `insurance_products_org_code_uk`: `UNIQUE insurance_products USING btree (organization_id, product_code)`
 - `insurance_products_pkey`: `UNIQUE insurance_products USING btree (id)`
+
+### integration_logs
+
+Evidencia técnica de DeepSeek, Resend y n8n (RF-26).
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| service | character varying(12) | no |  |  |
+| operation | character varying(32) | no |  |  |
+| mode | character varying(10) | no |  |  |
+| outcome | character varying(10) | no |  |  |
+| error_code | character varying(40) | sí |  |  |
+| correlation_id | uuid | no |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `integration_logs_error_ck`: `CHECK (((error_code)::text ~ '^[a-z0-9_]+$'::text))`
+- `integration_logs_mode_ck`: `CHECK (((mode)::text = ANY ((ARRAY['disabled'::character varying, 'simulated'::character varying, 'live'::character varying])::text[])))`
+- `integration_logs_operation_ck`: `CHECK (((operation)::text ~ '^[a-z0-9_]+$'::text))`
+- `integration_logs_outcome_ck`: `CHECK (((outcome)::text = ANY ((ARRAY['success'::character varying, 'failure'::character varying, 'blocked'::character varying])::text[])))`
+- `integration_logs_service_ck`: `CHECK (((service)::text = ANY ((ARRAY['deepseek'::character varying, 'resend'::character varying, 'n8n'::character varying])::text[])))`
+- `integration_logs_pkey`: `PRIMARY KEY (id)`
+
+Índices:
+
+- `integration_logs_created_idx`: `integration_logs USING btree (created_at DESC, id DESC)`
+- `integration_logs_pkey`: `UNIQUE integration_logs USING btree (id)`
+- `integration_logs_service_idx`: `integration_logs USING btree (service, outcome, created_at DESC)`
 
 ### knowledge_articles
 
@@ -1999,6 +2041,7 @@ Restricciones:
 
 Disparadores:
 
+- `users_admin_guard` → `users_admin_guard()`
 - `users_identity_guard` → `users_identity_guard()`
 - `users_role_guard` → `users_role_guard()`
 - `users_seed_role` → `users_seed_role()`

@@ -34,3 +34,8 @@ BYPASSRLS.
 La creación real de recursos y la ejecución de migraciones requieren una etapa
 posterior autorizada. El mecanismo de captura manual de enlaces no forma parte
 de esta decisión.
+
+> **Actualización 2026-12-08:** la captura manual admite exactamente `http://localhost:5173` (entorno
+> principal de demostración), `http://localhost:5174` y `http://127.0.0.1:5174`. El resto de
+> barreras no cambia: `APP_ENV=manual`, arranque oficial, `127.0.0.1:3001`, correo deshabilitado,
+> destinatarios `@example.test`, clave de operador y uso único.

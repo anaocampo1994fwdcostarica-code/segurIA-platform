@@ -22,8 +22,8 @@ Antes del día de la presentación:
 - Ensayado el 2026-12-08 en navegador automatizado ([resultados](../auditoria/calidad/2026-12-08-ensayo-c08.md)).
 - El ensayo dejó datos sintéticos: póliza, reembolso, gasto y conversación del asegurado A, y
   producto, proveedor, artículo y documento de la Aseguradora Norte.
-- Inicio de sesión: máximo 10 por equipo cada 15 minutos, **también los correctos**. Abra las sesiones
-  en ventanas separadas y no las cierre; reiniciar el backend reinicia el contador.
+- Inicio de sesión cada 15 minutos: 30 por equipo (incluidos los correctos), 10 fallidos por equipo y
+  5 fallidos por cuenta. Reiniciar el backend reinicia los contadores.
 - `health` responde aunque el proceso sea antiguo: reinicie el backend tras actualizar el código.
 - El origen del navegador debe estar en `CORS_ALLOWED_ORIGINS` de `backend/.env.manual`.
 
@@ -109,7 +109,10 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 | Paso | Ruta | Resultado esperado |
 | ---- | ---- | ------------------ |
 | Indicadores | `/admin` | Totales agregados |
-| Estado técnico | `/admin` | Base, proveedor IA configurado, correo, n8n y consumo informativo |
+| Estado técnico | `/admin` | Base, modos configurados y consumo informativo |
+| Integraciones (RF-26) | `/admin` → Integraciones | DeepSeek, Resend y n8n: deshabilitado, simulado o sin evidencia; último error saneado, filtros y páginas |
+| Perfil (RF-15) | `/admin/perfil` (también `/asegurado/perfil` y `/aseguradora/perfil`) | Cambiar el nombre de una cuenta desechable; la cabecera se actualiza |
+| Entrega de avisos (RF-14) | `/asegurado/notificaciones` | Cada aviso indica el estado de su correo; «aceptado» no es «entregado» |
 | Organizaciones | `/admin` | Crear una organización ficticia; activar/desactivar |
 | Usuarios | `/admin` → Asignación de acceso | Buscar por correo y asignar asegurado o gestor; se revocan sus sesiones. **No** se puede conceder administrador |
 | Privacidad | `/admin` → Solicitudes | Cambiar el estado de una solicitud sintética |
@@ -121,12 +124,13 @@ Para cambiar el acceso en vivo use la cuenta desechable, no una principal.
 
 ### 4.4 Captura manual de verificación (sin correo)
 
-Requiere `MANUAL_CAPTURE_ENABLED=true`, la clave de operador, el destinatario autorizado y
-`APP_PUBLIC_URL=http://127.0.0.1:5174` en `.env.manual`. Con la configuración habitual (5173) no está
-disponible: muestre el formulario de registro y continúe con `asegurado.a`. Se llama a `POST http://127.0.0.1:3001/__manual/capture/verification` con la clave
-en el encabezado `Authorization`, sin `Origin` y **fuera de la pantalla compartida** (contrato en
-`docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`). Si no está preparada, muestre
-el registro y continúe con `asegurado.a`.
+Disponible con el entorno habitual en `http://localhost:5173`. Requiere en `.env.manual`:
+`MANUAL_CAPTURE_ENABLED=true`, la clave de operador, `APP_PUBLIC_URL=http://localhost:5173` y el
+destinatario sintético `@example.test` exacto en `MANUAL_CAPTURE_RECIPIENTS`; reiniciar el 3001. Se
+llama a `POST http://127.0.0.1:3001/__manual/capture/verification` con la clave en `Authorization`,
+sin `Origin` y **fuera de la pantalla compartida**. El enlace se entrega una sola vez. Al terminar,
+volver a `MANUAL_CAPTURE_ENABLED=false`. Validado el 2026-12-08 en navegador automatizado
+(registro, consentimientos, verificación, rechazo de enlaces inválidos, vencidos y reutilizados).
 
 ## 5. Demostraciones negativas
 

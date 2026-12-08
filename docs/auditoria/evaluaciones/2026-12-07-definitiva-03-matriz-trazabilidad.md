@@ -71,3 +71,20 @@ La cláusula común «una petición no autorizada se rechaza sin revelar datos p
 ## 3. Agentes y workflows (sin sumar a HU)
 
 8 agentes nivel 6 local (5 IA real, 3 cosméticos). 3 workflows nivel 6 local, inactivos.
+
+## Actualización de evidencia (2026-12-08)
+
+La matriz anterior se conserva como línea base y **no se recalcula**. Filas con evidencia nueva, para
+la reevaluación:
+
+| HU / RF | Evidencia añadida | Condición pendiente |
+| ------- | ----------------- | ------------------- |
+| HU-14 / RF-14 | Estado de lectura y de entrega por aviso (`GET /api/notifications`) | Entrega real sin webhook activo |
+| HU-15 / RF-15 | `GET/PATCH /api/account/profile` y «Mi perfil» para los tres roles | — |
+| HU-17 / RF-17 | Implementada y validada tras la línea base (ADR 0027) | Conservación sin validación jurídica |
+| HU-25 / RF-25 | Bitácora consultable tras la línea base | Sin plazo de conservación |
+| HU-26 / RF-26 | `/api/admin/integrations` con evidencia y errores saneados | Sin proveedores reales activos |
+| RNF-05 | p95 local 104 ms, 10 usuarios | Producción |
+| RNF-08 | Ramas `develop`, `feature/*`, `fix/*` y PR | Sin protección de rama |
+| RNF-13 | Límites de inicio de sesión revisados | HTTPS sin desplegar |
+| RNF-14 | Restauración integral local desde respaldo cifrado | Externa, periódica y desplegada |

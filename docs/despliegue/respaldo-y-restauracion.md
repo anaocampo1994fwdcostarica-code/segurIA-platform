@@ -105,9 +105,6 @@ El borrado es lógico: no se sobrescribe el disco (los datos son sintéticos).
   perfil de Windows, no se recuperan. Falta una copia fuera del equipo protegida con una frase que
   custodie la responsable (por ejemplo, en un gestor de contraseñas).
 - Respaldo manual, en el mismo equipo, sin periodicidad (RNF-06 pide respaldo diario en producción).
-- Los volcados anteriores (`*-pre-*`) siguen **sin cifrar**; borrarlos requiere decisión de la
-  responsable.
-- La carpeta de la clave original de n8n hereda lectura para `CodexSandboxUsers` (R115).
 - Del entorno n8n se respalda solo la clave, no su volumen de datos (cuenta y credenciales).
 - Los secretos regenerables (JWT, CSRF, integraciones) no se respaldan.
 - Supabase no se respaldó ni restauró.
@@ -141,3 +138,33 @@ arrancar y probar la aplicación 4,3 · **total 21,4**. Con unos 250 KB; no es u
 
 La aplicación solo descarga los archivos de las cinco cuentas con contraseña disponible; el resto se
 verificó por suma contra la base.
+
+## 8. Medidas de seguridad ejecutadas (2026-12-08)
+
+Aprobadas por la responsable. Solo datos sintéticos.
+
+| Medida | Resultado |
+| ------ | --------- |
+| Volcados sin cifrar | Eliminados los seis; quedan solo paquetes `-protegido` |
+| Respaldo cifrado de desarrollo | Creado y restaurado (`20261208150843-dev-protegido`) |
+| Paquete del entorno manual | Restaurado con éxito (§7) |
+| Carpeta de la clave de n8n | Acceso solo para la cuenta propietaria y SYSTEM; n8n reinició correctamente (R115 resuelto) |
+| Documentos privados, registros y área de recuperación | Retirada la lectura del grupo `CodexSandboxUsers`; ver §9 |
+| Entorno manual | IA simulada y correo deshabilitado |
+
+**Pendiente, por lo que RNF-14 sigue parcial:** copia externa de claves y respaldos (la realizará la
+responsable), respaldo periódico y recuperación probada en la infraestructura desplegada.
+
+## 9. Permisos de las carpetas locales (2026-12-08)
+
+Bajo `%LOCALAPPDATA%\SegurIA`: `private-storage`, `logs` y `recovery`.
+
+- **Antes:** heredados; `CodexSandboxUsers` con lectura y ejecución; SYSTEM, Administradores y la
+  cuenta propietaria con control total.
+- **Después:** sin herencia; solo SYSTEM, Administradores y la cuenta propietaria.
+- **Dependencias comprobadas:** backend, Vite y Docker se ejecutan con la cuenta propietaria; todos
+  los archivos eran suyos y el grupo no podía escribir. Escritura, lectura y borrado de un archivo de
+  sondeo correctos en las tres carpetas; no se leyó ningún documento ni registro.
+- **Reversión:** `icacls "<carpeta>" /inheritance:e /T`. Copia de las listas anteriores en
+  `%LOCALAPPDATA%\SegurIA\tools\acl-20261208`.
+- Sin cambios: `certs`, `scripts`, `sql`, el repositorio y los permisos globales de Windows.

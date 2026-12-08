@@ -130,3 +130,23 @@ Pruebas: la evidencia automatizada es la CI citada y
 - Pruebas locales tras los cambios: backend 94 suites, 1094/1094; lint y formato correctos. El
   frontend no cambió.
 - Riesgos que se añaden: R114–R116. Sin recalcular porcentajes.
+
+## Bloque ampliado (2026-12-08)
+
+**Sin recalcular porcentajes.** La reevaluación corresponde a un tercero.
+
+| ID / requisito | Estado | Evidencia | Lo que falta |
+| -------------- | ------ | --------- | ------------ |
+| C09 · RF-15 / HU-15 | Implementado y validado en navegador para los tres roles | `profile.routes.js`; `integrations-profile.test.js`; ADR 0031 | Solo el nombre es editable (único dato no contractual del modelo) |
+| C16 · RF-26 / HU-26 | Implementado: estado por evidencia, último error saneado, filtros y paginación | `integration_logs`; `integration-log.service.js`; ADR 0031 | Evidencia con proveedores reales |
+| RF-14 / HU-14 | El titular ve lectura y entrega por aviso | `transactional.service.js` | «Entregado» real requiere el webhook (C11) |
+| RF-01 · verificación en 5173 | Corregido y validado (42/42 comprobaciones) | `env.js`; `env.test.js` | Correo real (R43/R89) |
+| R110 | Reducido | Migración `20261213000002`; `user-roles.test.js` | Contraseña, sesiones y tokens de un administrador |
+| R116 | Cerrado | `auth.routes.js`; `auth-session.test.js` | — |
+| R115 y carpetas locales | Cerrado | `respaldo-y-restauracion.md` §8 y §9 | — |
+| C10 · despliegue | Rewrite corregido, almacenamiento e IA de demo preparados y apagados, contenido sintético generable | `lista-despliegue-15-16-diciembre.md`; ADR 0029 y 0030 | Desplegar y probar |
+| C19 · RNF-05 | Medido en local: p95 104 ms con 10 usuarios y 2700 peticiones | `scripts/performance-check.js` | Medición desplegada |
+| C19 · RNF-07 | Sin desbordamiento a 320, 390 y 1280 px en las pantallas recorridas; corregido un `main` anidado | Recorrido en navegador | Auditoría AA completa |
+| C19 · RNF-14 | **Parcial** | Respaldos cifrados y restauración | Copia externa, periodicidad y recuperación desplegada |
+
+Pruebas locales: ver `docs/auditoria/calidad/2026-12-08-bloque-ampliado.md`.
