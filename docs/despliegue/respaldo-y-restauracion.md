@@ -1,8 +1,8 @@
 # Respaldo y restauración (RNF-14)
 
 - Estado: **parcial** · Fecha de la evidencia: 2026-12-08 · Solo datos sintéticos.
-- Probado: restauración de PostgreSQL local, actualización al esquema vigente y consistencia de los
-  PDF privados. **No** probado: recuperación integral de la aplicación (§6).
+- Probado en local: recuperación integral desde un respaldo cifrado, con arranque de la aplicación
+  (§7). Pendiente: custodia fuera del equipo, periodicidad e infraestructura desplegada (§6).
 
 ## 1. Componentes necesarios para recuperar el sistema
 
@@ -101,15 +101,43 @@ El borrado es lógico: no se sobrescribe el disco (los datos son sintéticos).
 
 ## 6. Limitaciones (por qué RNF-14 no está completo)
 
-- No se arrancó la aplicación contra la base restaurada ni se hizo una prueba funcional de extremo a
-  extremo.
-- Los respaldos existentes no incluyen los PDF: se verificó la consistencia con los archivos
-  **actuales**, no su recuperación desde un respaldo.
-- Las claves no están incluidas y no se verificó el descifrado.
-- No había una suma de verificación tomada al crear los respaldos: la integridad se infiere de la
-  lectura y restauración completas.
-- Respaldos manuales, en el mismo equipo, sin cifrado ni periodicidad (RNF-06 pide respaldo diario en
-  producción) y sin copia fuera del equipo.
+- Las claves están protegidas con DPAPI **de la misma cuenta y equipo**: si se pierde el equipo o el
+  perfil de Windows, no se recuperan. Falta una copia fuera del equipo protegida con una frase que
+  custodie la responsable (por ejemplo, en un gestor de contraseñas).
+- Respaldo manual, en el mismo equipo, sin periodicidad (RNF-06 pide respaldo diario en producción).
+- Los volcados anteriores (`*-pre-*`) siguen **sin cifrar**; borrarlos requiere decisión de la
+  responsable.
+- La carpeta de la clave original de n8n hereda lectura para `CodexSandboxUsers` (R115).
+- Del entorno n8n se respalda solo la clave, no su volumen de datos (cuenta y credenciales).
+- Los secretos regenerables (JWT, CSRF, integraciones) no se respaldan.
 - Supabase no se respaldó ni restauró.
 - RNF-14 exige «restauración probada antes de publicación»: habrá que repetirla en la infraestructura
   desplegada.
+
+## 7. Recuperación integral (2026-12-08)
+
+```powershell
+cd backend
+# 1. Con el backend manual detenido. Cifra base y PDF; las claves van protegidas a otra carpeta.
+node scripts/protected-backup.js
+# 2. Recupera claves, descifra en un área temporal, restaura, arranca la aplicación y limpia.
+node scripts/recovery-drill.js --package <carpeta -protegido> --keys <archivo .dpapi> --app-check
+```
+
+| Elemento | Detalle |
+| -------- | ------- |
+| Cifrado | AES-256-GCM por archivo, con nombre autenticado y suma SHA-256; sin volcado en claro en disco al crearlo |
+| Claves | Clave de datos, claves AES y HMAC de pólizas y clave de n8n en `%LOCALAPPDATA%\SegurIA\keys`, separadas del respaldo; acceso solo para la cuenta propietaria |
+| Respaldo probado | `20261208145837-protegido` · volcado SHA-256 `0fb6eed7…611c` |
+| Restauración | 631 filas sin diferencias; 41 tablas, 231 restricciones, 66 claves foráneas, 23 disparadores; 28/28 migraciones |
+| Archivos | 8/8 PDF íntegros |
+| Descifrado | 7/7 números de póliza, 30/30 resultados de IA, 14/14 mensajes |
+| Aplicación | Arrancó sobre la copia; 5/5 sesiones; 6/6 PDF descargados por la API; 4/4 pólizas descifradas con HMAC coincidente; auditoría accesible |
+| Clave de n8n | Recuperada; comparada byte a byte con el original en el primer paquete. No se arrancó n8n con ella |
+| Limpieza | Servidores detenidos y carpetas temporales borradas |
+
+Tiempos (s): claves y descifrado 0,4 · crear clúster 8,3 · restaurar 0,9 · verificar 0,2 · migrar 0,9 ·
+arrancar y probar la aplicación 4,3 · **total 21,4**. Con unos 250 KB; no es un RTO de producción.
+
+La aplicación solo descarga los archivos de las cinco cuentas con contraseña disponible; el resto se
+verificó por suma contra la base.

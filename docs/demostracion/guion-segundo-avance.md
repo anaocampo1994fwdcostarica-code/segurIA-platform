@@ -10,7 +10,7 @@ La guía no contiene contraseñas, claves ni enlaces con token.
 | 1 | PostgreSQL 17 en ejecución | Servicio `postgresql-x64-17` activo |
 | 2 | `seguria_manual` con las 28 migraciones | `cd backend; npm run db:manual:migrate:status` |
 | 3 | Backend manual en `127.0.0.1:3001` | `cd backend; npm run manual` y `GET http://127.0.0.1:3001/api/ready` |
-| 4 | Frontend manual | `cd frontend; npm run dev:manual` → `http://localhost:5174` |
+| 4 | Frontend manual | `cd frontend; npm run dev:manual -- --port 5173 --strictPort` → `http://localhost:5173` |
 | 5 | PDF ficticio | `cd backend; node scripts/synthetic-policy-pdf.js <ruta.pdf>` |
 | 6 | Contraseñas a mano | Windows Credential Manager (ver §2); nunca en pantalla compartida |
 | 7 | Proveedores externos apagados | Ver §1.1 |
@@ -18,8 +18,12 @@ La guía no contiene contraseñas, claves ni enlaces con token.
 
 Antes del día de la presentación:
 
-- La migración `20261212000001` (R107) está aplicada solo en la base de pruebas. Aplíquela con
-  `npm run db:manual:migrate` tras hacer un respaldo, y reinicie el backend.
+- La migración `20261212000001` (R107) quedó aplicada en `seguria_manual` el 2026-12-08.
+- Ensayado el 2026-12-08 en navegador automatizado ([resultados](../auditoria/calidad/2026-12-08-ensayo-c08.md)).
+- El ensayo dejó datos sintéticos: póliza, reembolso, gasto y conversación del asegurado A, y
+  producto, proveedor, artículo y documento de la Aseguradora Norte.
+- Inicio de sesión: máximo 10 por equipo cada 15 minutos, **también los correctos**. Abra las sesiones
+  en ventanas separadas y no las cierre; reiniciar el backend reinicia el contador.
 - `health` responde aunque el proceso sea antiguo: reinicie el backend tras actualizar el código.
 - El origen del navegador debe estar en `CORS_ALLOWED_ORIGINS` de `backend/.env.manual`.
 
@@ -32,6 +36,9 @@ Antes del día de la presentación:
   puede poner `LLM_PROVIDER=simulated` en `.env.manual` y reiniciar (las respuestas aparecen
   identificadas como simuladas: dígalo). Usar DeepSeek en vivo es una decisión expresa de la
   responsable.
+
+**Atención:** si `.env.manual` tiene `LLM_PROVIDER=deepseek`, ejecutar cualquier agente o enviar un
+mensaje al Copilot consume presupuesto real. Cambie a `simulated` antes o muestre solo el historial.
 
 ## 2. Cuentas sintéticas
 
@@ -81,7 +88,7 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 | Reembolsos | `/asegurado/reembolsos` | Registrar un trámite externo y sus montos | Pendiente = solicitado − recibido − no reconocido |
 | Finanzas | `/asegurado/finanzas` | Revisar totales y tendencias | Cálculo determinista |
 | Asistencia | `/asegurado/asistencia`, `/asegurado/proveedores` | Elegir ramo | Guías y contactos con fuente y fecha; 9-1-1 en emergencias |
-| Knowledge | `/asegurado/conocimiento` | Buscar | Fuentes fechadas |
+| Knowledge | `/asegurado/conocimiento` | Filtrar por tipo y leer un artículo | Fuentes fechadas |
 | Notificaciones | `/asegurado/notificaciones` | Marcar leída; preferencias | Estados de lectura y entrega |
 | Privacidad | `/asegurado/privacidad` | Consultar datos y solicitudes | Política versionada y solicitudes propias |
 | Baja | `/cuenta/eliminar` | **Solo con la cuenta desechable**: reautenticar y eliminar | `/cuenta-eliminada`; ya no puede entrar |
@@ -90,7 +97,7 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 
 | Paso | Ruta | Resultado esperado |
 | ---- | ---- | ------------------ |
-| Panel y estadísticas | `/aseguradora` | Cifras agregadas, sin personas |
+| Panel y estadísticas | `/aseguradora` | Totales institucionales; las estadísticas de titulares se ocultan con menos de cinco |
 | Productos | `/aseguradora/productos` | Fichas de su organización; no emite pólizas |
 | Proveedores y contactos | `/aseguradora/proveedores` | Fuente y fecha obligatorias |
 | Documentos institucionales | `/aseguradora/documentos` | Solo institucionales |
@@ -114,8 +121,9 @@ Para cambiar el acceso en vivo use la cuenta desechable, no una principal.
 
 ### 4.4 Captura manual de verificación (sin correo)
 
-Requiere `MANUAL_CAPTURE_ENABLED=true`, la clave de operador y el destinatario autorizado en
-`.env.manual`. Se llama a `POST http://127.0.0.1:3001/__manual/capture/verification` con la clave
+Requiere `MANUAL_CAPTURE_ENABLED=true`, la clave de operador, el destinatario autorizado y
+`APP_PUBLIC_URL=http://127.0.0.1:5174` en `.env.manual`. Con la configuración habitual (5173) no está
+disponible: muestre el formulario de registro y continúe con `asegurado.a`. Se llama a `POST http://127.0.0.1:3001/__manual/capture/verification` con la clave
 en el encabezado `Authorization`, sin `Origin` y **fuera de la pantalla compartida** (contrato en
 `docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`). Si no está preparada, muestre
 el registro y continúe con `asegurado.a`.
@@ -141,7 +149,7 @@ La prueba de escalamiento usa `seguria_test`, no la base de la demostración.
 
 | Problema | Respuesta |
 | -------- | --------- |
-| El frontend no carga | Verificar puerto 5174 libre; reiniciar `npm run dev:manual` |
+| El frontend no carga | Verificar puerto 5173 libre; reiniciar con el comando del §1 |
 | `/api/ready` devuelve 503 | Revisar el servicio PostgreSQL |
 | «No autorizado» al registrar | Revisar `CORS_ALLOWED_ORIGINS` y usar el mismo nombre de host |
 | El login falla tras actualizar | Faltan migraciones en `seguria_manual` |

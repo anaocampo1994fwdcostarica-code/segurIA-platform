@@ -320,13 +320,16 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 ### Roles (2026-12-08, ADR 0028)
 
-- **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` pendiente en desarrollo, manual y demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
+- **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` aplicada en desarrollo y manual el 2026-12-08; pendiente en demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
 - **R108 (cerrado, 2026-12-08):** el login respeta la ruta pendiente aunque el rol no la permita y muestra «Acceso no autorizado» (observado en la validación manual; anterior a este trabajo).
 - **R109 (reducido, 2026-12-08: scripts de preparación y verificación actualizados y la consulta posterior probada en local; sin ejecutar en Supabase):** las migraciones 20261211000001–2 y el código de asignación deben desplegarse juntos. `verify-demo-supabase.sql` no comprueba aún los privilegios de `roles` ni `TEMPORARY`.
 
 ## Riesgos del cierre del segundo avance (2026-12-08)
 
 - **R110 (abierto, bajo):** con SQL arbitrario, el rol de la aplicación aún puede suplantar o inutilizar un administrador **existente** (contraseña, sesiones, tokens, estado). Ver ADR 0028.
-- **R111 (abierto, medio):** los respaldos no incluyen PDF privados ni claves, no son periódicos, no se cifran y permanecen en el mismo equipo. Sin las claves los campos cifrados no se recuperan (RNF-14 parcial).
+- **R111 (reducido, 2026-12-08; medio):** existe respaldo cifrado con PDF y claves protegidas, probado de extremo a extremo, pero no es periódico, permanece en el mismo equipo y la protección DPAPI depende de la cuenta de Windows. Quedan volcados antiguos sin cifrar (RNF-14 parcial).
 - **R112 (cerrado, 2026-12-08):** el anteproyecto original embebe el libro de marca y los mockups, nombres de entidades reales y menciones regulatorias, y el repositorio es público. Con autorización de la responsable se versionó solo una copia abreviada y depurada (`anteproyecto-version-abreviada.md`).
 - **R113 (abierto, bajo):** `main` y `develop` no tienen protección de rama en GitHub.
+- **R114 (reducido, 2026-12-08):** el límite global de 100 peticiones por IP cada 15 minutos bloqueaba la demostración. Corregido solo para el entorno manual (1000). **Antes de desplegar** hay que fijar `RATE_LIMIT_MAX` según el uso real y el proxy.
+- **R115 (abierto, bajo):** la carpeta de la clave de cifrado de n8n hereda lectura para el grupo local `CodexSandboxUsers`. Restringirla requiere decisión de la responsable.
+- **R116 (abierto, bajo):** el límite de 10 inicios de sesión por IP cada 15 minutos cuenta también los correctos y puede interrumpir una demostración con muchos cambios de cuenta.

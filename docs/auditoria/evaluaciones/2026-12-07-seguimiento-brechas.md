@@ -61,3 +61,72 @@ C05, C07, C08 y las P2 y P3.
 
 Sin recalcular porcentajes. Siguen parciales además: RF-14 (webhook), RF-15, RF-26, RF-27 (workflows
 sin publicar), RNF-05, RNF-06, RNF-07, despliegue y validación jurídica.
+
+## Cierre tras la fusión (2026-12-08)
+
+Sustituye los estados de C05 y C07 de la tabla anterior. **Sin recalcular porcentajes.**
+
+### Evidencia de los pull requests
+
+| PR | Origen → destino | Commit de fusión | CI del PR |
+|---|---|---|---|
+| #3 | `feature/c05-flujo-git` → `develop` | `ee69cf9` | #81 correcta |
+| #4 | `fix/r107-privilegios-administrador` → `develop` | `6959d79` | #83 correcta |
+| #5 | `fix/r108-redireccion-por-rol` → `develop` | `9df2f71` | #85 correcta |
+| #6 | `fix/r109-verificacion-supabase` → `develop` | `ebd1bc9` | #87 correcta |
+| #7 | `feature/rnf14-restauracion` → `develop` | `cce8507` | #89 correcta |
+| #8 | `feature/c07-c08-documentacion` → `develop` | `658e0fa` | #91 correcta |
+| #9 | `develop` → `main` | `295092d` | #93 correcta |
+
+CI posterior a la fusión: `develop` #92, `main` #94 y `Ana` #95, correctas. Las ejecuciones #84, #86 y
+#90 de `develop` quedaron canceladas por la regla de concurrencia al llegar la fusión siguiente.
+`main`, `develop` y `Ana` comparten el árbol `f89f13f`; `Ana` avanzó por *fast-forward*.
+
+### Estado
+
+| ID | Estado | Condición verificada |
+|---|---|---|
+| C05 | **Cerrado** | Siete PR fusionados, `main` al día y CI correcta |
+| C07 | **Cerrado** | Copia abreviada del anteproyecto, nota de exclusiones y guion presentes en `main` |
+| C08 | **Cerrado** (ver «Ensayo y recuperación») | Guion recorrido en navegador automatizado |
+| C19 · RNF-14 | **Parcial** | Recuperación integral local probada; ver `docs/despliegue/respaldo-y-restauracion.md` |
+
+### Entorno local
+
+- `seguria_dev` y `seguria_manual`: 28/28 migraciones; roles sin superusuario y sin conexión a las
+  otras bases `seguria*`. `seguria_dev` no tiene usuarios ni marcador de base.
+- Respaldos previos `20261208-083814-pre-20261212` en la carpeta local de respaldos de SegurIA, fuera
+  de Git y OneDrive (acceso solo para la cuenta propietaria; sin cifrar; sin ensayo de restauración).
+- `health` y `ready` correctos en 3000, 3001 y el proxy de 5173.
+- Por API en el entorno manual: inicio de sesión, `me` y cierre de los tres roles; auditoría 200 solo
+  para administración; las cinco cuentas principales conservan rol, estado y contraseña.
+
+### Riesgos residuales
+
+- Seguridad y datos: R102, R103, R105, R110, R111, R43/R89.
+- Operación y GitHub: R101, R104, R113.
+- Demostración y despliegue: Supabase sin las migraciones 20261210–12 (R106, R109); sin despliegue;
+  workflows n8n sin publicar; DeepSeek sin validación jurídica ni contractual; R90 y webhook de Resend.
+
+### Insumos para la reevaluación
+
+| Skill | Insumos comprobados |
+|---|---|
+| `verificar-avance-proyecto-fwd` | Original del profesor con el SHA-256 esperado; ningún `.env` real en el historial |
+| `verificar-avance-fwd-seguria` | Mismo original; rama `Ana` igual en contenido a `main` y `develop` |
+| `verificar-avance-seguria` | Anteproyecto, extracción RF/RNF/HU y matriz de preparación en `docs/anteproyecto/` (local) |
+
+Pruebas: la evidencia automatizada es la CI citada y
+`docs/auditoria/calidad/2026-12-08-cierre-segundo-avance.md`; en este cierre no se repitieron en local.
+
+## Ensayo y recuperación (2026-12-08)
+
+- **C08 cerrado** con condiciones: ensayo automatizado, no validación manual de la responsable; IA
+  simulada; la verificación de correo requiere configuración específica. Evidencia:
+  `docs/auditoria/calidad/2026-12-08-ensayo-c08.md`.
+- **Defecto corregido (R114):** límite global de peticiones en el entorno manual.
+- **RNF-14 parcial:** recuperación integral aprobada en local; faltan custodia fuera del equipo,
+  periodicidad y repetición en la infraestructura desplegada.
+- Pruebas locales tras los cambios: backend 94 suites, 1094/1094; lint y formato correctos. El
+  frontend no cambió.
+- Riesgos que se añaden: R114–R116. Sin recalcular porcentajes.
