@@ -688,6 +688,31 @@
   border-left-color: var(--color-warning);
   background: var(--color-warning-surface);
 }
+.ai-section--clarify {
+  border: 2px solid var(--color-info);
+  border-left-width: 0.5rem;
+  background: var(--color-info-surface);
+}
+.ai-section--clarify p {
+  margin-block: var(--space-1);
+}
+/* Fuera de .ai-page (reembolsos y finanzas) también debe verse como control. */
+.ai-activity summary {
+  min-height: var(--control-height);
+  align-content: center;
+  cursor: pointer;
+  font-weight: 600;
+}
+.ai-activity ul {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: 1.1rem;
+  overflow-wrap: anywhere;
+}
+.ai-memory ul {
+  margin-block: 0;
+}
 .ai-confirm {
   padding-top: var(--space-3);
   border-top: 1px solid var(--color-border-soft);

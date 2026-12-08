@@ -4,6 +4,7 @@ import type {
   Requirement,
   Target,
 } from "../../services/intelligenceService";
+import ActivityLog from "./ActivityLog";
 import CitedList from "./CitedList";
 import ModeNotice from "./ModeNotice";
 import PageVerifier from "./PageVerifier";
@@ -69,6 +70,9 @@ export default function DocumentCheckResult({
         status={reply.status}
         notice={reply.notice}
       />
+      {reply.status === "insufficient_info" && reply.notice && (
+        <p role="note">{reply.notice}</p>
+      )}
       {reply.status === "insufficient_info" && (
         <Alert tone="info">
           No hay información suficiente para revisar este trámite.
@@ -97,6 +101,7 @@ export default function DocumentCheckResult({
         points={reply.notes}
         target={target}
       />
+      <ActivityLog activity={reply.activity} />
       <p className="ds-note">{reply.disclaimer}</p>
     </div>
   );

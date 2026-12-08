@@ -1,16 +1,9 @@
 import { Alert } from "../design-system";
 import type { CostReply, Target } from "../../services/intelligenceService";
+import ActivityLog from "./ActivityLog";
 import Citations from "./Citations";
+import CostBreakdown from "./CostBreakdown";
 import ModeNotice from "./ModeNotice";
-
-const ROWS = [
-  ["amount", "Monto del gasto"],
-  ["deductibleApplied", "Deducible aplicado"],
-  ["copayApplied", "Copago aplicado"],
-  ["excessOverLimit", "Excedente sobre el tope"],
-  ["estimatedInsurer", "Estimado a cargo de la aseguradora"],
-  ["estimatedOutOfPocket", "Estimado a su cargo"],
-] as const;
 
 export default function CostResult({
   reply,
@@ -19,7 +12,6 @@ export default function CostResult({
   reply: CostReply;
   target: Target;
 }) {
-  const { calculation } = reply;
   return (
     <div className="ai-stack">
       <ModeNotice
@@ -28,22 +20,11 @@ export default function CostResult({
         status={reply.status}
         notice={reply.notice}
       />
+      {reply.status === "insufficient_info" && reply.notice && (
+        <p role="note">{reply.notice}</p>
+      )}
       <h3>Estimación</h3>
-      <dl className="insurance-details">
-        {ROWS.map(([key, label]) => (
-          <div key={key} className="ai-row">
-            <dt>{label}</dt>
-            <dd>
-              {calculation.currency} {calculation[key]}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <p>
-        <strong>Supuesto de cálculo:</strong> primero se resta el deducible,
-        luego el copago y por último se aplica el tope. Su póliza puede usar
-        otro orden.
-      </p>
+      <CostBreakdown calculation={reply.calculation} />
       {reply.status === "blocked_by_validator" && (
         <Alert tone="warning">
           La explicación se descartó porque no superó la validación.
@@ -53,6 +34,7 @@ export default function CostResult({
         <p key={index}>{text}</p>
       ))}
       <Citations citations={reply.citations} target={target} />
+      <ActivityLog activity={reply.activity} />
       <p className="ds-note">{reply.disclaimer}</p>
     </div>
   );

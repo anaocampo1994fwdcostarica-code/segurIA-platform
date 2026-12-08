@@ -1,10 +1,11 @@
-// M05 Agentes IA: catálogo y estado, CostAdvisor, DocumentCheck e historial de consultas.
+// M05 Agentes IA: catálogo y estado, CostAdvisor, DocumentCheck historial de consultas y memoria.
 import { Card } from "../../components/design-system";
 import AgentCatalog from "../../components/intelligence/AgentCatalog";
 import ConsentGate from "../../components/intelligence/ConsentGate";
 import CostAdvisorForm from "../../components/intelligence/CostAdvisorForm";
 import DocumentCheckForm from "../../components/intelligence/DocumentCheckForm";
 import LoadState from "../../components/intelligence/LoadState";
+import MemoryPanel from "../../components/intelligence/MemoryPanel";
 import ModeNotice from "../../components/intelligence/ModeNotice";
 import PolicyPicker from "../../components/intelligence/PolicyPicker";
 import {
@@ -35,9 +36,16 @@ export default function AgentsPage() {
     ai.listInteractions,
     "No pudimos cargar el historial.",
   );
+  const memory = useResource(
+    ai.listMemories,
+    "No pudimos cargar la memoria de los agentes.",
+  );
   const mode = catalog.data?.mode;
   const { policyId, versionId } = selection;
-  const refresh = () => void history.reload();
+  const refresh = () => {
+    void history.reload();
+    void memory.reload();
+  };
 
   return (
     <div className="insurance-page ai-page">
@@ -74,7 +82,7 @@ export default function AgentsPage() {
       </section>
 
       <PolicyPicker selection={selection} />
-      <ConsentGate>
+      <ConsentGate onDecision={refresh}>
         {(granted) =>
           versionId && (
             <>
@@ -119,6 +127,8 @@ export default function AgentsPage() {
           </ul>
         )}
       </Card>
+
+      <MemoryPanel memory={memory} />
     </div>
   );
 }

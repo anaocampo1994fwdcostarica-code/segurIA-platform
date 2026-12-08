@@ -113,3 +113,21 @@ it("separa las rutas de Knowledge por alcance", async () => {
     "/api/admin/knowledge/a1/publish",
   ]);
 });
+
+it("consulta y elimina la memoria propia de los agentes", async () => {
+  await ai.listMemories("t");
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 204,
+    headers: new Headers(),
+  });
+  await ai.deleteMemory("t", "m 1");
+  await ai.deleteAllMemories("t");
+  expect(
+    fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`),
+  ).toEqual([
+    "GET /api/ai/memory",
+    "DELETE /api/ai/memory/m%201",
+    "DELETE /api/ai/memory",
+  ]);
+});

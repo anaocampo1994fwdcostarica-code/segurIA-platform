@@ -4,6 +4,7 @@ import {
   AI_TIMEOUT_MS,
   type ReplyMode,
   type ReplyStatus,
+  type Activity,
 } from "./intelligenceService";
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const query = (filters: object) => {
@@ -51,6 +52,7 @@ export interface FinanceSummary {
   methodology: string;
 }
 export interface FinancialInsights {
+  activity?: Activity[];
   status: ReplyStatus;
   mode: ReplyMode;
   metrics: FinanceSummary;

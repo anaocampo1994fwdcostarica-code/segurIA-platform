@@ -1,6 +1,7 @@
 // FinancialInsights: indicadores calculados por SegurIA y, si la hay, su explicación.
 import { Alert } from "../design-system";
 import type { FinancialInsights } from "../../services/financeService";
+import ActivityLog from "./ActivityLog";
 import ModeNotice from "./ModeNotice";
 
 const SOURCES = {
@@ -23,6 +24,9 @@ export default function FinancialInsightsResult({
         status={reply.status}
         notice={reply.notice}
       />
+      {reply.status === "insufficient_info" && reply.notice && (
+        <p role="note">{reply.notice}</p>
+      )}
       {reply.status === "blocked_by_validator" && (
         <Alert tone="warning">
           La explicación se descartó porque no superó la validación.
@@ -54,6 +58,7 @@ export default function FinancialInsightsResult({
           ))}
         </ul>
       )}
+      <ActivityLog activity={reply.activity} />
       <p className="ds-note">{reply.disclaimer}</p>
     </div>
   );

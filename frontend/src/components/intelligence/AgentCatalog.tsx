@@ -17,7 +17,7 @@ const DESCRIPTIONS: Record<string, string> = {
 function kindInfo(kind: Agent["kind"], mode: AiMode) {
   if (kind === "calculation")
     return {
-      label: "Agente determinista",
+      label: "Agente híbrido",
       detail: {
         live: "SegurIA calcula el resultado; DeepSeek solo lo explica.",
         simulated:

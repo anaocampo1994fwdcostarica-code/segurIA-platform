@@ -2,7 +2,9 @@
 // confirmar la aseguradora.
 import { Alert } from "../design-system";
 import type { Answer, Target } from "../../services/intelligenceService";
+import ActivityLog from "./ActivityLog";
 import CitedList from "./CitedList";
+import CostBreakdown from "./CostBreakdown";
 import ModeNotice from "./ModeNotice";
 
 function Section({
@@ -34,7 +36,12 @@ export default function AnswerResult({
   answer: Answer;
   target?: Target;
 }) {
-  const { points, notFound, needsConfirmation } = answer.result;
+  const { points, notFound } = answer.result;
+  const { clarification, calculation, scenario } = answer;
+  // El backend repite la pregunta en "por confirmar": se muestra una sola vez.
+  const needsConfirmation = answer.result.needsConfirmation.filter(
+    (item) => item !== clarification,
+  );
   const fromPolicy = points.filter((point) =>
     point.citations.some((citation) => citation.type === "clause"),
   );
@@ -47,11 +54,36 @@ export default function AnswerResult({
           La respuesta se descartó porque no superó la validación.
         </Alert>
       )}
-      {answer.status === "insufficient_info" && (
+      {clarification && (
+        <div className="ai-section ai-section--clarify" role="note">
+          <h3>Se necesita una aclaración</h3>
+          <p>{clarification}</p>
+          <p className="ds-note">Incluya ese detalle en su próxima consulta.</p>
+        </div>
+      )}
+      {answer.status === "insufficient_info" && !clarification && (
         <Alert tone="info">
           No hay información suficiente para responder con respaldo en su
           póliza.
         </Alert>
+      )}
+      {calculation && (
+        <div>
+          <h3>Estimación de costo</h3>
+          <p className="ds-note">
+            Estimación calculada por el código de SegurIA, no por el modelo de
+            IA.
+          </p>
+          {scenario && (
+            <p>
+              Valores usados: gasto {scenario.currency} {scenario.amount},
+              deducible {scenario.currency} {scenario.deductible}, copago{" "}
+              {scenario.copayPercent} % más {scenario.currency}{" "}
+              {scenario.copayFixed}. Verifique que sean los correctos.
+            </p>
+          )}
+          <CostBreakdown calculation={calculation} />
+        </div>
       )}
       <CitedList
         title="Encontrado en su póliza"
@@ -71,6 +103,7 @@ export default function AnswerResult({
         title="Confirme con su aseguradora"
         items={needsConfirmation}
       />
+      <ActivityLog activity={answer.activity} />
       <p className="ds-note">{answer.disclaimer}</p>
     </div>
   );

@@ -11,8 +11,11 @@ import { formatDate } from "./labels";
 
 export default function ConsentGate({
   children,
+  onDecision,
 }: {
   children: (granted: boolean) => ReactNode;
+  /** Se llama después de autorizar o revocar con éxito. */
+  onDecision?: () => void;
 }) {
   const consent = useResource(
     ai.getAiConsent,
@@ -30,6 +33,7 @@ export default function ConsentGate({
       (result) => {
         setAccepted(false);
         consent.setData(result);
+        onDecision?.();
       },
     );
 

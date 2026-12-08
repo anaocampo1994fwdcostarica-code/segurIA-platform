@@ -98,7 +98,38 @@ export interface GroundedResult {
   notFound: string[];
   needsConfirmation: string[];
 }
+/** Acción verificable ejecutada por un agente; nunca razonamiento del modelo. */
+export interface Activity {
+  tool: string;
+  label: string;
+  agent: string;
+}
+/** Valores con los que se ejecutó la herramienta de cálculo. */
+export interface CostScenario {
+  currency: "CRC" | "USD";
+  amount: string;
+  deductible: string;
+  copayPercent: number;
+  copayFixed: string;
+  limit: string | null;
+}
+/** Estimación determinista: la calcula el código, no el modelo. */
+export interface CostCalculation {
+  currency: string;
+  amount: string;
+  deductibleApplied: string;
+  copayApplied: string;
+  excessOverLimit: string;
+  estimatedInsurer: string;
+  estimatedOutOfPocket: string;
+}
 export interface Answer {
+  /** Ausente en mensajes antiguos del historial. */
+  activity?: Activity[];
+  /** Pregunta del agente al titular para poder responder. */
+  clarification?: string;
+  calculation?: CostCalculation;
+  scenario?: CostScenario;
   status: ReplyStatus;
   mode: ReplyMode;
   result: GroundedResult;
@@ -118,15 +149,8 @@ export interface CostInput extends Target {
   limit?: string | null;
 }
 export interface CostReply {
-  calculation: {
-    currency: string;
-    amount: string;
-    deductibleApplied: string;
-    copayApplied: string;
-    excessOverLimit: string;
-    estimatedInsurer: string;
-    estimatedOutOfPocket: string;
-  };
+  activity?: Activity[];
+  calculation: CostCalculation;
   status: ReplyStatus;
   mode: ReplyMode;
   explanation: string[];
@@ -147,6 +171,7 @@ export interface Requirement {
   quote: string;
 }
 export interface DocumentCheckReply {
+  activity?: Activity[];
   status: ReplyStatus;
   mode: ReplyMode;
   provided: Array<
@@ -179,6 +204,20 @@ export interface ChatReply extends Answer {
 export type ChatMessage =
   | { id: string; role: "user"; createdAt: string; text: string }
   | ({ id: string; role: "assistant"; createdAt: string } & ChatReply);
+
+/** Recuerdo que un agente guarda sobre el titular (contexto, no es evidencia). */
+export interface AgentMemory {
+  id: string;
+  agent: string;
+  type: string;
+  policyId: string | null;
+  policyVersionId: string | null;
+  claimTrackingId: string | null;
+  createdAt: string;
+  expiresAt: string;
+  valid: boolean;
+  content: { topics?: string[]; statements?: string[]; data?: object };
+}
 
 function call<T>(
   token: string,
@@ -274,3 +313,10 @@ export const sendMessage = (
   );
 export const deleteConversation = (token: string, conversationId: string) =>
   call<void>(token, `/api/ai/conversations/${id(conversationId)}`, "DELETE");
+
+export const listMemories = (token: string) =>
+  call<{ memories: AgentMemory[] }>(token, "/api/ai/memory");
+export const deleteMemory = (token: string, memoryId: string) =>
+  call<void>(token, `/api/ai/memory/${id(memoryId)}`, "DELETE");
+export const deleteAllMemories = (token: string) =>
+  call<void>(token, "/api/ai/memory", "DELETE");

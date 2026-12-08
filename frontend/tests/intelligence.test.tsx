@@ -211,6 +211,7 @@ beforeEach(() => {
   jest.mocked(ai.getAiConsent).mockResolvedValue(consent(true));
   jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
   jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });
+  jest.mocked(ai.listMemories).mockResolvedValue({ memories: [] });
   jest
     .mocked(ai.listConversations)
     .mockResolvedValue({ conversations: [conversation] });
@@ -801,7 +802,7 @@ describe("proveedor y modo efectivo", () => {
       renderAgents();
       expect(await screen.findByText(notice)).toBeInTheDocument();
       expect(screen.getAllByText(detail).length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Agente determinista.")).toHaveLength(2);
+      expect(screen.getAllByText("Agente híbrido.")).toHaveLength(2);
       expect(screen.getAllByText("Usa modelo de IA.")).toHaveLength(4);
       if (mode !== "live")
         expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
@@ -906,5 +907,24 @@ describe("utilidades y navegación", () => {
     );
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
+  });
+});
+
+describe("memoria y consentimiento", () => {
+  it("vuelve a consultar la memoria al revocar la autorización", async () => {
+    const user = userEvent.setup();
+    jest.mocked(ai.setAiConsent).mockResolvedValue(consent(false));
+    renderAgents();
+    await screen.findByText("Los agentes no tienen memoria guardada.");
+    expect(ai.listMemories).toHaveBeenCalledTimes(1);
+    await user.click(
+      await screen.findByText(
+        "Procesamiento con IA autorizado (ver o revocar)",
+      ),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Revocar autorización" }),
+    );
+    await waitFor(() => expect(ai.listMemories).toHaveBeenCalledTimes(2));
   });
 });
