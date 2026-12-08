@@ -27,6 +27,7 @@
     "db:manual:migrate:undo": "node src/config/run-manual-migration.js migrate:undo",
     "db:manual:migrate:status": "node src/config/run-manual-migration.js migrate:status",
     "db:manual:fixtures": "node src/config/run-manual-access-fixtures.js",
+    "manual:resend": "node src/config/run-manual-resend-validation.js",
     "db:demo:migrate": "node src/config/run-demo-migration.js migrate",
     "db:demo:migrate:status": "node src/config/run-demo-migration.js migrate:status",
     "db:demo:migrate:undo": "node src/config/run-demo-migration.js migrate:undo",
