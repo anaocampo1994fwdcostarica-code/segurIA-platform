@@ -27,6 +27,22 @@ la máquina (se ejecutaban en paralelo las comprobaciones del frontend); no est�
 | C23 | Adjuntar un documento a un trámite devolvía 500: `findOrCreate` exige un permiso que el rol de aplicación no tiene (M07, HU-10; desde `1a28fb4`). La línea base asignó nivel 5 a HU-10 sin detectarlo | Corregido, con prueba de regresión |
 | C24 | `config/run-manual-access-fixtures.js` enumera solo 11 migraciones; su comprobación de historial fallaría | Abierto (anterior a este trabajo), P2 |
 
-## Pendientes sin cambios
+## Actualización 2026-12-08
 
-C03, C04 (el DER debe incluir `audit_logs`), C05, C07, C08 y todas las P2 y P3.
+| ID | Estado | Evidencia |
+|---|---|---|
+| C01, C02 | **Validados manualmente** en `seguria_manual` con cuentas sintéticas desechables: rechazo de contraseña, confirmación, baja, revocación, archivos borrados, sin correo, nombre ni número de póliza en las 126 columnas de texto, auditoría solo para administración, filtros, paginación y sin desbordamiento a 320–1280 px | ADR 0027, ratificado solo para datos sintéticos |
+| C03 | Cerrado: `roles` y `user_roles` | ADR 0028; `tests/integration/user-roles.test.js` |
+| C04 | Cerrado: DER y diccionario de 41 tablas generados desde el catálogo | `docs/arquitectura/22-modelo-de-datos.md`; `data-dictionary.test.js` |
+| C23 | Verificado también en el entorno manual (por API) | — |
+| C24 | Cerrado: la lista de migraciones se lee de la carpeta oficial | `run-manual-access-fixtures.js` |
+
+Siguen parciales: la conservación para datos reales (R102), el aviso real por Resend (sin probar) y la
+accesibilidad (comprobación básica, sin lector de pantalla).
+
+Observado y abierto: R107, R108 y R109. La interfaz solo permite adjuntar documentos a un trámite a
+través de DocumentCheck (requiere IA), por lo que ese adjunto se probó por API.
+
+## Pendientes
+
+C05, C07, C08 y las P2 y P3.

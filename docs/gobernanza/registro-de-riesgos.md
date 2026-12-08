@@ -316,4 +316,10 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R103 (abierto, medio):** respaldos, registros del proveedor y exportaciones descargadas pueden conservar datos de una cuenta eliminada.
 - **R104 (abierto, bajo):** una baja pendiente se reintenta cada diez minutos sin alertar a nadie; el aviso final no se reintenta.
 - **R105 (abierto, bajo):** `audit_logs` crece sin purga mientras no exista un plazo aprobado.
-- **R106 (abierto, bajo):** `seguria_dev`, `seguria_manual` y Supabase no tienen las migraciones 20261210000001–2; aplicarlas antes de ejecutar este código, o el inicio de sesión fallará.
+- **R106 (reducido, 2026-12-08):** las migraciones 20261210000001–2 están aplicadas en `seguria_dev` y `seguria_manual`; Supabase demo sigue sin ellas.
+
+### Roles (2026-12-08, ADR 0028)
+
+- **R107 (abierto, bajo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
+- **R108 (abierto, bajo):** el login respeta la ruta pendiente aunque el rol no la permita y muestra «Acceso no autorizado» (observado en la validación manual; anterior a este trabajo).
+- **R109 (abierto, bajo):** las migraciones 20261211000001–2 y el código de asignación deben desplegarse juntos. `verify-demo-supabase.sql` no comprueba aún los privilegios de `roles` ni `TEMPORARY`.

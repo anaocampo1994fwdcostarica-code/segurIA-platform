@@ -1,7 +1,7 @@
 # ADR 0027 · Baja de cuenta y auditoría técnica
 
-- Estado: Propuesto, implementado para datos sintéticos; **pendiente de validación jurídica y de
-  ratificación de la responsable** · Fecha: 2026-12-07
+- Estado: **Ratificado técnicamente por la responsable el 2026-12-08, solo para datos sintéticos**;
+  la política de conservación de datos reales sigue pendiente de validación jurídica · Fecha: 2026-12-07
 - Cubre RF-17/HU-17 y RF-25/HU-25 · Sigue `08-arquitectura.md` §9.2 y §11.4
 - Modifica el ADR 0017 (las solicitudes no ejecutaban eliminaciones) y precisa el ADR 0023
   (no habrá borrado **automático**: solo lo dispara el titular, y solo con datos sintéticos)

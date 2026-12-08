@@ -690,3 +690,9 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 - RF-17/HU-17 y RF-25/HU-25 implementados y probados en `seguria_test`; sin validación manual.
 - Corregido un 500 al adjuntar documentos a un trámite (M07, `findOrCreate`).
 - Pendiente: aplicar las migraciones 20261210000001–2 en desarrollo, manual y demo; validación manual; validación jurídica (R102). Evidencia: `docs/auditoria/evaluaciones/2026-12-07-seguimiento-brechas.md`.
+
+## Cierre de C03 y C04 (2026-12-08, ADR 0028)
+
+- Migraciones 20261210000001–2 aplicadas en desarrollo y manual con respaldo previo; C01 y C02 validados manualmente con datos sintéticos.
+- C03: `roles` y `user_roles` (20261211000001–2). C04: `22-modelo-de-datos.md`, generado y comprobado por prueba.
+- Pendiente: C05, C07, C08, Supabase demo sin las migraciones 20261210 y 20261211, y validación jurídica.
