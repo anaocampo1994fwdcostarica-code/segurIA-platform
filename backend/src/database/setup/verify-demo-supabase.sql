@@ -2,7 +2,8 @@
 -- NO EJECUTADO por la tarea 2.0.2. Transacción READ ONLY terminada en ROLLBACK; no modifica nada.
 --   & "C:\Program Files\PostgreSQL\17\bin\psql.exe" -v ON_ERROR_STOP=1 -v project_ref=<ref> `
 --        -f src/database/setup/verify-demo-supabase.sql
--- Resultado esperado: la PRIMERA consulta muestra ok = t en todas las filas.
+-- Resultado esperado: la PRIMERA consulta muestra ok = t en todas las filas y, una vez aplicadas
+-- las migraciones, también la consulta 3. Una base migrada a medias debe mostrar filas con ok = f.
 -- La SEGUNDA consulta (informativa) lista las membresías de postgres en el migrador: en PG16+
 -- quien crea un rol sin ser superusuario recibe una membresía implícita con ADMIN OPTION
 -- (inherit_option = f, set_option = f). Esa fila es aceptable y se reporta como 'implícita del
@@ -151,5 +152,111 @@ SELECT m.grantor::regrole AS grantor,
        END AS diagnostico
 FROM pg_auth_members m
 WHERE m.roleid = to_regrole('seguria_demo_migrator') AND m.member = to_regrole('postgres');
+
+-- Consultas 3 y 4: estado POSTERIOR a las migraciones (roles, auditoría y permisos). Se omiten si
+-- seguria no tiene ninguna tabla. Solo leen el catálogo: no requieren acceso a las tablas.
+SELECT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+               WHERE n.nspname = 'seguria' AND c.relkind = 'r') AS migrado \gset
+\if :migrado
+WITH
+  tablas AS (
+    SELECT c.oid, c.relname::text AS nombre, c.relowner
+    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+    WHERE n.nspname = 'seguria' AND c.relkind = 'r'
+  ),
+  esperadas(nombre) AS (VALUES
+    ('ai_budget'), ('ai_citations'), ('ai_interactions'), ('ai_provider_attempts'),
+    ('ai_quota_usage'), ('assistance_contacts'), ('assistance_providers'), ('audit_logs'),
+    ('auth_sessions'), ('automation_runs'), ('chat_conversations'), ('chat_messages'),
+    ('claim_receipts'), ('claim_requirements'), ('claim_tracking_documents'), ('claim_tracking_steps'),
+    ('claim_trackings'), ('document_processing_jobs'), ('documents'), ('email_verification_tokens'),
+    ('extracted_clauses'), ('insurance_products'), ('knowledge_articles'), ('knowledge_sources'),
+    ('legal_document_versions'), ('legal_documents'), ('notification_preferences'), ('notifications'),
+    ('organization_memberships'), ('organizations'), ('password_reset_tokens'), ('personal_expenses'),
+    ('policies'), ('policy_versions'), ('privacy_requests'), ('product_terms_versions'),
+    ('refresh_tokens'), ('roles'), ('user_consents'), ('user_roles'),
+    ('users')
+  ),
+  disparadores AS (
+    SELECT t.tgname::text AS nombre, t.tgenabled, t.tgtype, x.nombre AS tabla
+    FROM pg_trigger t JOIN tablas x ON x.oid = t.tgrelid WHERE NOT t.tgisinternal
+  ),
+  disparadores_esperados(nombre) AS (VALUES
+    ('users_seed_role'), ('users_role_guard'), ('users_identity_guard'), ('user_roles_sync_copy'),
+    ('user_roles_guard'), ('memberships_manager_only'), ('user_roles_membership_check'), ('audit_logs_no_change'),
+    ('audit_logs_no_truncate'), ('documents_open_account'), ('policies_open_account'), ('claim_trackings_open_account'),
+    ('personal_expenses_open_account'), ('ai_interactions_open_account'), ('chat_conversations_open_account'), ('ai_quota_usage_open_account'),
+    ('notifications_open_account'), ('notification_preferences_open_account'), ('privacy_requests_open_account'), ('user_consents_open_account'),
+    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account')
+  ),
+  funciones AS (
+    SELECT p.proname::text AS nombre, p.prosecdef, p.proconfig, p.proacl
+    FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'seguria'
+  )
+SELECT 'post: están todas las tablas esperadas' AS control,
+       NOT EXISTS (SELECT nombre FROM esperadas EXCEPT SELECT nombre FROM tablas) AS ok
+UNION ALL
+SELECT 'post: sin tablas inesperadas en seguria',
+       NOT EXISTS (SELECT nombre FROM tablas EXCEPT SELECT nombre FROM esperadas)
+UNION ALL
+SELECT 'post: todas las tablas son del migrador',
+       NOT EXISTS (SELECT 1 FROM tablas WHERE relowner <> to_regrole('seguria_demo_migrator'))
+UNION ALL
+SELECT 'post: app con SELECT/INSERT/UPDATE/DELETE en las demás tablas', NOT EXISTS (
+  SELECT 1 FROM tablas t CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) p(priv)
+  WHERE t.nombre NOT IN ('audit_logs', 'roles') AND NOT has_table_privilege('seguria_demo_app', t.oid, p.priv))
+UNION ALL
+SELECT 'post: auditoría de solo inserción (sin UPDATE/DELETE/TRUNCATE)', COALESCE((
+  SELECT has_table_privilege('seguria_demo_app', oid, 'SELECT')
+     AND has_table_privilege('seguria_demo_app', oid, 'INSERT')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'UPDATE')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'DELETE')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'TRUNCATE')
+  FROM tablas WHERE nombre = 'audit_logs'), false)
+UNION ALL
+SELECT 'post: catálogo de roles de solo lectura', COALESCE((
+  SELECT has_table_privilege('seguria_demo_app', oid, 'SELECT')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'INSERT')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'UPDATE')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'DELETE')
+     AND NOT has_table_privilege('seguria_demo_app', oid, 'TRUNCATE')
+  FROM tablas WHERE nombre = 'roles'), false)
+UNION ALL
+SELECT 'post: anon/authenticated/service_role sin privilegios en las tablas', NOT EXISTS (
+  SELECT 1 FROM tablas t
+  CROSS JOIN pg_roles r
+  CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) p(priv)
+  WHERE r.rolname IN ('anon', 'authenticated', 'service_role') AND has_table_privilege(r.oid, t.oid, p.priv))
+UNION ALL
+SELECT 'post: disparadores de protección presentes y activos', NOT EXISTS (
+  SELECT nombre FROM disparadores_esperados
+  EXCEPT SELECT nombre FROM disparadores WHERE tgenabled = 'O')
+UNION ALL
+-- Bits de pg_trigger.tgtype: 4 = INSERT, 8 = DELETE, 16 = UPDATE.
+SELECT 'post: R107 guarda de user_roles cubre INSERT, UPDATE y DELETE', COALESCE((
+  SELECT (tgtype & 28) = 28 FROM disparadores WHERE nombre = 'user_roles_guard'), false)
+UNION ALL
+SELECT 'post: funciones que consultan tablas fijan search_path = seguria, pg_temp', NOT EXISTS (
+  SELECT 1 FROM funciones
+  WHERE nombre <> 'audit_logs_immutable'
+    AND NOT COALESCE('search_path=seguria, pg_temp' = ANY (proconfig), false))
+UNION ALL
+SELECT 'post: sin funciones SECURITY DEFINER', NOT EXISTS (SELECT 1 FROM funciones WHERE prosecdef)
+UNION ALL
+SELECT 'post: funciones sin EXECUTE para PUBLIC', NOT EXISTS (
+  SELECT 1 FROM funciones f
+  WHERE f.proacl IS NULL OR EXISTS (SELECT 1 FROM aclexplode(f.proacl) a WHERE a.grantee = 0))
+UNION ALL
+SELECT 'post: asignación única y coherente de rol',
+       (SELECT count(*) FROM pg_constraint k JOIN tablas t ON t.oid = k.conrelid
+        WHERE (k.conname = 'user_roles_one_effective_uk' AND k.contype = 'u')
+           OR (k.conname = 'users_effective_role_fk' AND k.contype = 'f' AND k.condeferred)) = 2;
+
+-- Consulta 4 (informativa): en Supabase, TEMPORARY suele heredarse de PUBLIC y no se modifica aquí;
+-- la mitigación es el search_path fijado de las funciones, comprobado en la consulta 3.
+SELECT has_database_privilege('seguria_demo_app', current_database(), 'TEMPORARY') AS app_con_temporary;
+\else
+  \echo 'Sin migraciones: se omiten los controles posteriores (consultas 3 y 4).'
+\endif
 
 ROLLBACK;
