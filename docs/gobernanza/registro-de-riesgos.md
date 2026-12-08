@@ -294,3 +294,11 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R92 (cerrado en local):** el disparo por horario de WF-01 se comprobó con publicación temporal. Los horarios diarios de WF-02 y WF-03 se verificaron en su configuración, sin esperar su disparo.
 - **R97 (abierto, bajo):** procedimiento de respaldo documentado en `automation/n8n-workflows/README.md`; la copia la debe hacer la responsable.
 - **R100 (abierto, bajo):** el README de workflows se revirtió sin causa determinada durante el cierre. Revisar `git diff` antes de cada commit.
+
+### Validación de Resend y cierre de la fase 3 (2026-12-07)
+
+- **R43 y R89 (sin cambios, no aceptados):** no se envió ningún token.
+- **R90 (abierto, medio):** la prueba inocua no se repitió antes de esta activación; solo se autorizó un envío, sin token. Repetirla antes de cualquier activación futura.
+- **R95 (abierto, bajo):** la API Key se retiró de `.env.manual`, pero puede constar en el historial de OneDrive. Se mitiga al revocarla en Resend (pendiente de la responsable).
+- **R99 (abierto, bajo):** el aviso quedó «aceptado»; la entrega no está confirmada.
+- **R101 (abierto, bajo):** el panel administrativo muestra el estado agregado, no el identificador del proveedor de cada correo; hoy se consulta en la base.

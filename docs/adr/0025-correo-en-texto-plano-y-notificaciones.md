@@ -100,3 +100,10 @@ sola dirección por ejecución. La prueba sigue condicionada a aceptar R43 y R89
   − n8n no está instalado: los workflows se prueban como contrato, no en ejecución, y los parámetros
   de sus nodos se tomaron del código fuente de n8n.
   − Los avisos solo existen para asegurados.
+
+## Validación de un aviso por Resend (2026-12-07)
+
+Un aviso de renovación, genérico y sin token, disparado una vez desde WF-03 hacia
+`delivered+seguria@resend.dev`, fue aceptado por el proveedor. No cambia la decisión: Resend queda
+deshabilitado, R43/R89 siguen sin aceptar y los correos con token continúan bloqueados.
+Evidencia: `docs/auditoria/calidad/2026-12-07-fase-3-cierre.md`.
