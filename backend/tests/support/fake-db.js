@@ -13,6 +13,7 @@ function matches(row, where = {}) {
     if (expected && typeof expected === 'object' && !(expected instanceof Date)) {
       return Reflect.ownKeys(expected).every((op) => {
         if (op === Op.gte) return value >= expected[op];
+        if (op === Op.lt) return value < expected[op];
         if (op === Op.ne) return value !== expected[op];
         if (op === Op.or) return expected[op].includes(value);
         return false;

@@ -461,3 +461,81 @@ test('Knowledge: borrador, publicación, versión y visibilidad', async () => {
   expect((await as('owner').get('/api/knowledge/no-uuid')).status).toBe(404);
   expect((await as('owner').get(`/api/knowledge/${visible.body.articles[0].id}`)).status).toBe(200);
 });
+
+// ADR 0032 con el motor y el simulador reales sobre la base en memoria.
+const toolsUsed = (body) => body.activity.map((item) => item.tool);
+
+test('SeguroChat continúa la conversación con memoria, cálculo delegado y aclaraciones', async () => {
+  await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'granted' });
+  const created = await as('owner').post('/api/ai/conversations', target);
+  const url = `/api/ai/conversations/${created.body.conversation.id}/messages`;
+  const send = async (message) => (await as('owner').post(url, { message })).body.reply;
+
+  expect((await send('¿Qué cobertura tengo por hospitalización?')).route).toBe('coverage_ai');
+  expect((await send('¿Qué exclusiones hay sobre cirugías estéticas?')).route).toBe('exclusion_ai');
+  const vague = await send('Estime mi gasto en el hospital');
+  expect(vague.clarification).toMatch(/gasto/);
+  expect(vague).not.toHaveProperty('calculation');
+  const estimate = await send('Estime un gasto de CRC 500000 con deducible 100000 y copago 20%');
+  expect(estimate.calculation.estimatedInsurer).toBe('320000.00');
+  expect(estimate.scenario).toMatchObject({ amount: '500000', deductible: '100000' });
+  const next = await send('¿Y si el gasto fuera CRC 900000?');
+  expect(toolsUsed(next)).toContain('consultar_memoria');
+  expect(next.calculation.amount).toBe('900000.00');
+  const recalled = await send('¿Y lo que me dijiste antes sobre hospitalización?');
+  expect(toolsUsed(recalled)).toContain('consultar_memoria');
+  const claim = await send('¿Cómo sigo mi reembolso?');
+  expect(claim.result.notFound.join(' ')).toContain('Mis reembolsos');
+});
+
+test('los especialistas recuerdan, comparan y el titular gestiona su memoria', async () => {
+  const body = { ...target, currency: 'CRC', amount: '300000', deductible: '100000', copayPercent: 20 };
+  await as('owner').post('/api/ai/cost-advisor', body);
+  const again = await as('owner').post('/api/ai/cost-advisor', { ...body, amount: '600000' });
+  expect(toolsUsed(again.body)).toContain('consultar_memoria');
+  for (const path of ['/api/ai/coverage', '/api/ai/exclusions']) {
+    const question = path.endsWith('coverage') ? 'consulta médica ambulatoria' : 'competencias deportivas';
+    await as('owner').post(path, { ...target, question });
+    const follow = await as('owner').post(path, { ...target, question: `Y lo anterior sobre ${question}` });
+    expect(toolsUsed(follow.body)).toContain('consultar_memoria');
+  }
+  const check = { ...target, procedureType: 'reimbursement' };
+  await as('owner').post('/api/ai/document-check', check);
+  const repeated = await as('owner').post('/api/ai/document-check', check);
+  expect(toolsUsed(repeated.body)).toContain('consultar_memoria');
+
+  const [first] = (await as('owner').get('/api/ai/memory')).body.memories;
+  expect(first.valid).toBe(true);
+  expect((await as('other').delete(`/api/ai/memory/${first.id}`)).status).toBe(404);
+  expect((await as('owner').delete(`/api/ai/memory/${first.id}`)).status).toBe(204);
+  const exported = await require('../../src/modules/insurance-intelligence/agent-memory.service').exportOwn(
+    Object.freeze({ userId: OWNER, role: 'insured' }),
+  );
+  expect(exported.memories.length).toBeGreaterThan(0);
+  expect(exported.runs[0]).not.toHaveProperty('content');
+  await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'revoked' });
+  expect((await as('owner').get('/api/ai/memory')).body.memories).toEqual([]);
+  await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'granted' });
+  expect((await as('owner').delete('/api/ai/memory')).status).toBe(204);
+});
+
+test('un recuerdo se invalida si cambia su fuente, pero no por un fallo transitorio', async () => {
+  const memory = require('../../src/modules/insurance-intelligence/agent-memory.service');
+  const ctx = Object.freeze({ userId: OWNER, role: 'insured' });
+  const scope = { version: { policyId: target.policyId, versionId: target.versionId } };
+  const content = { topics: [], statements: ['Dato sintético.'] };
+  await memory.remember(ctx, 'coverage_ai', { scope, content, source: ['v1'] });
+  const failing = async () => Promise.reject(new Error('conexión perdida'));
+  expect(await memory.recall(ctx, 'coverage_ai', scope, { validate: failing })).toEqual([]);
+  expect(await memory.recall(ctx, 'coverage_ai', scope, { validate: async () => ['v1'] })).toHaveLength(1);
+  expect(await memory.recall(ctx, 'coverage_ai', scope, { matches: () => false })).toEqual([]);
+  expect(await memory.recall(ctx, 'coverage_ai', scope, { validate: async () => ['v2'] })).toEqual([]);
+  expect(await memory.recall(ctx, 'coverage_ai', scope)).toEqual([]);
+  await memory.remember(ctx, 'claim_assistant', { scope: { ...scope, claimId: 'uno' }, content, source: ['c'] });
+  expect(await memory.recall(ctx, 'seguro_chat', { ...scope, claimId: 'otro' })).toEqual([]);
+  expect(await memory.recall(ctx, 'claim_assistant', { ...scope, claimId: 'uno' })).toHaveLength(1);
+  const db_ = db;
+  await memory.eraseOwn(OWNER);
+  expect(db_.AgentMemory.rows.filter((row) => row.userId === OWNER)).toHaveLength(0);
+  expect(db_.AgentRun.rows.filter((row) => row.userId === OWNER)).toHaveLength(0);
+});
