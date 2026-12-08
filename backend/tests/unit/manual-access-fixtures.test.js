@@ -29,8 +29,11 @@ describe('guardas de fixtures sintéticos manuales', () => {
     }
   });
 
-  test('exige el inventario oficial exacto de once migraciones y su orden', () => {
+  test('exige el inventario oficial exacto de todas las migraciones y su orden', () => {
     expect(() => validateMigrationNames(MIGRATIONS)).not.toThrow();
+    // La lista sale de la carpeta oficial: incluye las más recientes y rechaza una desconocida.
+    expect(MIGRATIONS).toContain('20261210000002-account-deletion.js');
+    expect(() => validateMigrationNames([...MIGRATIONS, '20991231000000-desconocida.js'])).toThrow();
     expect(() => validateMigrationNames(MIGRATIONS.slice(1))).toThrow();
     expect(() => validateMigrationNames([...MIGRATIONS].reverse())).toThrow();
   });

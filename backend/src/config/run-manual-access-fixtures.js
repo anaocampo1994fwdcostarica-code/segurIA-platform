@@ -1,4 +1,6 @@
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 const { Client } = require('pg');
 const { assertManualMigrationIdentity, loadManualMigrationEnv } = require('./manual-migration-config');
@@ -6,19 +8,14 @@ const { checkManualIdentity } = require('./environment-guard');
 const { hashPassword } = require('../modules/identity-access/password.service');
 
 const ADVISORY_LOCK = 202612071801;
-const MIGRATIONS = Object.freeze([
-  '20261127000001-create-organizations.js',
-  '20261202000001-create-users.js',
-  '20261202000002-create-legal-documents.js',
-  '20261202000003-create-legal-document-versions.js',
-  '20261202000004-create-user-consents.js',
-  '20261202000005-create-email-verification-tokens.js',
-  '20261204000001-create-auth-sessions.js',
-  '20261204000002-create-refresh-tokens.js',
-  '20261204000003-create-password-reset-tokens.js',
-  '20261206000001-create-organization-memberships.js',
-  '20261207000001-create-privacy-requests.js',
-]);
+// La lista oficial es la carpeta de migraciones del repositorio: el historial de la base debe
+// coincidir exactamente con ella (ni migraciones pendientes ni desconocidas).
+const MIGRATIONS = Object.freeze(
+  fs
+    .readdirSync(path.resolve(__dirname, '../database/migrations'))
+    .filter((name) => name.endsWith('.js'))
+    .sort(),
+);
 const ORGANIZATIONS = Object.freeze([
   { key: 'north', name: 'Aseguradora Ficticia Norte', legalId: 'SYNTH-MANUAL-ORG-01' },
   { key: 'south', name: 'Aseguradora Ficticia Sur', legalId: 'SYNTH-MANUAL-ORG-02' },
@@ -63,7 +60,7 @@ function validateTarget(identity) {
 
 function validateMigrationNames(names) {
   if (!sameList(names, MIGRATIONS))
-    throw new Error('El historial de seguria_manual no coincide con las 11 migraciones oficiales.');
+    throw new Error(`El historial de seguria_manual no coincide con las ${MIGRATIONS.length} migraciones oficiales.`);
 }
 
 function classifyFixtureState({ users, organizations, memberships }) {
@@ -98,7 +95,7 @@ function credentialTarget(email) {
 }
 
 function credentialScriptPath() {
-  return require('node:path').resolve(__dirname, '../../scripts/manual-fixture-credentials.ps1');
+  return path.resolve(__dirname, '../../scripts/manual-fixture-credentials.ps1');
 }
 
 function runCredentialHelper(action, input) {
