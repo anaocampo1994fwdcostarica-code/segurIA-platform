@@ -14,3 +14,6 @@ package-lock.json
 # Scripts SQL administrativos y logs
 *.sql
 *.log
+
+# Informes generados por el ejecutor de evaluaciones
+evals/reports/

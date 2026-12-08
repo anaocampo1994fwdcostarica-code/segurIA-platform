@@ -93,3 +93,7 @@ automation/n8n-workflows/**/*credentials*.json
 automation/n8n-workflows/**/*.secret.json
 automation/n8n-workflows/raw/
 .n8n/
+
+# --- Evaluación de agentes: gasto local e informes puntuales ---
+backend/evals/.gasto-real.json
+backend/evals/reports/simulado-*.json

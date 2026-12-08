@@ -112,7 +112,9 @@ La IA está **deshabilitada por defecto**. Configure en el `.env` local (nunca e
 - `LLM_PROVIDER=deepseek` y `DEEPSEEK_API_KEY`: modelo real, **solo con datos sintéticos**.
 - Modelo: `LLM_MODEL=deepseek-flash`. Presupuesto global acumulado: `AI_BUDGET_USD` (con `0`, el valor por defecto, no se llama al proveedor).
 - Límites: `AI_RATE_LIMIT_PER_MINUTE`, `AI_DAILY_LIMIT`, `AI_MAX_CONCURRENCY`, `AI_MAX_INPUT_TOKENS`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_MS`.
-- Razonamiento: `AI_THINKING_DISABLED_AGENTS` (por defecto, los tres agentes de cálculo).
+- Razonamiento del proveedor: desactivado en todas las decisiones de los agentes (ADR 0032).
+- Límites por ejecución completa (delegaciones y reintentos incluidos): 10 llamadas, el doble de `AI_MAX_INPUT_TOKENS` de entrada, 24 576 tokens de salida y USD 0,10.
+- Evaluación de agentes (simulada por defecto): `npm run eval` (`evals/README.md`).
 - Consumo por agente y modelo: `SELECT agent, model, status, count(*), sum(charged_nano) / 1e9 AS usd FROM ai_provider_attempts GROUP BY 1,2,3;` Detalle en el ADR 0024.
 
 Requiere las claves de póliza (de ellas se deriva el cifrado de resultados). Después de migrar:
