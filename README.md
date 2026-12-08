@@ -109,6 +109,8 @@ efímero.
 
 ## Documentación
 
+- [Anteproyecto, versión académica abreviada](docs/anteproyecto/SegurIA_Anteproyecto_Multirramo_version_abreviada.pdf) y
+  [qué se excluyó y por qué](docs/gobernanza/anteproyecto-version-abreviada.md).
 - [Arquitectura](docs/arquitectura/08-arquitectura.md), [decisiones](docs/adr/) y
   [modelo de datos](docs/arquitectura/22-modelo-de-datos.md).
 - [Guion de demostración](docs/demostracion/guion-segundo-avance.md).
@@ -124,7 +126,8 @@ efímero.
 - Tratamiento de datos reales no autorizado: requiere validación jurídica, técnica, contractual y
   operativa verificable.
 - Limitadores de peticiones en memoria (una sola instancia).
-- El anteproyecto, el libro de marca y los mockups se conservan fuera del repositorio.
+- El anteproyecto completo, el libro de marca y los mockups se conservan fuera del repositorio; aquí
+  solo está la versión abreviada.
 
 ---
 

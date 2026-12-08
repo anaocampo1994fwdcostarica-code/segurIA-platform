@@ -701,6 +701,7 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 
 - Hecho: R107 (migración `20261212000001`), R108, scripts de R109, simulacro de restauración (RNF-14
   parcial), README y guion de demostración (C08), flujo `main`/`develop`/`feature`/`fix` (C05).
-- Pendiente: fusionar los PR y sincronizar `Ana`; decidir la publicación del anteproyecto (C07);
+- C07: anteproyecto versionado como copia académica abreviada, autorizada el 2026-12-08.
+- Pendiente: fusionar los PR y sincronizar `Ana`;
   aplicar `20261212000001` en desarrollo y manual con respaldo previo; ensayar la demostración;
   Supabase demo; despliegue.

@@ -80,8 +80,10 @@ backups/
 
 # --- Documentación de referencia local (terceros / privada) ---
 # No se versiona ni se fuerza con git add -f.
+# Única excepción: la versión académica abreviada del anteproyecto.
 /docs/fwd/
-/docs/anteproyecto/
+/docs/anteproyecto/*
+!/docs/anteproyecto/SegurIA_Anteproyecto_Multirramo_version_abreviada.pdf
 /docs/marca/
 /docs/mockups/
 

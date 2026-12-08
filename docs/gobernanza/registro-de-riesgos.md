@@ -328,5 +328,5 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 - **R110 (abierto, bajo):** con SQL arbitrario, el rol de la aplicación aún puede suplantar o inutilizar un administrador **existente** (contraseña, sesiones, tokens, estado). Ver ADR 0028.
 - **R111 (abierto, medio):** los respaldos no incluyen PDF privados ni claves, no son periódicos, no se cifran y permanecen en el mismo equipo. Sin las claves los campos cifrados no se recuperan (RNF-14 parcial).
-- **R112 (abierto, medio):** el anteproyecto no está versionado: el PDF embebe el libro de marca y los mockups excluidos, nombres de entidades reales y menciones regulatorias, y el repositorio es público. Requiere decisión de la responsable (C07).
+- **R112 (cerrado, 2026-12-08):** el anteproyecto original embebe el libro de marca y los mockups, nombres de entidades reales y menciones regulatorias, y el repositorio es público. Con autorización de la responsable se versionó solo una copia abreviada y depurada (`anteproyecto-version-abreviada.md`).
 - **R113 (abierto, bajo):** `main` y `develop` no tienen protección de rama en GitHub.
