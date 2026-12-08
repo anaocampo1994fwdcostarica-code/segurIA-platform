@@ -309,3 +309,11 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R90 (abierto, medio):** en el panel, el cuerpo de la solicitud tenía `html: null` y el contenido en `text`, con el enlace original `http://localhost:5173/iniciar-sesion`. Solo se revisó el cuerpo de la solicitud, no el mensaje final recibido. El texto copiado del panel parece unir los saltos de línea; no se ha determinado si es un defecto del mensaje o del copiado.
 - **R95 (abierto, bajo):** la API Key `SegurIA-Development` fue revocada por la responsable; una copia en el historial de OneDrive ya no es utilizable. El riesgo sigue abierto por el secreto de automatización de `backend/.env.manual`.
 - **R99 (abierto, bajo):** Resend registró los eventos *Sent* y *Delivered* hacia la dirección sintética `delivered+seguria@resend.dev`. Esa es la entrega en el proveedor; la recepción de esos eventos por el webhook de SegurIA sigue sin probar (requiere URL HTTPS pública), y la base mantiene el estado `accepted`.
+
+### Baja de cuenta y auditoría (2026-12-07, ADR 0027)
+
+- **R102 (abierto, medio):** la política de conservación de la baja no tiene validación jurídica ni plazos. Solo datos sintéticos.
+- **R103 (abierto, medio):** respaldos, registros del proveedor y exportaciones descargadas pueden conservar datos de una cuenta eliminada.
+- **R104 (abierto, bajo):** una baja pendiente se reintenta cada diez minutos sin alertar a nadie; el aviso final no se reintenta.
+- **R105 (abierto, bajo):** `audit_logs` crece sin purga mientras no exista un plazo aprobado.
+- **R106 (abierto, bajo):** `seguria_dev`, `seguria_manual` y Supabase no tienen las migraciones 20261210000001–2; aplicarlas antes de ejecutar este código, o el inicio de sesión fallará.

@@ -684,3 +684,9 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 - n8n: los tres workflows siguen sin publicar.
 - Sustituye el «pendiente: validación real de Resend» del cierre de validación M16.
 - Pendiente: validación jurídica de DeepSeek y Resend, entrega por webhook, R43/R89, publicación definitiva y despliegue. Evidencia: `docs/auditoria/calidad/2026-12-07-fase-3-cierre.md`.
+
+## Cierre de C01, C02 y C06 (2026-12-07, ADR 0027)
+
+- RF-17/HU-17 y RF-25/HU-25 implementados y probados en `seguria_test`; sin validación manual.
+- Corregido un 500 al adjuntar documentos a un trámite (M07, `findOrCreate`).
+- Pendiente: aplicar las migraciones 20261210000001–2 en desarrollo, manual y demo; validación manual; validación jurídica (R102). Evidencia: `docs/auditoria/evaluaciones/2026-12-07-seguimiento-brechas.md`.
