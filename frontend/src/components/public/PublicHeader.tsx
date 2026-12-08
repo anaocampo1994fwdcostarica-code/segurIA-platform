@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import Logo from "../design-system/Logo";
 import PublicNavigation, { type PublicNavItem } from "./PublicNavigation";
+import { useAuth } from "../../auth/useAuth";
+import { roleHome } from "../../auth/roleHome";
 
 const defaultItems: PublicNavItem[] = [
   { label: "Cómo funciona", href: "#como-funciona" },
@@ -10,6 +12,7 @@ const defaultItems: PublicNavItem[] = [
 ];
 
 function PublicHeader({ items = defaultItems }: { items?: PublicNavItem[] }) {
+  const { status, user } = useAuth();
   const [open, setOpen] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
@@ -38,6 +41,9 @@ function PublicHeader({ items = defaultItems }: { items?: PublicNavItem[] }) {
         </a>
         <PublicNavigation
           items={items}
+          dashboardPath={
+            status === "authenticated" && user ? roleHome(user.role) : null
+          }
           open={open}
           onToggle={() => setOpen((current) => !current)}
           onSelect={close}

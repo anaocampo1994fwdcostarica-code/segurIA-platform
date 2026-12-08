@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { Link } from "react-router-dom";
 
 export interface PublicNavItem {
   label: string;
@@ -7,6 +8,7 @@ export interface PublicNavItem {
 
 interface PublicNavigationProps {
   items: PublicNavItem[];
+  dashboardPath: string | null;
   open: boolean;
   onToggle: () => void;
   onSelect: () => void;
@@ -15,6 +17,7 @@ interface PublicNavigationProps {
 
 function PublicNavigation({
   items,
+  dashboardPath,
   open,
   onToggle,
   onSelect,
@@ -43,6 +46,15 @@ function PublicNavigation({
             {item.label}
           </a>
         ))}
+        {dashboardPath && (
+          <Link
+            className="home-navigation__login"
+            to={dashboardPath}
+            onClick={onSelect}
+          >
+            Ir a mi panel
+          </Link>
+        )}
         <span className="home-navigation__auth" aria-label="Acceso de usuarios">
           <a
             className="home-navigation__login"

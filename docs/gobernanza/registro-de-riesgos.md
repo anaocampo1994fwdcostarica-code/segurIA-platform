@@ -321,7 +321,7 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 ### Roles (2026-12-08, ADR 0028)
 
 - **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` aplicada en desarrollo y manual el 2026-12-08; pendiente en demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
-- **R108 (cerrado, 2026-12-08):** el login respeta la ruta pendiente aunque el rol no la permita y muestra «Acceso no autorizado» (observado en la validación manual; anterior a este trabajo).
+- **R108 (reabierto, medio, 2026-12-08):** en una validación manual posterior, una gestora autenticada terminó en `/mi-cuenta` sin menú para volver a SegurIA Business. El código actual dirige por rol y ahora integra Mi cuenta en el layout autenticado, pero la navegación no pudo confirmarse con las cinco cuentas en navegador: Vite manual apunta al backend 3001, que está detenido para evitar activar el proveedor DeepSeek real. Cerrar tras validación de navegador con backend manual seguro; pruebas automatizadas del árbol real aprobadas.
 - **R109 (reducido, 2026-12-08: scripts de preparación y verificación actualizados y la consulta posterior probada en local; sin ejecutar en Supabase):** las migraciones 20261211000001–2 y el código de asignación deben desplegarse juntos. `verify-demo-supabase.sql` no comprueba aún los privilegios de `roles` ni `TEMPORARY`.
 
 ## Riesgos del cierre del segundo avance (2026-12-08)
@@ -354,11 +354,11 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 - **Carrera de borrado de memoria (declarada en el ADR 0032): cerrada.** Generación por titular verificada bajo bloqueo; `agents-race.test.js` reproduce borrado total, individual, de conversación, revocación, delegación y baja con ejecuciones en vuelo.
 - **R122 (abierto, alto):** sin cambios: solo simulado. Hay protocolo, estimación y tope; falta la autorización.
-- **R123 (abierto, bajo; antes medio):** ahora hay límites acumulados de llamadas, tokens, salida y costo por ejecución. El consumo real sigue sin medirse.
+- **R123 (abierto, medio):** los límites acumulados por ejecución y la reserva global están implementados y sus guardas se verificaron en modo simulado. El consumo real de los ocho agentes y PolicyReader con DeepSeek sigue sin medirse; no reducir la severidad hasta esa validación.
 - **R126 (reducido, bajo):** existe el conjunto de 64 casos con métricas y regresión en CI. Falta ejecutarlo con el modelo real, confirmar la cantidad exigida y decidir sobre el LLM como juez.
 - **R124 y R125:** sin cambios. EXC-02 de la evaluación ilustra R125.
 - **R127 (abierto, bajo):** los límites por ejecución de llamadas, salida y costo (10, 24 576 y USD 0,10) son propuestas sin medición real y podrían cortar lecturas largas de PolicyReader.
-- **R128 (abierto, bajo):** en simulación, «abstención correcta» queda en 75 % (umbral 90 %) por las reglas del simulador (EXC-02, CA-08 y SC-08).
+- **R128 (cerrado, 2026-12-08):** las causas de EXC-02, CA-08 y SC-08 se corrigieron con barreras y reglas semánticas específicas, sin modificar el conjunto ni su línea base; el rerun obtiene 12/12 abstenciones (100 %) y 64/64 casos. Evidencia: `docs/arquitectura/24-evaluacion-de-agentes.md`.
 
 ### Actualización 2026-12-08 · exposición de la API
 

@@ -60,6 +60,7 @@ export default function PrivateLayout() {
             )}
             <NavLink to={`${ROLE_HOME[user.role]}/perfil`}>Mi perfil</NavLink>
             <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
+            <NavLink to="/">Inicio público</NavLink>
             <NavLink to="/cuenta/eliminar">Eliminar cuenta</NavLink>
           </nav>
           <div className="private-header__user">
