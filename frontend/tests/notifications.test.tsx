@@ -252,7 +252,7 @@ describe("preferencias de correo", () => {
     for (const checkbox of screen.getAllByRole("checkbox"))
       expect(checkbox).not.toBeChecked();
     expect(
-      screen.getByText("El envío de correo todavía no está activado"),
+      screen.getByText("El correo puede estar deshabilitado en este entorno"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/nunca incluyen datos de salud, montos ni/),
@@ -404,5 +404,67 @@ describe("resumen del panel", () => {
   it("explica por qué no está disponible", () => {
     renderSummary(false, [], "No disponible.");
     expect(screen.getByRole("status")).toHaveTextContent("No disponible.");
+  });
+});
+
+describe("estado del correo (RF-14)", () => {
+  const withDelivery = (
+    id: string,
+    status: string,
+    reason: string | null = null,
+  ) => ({
+    ...unread,
+    id,
+    title: `Aviso ${id}`,
+    emailDelivery: { status, reason, updatedAt: null },
+  });
+
+  it.each([
+    ["pending", null, "Correo: Pendiente"],
+    [
+      "accepted",
+      null,
+      "Correo: Aceptado por el proveedor (entrega sin confirmar)",
+    ],
+    ["delivered", null, "Correo: Entrega confirmada"],
+    ["failed", null, "Correo: Fallido"],
+    ["unknown", null, "Correo: Estado desconocido"],
+    ["not_sent", null, "Correo: No enviado"],
+    ["not_sent", "not_requested", "no se solicitó correo"],
+    ["not_sent", "provider_disabled", "está deshabilitado"],
+    ["not_sent", "simulated", "envío simulado"],
+    ["not_sent", "preference_off", "preferencia de correo está desactivada"],
+    ["not_sent", "not_eligible", "no cumple las condiciones"],
+  ])("muestra %s (%s)", async (status, reason, text) => {
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({ notifications: [withDelivery("e-1", status, reason)] }),
+    });
+    renderPage();
+    expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
+  });
+
+  it("marcar como leída conserva el estado del correo", async () => {
+    const item = withDelivery("n-1", "delivered");
+    item.emailDelivery.updatedAt = "2026-12-07T12:05:00.000Z" as never;
+    mockApi({
+      "GET /api/notifications": () => reply({ notifications: [item] }),
+      // Aun si la respuesta omitiera el campo, no se pierde.
+      "POST /api/notifications/n-1/read": () =>
+        reply({
+          notification: {
+            ...unread,
+            title: item.title,
+            readAt: item.createdAt,
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      await screen.findByRole("button", { name: "Marcar como leída" }),
+    );
+    await screen.findByText("Notificación marcada como leída.");
+    expect(screen.getByText(/Entrega confirmada/)).toBeInTheDocument();
   });
 });

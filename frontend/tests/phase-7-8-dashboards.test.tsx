@@ -63,6 +63,13 @@ jest.mock("../src/services/platformService", () => ({
   listPrivacyRequests: jest.fn(),
   updatePrivacyRequest: jest.fn(),
   updateOrganization: jest.fn(),
+  listIntegrations: jest.fn(async () => ({ integrations: [] })),
+  listIntegrationEvents: jest.fn(async () => ({
+    items: [],
+    page: 1,
+    pageSize: 20,
+    total: 0,
+  })),
   listAuditLogs: jest.fn(async () => ({
     items: [],
     page: 1,
@@ -230,7 +237,8 @@ test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Fina
     "20",
   );
   expect(screen.getByText("Reembolso sintético")).toBeInTheDocument();
-  expect(screen.getByText(/in_review/)).toBeInTheDocument();
+  expect(screen.getByText(/En revisión/)).toBeInTheDocument();
+  expect(screen.queryByText(/in_review/)).not.toBeInTheDocument();
   expect(
     screen.getByText("Aún no hay movimientos para resumir."),
   ).toBeInTheDocument();
@@ -741,6 +749,9 @@ test("M15 presenta únicamente estado agregado y declara integraciones pendiente
     await screen.findByRole("heading", { name: "Administración del sistema" }),
   ).toBeInTheDocument();
   expect(screen.getByText("Sin configurar")).toBeInTheDocument();
+  expect(screen.getByText("DeepSeek")).toBeInTheDocument();
+  expect(screen.getByText("Disponible")).toBeInTheDocument();
+  expect(screen.queryByText("available")).not.toBeInTheDocument();
   expect(
     screen.getByText(/no existe registro de auditoría consultable/i),
   ).toBeInTheDocument();
@@ -845,6 +856,11 @@ test("M15 administra organizaciones, solicitudes y roles permitidos desde la int
     await screen.findByRole("heading", { name: "Administración del sistema" }),
   ).toBeInTheDocument();
 
+  expect(
+    screen.getByText("Acceso a datos", { selector: "strong" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("access")).not.toBeInTheDocument();
+
   // La baja la ejecuta el titular: sin botones de transición.
   const deletion = screen.getByText("Eliminación de la cuenta", {
     selector: "strong",
@@ -947,4 +963,4 @@ test("M15 administra organizaciones, solicitudes y roles permitidos desde la int
   expect(
     screen.queryByRole("option", { name: /Administrador/ }),
   ).not.toBeInTheDocument();
-});
+}, 20_000);

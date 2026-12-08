@@ -212,3 +212,63 @@ export const listAuditLogs = (
   apiRequest<AuditLogPage>(`/api/admin/audit-logs${queryString(filters)}`, {
     headers: auth(token),
   });
+
+export type IntegrationService = "deepseek" | "resend" | "n8n";
+export type IntegrationMode = "disabled" | "simulated" | "live";
+export type IntegrationOutcome = "success" | "failure" | "blocked";
+export type IntegrationState =
+  | "disabled"
+  | "simulated"
+  | "operational"
+  | "error"
+  | "no_evidence"
+  | "unknown";
+export interface IntegrationStatus {
+  service: IntegrationService;
+  configured: boolean;
+  mode: IntegrationMode;
+  credentialPresent: boolean;
+  deliveryWebhookEnabled?: boolean;
+  state: IntegrationState;
+  lastSuccessAt: string | null;
+  lastIssue: {
+    at: string;
+    outcome: "failure" | "blocked";
+    errorCode: string;
+    operation: string;
+    mode: IntegrationMode;
+  } | null;
+  last30Days: Record<IntegrationOutcome, number> | null;
+}
+export interface IntegrationEvent {
+  id: string;
+  service: IntegrationService;
+  operation: string;
+  mode: IntegrationMode;
+  outcome: IntegrationOutcome;
+  errorCode: string | null;
+  correlationId: string;
+  createdAt: string;
+}
+export interface IntegrationEventPage {
+  items: IntegrationEvent[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+export interface IntegrationEventFilters {
+  service?: IntegrationService | "";
+  outcome?: IntegrationOutcome | "";
+}
+export const listIntegrations = (token: string) =>
+  apiRequest<{ integrations: IntegrationStatus[] }>("/api/admin/integrations", {
+    headers: auth(token),
+  });
+export const listIntegrationEvents = (
+  token: string,
+  filters: IntegrationEventFilters & { page?: number; pageSize?: number } = {},
+) =>
+  apiRequest<IntegrationEventPage>(
+    `/api/admin/integrations/events${queryString(filters)}`,
+    { headers: auth(token) },
+  );

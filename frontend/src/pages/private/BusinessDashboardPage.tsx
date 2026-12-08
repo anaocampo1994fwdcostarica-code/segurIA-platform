@@ -2,6 +2,7 @@ import { useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
+import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useResource } from "../../hooks/useResource";
 import { getBusinessDashboard } from "../../services/businessService";
 
@@ -83,7 +84,7 @@ export default function BusinessDashboardPage() {
                 <li key={product.id}>
                   <strong>{product.name}</strong>
                   <span>
-                    {product.policyType} ·{" "}
+                    {policyTypeLabel(product.policyType)} ·{" "}
                     {product.isActive ? "Activo" : "Inactivo"}
                   </span>
                 </li>
@@ -104,7 +105,8 @@ export default function BusinessDashboardPage() {
                 <li key={provider.id}>
                   <strong>{provider.name}</strong>
                   <span>
-                    {provider.category} · {provider.source.name}
+                    {policyTypeLabel(provider.category)} ·{" "}
+                    {provider.source.name}
                   </span>
                 </li>
               ))}

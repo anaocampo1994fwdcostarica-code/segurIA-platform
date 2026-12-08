@@ -499,3 +499,23 @@ it("abre la cita en la versión vigente y avisa si no hay requisitos confirmados
     await screen.findByRole("button", { name: "Verificar en página 3" }),
   ).toBeInTheDocument();
 });
+
+it("adjunta un documento al trámite sin consultar IA y traduce el tipo de póliza", async () => {
+  render(<ClaimsPage />);
+  fireEvent.click(await screen.findByText("Reembolso sintético"));
+  expect(
+    screen.getByRole("option", { name: "Médico · ••••1234" }),
+  ).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Documento a adjuntar"), {
+    target: { value: document.id },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Adjuntar documento" }));
+  expect(
+    await screen.findByText("Documento adjuntado al seguimiento."),
+  ).toBeInTheDocument();
+  expect(claims.attachClaimDocument).toHaveBeenCalledWith(
+    claim.id,
+    document.id,
+  );
+  expect(claims.checkClaimDocuments).not.toHaveBeenCalled();
+});

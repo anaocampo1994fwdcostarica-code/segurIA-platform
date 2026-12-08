@@ -1,6 +1,7 @@
 import type { AppNotification } from "../../services/notificationService";
 import { Badge, Button } from "../design-system";
 import {
+  describeEmailDelivery,
   formatDateTime,
   notificationTitleId,
   typeLabel,
@@ -18,7 +19,8 @@ export default function NotificationItem({
   busy: boolean;
   onMarkRead: (notification: AppNotification) => void;
 }) {
-  const { id, type, title, body, readAt, createdAt } = notification;
+  const { id, type, title, body, readAt, createdAt, emailDelivery } =
+    notification;
   const titleId = notificationTitleId(id);
   const dateId = `notification-${id}-date`;
   return (
@@ -39,6 +41,19 @@ export default function NotificationItem({
       <small className="phase-muted" id={dateId}>
         <time dateTime={createdAt}>{formatDateTime(createdAt)}</time>
       </small>
+      {emailDelivery && (
+        <small className="phase-muted">
+          Correo: {describeEmailDelivery(emailDelivery)}
+          {emailDelivery.updatedAt && (
+            <>
+              {" · "}
+              <time dateTime={emailDelivery.updatedAt}>
+                {formatDateTime(emailDelivery.updatedAt)}
+              </time>
+            </>
+          )}
+        </small>
+      )}
       {!readAt && (
         // aria-disabled (y no disabled) para no perder el foco mientras se guarda.
         <Button

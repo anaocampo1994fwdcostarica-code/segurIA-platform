@@ -14,6 +14,7 @@ import {
 } from "../../components/design-system";
 import AiError from "../../components/intelligence/AiError";
 import FinancialInsightsResult from "../../components/intelligence/FinancialInsightsResult";
+import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -187,7 +188,7 @@ export default function FinancePage() {
               <option value="">Sin asociación</option>
               {policies.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.policyType} · {p.policyNumberMasked}
+                  {policyTypeLabel(p.policyType)} · {p.policyNumberMasked}
                 </option>
               ))}
             </select>

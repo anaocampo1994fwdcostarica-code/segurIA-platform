@@ -890,3 +890,49 @@
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
+
+/* Sin desbordamiento a 320 px: nombres de archivo, códigos y nombres largos. */
+.private-header__user {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.phase-claim__body {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.phase-inline > * {
+  min-width: 0;
+}
+.phase-inline label {
+  grid-template-columns: minmax(0, 1fr);
+}
+.phase-document-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.35rem;
+  min-width: 0;
+}
+.phase-document-choice select {
+  width: 100%;
+  min-height: 2.7rem;
+}
+
+/* Perfil (RF-15) */
+.profile-form {
+  grid-template-columns: minmax(0, 28rem);
+}
+@media (max-width: 30rem) {
+  .private-portal .privacy-center__data {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .private-portal .privacy-center__data dd {
+    margin-bottom: var(--space-2);
+  }
+}
+
+/* Integraciones (RF-26) reutiliza las tarjetas de automatizaciones. */
+.automation-run h3 {
+  margin: 0;
+  font-size: 1rem;
+}

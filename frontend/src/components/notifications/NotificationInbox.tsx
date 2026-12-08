@@ -35,7 +35,8 @@ export default function NotificationInbox() {
       ({ notification }) => {
         resource.setData({
           notifications: notifications.map((item) =>
-            item.id === notification.id ? notification : item,
+            // Se combina para no perder datos que la respuesta no repita.
+            item.id === notification.id ? { ...item, ...notification } : item,
           ),
         });
         document.getElementById(notificationTitleId(target.id))?.focus();

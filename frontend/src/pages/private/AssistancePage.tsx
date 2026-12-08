@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Badge, Button, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
+import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useAuth } from "../../auth/useAuth";
 import { useResource } from "../../hooks/useResource";
 import { useAction } from "../../hooks/useAction";
@@ -377,7 +378,7 @@ export default function AssistancePage() {
                 .sort()
                 .map((category) => (
                   <option key={category} value={category}>
-                    {category}
+                    {policyTypeLabel(category)}
                   </option>
                 ))}
             </select>
@@ -410,7 +411,7 @@ export default function AssistancePage() {
                 </small>
               )}
               <p>
-                {provider.category}
+                {policyTypeLabel(provider.category)}
                 {provider.specialty ? ` · ${provider.specialty}` : ""}
               </p>
               <p>

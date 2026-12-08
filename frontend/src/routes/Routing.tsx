@@ -37,6 +37,7 @@ import AssistancePage from "../pages/private/AssistancePage";
 import BusinessDashboardPage from "../pages/private/BusinessDashboardPage";
 import PlatformAdminPage from "../pages/private/PlatformAdminPage";
 import NotificationsPage from "../pages/private/NotificationsPage";
+import ProfilePage from "../pages/private/ProfilePage";
 import type { UserRole } from "../types/auth";
 import { ROLE_ROUTES, type RolePath } from "./roleRoutes";
 
@@ -60,13 +61,16 @@ const ROLE_PAGES: Record<RolePath, ReactElement> = {
   "/asegurado/documentos": <DocumentsPage />,
   "/asegurado/notificaciones": <NotificationsPage />,
   "/asegurado/privacidad": <PrivacyCenterPage />,
+  "/asegurado/perfil": <ProfilePage />,
   "/aseguradora": <BusinessDashboardPage />,
   "/aseguradora/proveedores": <AssistancePage />,
   "/aseguradora/productos": <InsuranceProductsPage />,
   "/aseguradora/documentos": <DocumentsPage />,
   "/aseguradora/conocimiento": <KnowledgeAdminPage />,
+  "/aseguradora/perfil": <ProfilePage />,
   "/admin": <PlatformAdminPage />,
   "/admin/conocimiento": <KnowledgeAdminPage />,
+  "/admin/perfil": <ProfilePage />,
 };
 
 function Routing() {

@@ -5,6 +5,20 @@ import { apiRequest } from "./api";
 export type NotificationType =
   "policy_processed" | "claim_deadline" | "policy_renewal";
 
+export type EmailDeliveryStatus =
+  "pending" | "accepted" | "delivered" | "failed" | "not_sent" | "unknown";
+export type EmailNotSentReason =
+  | "not_requested"
+  | "provider_disabled"
+  | "simulated"
+  | "preference_off"
+  | "not_eligible";
+export interface NotificationEmailDelivery {
+  status: EmailDeliveryStatus;
+  reason: EmailNotSentReason | null;
+  updatedAt: string | null;
+}
+
 export interface AppNotification {
   id: string;
   type: NotificationType;
@@ -12,6 +26,7 @@ export interface AppNotification {
   body: string;
   readAt: string | null;
   createdAt: string;
+  emailDelivery?: NotificationEmailDelivery;
 }
 
 export interface NotificationPreference {

@@ -12,9 +12,15 @@ import {
   FormField,
   Spinner,
 } from "../../components/design-system";
+import ClaimAttachDocument from "../../components/claims/ClaimAttachDocument";
+import {
+  CLAIM_STATUS_LABELS,
+  claimStatusLabel,
+} from "../../components/claims/claimLabels";
 import AiError from "../../components/intelligence/AiError";
 import AnswerResult from "../../components/intelligence/AnswerResult";
 import DocumentCheckResult from "../../components/intelligence/DocumentCheckResult";
+import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -26,17 +32,6 @@ import type {
   DocumentCheckReply,
 } from "../../services/intelligenceService";
 
-const statusNames: Record<claims.ClaimStatus, string> = {
-  draft: "Borrador",
-  submitted: "Registrado ante la aseguradora",
-  in_review: "En revisión",
-  information_required: "Información pendiente",
-  approved: "Monto aprobado",
-  partially_approved: "Aprobación parcial",
-  rejected: "No reconocido",
-  paid: "Recibido por completo",
-  closed: "Cerrado",
-};
 const typeNames = {
   reimbursement: "Reembolso",
   indemnity: "Indemnización",
@@ -155,9 +150,11 @@ export default function ClaimsPage() {
     try {
       await authorized(action, { safeToRepeat: false });
       await load();
+      return true;
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
         setError(describeApiError(cause, message));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -188,7 +185,7 @@ export default function ClaimsPage() {
                 </option>
                 {policies.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.policyType} · {p.policyNumberMasked}
+                    {policyTypeLabel(p.policyType)} · {p.policyNumberMasked}
                   </option>
                 ))}
               </select>
@@ -261,7 +258,7 @@ export default function ClaimsPage() {
               }
             >
               <option value="">Todos</option>
-              {Object.entries(statusNames).map(([key, name]) => (
+              {Object.entries(CLAIM_STATUS_LABELS).map(([key, name]) => (
                 <option key={key} value={key}>
                   {name}
                 </option>
@@ -334,7 +331,7 @@ function ClaimCard({
   run: (
     action: (token: string) => Promise<unknown>,
     message: string,
-  ) => Promise<void>;
+  ) => Promise<boolean>;
 }) {
   const [assistant, setAssistant] = useState("");
   const [answer, setAnswer] = useState<Answer | null>(null);
@@ -437,7 +434,7 @@ function ClaimCard({
           <strong>{item.title}</strong>
           <small>
             {typeNames[item.claimType]} · {item.eventDate} ·{" "}
-            {statusNames[item.status]}
+            {CLAIM_STATUS_LABELS[item.status]}
           </small>
         </span>
         <span>
@@ -500,11 +497,11 @@ function ClaimCard({
                 Estado observado
                 <select name="status" defaultValue={item.status}>
                   <option value={item.status}>
-                    {statusNames[item.status]}
+                    {CLAIM_STATUS_LABELS[item.status]}
                   </option>
                   {nextOptions.map((s) => (
                     <option key={s} value={s}>
-                      {statusNames[s]}
+                      {CLAIM_STATUS_LABELS[s]}
                     </option>
                   ))}
                 </select>
@@ -642,18 +639,17 @@ function ClaimCard({
             </div>
           </section>
         )}
-        {item.documents.length > 0 && (
-          <section>
-            <h3>Documentos asociados</h3>
-            <ul>
-              {item.documents.map((doc) => (
-                <li key={doc.id}>
-                  {doc.filename} · {Math.round(doc.sizeBytes / 1024)} KB
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <ClaimAttachDocument
+          claim={item}
+          documents={documents}
+          busy={busy}
+          onAttach={(documentId) =>
+            run(
+              claims.attachClaimDocument(item.id, documentId),
+              "No pudimos adjuntar el documento.",
+            )
+          }
+        />
         <form className="phase-inline" onSubmit={ask}>
           <h3>ClaimAssistant</h3>
           <label>
@@ -703,10 +699,9 @@ function ClaimCard({
                 <time>{new Date(step.occurredAt).toLocaleString("es-CR")}</time>{" "}
                 ·{" "}
                 {step.fromStatus
-                  ? `${statusNames[step.fromStatus as claims.ClaimStatus] ?? step.fromStatus} → `
+                  ? `${claimStatusLabel(step.fromStatus)} → `
                   : ""}
-                {statusNames[step.toStatus as claims.ClaimStatus] ??
-                  step.toStatus}
+                {claimStatusLabel(step.toStatus)}
                 {step.note && <p>{step.note}</p>}
               </li>
             ))}

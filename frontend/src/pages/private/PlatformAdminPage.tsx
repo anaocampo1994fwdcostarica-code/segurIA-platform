@@ -2,7 +2,9 @@ import { useCallback, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import AuditLog from "../../components/admin/AuditLog";
 import AutomationRuns from "../../components/admin/AutomationRuns";
-import { describeN8n } from "../../components/admin/automationLabels";
+import { describeService } from "../../components/admin/integrationLabels";
+import IntegrationEvents from "../../components/admin/IntegrationEvents";
+import Integrations from "../../components/admin/Integrations";
 import { Alert, Button, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import { useAction } from "../../hooks/useAction";
@@ -21,6 +23,10 @@ const labels: Record<string, string> = {
   rejected: "Rechazada",
   cancelled: "Cancelada",
   deletion: "Eliminación de la cuenta",
+  access: "Acceso a datos",
+  rectification: "Rectificación",
+  export: "Exportación",
+  consent_revocation: "Revocación de consentimiento",
 };
 
 export default function PlatformAdminPage() {
@@ -170,22 +176,21 @@ export default function PlatformAdminPage() {
       </section>
       <div className="dashboard-columns">
         <Card>
-          <h2>Estado técnico</h2>
+          <h2>Configuración del sistema</h2>
+          <p className="phase-muted">
+            El modo configurado no demuestra que un proveedor funcione; consulte
+            Integraciones para ver la evidencia de ejecución.
+          </p>
           <dl className="dashboard-list">
-            {Object.entries(summary.services).map(([key, value]) => (
-              <div key={key}>
-                <dt>
-                  {key === "aiProvider"
-                    ? "Proveedor IA configurado"
-                    : key === "n8n"
-                      ? "Automatización n8n"
-                      : key === "email"
-                        ? "Correo"
-                        : "Base de datos"}
-                </dt>
-                <dd>{key === "n8n" ? describeN8n(value) : value}</dd>
-              </div>
-            ))}
+            {Object.entries(summary.services).map(([key, value]) => {
+              const service = describeService(key, value);
+              return (
+                <div key={key}>
+                  <dt>{service.label}</dt>
+                  <dd>{service.value}</dd>
+                </div>
+              );
+            })}
           </dl>
           <p>
             Consumo informativo IA: USD {summary.aiConsumption.committedUsd} /
@@ -370,6 +375,8 @@ export default function PlatformAdminPage() {
           <p>No hay solicitudes de privacidad pendientes.</p>
         )}
       </Card>
+      <Integrations />
+      <IntegrationEvents />
       <AutomationRuns />
       <AuditLog />
       <nav className="dashboard-links" aria-label="Administración">

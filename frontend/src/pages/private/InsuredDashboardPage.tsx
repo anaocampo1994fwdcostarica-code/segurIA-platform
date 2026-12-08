@@ -1,5 +1,6 @@
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
+import { claimStatusLabel } from "../../components/claims/claimLabels";
 import { Alert, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import UnreadNotifications from "../../components/notifications/UnreadNotifications";
@@ -107,7 +108,7 @@ export default function InsuredDashboardPage() {
                 <li key={item.id}>
                   <strong>{item.title}</strong>
                   <span>
-                    {item.status} · {item.nextDeadline}
+                    {claimStatusLabel(item.status)} · {item.nextDeadline}
                   </span>
                 </li>
               ))}

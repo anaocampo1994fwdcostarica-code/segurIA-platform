@@ -30,6 +30,7 @@ export function AuthProvider({
       fetchIdentity: coordinator.fetchIdentity,
       deleteAccount: coordinator.deleteAccount,
       clearLocalState: coordinator.clearLocalState,
+      updateUserName: coordinator.updateUserName,
     }),
     [state, coordinator],
   );

@@ -43,11 +43,14 @@ const PURPOSE_LABELS: Record<string, string> = {
   terms_and_conditions: "Términos y condiciones",
   privacy_notice: "Aviso de privacidad",
   specific_consent: "Consentimiento específico",
+  ai_processing: "Procesamiento con inteligencia artificial",
 };
 const DECISION_LABELS: Record<string, string> = {
   granted: "Otorgado",
   presented: "Presentado",
   revoked: "Revocado",
+  declined: "No otorgado",
+  acknowledged: "Leído",
 };
 const REQUESTABLE: PrivacyRequestType[] = [
   "access",
@@ -64,7 +67,7 @@ const formatDate = (value: string) =>
 type Feedback = { tone: "success" | "error"; text: string } | null;
 
 export default function PrivacyCenterPage() {
-  const { authorized } = useAuth();
+  const { authorized, updateUserName } = useAuth();
   const [data, setData] = useState<PersonalData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<Feedback>(null);
@@ -201,7 +204,14 @@ export default function PrivacyCenterPage() {
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
             void run(
-              (token) => privacy.rectifyName(token, fullName.trim()),
+              async (token) => {
+                const result = await privacy.rectifyName(
+                  token,
+                  fullName.trim(),
+                );
+                updateUserName(result.account.fullName);
+                return result;
+              },
               "Su nombre fue actualizado.",
               "No pudimos actualizar su nombre.",
             );
@@ -236,7 +246,13 @@ export default function PrivacyCenterPage() {
           {data.consents.current.map((item) => (
             <li key={item.id}>
               <strong>{PURPOSE_LABELS[item.purpose] ?? item.purpose}</strong>{" "}
-              <Badge tone={item.decision === "revoked" ? "warning" : "success"}>
+              <Badge
+                tone={
+                  ["revoked", "declined"].includes(item.decision)
+                    ? "warning"
+                    : "success"
+                }
+              >
                 {DECISION_LABELS[item.decision] ?? item.decision}
               </Badge>{" "}
               <span>

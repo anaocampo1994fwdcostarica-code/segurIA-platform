@@ -8,6 +8,11 @@ export const POLICY_TYPES: Record<PolicyType, string> = {
   travel: "Viaje",
   home: "Hogar",
 };
+/** Un valor desconocido (p. ej. una categoría libre) se muestra tal cual. */
+export const policyTypeLabel = (value: string) =>
+  Object.hasOwn(POLICY_TYPES, value)
+    ? POLICY_TYPES[value as PolicyType]
+    : value;
 export const CLAUSE_TYPES: Record<ClauseType, string> = {
   coverage: "Coberturas",
   exclusion: "Exclusiones",

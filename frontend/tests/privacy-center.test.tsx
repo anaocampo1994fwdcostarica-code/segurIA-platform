@@ -280,3 +280,29 @@ describe("Centro de Privacidad", () => {
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:sintetico");
   });
 });
+
+describe("etiquetas de consentimiento", () => {
+  it("no muestra los valores internos", async () => {
+    const base = data().consents.current[0]!;
+    api.getMyData.mockResolvedValue(
+      data({
+        consents: {
+          current: [
+            {
+              ...base,
+              id: "c-ai",
+              purpose: "ai_processing",
+              decision: "revoked",
+            },
+          ],
+          history: [],
+        },
+      }),
+    );
+    renderAs("insured");
+    expect(
+      await screen.findByText("Procesamiento con inteligencia artificial"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("ai_processing")).not.toBeInTheDocument();
+  });
+});

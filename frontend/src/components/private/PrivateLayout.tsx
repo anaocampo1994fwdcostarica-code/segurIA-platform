@@ -53,9 +53,12 @@ export default function PrivateLayout() {
             {user.role === "platform_admin" && (
               <>
                 <NavLink to="/admin/conocimiento">Conocimiento</NavLink>
-                <NavLink to="/admin">Administración</NavLink>
+                <NavLink to="/admin" end>
+                  Administración
+                </NavLink>
               </>
             )}
+            <NavLink to={`${ROLE_HOME[user.role]}/perfil`}>Mi perfil</NavLink>
             <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
             <NavLink to="/cuenta/eliminar">Eliminar cuenta</NavLink>
           </nav>
