@@ -46,6 +46,8 @@ Gestor y administrador no tienen acceso a `/api/ai`. Recurso ajeno → `404`.
 
 ## 3. Diccionario de datos nuevo
 
+> El diccionario completo y vigente está en `22-modelo-de-datos.md`.
+
 | Tabla | Columnas principales | Reglas |
 |---|---|---|
 | `extracted_clauses` | `policy_version_id`, `clause_type`, `section_ref`, `page_number`, `title`, `extracted_value` (fragmento literal redactado), `amount`, `currency`, `confirmed_at` | CASCADE desde la versión; tipos y moneda por CHECK |

@@ -257,6 +257,9 @@ de contactos de emergencia. No se implementa un directorio personal de terceros.
 
 ### 9.4 DER
 
+> **Preliminar e histórico.** El diagrama completo y vigente, con el diccionario de datos, está en
+> [22-modelo-de-datos.md](22-modelo-de-datos.md).
+
 ```mermaid
 erDiagram
   ORGANIZATIONS ||--o{ INSURANCE_PRODUCTS : administra

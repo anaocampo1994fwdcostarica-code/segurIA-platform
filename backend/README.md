@@ -1,7 +1,8 @@
 # SegurIA · Backend
 
 API REST de SegurIA: Node.js 24 LTS, Express 5 (CommonJS), Sequelize 6 y PostgreSQL 17.
-Arquitectura: `docs/arquitectura/08-arquitectura.md`. Usuarios de base de datos: ADR 0014.
+Arquitectura: `docs/arquitectura/08-arquitectura.md`. Modelo de datos (DER y diccionario):
+`docs/arquitectura/22-modelo-de-datos.md`, regenerable con `node scripts/generate-data-dictionary.js`. Usuarios de base de datos: ADR 0014.
 
 ## Configuración local
 
