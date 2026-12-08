@@ -137,7 +137,7 @@ describe('verificación de correo', () => {
       .send({ token: 'c'.repeat(43) })
       .expect(400);
   });
-  test('bloqueos consistentes impiden doble verificación y múltiples tokens utilizables', async () => {
+  test('bloqueos consistentes impiden la doble verificación del mismo token', async () => {
     await register('race@example.test');
     const user = await User.findOne({ where: { email: 'race@example.test' } });
     const token = await EmailVerificationToken.findOne({ where: { userId: user.id } });
@@ -150,8 +150,8 @@ describe('verificación de correo', () => {
     expect(results.map((result) => result.status).sort()).toEqual([200, 400]);
     await user.reload();
     expect(user.status).toBe('active');
-    await clear();
-    await docs();
+  });
+  test('reenvíos simultáneos dejan un único token utilizable', async () => {
     await User.create({
       fullName: 'Persona Sintética',
       email: 'resend-race@example.test',
