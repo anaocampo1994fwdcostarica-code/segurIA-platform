@@ -125,6 +125,53 @@ describe('verify-demo-supabase.sql', () => {
   });
 });
 
+// R109: la verificación remota debe seguir a las migraciones (tablas, disparadores y privilegios).
+describe('verify-demo-supabase.sql · estado posterior a las migraciones', () => {
+  const body = code(read('verify-demo-supabase.sql'));
+  const migrationsDir = path.resolve(dir, '../migrations');
+  const migrations = fs
+    .readdirSync(migrationsDir)
+    .map((name) => fs.readFileSync(path.join(migrationsDir, name), 'utf8'));
+  const dictionary = fs.readFileSync(
+    path.resolve(__dirname, '../../../docs/arquitectura/22-modelo-de-datos.md'),
+    'utf8',
+  );
+  const listed = (cte) =>
+    [
+      ...body
+        .split(`${cte}(nombre) AS (VALUES`)[1]
+        .split('\n  ),')[0]
+        .matchAll(/\('(\w+)'\)/g),
+    ]
+      .map((m) => m[1])
+      .sort();
+
+  test('lista exactamente las tablas del diccionario de datos', () => {
+    const section = dictionary.split('## 3. Diccionario de datos')[1];
+    const tables = [...section.matchAll(/^### (\w+)\s*$/gm)].map((m) => m[1]).sort();
+    expect(tables.length).toBeGreaterThan(40);
+    expect(listed('esperadas')).toEqual(tables);
+  });
+
+  test('incluye cada disparador con nombre literal creado por las migraciones', () => {
+    const names = migrations.flatMap((source) =>
+      [...source.matchAll(/CREATE (?:CONSTRAINT )?TRIGGER (\w+) /g)].map((m) => m[1]),
+    );
+    expect(listed('disparadores_esperados')).toEqual(expect.arrayContaining(names));
+  });
+
+  test.each([
+    ['auditoría sin UPDATE', /NOT has_table_privilege\('seguria_demo_app', oid, 'UPDATE'\)\s+AND NOT/],
+    ['catálogo de roles de solo lectura', /FROM tablas WHERE nombre = 'roles'/],
+    ['guarda de roles en INSERT, UPDATE y DELETE', /\(tgtype & 28\) = 28/],
+    ['search_path fijado', /'search_path=seguria, pg_temp' = ANY \(proconfig\)/],
+    ['sin SECURITY DEFINER', /WHERE prosecdef/],
+    ['TEMPORARY informado', /current_database\(\), 'TEMPORARY'/],
+  ])('comprueba %s', (_name, pattern) => {
+    expect(body).toMatch(pattern);
+  });
+});
+
 describe('docs/despliegue/supabase-demo.md', () => {
   const guide = fs.readFileSync(path.resolve(__dirname, '../../../docs/despliegue/supabase-demo.md'), 'utf8');
 

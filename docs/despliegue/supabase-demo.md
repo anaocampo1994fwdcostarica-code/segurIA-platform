@@ -223,6 +223,28 @@ Arranque local de prueba contra Supabase (solo loopback, puerto aparte; detener 
 `/api/health` (200) y `/api/ready` (200, `database: ok`). Limpiar `HOST`/`PORT` después. Si el puerto queda
 abierto: `Get-NetTCPConnection -LocalPort 3100` y `Stop-Process`.
 
+## g) Actualización pendiente a las migraciones actuales (preparada, **no ejecutada**)
+
+La demo tiene aplicadas las **9** primeras migraciones; el repositorio contiene **28**. Aplicar las
+19 restantes requiere autorización expresa. Orden:
+
+1. Comprobar que no haya membresías de usuarios que no sean gestores (la migración
+   `20261211000002` se detiene sin borrar nada si las hay).
+2. `npm run db:demo:migrate:status` y después `npm run db:demo:migrate`.
+3. Desplegar **a la vez** el código que usa `user_roles` (R109): un backend anterior no sabe asignar
+   roles contra el esquema nuevo.
+4. Ejecutar `verify-demo-supabase.sql` (apartado d): las consultas 1 y 3 deben mostrar `ok = t`.
+   La consulta 4 es informativa (`TEMPORARY` heredado de `PUBLIC`).
+
+**Cuentas administradoras (R107):** la aplicación no puede crearlas. Se crean como el resto (rol
+`insured`) y las asciende quien posee las tablas, en una sesión controlada del migrador. Antes de
+ascender, confirmar el `id` y la fecha de alta de la cuenta:
+
+```sql
+UPDATE seguria.user_roles SET role_code = 'platform_admin', updated_at = now()
+ WHERE user_id = (SELECT id FROM seguria.users WHERE email = '<correo sintético>');
+```
+
 ## Limitaciones conocidas (cierre 2.0.2)
 
 - Datos: el entorno demo usa **exclusivamente datos sintéticos**; no se ejecutaron seeders.

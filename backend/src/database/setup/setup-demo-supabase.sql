@@ -16,7 +16,9 @@
 --
 -- No contiene contraseñas ni las asigna: se fijan después, en una sesión interactiva, con
 -- \password seguria_demo_app y \password seguria_demo_migrator (sin eco; ver la guía).
--- Idempotente.
+-- Idempotente. Puede repetirse con las migraciones ya aplicadas: reaplica los mínimos privilegios
+-- de la auditoría y del catálogo de roles. La concesión de platform_admin la impiden disparadores de
+-- las migraciones (R107), no este script. Tras migrar, ejecutar verify-demo-supabase.sql.
 -- No toca esquemas internos de Supabase (auth, storage, realtime, extensions, graphql, vault, public).
 -- Data API: deshabilitarla en el Dashboard (Project Settings → Data API) y NO exponer 'seguria'.
 \set ON_ERROR_STOP on
@@ -101,10 +103,10 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA seguria TO seguria_
 DO $$
 BEGIN
   IF to_regclass('seguria.audit_logs') IS NOT NULL THEN
-    REVOKE UPDATE, DELETE ON seguria.audit_logs FROM seguria_demo_app;
+    REVOKE UPDATE, DELETE, TRUNCATE ON seguria.audit_logs FROM seguria_demo_app;
   END IF;
   IF to_regclass('seguria.roles') IS NOT NULL THEN
-    REVOKE INSERT, UPDATE, DELETE ON seguria.roles FROM seguria_demo_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON seguria.roles FROM seguria_demo_app;
   END IF;
 END
 $$;
