@@ -15,12 +15,12 @@
 
 ## 2. Estados de una funcionalidad
 
-| Estado | Significado |
-|---|---|
-| **Implementada** | Funciona de punta a punta con datos sintéticos, con autorización, pruebas en verde y documentación OpenAPI |
-| **Parcial** | Parte del flujo funciona; se indica exactamente qué falta |
-| **Pendiente** | No iniciada |
-| **Mejora opcional** | No forma parte del alcance obligatorio |
+| Estado              | Significado                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------- |
+| **Implementada**    | Funciona de punta a punta con datos sintéticos, con autorización, pruebas en verde y documentación OpenAPI |
+| **Parcial**         | Parte del flujo funciona; se indica exactamente qué falta                                                  |
+| **Pendiente**       | No iniciada                                                                                                |
+| **Mejora opcional** | No forma parte del alcance obligatorio                                                                     |
 
 Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no** cuentan como módulo implementado.
 
@@ -28,16 +28,16 @@ Una pantalla estática, datos simulados sin funcionalidad o una ruta vacía **no
 
 ## 3. Fase 0 · Cimientos
 
-| Tarea | Contenido | Estado |
-|---|---|---|
-| 0.1 | Estructura de carpetas (47) | Implementada |
-| 0.2 | Documentación base: 08–10, ADR 0001–0013, gobernanza, `AGENTS.md`, `CLAUDE.md` | Implementada |
-| 0.3 | Validación documental, `.gitignore`, política de Git, primer commit | Implementada. Documentos oficiales (FWD 01–07, anteproyecto, plan de producción, marca, mockups) **pendientes** de incorporar como referencia local |
-| 0.4 | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health` | Implementada (verificación manual; sin pruebas automatizadas aún) |
-| 0.5 | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready` | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún) |
-| 0.6 | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
-| 0.7 | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias | Implementada; auditoría npm registrada y riesgos moderados conservados. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev` |
-| 0.8 | Swagger por módulo y GitHub Actions (lint, test, audit, tsc) | Implementada; CI, Swagger UI, contrato OpenAPI, pruebas y auditorías registradas |
+| Tarea | Contenido                                                                                                                                                            | Estado                                                                                                                                                                   |
+| ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0.1   | Estructura de carpetas (47)                                                                                                                                          | Implementada                                                                                                                                                             |
+| 0.2   | Documentación base: 08–10, ADR 0001–0013, gobernanza, `AGENTS.md`, `CLAUDE.md`                                                                                       | Implementada                                                                                                                                                             |
+| 0.3   | Validación documental, `.gitignore`, política de Git, primer commit                                                                                                  | Implementada. Documentos oficiales (FWD 01–07, anteproyecto, plan de producción, marca, mockups) **pendientes** de incorporar como referencia local                      |
+| 0.4   | Backend mínimo: `package.json`, `app.js` / `index.js`, `config/env.js`, `AppError`, middlewares base, `/api/health`                                                  | Implementada (verificación manual; sin pruebas automatizadas aún)                                                                                                        |
+| 0.5   | PostgreSQL: base `seguria_dev`, usuarios separados (ADR 0014), migración `organizations` reversible, seeder sintético, `/api/ready`                                  | Implementada en desarrollo local (verificación manual; sin pruebas automatizadas aún)                                                                                    |
+| 0.6   | Frontend mínimo: Vite + React + TypeScript 6.0.3 (ADR 0015), `config.ts`, `api.ts`, proxy de desarrollo, rutas por rol **bloqueadas**, página técnica de diagnóstico | Implementada (verificación manual y en navegador; sin pruebas automatizadas aún). `AuthContext` pendiente hasta la autenticación. La página de diagnóstico **no** es M01 |
+| 0.7   | Calidad: Jest, Testing Library, Supertest, ESLint, Prettier, `tsc --noEmit`, cobertura y auditoría de dependencias                                                   | Implementada; auditoría npm registrada y riesgos moderados conservados. **Requisito:** base independiente `seguria_test`; las pruebas nunca usan `seguria_dev`           |
+| 0.8   | Swagger por módulo y GitHub Actions (lint, test, audit, tsc)                                                                                                         | Implementada; CI, Swagger UI, contrato OpenAPI, pruebas y auditorías registradas                                                                                         |
 
 Criterios de aceptación de la fase 0:
 
@@ -48,25 +48,25 @@ Criterios de aceptación de la fase 0:
 
 ## 4. Bloques funcionales (cronograma provisional)
 
-| Bloque | Fechas tentativas | Contenido | Demostración esperada |
-|---|---|---|---|
-| 1 | 27–29 nov | Fase 0 + identity-access + organizations + pruebas de aislamiento | Login con 3 roles; un gestor no ve datos de otra organización ni datos privados |
-| 2 | 30 nov–3 dic | document-management + insurance-policies + PolicyReader + WF1 + notificaciones por correo + Dashboard inicial | Subir póliza sintética → extraer → revisar y confirmar → correo |
-| 3 | 4–6 dic | knowledge + CoverageAI / ExclusionAI / SeguroChat · claims-tracking + ClaimAssistant + DocumentCheck + WF2 | Preguntas con citas verificables; seguimiento de un reembolso |
-| 4 | 7–9 dic | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | 16 módulos funcionales y desplegados con HTTPS |
+| Bloque | Fechas tentativas | Contenido                                                                                                                        | Demostración esperada                                                           |
+| ------ | ----------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| 1      | 27–29 nov         | Fase 0 + identity-access + organizations + pruebas de aislamiento                                                                | Login con 3 roles; un gestor no ve datos de otra organización ni datos privados |
+| 2      | 30 nov–3 dic      | document-management + insurance-policies + PolicyReader + WF1 + notificaciones por correo + Dashboard inicial                    | Subir póliza sintética → extraer → revisar y confirmar → correo                 |
+| 3      | 4–6 dic           | knowledge + CoverageAI / ExclusionAI / SeguroChat · claims-tracking + ClaimAssistant + DocumentCheck + WF2                       | Preguntas con citas verificables; seguimiento de un reembolso                   |
+| 4      | 7–9 dic           | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | 16 módulos funcionales y desplegados con HTTPS                                  |
 
 Este cronograma es exigente. Si el tiempo no alcanza, se informa con honestidad el estado de cada módulo (implementado, parcial o pendiente) en lugar de presentar pantallas sin funcionalidad.
 
 ## 5. Obligatorio frente a opcional
 
-| Obligatorio | Mejora opcional |
-|---|---|
-| 16 módulos, 3 roles, 5 tipos de seguro, 8 agentes, 3 workflows, DeepSeek, Resend | Supabase Storage en producción (alternativa en evaluación) |
-| Entorno de staging (doc FWD 07) | — |
-| Aislamiento institucional y privacidad documental; Ley 8968 | Streaming de respuestas en SeguroChat |
-| Checklists de los docs FWD 01–07 (capas, Zod, AppError, JWT y refresh, helmet, CORS, rate limit, migraciones, Jest, ESLint, CI, health check, HTTPS) | Docker Compose, Husky |
-| Governance Pack y ADR 0001–0003 | Funciones avanzadas del visor PDF |
-| Solo datos sintéticos | — |
+| Obligatorio                                                                                                                                          | Mejora opcional                                            |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| 16 módulos, 3 roles, 5 tipos de seguro, 8 agentes, 3 workflows, DeepSeek, Resend                                                                     | Supabase Storage en producción (alternativa en evaluación) |
+| Entorno de staging (doc FWD 07)                                                                                                                      | —                                                          |
+| Aislamiento institucional y privacidad documental; Ley 8968                                                                                          | Streaming de respuestas en SeguroChat                      |
+| Checklists de los docs FWD 01–07 (capas, Zod, AppError, JWT y refresh, helmet, CORS, rate limit, migraciones, Jest, ESLint, CI, health check, HTTPS) | Docker Compose, Husky                                      |
+| Governance Pack y ADR 0001–0003                                                                                                                      | Funciones avanzadas del visor PDF                          |
+| Solo datos sintéticos                                                                                                                                | —                                                          |
 
 **Staging es obligatorio.** El doc FWD 07 (§2 y checklist §12) establece que lo que llega a producción ya pasó por staging, con la misma configuración y versiones. Se requiere una base de datos por entorno (desarrollo, staging, producción) y datos de staging sintéticos o anonimizados.
 
@@ -84,32 +84,32 @@ No se instalan todas a la vez. No se agregan SDK de DeepSeek ni de Resend si `fe
 
 ### Backend (aprobadas conceptualmente)
 
-| Paquete | Propósito |
-|---|---|
-| express (v5) | API REST |
-| sequelize, pg, pg-hstore | ORM con PostgreSQL |
-| sequelize-cli (dev) | Migraciones y seeders |
-| zod | Validación de entradas, entorno y salidas de IA |
-| jsonwebtoken | JWT |
-| bcrypt | Hash de contraseñas (factor 12) |
-| helmet, cors, express-rate-limit | Seguridad perimetral |
-| cookie-parser | Leer la cookie del refresh token |
-| Librería CSRF (por seleccionar) | Protección CSRF probada |
-| multer | Carga de PDF con límites |
-| pdfjs-dist | Extracción de texto (compatibilidad CommonJS por verificar) |
-| swagger-ui-express | Documentación de la API |
-| dotenv, morgan (dev), nodemon (dev) | Entorno, logs, recarga |
-| jest, supertest, eslint, prettier (dev) | Calidad y pruebas |
+| Paquete                                 | Propósito                                                   |
+| --------------------------------------- | ----------------------------------------------------------- |
+| express (v5)                            | API REST                                                    |
+| sequelize, pg, pg-hstore                | ORM con PostgreSQL                                          |
+| sequelize-cli (dev)                     | Migraciones y seeders                                       |
+| zod                                     | Validación de entradas, entorno y salidas de IA             |
+| jsonwebtoken                            | JWT                                                         |
+| bcrypt                                  | Hash de contraseñas (factor 12)                             |
+| helmet, cors, express-rate-limit        | Seguridad perimetral                                        |
+| cookie-parser                           | Leer la cookie del refresh token                            |
+| Librería CSRF (por seleccionar)         | Protección CSRF probada                                     |
+| multer                                  | Carga de PDF con límites                                    |
+| pdfjs-dist                              | Extracción de texto (compatibilidad CommonJS por verificar) |
+| swagger-ui-express                      | Documentación de la API                                     |
+| dotenv, morgan (dev), nodemon (dev)     | Entorno, logs, recarga                                      |
+| jest, supertest, eslint, prettier (dev) | Calidad y pruebas                                           |
 
 ### Frontend (aprobadas conceptualmente)
 
-| Paquete | Propósito |
-|---|---|
-| react, react-dom, react-router-dom | Interfaz y rutas |
-| typescript, vite, @vitejs/plugin-react | Tipado y build |
-| recharts | Gráficos (Dashboard, Finance, Business) |
-| pdfjs-dist | Visualización de PDF |
-| jest, jest-environment-jsdom, @testing-library/react, @testing-library/jest-dom, @testing-library/user-event, babel-jest, @babel/preset-env, @babel/preset-react, @babel/preset-typescript, identity-obj-proxy (dev) | Pruebas |
+| Paquete                                                                                                                                                                                                              | Propósito                               |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| react, react-dom, react-router-dom                                                                                                                                                                                   | Interfaz y rutas                        |
+| typescript, vite, @vitejs/plugin-react                                                                                                                                                                               | Tipado y build                          |
+| recharts                                                                                                                                                                                                             | Gráficos (Dashboard, Finance, Business) |
+| pdfjs-dist                                                                                                                                                                                                           | Visualización de PDF                    |
+| jest, jest-environment-jsdom, @testing-library/react, @testing-library/jest-dom, @testing-library/user-event, babel-jest, @babel/preset-env, @babel/preset-react, @babel/preset-typescript, identity-obj-proxy (dev) | Pruebas                                 |
 
 ## 7. Definition of Done
 
@@ -138,17 +138,22 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 
 ## 9. Estado de los módulos
 
-| Módulo | Estado |
-|---|---|
-| M02 Mis seguros y pólizas | Parcial: pólizas propias, números cifrados, versiones PDF inmutables, catálogo y condiciones institucionales. Sin IA ni notificaciones. |
-| M09 Gestión documental | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes. |
-| M03 SegurIA Intelligence | Parcial: análisis, cláusulas citadas, confirmación y consultas; modelo real sin ejercitar. |
-| M04 SegurIA Copilot | Parcial: conversación con citas y abstención; modelo real sin ejercitar. |
-| M05 Agentes IA | Parcial: ocho agentes catalogados; ClaimAssistant y FinancialInsights operan en modo simulado, sin proveedor real. |
-| M10 SegurIA Knowledge | Parcial: fuentes, versiones, visibilidad y gestión básica; sin procedimientos institucionales desde documentos. |
-| M07 Reembolsos | Implementado con seguimiento personal, requisitos, adjuntos privados, historial, estados y abonos. Recordatorios pendientes. |
-| M08 SegurIA Finance | Implementado con gastos, resumen determinista por CRC/USD y abonos desde una fuente única. IA real pendiente. |
-| M01, M06, M11–M16 | Pendiente |
+| Módulo                           | Estado                                                                                                                                                                                                                           |
+| -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M02 Mis seguros y pólizas        | Parcial: pólizas propias, números cifrados, versiones PDF inmutables, catálogo y condiciones institucionales. Sin IA ni notificaciones.                                                                                          |
+| M09 Gestión documental           | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes.                                                                              |
+| M03 SegurIA Intelligence         | Parcial: análisis, cláusulas citadas, confirmación y consultas; modelo real sin ejercitar.                                                                                                                                       |
+| M04 SegurIA Copilot              | Parcial: conversación con citas y abstención; modelo real sin ejercitar.                                                                                                                                                         |
+| M05 Agentes IA                   | Parcial: ocho agentes catalogados; ClaimAssistant y FinancialInsights operan en modo simulado, sin proveedor real.                                                                                                               |
+| M10 SegurIA Knowledge            | Parcial: fuentes, versiones, visibilidad y gestión básica; sin procedimientos institucionales desde documentos.                                                                                                                  |
+| M07 Reembolsos                   | Implementado con seguimiento personal, requisitos, adjuntos privados, historial, estados y abonos. Recordatorios pendientes.                                                                                                     |
+| M08 SegurIA Finance              | Implementado con gastos, resumen determinista por CRC/USD y abonos desde una fuente única. IA real pendiente.                                                                                                                    |
+| M01 Dashboard inteligente        | Implementado: datos personales servidos por módulos autorizados; finanzas conserva CRC/USD separados; sin llamadas automáticas a IA. Bandeja de notificaciones no disponible.                                                    |
+| M06 SegurIA Asistencia           | Implementado: orientación por póliza, Knowledge, 911 y estados vacíos; no diagnostica ni promete cobertura.                                                                                                                      |
+| M11 Red de proveedores/contactos | Implementado: fuente, fecha, vigencia, visibilidad y separación institucional/sintética; alcance del gestor restringido a su organización. La confirmación de fuente es institucional, no verificación independiente de SegurIA. |
+| M14 SegurIA Business             | Implementado: resumen de productos, proveedores y Knowledge; estadísticas de pólizas suprimidas bajo cinco titulares. No expone registros personales.                                                                            |
+| M15 Administración del sistema   | Implementado: vistas agregadas de usuarios, organizaciones, privacidad, estado de servicios y consumo no sensible; auditoría consultable y n8n siguen pendientes.                                                                |
+
 # Condiciones de privacidad para la implementación
 
 Antes de habilitar registro, autenticación, módulos privados o capacidades de
@@ -166,18 +171,18 @@ ni se inicia la fase 1.
 La numeración formal del proyecto comprende las fases 0 a 9. No se asignan
 fechas sin evidencia oficial del cronograma de FWD.
 
-| Fase | Objetivo | Tareas principales | Estado |
-|---|---|---|---|
-| 0 | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías | Completada; línea base `691afbb` |
-| 1 | Identidad, páginas públicas, acceso y aislamiento | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento | Cierre técnico 1.8 verificado; pendientes externos documentados |
-| 2 | Pólizas y gestión documental | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento | Parcial: M02 y M09 en alcance base; IA, workflows y notificaciones pendientes |
-| 3 | IA documental y automatización | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend | Parcial: proveedor (real sin ejercitar), PolicyReader, extracción, validación, trazabilidad y límites; n8n, Resend y control de costos monetarios pendientes |
-| 4 | Inteligencia de seguros y Knowledge | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación | Implementada en desarrollo con modo simulado; evaluación con el modelo real pendiente |
-| 5 | Reembolsos e indemnizaciones | 5.1–5.6: seguimiento personal, requisitos, documentos privados, montos y abonos; ClaimAssistant/DocumentCheck simulados | Implementada en backend y frontend con pruebas dirigidas; recordatorios/n8n pendientes |
-| 6 | Finanzas | 6.1–6.7: gastos, primas pagadas, deducibles, copagos, reembolsos recibidos y agregados por moneda; FinancialInsights simulado | Implementada en backend y frontend con aritmética decimal exacta; proveedor IA real pendiente |
-| 7 | Asistencia y proveedores | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías | Pendiente |
-| 8 | Dashboards, Business y administración | 8.1–8.8: dashboard, Business, gestor, administración, métricas, usuarios, auditoría y notificaciones | Pendiente |
-| 9 | Validación integral y defensa | 9.1–9.9: funcionalidad, integración, E2E, IA, seguridad, privacidad, accesibilidad, staging y defensa | Pendiente |
+| Fase | Objetivo                                                  | Tareas principales                                                                                                            | Estado                                                                                                                                                       |
+| ---- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 0    | Fundamentos tecnológicos, calidad, seguridad y gobernanza | 0.1–0.8, PostgreSQL, pruebas, CI, documentación y auditorías                                                                  | Completada; línea base `691afbb`                                                                                                                             |
+| 1    | Identidad, páginas públicas, acceso y aislamiento         | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento                                    | Cierre técnico 1.8 verificado; pendientes externos documentados                                                                                              |
+| 2    | Pólizas y gestión documental                              | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento                                          | Parcial: M02 y M09 en alcance base; IA, workflows y notificaciones pendientes                                                                                |
+| 3    | IA documental y automatización                            | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend                         | Parcial: proveedor (real sin ejercitar), PolicyReader, extracción, validación, trazabilidad y límites; n8n, Resend y control de costos monetarios pendientes |
+| 4    | Inteligencia de seguros y Knowledge                       | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación                            | Implementada en desarrollo con modo simulado; evaluación con el modelo real pendiente                                                                        |
+| 5    | Reembolsos e indemnizaciones                              | 5.1–5.6: seguimiento personal, requisitos, documentos privados, montos y abonos; ClaimAssistant/DocumentCheck simulados       | Implementada en backend y frontend con pruebas dirigidas; recordatorios/n8n pendientes                                                                       |
+| 6    | Finanzas                                                  | 6.1–6.7: gastos, primas pagadas, deducibles, copagos, reembolsos recibidos y agregados por moneda; FinancialInsights simulado | Implementada en backend y frontend con aritmética decimal exacta; proveedor IA real pendiente                                                                |
+| 7    | Asistencia y proveedores                                  | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías                                                             | Implementada; pruebas dirigidas y aislamiento por organización. Fuentes confirmadas por gestores, sin verificación independiente.                            |
+| 8    | Dashboards, Business y administración                     | 8.1–8.8: dashboard, Business, gestor, administración, métricas, usuarios, auditoría y notificaciones                          | Implementada en su alcance disponible; métricas agregadas con umbral cinco. Bandeja de notificaciones, auditoría consultable y n8n pendientes.               |
+| 9    | Validación integral y defensa                             | 9.1–9.9: funcionalidad, integración, E2E, IA, seguridad, privacidad, accesibilidad, staging y defensa                         | Pendiente                                                                                                                                                    |
 
 Cada fase exige objetivo, alcance, dependencias, tareas numeradas, módulos,
 roles, entregables, criterios de aceptación, pruebas, riesgos, evidencias,
@@ -304,24 +309,24 @@ organización, Centro de Privacidad inicial, pruebas y documentación.
 
 ## 10.2 Matriz de trazabilidad de módulos
 
-| Módulo | Contexto | Inicio | Consolidación | Roles | Dependencias | Pruebas |
-|---|---|---:|---:|---|---|---|
-| M01 Dashboard inteligente | Experiencia asegurado | 1 | 8 | Asegurado | acceso, seguros, datos agregados | UI, autorización, integración |
-| M02 Mis seguros y pólizas | Pólizas | 2 | 8 | Asegurado, gestor según alcance | documentos, aislamiento | acceso, PDF, integración |
-| M03 SegurIA Intelligence | IA seguros | 4 | 8 | Asegurado | Knowledge, citas, proveedor | evaluación, seguridad |
-| M04 SegurIA Copilot | Asistencia contextual | 4 | 8 | Asegurado | IA, fuentes | comportamiento, prompt injection |
-| M05 Agentes IA | Orquestación | 3 | 9 | Asegurado, sistema | contratos, trazabilidad | evaluación, límites |
-| M06 SegurIA Asistencia | Orientación | 7 | 8 | Asegurado | fuentes verificadas | contenido, seguridad |
-| M07 Reembolsos e indemnizaciones | Trámites personales | 5 | 8 | Asegurado | documentos, seguimiento | aislamiento, flujo |
-| M08 SegurIA Finance | Finanzas personales | 6 | 8 | Asegurado | cálculos, monedas | determinismo, integración |
-| M09 Gestión documental | Documentos | 2 | 3 | Asegurado, gestor según alcance | almacenamiento, acceso | archivos, seguridad |
-| M10 SegurIA Knowledge | Conocimiento | 3 | 4 | Asegurado, sistema | extracción, fuentes | citas, evaluación |
-| M11 Red proveedores/contactos | Proveedores | 7 | 8 | Asegurado, gestor | fuentes, organizaciones | permisos, vigencia |
-| M12 Notificaciones | Comunicación | 3 | 8 | Todos según evento | Resend, n8n | deduplicación, privacidad |
-| M13 Seguridad y privacidad | Transversal | 1 | 9 | Todos | ADR 0017, consentimiento | aislamiento, derechos, auditoría |
-| M14 SegurIA Business | Institucional | 8 | 8 | Gestor | organizaciones, métricas | segregación, agregación |
-| M15 Administración del sistema | Administración | 8 | 8 | Administrador | roles, auditoría | autorización, trazabilidad |
-| M16 Integraciones y automatizaciones | Plataforma | 3 | 9 | Sistema | n8n, Resend, CI | contratos, fallos, observabilidad |
+| Módulo                               | Contexto              | Inicio | Consolidación | Roles                           | Dependencias                     | Pruebas                           |
+| ------------------------------------ | --------------------- | -----: | ------------: | ------------------------------- | -------------------------------- | --------------------------------- |
+| M01 Dashboard inteligente            | Experiencia asegurado |      1 |             8 | Asegurado                       | acceso, seguros, datos agregados | UI, autorización, integración     |
+| M02 Mis seguros y pólizas            | Pólizas               |      2 |             8 | Asegurado, gestor según alcance | documentos, aislamiento          | acceso, PDF, integración          |
+| M03 SegurIA Intelligence             | IA seguros            |      4 |             8 | Asegurado                       | Knowledge, citas, proveedor      | evaluación, seguridad             |
+| M04 SegurIA Copilot                  | Asistencia contextual |      4 |             8 | Asegurado                       | IA, fuentes                      | comportamiento, prompt injection  |
+| M05 Agentes IA                       | Orquestación          |      3 |             9 | Asegurado, sistema              | contratos, trazabilidad          | evaluación, límites               |
+| M06 SegurIA Asistencia               | Orientación           |      7 |             8 | Asegurado                       | fuentes verificadas              | contenido, seguridad              |
+| M07 Reembolsos e indemnizaciones     | Trámites personales   |      5 |             8 | Asegurado                       | documentos, seguimiento          | aislamiento, flujo                |
+| M08 SegurIA Finance                  | Finanzas personales   |      6 |             8 | Asegurado                       | cálculos, monedas                | determinismo, integración         |
+| M09 Gestión documental               | Documentos            |      2 |             3 | Asegurado, gestor según alcance | almacenamiento, acceso           | archivos, seguridad               |
+| M10 SegurIA Knowledge                | Conocimiento          |      3 |             4 | Asegurado, sistema              | extracción, fuentes              | citas, evaluación                 |
+| M11 Red proveedores/contactos        | Proveedores           |      7 |             8 | Asegurado, gestor               | fuentes, organizaciones          | permisos, vigencia                |
+| M12 Notificaciones                   | Comunicación          |      3 |             8 | Todos según evento              | Resend, n8n                      | deduplicación, privacidad         |
+| M13 Seguridad y privacidad           | Transversal           |      1 |             9 | Todos                           | ADR 0017, consentimiento         | aislamiento, derechos, auditoría  |
+| M14 SegurIA Business                 | Institucional         |      8 |             8 | Gestor                          | organizaciones, métricas         | segregación, agregación           |
+| M15 Administración del sistema       | Administración        |      8 |             8 | Administrador                   | roles, auditoría                 | autorización, trazabilidad        |
+| M16 Integraciones y automatizaciones | Plataforma            |      3 |             9 | Sistema                         | n8n, Resend, CI                  | contratos, fallos, observabilidad |
 
 Los ocho agentes conservados son PolicyReader, CoverageAI, ExclusionAI,
 CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat.
@@ -408,7 +413,6 @@ aplicar. Su evidencia se conserva en
 La siguiente actividad autorizada es la tarea 1.1, sistema de diseño e
 identidad visual de SegurIA. No se inicia en este cierre.
 
-
 ## Actualización E.1 — Estado de la tarea 1.4 (2026-12-03)
 
 Las subtareas 1.4.1–1.4.5 cuentan con implementación local y la responsable reporta una demostración manual de registro, consentimiento y activación. La subtarea 1.4.6 y el cierre integral permanecen pendientes: E.1 detectó que las limpiezas de algunas pruebas de integración no validan la identidad efectiva del usuario de aplicación antes de borrar fixtures. No ejecutar esas pruebas ni declarar 1.4.6 completada hasta cerrar esa barrera y repetir la regresión. La publicación E.2 también permanece pendiente.
@@ -429,12 +433,12 @@ la responsable; Claude Code no inspeccionó directamente sus logs) e integrada e
 
 ### Criterios y evidencia
 
-| Ámbito | Escenarios | Evidencia |
-|---|---|---|
-| Registro | Documentos vigentes, ausencia de documentos (503), consentimientos independientes y no preseleccionados, validación de campos, contraseña y confirmación, envío duplicado, registro válido, duplicado sin enumeración, concurrencia, errores de red/servidor, límite 5/15 min | Integración (`registration.test.js`), unitarias backend y frontend (`RegistrationPage.test.tsx`) |
-| Verificación | Enlace válido, inválido, expirado, reutilizado y reemplazado por reenvío; solo `POST` activa; doble verificación bloqueada; token retirado del fragmento visible; sin almacenamiento persistente ni registro en logs; sin creación de sesión | Integración (`email-verification.test.js`), unitarias backend y frontend (`EmailVerificationPage.test.tsx`) |
-| Reenvío | Respuesta genérica 202, cooldown de 60 s, máximo 5 emisiones en 24 h, invalidación del enlace anterior, límite 3/15 min, indisponibilidad | Integración y unitarias (`email-verification.service.test.js`, `registration.routes.test.js`) |
-| Manual | Registro y activación de una cuenta sintética en `seguria_manual` mediante navegador y captura controlada | Informado por la responsable (sección E del documento 20) |
+| Ámbito       | Escenarios                                                                                                                                                                                                                                                                    | Evidencia                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Registro     | Documentos vigentes, ausencia de documentos (503), consentimientos independientes y no preseleccionados, validación de campos, contraseña y confirmación, envío duplicado, registro válido, duplicado sin enumeración, concurrencia, errores de red/servidor, límite 5/15 min | Integración (`registration.test.js`), unitarias backend y frontend (`RegistrationPage.test.tsx`)            |
+| Verificación | Enlace válido, inválido, expirado, reutilizado y reemplazado por reenvío; solo `POST` activa; doble verificación bloqueada; token retirado del fragmento visible; sin almacenamiento persistente ni registro en logs; sin creación de sesión                                  | Integración (`email-verification.test.js`), unitarias backend y frontend (`EmailVerificationPage.test.tsx`) |
+| Reenvío      | Respuesta genérica 202, cooldown de 60 s, máximo 5 emisiones en 24 h, invalidación del enlace anterior, límite 3/15 min, indisponibilidad                                                                                                                                     | Integración y unitarias (`email-verification.service.test.js`, `registration.routes.test.js`)               |
+| Manual       | Registro y activación de una cuenta sintética en `seguria_manual` mediante navegador y captura controlada                                                                                                                                                                     | Informado por la responsable (sección E del documento 20)                                                   |
 
 ### Correcciones de esta tarea
 
@@ -563,6 +567,7 @@ Evidencia: CI #35 (commit `8d2f815`, bloque B) exitoso en 45 s; 377 pruebas unit
 - Access token y CSRF solo en memoria; refresh solo en cookie HttpOnly; sin temporizadores
   de renovación; `/me` solo bajo demanda; BroadcastChannel solo con eventos sin datos.
 - Limitaciones: ver R51, R56 y R57. Sin Web Locks no hay restauración tras recargar.
+
 ## Tarea 1.5 — Bloque D: validación funcional en entorno manual (2026-12-04)
 
 **Estado de la tarea 1.5: COMPLETADA CON OBSERVACIONES.** Entorno `seguria_manual` (HTTP local, correo deshabilitado, captura manual autorizada de enlaces, cuenta sintética `valeria.solis@example.test`). Se aplicaron únicamente las tres migraciones de autenticación; los registros previos se conservaron.
@@ -570,6 +575,7 @@ Evidencia: CI #35 (commit `8d2f815`, bloque B) exitoso en 45 s; 377 pruebas unit
 **Pruebas manuales reales confirmadas por la responsable (escritorio):** inicio de sesión; `/mi-cuenta` con identidad y estado; restauración tras F5; acceso desde dos pestañas del mismo navegador; cierre de sesión con propagación a ambas pestañas y protección de rutas privadas; solicitud de recuperación y pantalla de confirmación; captura autorizada del enlace; retirada del token de la barra de direcciones; restablecimiento; rechazo de la contraseña anterior con mensaje genérico; inicio de sesión con la contraseña nueva; diseño responsive del login. Cuatro pantallas aprobadas visualmente.
 
 **Comprobaciones técnicas nuevas (esta intervención):**
+
 - Base de datos (sin hashes): el token de recuperación quedó consumido una sola vez y una sesión consta revocada con motivo `password_reset`. Consistente con el restablecimiento real; no prueba por sí solo que todo access token anterior sea rechazado (eso lo cubren las pruebas de integración).
 - Navegador automatizado, páginas públicas (login, recuperación, restablecimiento sin token): orden de tabulación lógico, foco visible en todos los elementos enfocables y sin desbordamiento horizontal a 360, 768 y 1280 px.
 

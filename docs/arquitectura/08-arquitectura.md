@@ -12,13 +12,13 @@
 
 SegurIA ayuda a asegurados en Costa Rica a **comprender, consultar y dar seguimiento** a la información de sus seguros (médico, automóvil, vida, viaje y hogar).
 
-| SegurIA sí | SegurIA no |
-|---|---|
-| Explica pólizas citando sección y página | Vende, cotiza ni emite pólizas |
+| SegurIA sí                                   | SegurIA no                                        |
+| -------------------------------------------- | ------------------------------------------------- |
+| Explica pólizas citando sección y página     | Vende, cotiza ni emite pólizas                    |
 | Registra el seguimiento personal de trámites | Realiza trámites ni intermedia con la aseguradora |
-| Calcula montos de forma determinista | Procesa pagos |
-| Orienta en emergencias (911 primero en CR) | Coordina servicios reales ni diagnostica |
-| Usa IA para leer y explicar | Aprueba coberturas, reclamos ni indemnizaciones |
+| Calcula montos de forma determinista         | Procesa pagos                                     |
+| Orienta en emergencias (911 primero en CR)   | Coordina servicios reales ni diagnostica          |
+| Usa IA para leer y explicar                  | Aprueba coberturas, reclamos ni indemnizaciones   |
 
 **Fuente principal del alcance:** el anteproyecto oficial (`docs/anteproyecto/`, **pendiente de incorporar al repositorio**).
 
@@ -26,19 +26,19 @@ SegurIA ayuda a asegurados en Costa Rica a **comprender, consultar y dar seguimi
 
 ## 2. Stack aprobado
 
-| Capa | Tecnología | Nota |
-|---|---|---|
-| Frontend | React + **TypeScript** + Vite, React Router, Context API, Recharts, PDF.js | TypeScript es desviación del doc 04 (ADR 0006) |
-| Backend | Node.js LTS, **Express 5**, **JavaScript CommonJS** | Según doc 01 |
-| Base de datos | **PostgreSQL** + Sequelize (`pg`) | Desviación de MySQL del doc 02 (ADR 0005) |
-| Validación | Zod (entradas, variables de entorno, salidas de IA) | Doc 03 |
-| Autenticación | JWT + bcrypt (factor 12, sujeto a pruebas de rendimiento) | ADR 0010 |
-| Documentación API | Swagger / OpenAPI por módulo (`swagger-ui-express`) | — |
-| Pruebas | Jest, Testing Library, Supertest | — |
-| IA | **DeepSeek** (único proveedor) vía `fetch` nativo | ADR 0001 |
-| Correo | **Resend** vía `fetch` nativo | Único emisor: el backend (§12) |
-| Automatización | **n8n**, 3 workflows oficiales | ADR 0011 |
-| Infraestructura | Supabase: **alternativa en evaluación** para PostgreSQL y almacenamiento privado | No reemplaza backend ni autenticación (ADR 0009) |
+| Capa              | Tecnología                                                                       | Nota                                             |
+| ----------------- | -------------------------------------------------------------------------------- | ------------------------------------------------ |
+| Frontend          | React + **TypeScript** + Vite, React Router, Context API, Recharts, PDF.js       | TypeScript es desviación del doc 04 (ADR 0006)   |
+| Backend           | Node.js LTS, **Express 5**, **JavaScript CommonJS**                              | Según doc 01                                     |
+| Base de datos     | **PostgreSQL** + Sequelize (`pg`)                                                | Desviación de MySQL del doc 02 (ADR 0005)        |
+| Validación        | Zod (entradas, variables de entorno, salidas de IA)                              | Doc 03                                           |
+| Autenticación     | JWT + bcrypt (factor 12, sujeto a pruebas de rendimiento)                        | ADR 0010                                         |
+| Documentación API | Swagger / OpenAPI por módulo (`swagger-ui-express`)                              | —                                                |
+| Pruebas           | Jest, Testing Library, Supertest                                                 | —                                                |
+| IA                | **DeepSeek** (único proveedor) vía `fetch` nativo                                | ADR 0001                                         |
+| Correo            | **Resend** vía `fetch` nativo                                                    | Único emisor: el backend (§12)                   |
+| Automatización    | **n8n**, 3 workflows oficiales                                                   | ADR 0011                                         |
+| Infraestructura   | Supabase: **alternativa en evaluación** para PostgreSQL y almacenamiento privado | No reemplaza backend ni autenticación (ADR 0009) |
 
 Las dependencias se instalan **una por una**, con versión, propósito, compatibilidad y autorización previa (ver `10-plan-implementacion.md`).
 
@@ -64,20 +64,20 @@ flowchart LR
 
 ## 4. Bounded contexts
 
-| # | Contexto (carpeta) | Responsabilidad | No hace |
-|---|---|---|---|
-| 1 | `identity-access` | Registro, login, JWT y refresh, recuperación, consentimientos, auditoría | Gestionar aseguradoras |
-| 2 | `organizations` | Aseguradoras, membresías de gestores, contactos institucionales, estadísticas agregadas | Ver datos individuales |
-| 3 | `insurance-policies` | Productos, condiciones generales, pólizas individuales, versiones, cláusulas, beneficiarios | Guardar archivos |
-| 4 | `document-management` | Archivos inmutables, clasificación, integridad, descarga autorizada, procesamiento | Interpretar contenido |
-| 5 | `insurance-intelligence` | 8 agentes, prompts, validación, `deepseek.service.js` | Aprobar, diagnosticar, calcular montos |
-| 6 | `claims-tracking` | Seguimiento personal de reembolsos e indemnizaciones | Enviar trámites |
-| 7 | `insurance-finance` | Cálculos deterministas y gastos personales | Procesar pagos |
-| 8 | `assistance` | Emergencias, proveedores, contactos | Coordinar servicios |
-| 9 | `knowledge` | Fuentes y artículos verificados (3 niveles de visibilidad) | Publicar sin fuente |
-| 10 | `notifications` | Notificaciones, **único emisor de correo**, endpoints para n8n | Lógica de negocio de otros módulos |
-| 11 | `platform-administration` | Usuarios, organizaciones, `platform_settings` | Leer contenido privado |
-| — | `dashboard` (transversal) | Compone M01 llamando services de otros módulos | No tiene modelos propios |
+| #   | Contexto (carpeta)        | Responsabilidad                                                                             | No hace                                |
+| --- | ------------------------- | ------------------------------------------------------------------------------------------- | -------------------------------------- |
+| 1   | `identity-access`         | Registro, login, JWT y refresh, recuperación, consentimientos, auditoría                    | Gestionar aseguradoras                 |
+| 2   | `organizations`           | Aseguradoras, membresías de gestores, contactos institucionales, estadísticas agregadas     | Ver datos individuales                 |
+| 3   | `insurance-policies`      | Productos, condiciones generales, pólizas individuales, versiones, cláusulas, beneficiarios | Guardar archivos                       |
+| 4   | `document-management`     | Archivos inmutables, clasificación, integridad, descarga autorizada, procesamiento          | Interpretar contenido                  |
+| 5   | `insurance-intelligence`  | 8 agentes, prompts, validación, `deepseek.service.js`                                       | Aprobar, diagnosticar, calcular montos |
+| 6   | `claims-tracking`         | Seguimiento personal de reembolsos e indemnizaciones                                        | Enviar trámites                        |
+| 7   | `insurance-finance`       | Cálculos deterministas y gastos personales                                                  | Procesar pagos                         |
+| 8   | `assistance`              | Emergencias, proveedores, contactos                                                         | Coordinar servicios                    |
+| 9   | `knowledge`               | Fuentes y artículos verificados (3 niveles de visibilidad)                                  | Publicar sin fuente                    |
+| 10  | `notifications`           | Notificaciones, **único emisor de correo**, endpoints para n8n                              | Lógica de negocio de otros módulos     |
+| 11  | `platform-administration` | Usuarios, organizaciones, `platform_settings`                                               | Leer contenido privado                 |
+| —   | `dashboard` (transversal) | Compone M01 llamando services de otros módulos                                              | No tiene modelos propios               |
 
 **Regla de comunicación:** un módulo solo importa el `*.service.js` público de otro módulo; nunca su modelo ni su controller. Se verifica con `no-restricted-imports` de ESLint.
 
@@ -85,24 +85,24 @@ flowchart LR
 
 ## 5. Trazabilidad de los 16 módulos
 
-| Módulo | Contexto responsable | Apoyo | Roles | Agente IA | n8n |
-|---|---|---|---|---|---|
-| M01 Dashboard inteligente | `dashboard` | policies, claims, finance, notifications | Asegurado | FinancialInsights | — |
-| M02 Mis seguros y pólizas | insurance-policies | document-management | Asegurado | PolicyReader | WF1 |
-| M03 SegurIA Intelligence | insurance-intelligence | policies, knowledge | Asegurado | CoverageAI, ExclusionAI | — |
-| M04 SegurIA Copilot | insurance-intelligence | policies, knowledge | Asegurado | SeguroChat | — |
-| M05 Agentes IA | insurance-intelligence | platform-administration | Asegurado, Admin | Los 8 | — |
-| M06 SegurIA Asistencia | assistance | knowledge, organizations | Asegurado | — | — |
-| M07 Reembolsos e indemnizaciones | claims-tracking | documents, notifications | Asegurado | ClaimAssistant, DocumentCheck | WF2 |
-| M08 SegurIA Finance | insurance-finance | policies, claims | Asegurado | CostAdvisor, FinancialInsights | — |
-| M09 Gestión documental | document-management | identity-access | Asegurado; Gestor (solo institucionales) | DocumentCheck | WF1 |
-| M10 SegurIA Knowledge | knowledge | organizations | Asegurado (lectura), Gestor (su organización), Admin (plataforma) | Fuente de citas | — |
-| M11 Proveedores y contactos | assistance | organizations | Asegurado, Gestor, Admin | — | — |
-| M12 Notificaciones | notifications | — | Todos | — | WF1–3 |
-| M13 Seguridad y privacidad | identity-access | transversal | Todos | — | — |
-| M14 SegurIA Business | organizations | policies (agregados), knowledge | Gestor | — | — |
-| M15 Administración | platform-administration | identity, organizations | Admin | Configuración | — |
-| M16 Integraciones | notifications + insurance-intelligence | — | Sistema | — | WF1–3 |
+| Módulo                           | Contexto responsable                   | Apoyo                                    | Roles                                                             | Agente IA                      | n8n   |
+| -------------------------------- | -------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- | ------------------------------ | ----- |
+| M01 Dashboard inteligente        | `dashboard`                            | policies, claims, finance, notifications | Asegurado                                                         | FinancialInsights              | —     |
+| M02 Mis seguros y pólizas        | insurance-policies                     | document-management                      | Asegurado                                                         | PolicyReader                   | WF1   |
+| M03 SegurIA Intelligence         | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | CoverageAI, ExclusionAI        | —     |
+| M04 SegurIA Copilot              | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | SeguroChat                     | —     |
+| M05 Agentes IA                   | insurance-intelligence                 | platform-administration                  | Asegurado, Admin                                                  | Los 8                          | —     |
+| M06 SegurIA Asistencia           | assistance                             | knowledge, organizations                 | Asegurado                                                         | —                              | —     |
+| M07 Reembolsos e indemnizaciones | claims-tracking                        | documents, notifications                 | Asegurado                                                         | ClaimAssistant, DocumentCheck  | WF2   |
+| M08 SegurIA Finance              | insurance-finance                      | policies, claims                         | Asegurado                                                         | CostAdvisor, FinancialInsights | —     |
+| M09 Gestión documental           | document-management                    | identity-access                          | Asegurado; Gestor (solo institucionales)                          | DocumentCheck                  | WF1   |
+| M10 SegurIA Knowledge            | knowledge                              | organizations                            | Asegurado (lectura), Gestor (su organización), Admin (plataforma) | Fuente de citas                | —     |
+| M11 Proveedores y contactos      | assistance                             | organizations                            | Asegurado, Gestor, Admin                                          | —                              | —     |
+| M12 Notificaciones               | notifications                          | —                                        | Todos                                                             | —                              | WF1–3 |
+| M13 Seguridad y privacidad       | identity-access                        | transversal                              | Todos                                                             | —                              | —     |
+| M14 SegurIA Business             | organizations                          | policies (agregados), knowledge          | Gestor                                                            | —                              | —     |
+| M15 Administración               | platform-administration                | identity, organizations                  | Admin                                                             | Configuración                  | —     |
+| M16 Integraciones                | notifications + insurance-intelligence | —                                        | Sistema                                                           | —                              | WF1–3 |
 
 Tipos de seguro: ENUM `policy_type` = `medical`, `auto`, `life`, `travel`, `home`.
 
@@ -139,19 +139,19 @@ backend/tests/integration/  # Supertest: aislamiento, autorización
 
 ## 7. Convenciones de nombres
 
-| Elemento | Convención | Ejemplo |
-|---|---|---|
-| Idioma del código | Inglés | `ClaimTracking` |
-| Idioma de la interfaz | Español de Costa Rica | "Mis pólizas" |
-| Carpetas de módulo | `kebab-case` | `claims-tracking/` |
-| Archivos backend | `recurso.capa.js` | `claim-trackings.service.js` |
-| Modelos | `PascalCase` singular | `PolicyVersion` |
-| Tablas / columnas | `snake_case` plural / singular | `policy_versions.policy_id` |
-| Booleanos | `is_` / `has_` | `is_active` |
-| URLs | `/api/` + `kebab-case` plural | `/api/claim-trackings` |
-| Errores | `UPPER_SNAKE_CASE` | `POLICY_NOT_FOUND` |
-| Componentes / hooks | `PascalCase.tsx` / `useX.ts` | `PolicyCard.tsx` |
-| Prompts | `<agente>.prompt.js` con `version` | `coverage-ai.prompt.js` |
+| Elemento              | Convención                         | Ejemplo                      |
+| --------------------- | ---------------------------------- | ---------------------------- |
+| Idioma del código     | Inglés                             | `ClaimTracking`              |
+| Idioma de la interfaz | Español de Costa Rica              | "Mis pólizas"                |
+| Carpetas de módulo    | `kebab-case`                       | `claims-tracking/`           |
+| Archivos backend      | `recurso.capa.js`                  | `claim-trackings.service.js` |
+| Modelos               | `PascalCase` singular              | `PolicyVersion`              |
+| Tablas / columnas     | `snake_case` plural / singular     | `policy_versions.policy_id`  |
+| Booleanos             | `is_` / `has_`                     | `is_active`                  |
+| URLs                  | `/api/` + `kebab-case` plural      | `/api/claim-trackings`       |
+| Errores               | `UPPER_SNAKE_CASE`                 | `POLICY_NOT_FOUND`           |
+| Componentes / hooks   | `PascalCase.tsx` / `useX.ts`       | `PolicyCard.tsx`             |
+| Prompts               | `<agente>.prompt.js` con `version` | `coverage-ai.prompt.js`      |
 
 **Glosario mínimo:** Policy = Póliza · Coverage = Cobertura · Exclusion = Exclusión · Deductible = Deducible · Copay = Copago · Premium = Prima · Claim tracking = Seguimiento de trámite · Reimbursement = Reembolso · Indemnity = Indemnización · Beneficiary = Beneficiario · Insurer = Aseguradora · Terms = Condiciones generales.
 
@@ -194,43 +194,49 @@ frontend/src/
 
 ### 9.2 Entidades por contexto
 
-| Contexto | Tabla | Columnas clave / restricciones |
-|---|---|---|
-| identity-access | `users` | email único, password_hash, full_name, role ENUM(`insured`,`insurer_manager`,`platform_admin`), is_active, deletion_status |
-| | `auth_sessions` | user_id, created_at, last_used_at, idle_expires_at (30 min), absolute_expires_at (7 días), revoked_at, revoked_reason (`logout`,`reuse`,`password_reset`,`expired`,`admin`); es la familia de refresh tokens (ADR 0010, ampliación 2026-12-04) |
-| | `refresh_tokens` | session_id, token_hash (SHA-256 único), created_at, rotated_at, replaced_by_id (sucesor en la misma sesión, FK diferida); un solo token vigente por sesión |
-| | `password_reset_tokens` | user_id, token_hash (SHA-256 único), expires_at (≤30 min), used_at, invalidated_at; un solo token utilizable por usuario |
-| | `consents` | user_id, consent_type ENUM(`terms`,`privacy`,`ai_processing`), version, granted_at, revoked_at |
-| | `audit_logs` | actor_user_id, action, resource_type, resource_id, organization_id (sin datos personales) |
-| organizations | `organizations` | name, legal_id, is_active |
-| | `organization_memberships` | user_id **único** (FK RESTRICT), organization_id (FK RESTRICT, índice), created_at, updated_at. Solo gestores (`insurer_manager`) tienen fila; la regla la aplica el service en transacción. Los asegurados no tienen membresía (multiaseguradora). Implementada en la tarea 1.6 |
-| | `organization_contacts` | organization_id, contact_type ENUM(`claims`,`assistance_24_7`,`customer_service`), phone, email, country_code, verified_at |
-| insurance-policies | `insurance_products` | organization_id NOT NULL, policy_type, name, product_code, is_active |
-| | `product_terms_versions` | insurance_product_id, version_number, document_id (institucional), effective_from, status |
-| | `policies` | **owner_user_id NOT NULL**, insurer_organization_id NULL, insurance_product_id NULL, policy_type, policy_number_encrypted, policy_number_hash, start_date, end_date, renewal_date, premium_amount, currency, payment_frequency, notes. **UNIQUE(owner_user_id, insurer_organization_id, policy_number_hash)** |
-| | `policy_versions` | policy_id, version_number, document_id (individual), effective_from, status ENUM(`pending_review`,`active`,`superseded`) |
-| | `extracted_clauses` | product_terms_version_id **o** policy_version_id (CHECK: exactamente uno), clause_type ENUM(`coverage`,`exclusion`,`deductible`,`copay`,`limit`,`requirement`,`waiting_period`), section_ref, page_number, title, extracted_value, corrected_value, amount, currency |
-| | `policy_beneficiaries` | policy_version_id, name_encrypted, relationship, percentage, source_clause_id (solo vida; lectura) |
-| document-management | `documents` | classification ENUM(`institutional_document`,`individual_policy`,`personal_private`), organization_id, owner_user_id, category, storage_key, original_filename, mime_type, size_bytes, sha256, uploaded_by_user_id, status, timestamps |
-| | `document_processing_jobs` | único (document_id, job_type) — ADR 0022, job_type ENUM(`text_extraction`,`policy_reading`), status ENUM(`queued`,`processing`,`succeeded`,`failed`,`needs_review`), attempts (máx. 3), page_count, character_count, last_error_code, next_retry_at |
-| claims-tracking | `claim_trackings` | user_id, policy_id, claim_type, insurance_type, status, event_date, submitted_at, next_deadline, amount_requested, amount_approved, amount_received, currency, external_reference. CHECK: recibido ≤ aprobado ≤ solicitado. |
-| | `claim_tracking_steps` | claim_tracking_id, actor_user_id, from_status, to_status, note, occurred_at; historial de cambios |
-| | `claim_requirements` | claim_tracking_id, source_clause_id, title, description, is_fulfilled, fulfilled_at |
-| | `claim_receipts` | claim_tracking_id, amount, currency, received_on, reference, recorded_by_user_id; fuente única de abonos recibidos |
-| | `claim_tracking_documents` | claim_tracking_id, document_id, attached_by_user_id; solo documentos `personal_private` del titular |
-| insurance-finance | `personal_expenses` | user_id, policy_id NULL, claim_tracking_id NULL, expense_type ENUM(`premium`,`deductible`,`copay`,`out_of_pocket`,`other`), amount DECIMAL(12,2), currency CRC/USD, incurred_on |
-| insurance-intelligence | `ai_interactions` | user_id, agent ENUM(8), prompt_version, status ENUM(`answered`,`insufficient_info`,`blocked_by_validator`,`provider_error`), input_tokens, output_tokens |
-| | `ai_citations` | ai_interaction_id, extracted_clause_id NULL, knowledge_article_id NULL (CHECK: exactamente uno), quoted_fragment |
-| | `chat_conversations` / `chat_messages` | user_id / conversation_id, role, content_encrypted |
-| knowledge | `knowledge_sources` | name, publisher, url, scope, organization_id, verified_at, verified_by |
-| | `knowledge_articles` | article_type ENUM(`article`,`guide`,`procedure`), visibility ENUM(`platform`,`organization_public`,`organization_restricted`), organization_id, insurance_product_id NULL, policy_type NULL, source_id NOT NULL, verified_at NOT NULL al publicar, status ENUM(`draft`,`published`,`archived`) |
-| assistance | `emergency_contacts` | country_code, service_name, phone, priority, source_url, verified_at |
-| | `providers` | name, provider_type, province, canton, phone, verified_at |
-| | `organization_providers` | organization_id, provider_id (N:M) |
-| | `personal_contacts` | user_id, policy_id NULL, name, relationship, phone, email |
-| notifications | `notifications` | user_id, channel ENUM(`in_app`,`email`), type, title, body, **dedupe_key único**, sent_at, read_at |
-| | `notification_preferences` | user_id, type, email_enabled |
-| platform-administration | `platform_settings` | setting_key único, value JSONB, updated_by. **Nunca secretos** |
+| Contexto                | Tabla                                  | Columnas clave / restricciones                                                                                                                                                                                                                                                                                |
+| ----------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| identity-access         | `users`                                | email único, password_hash, full_name, role ENUM(`insured`,`insurer_manager`,`platform_admin`), is_active, deletion_status                                                                                                                                                                                    |
+|                         | `auth_sessions`                        | user_id, created_at, last_used_at, idle_expires_at (30 min), absolute_expires_at (7 días), revoked_at, revoked_reason (`logout`,`reuse`,`password_reset`,`expired`,`admin`); es la familia de refresh tokens (ADR 0010, ampliación 2026-12-04)                                                                |
+|                         | `refresh_tokens`                       | session_id, token_hash (SHA-256 único), created_at, rotated_at, replaced_by_id (sucesor en la misma sesión, FK diferida); un solo token vigente por sesión                                                                                                                                                    |
+|                         | `password_reset_tokens`                | user_id, token_hash (SHA-256 único), expires_at (≤30 min), used_at, invalidated_at; un solo token utilizable por usuario                                                                                                                                                                                      |
+|                         | `consents`                             | user_id, consent_type ENUM(`terms`,`privacy`,`ai_processing`), version, granted_at, revoked_at                                                                                                                                                                                                                |
+|                         | `audit_logs`                           | actor_user_id, action, resource_type, resource_id, organization_id (sin datos personales)                                                                                                                                                                                                                     |
+| organizations           | `organizations`                        | name, legal_id, is_active                                                                                                                                                                                                                                                                                     |
+|                         | `organization_memberships`             | user_id **único** (FK RESTRICT), organization_id (FK RESTRICT, índice), created_at, updated_at. Solo gestores (`insurer_manager`) tienen fila; la regla la aplica el service en transacción. Los asegurados no tienen membresía (multiaseguradora). Implementada en la tarea 1.6                              |
+|                         | `organization_contacts`                | organization_id, contact_type ENUM(`claims`,`assistance_24_7`,`customer_service`), phone, email, country_code, verified_at                                                                                                                                                                                    |
+| insurance-policies      | `insurance_products`                   | organization_id NOT NULL, policy_type, name, product_code, is_active                                                                                                                                                                                                                                          |
+|                         | `product_terms_versions`               | insurance_product_id, version_number, document_id (institucional), effective_from, status                                                                                                                                                                                                                     |
+|                         | `policies`                             | **owner_user_id NOT NULL**, insurer_organization_id NULL, insurance_product_id NULL, policy_type, policy_number_encrypted, policy_number_hash, start_date, end_date, renewal_date, premium_amount, currency, payment_frequency, notes. **UNIQUE(owner_user_id, insurer_organization_id, policy_number_hash)** |
+|                         | `policy_versions`                      | policy_id, version_number, document_id (individual), effective_from, status ENUM(`pending_review`,`active`,`superseded`)                                                                                                                                                                                      |
+|                         | `extracted_clauses`                    | product_terms_version_id **o** policy_version_id (CHECK: exactamente uno), clause_type ENUM(`coverage`,`exclusion`,`deductible`,`copay`,`limit`,`requirement`,`waiting_period`), section_ref, page_number, title, extracted_value, corrected_value, amount, currency                                          |
+|                         | `policy_beneficiaries`                 | policy_version_id, name_encrypted, relationship, percentage, source_clause_id (solo vida; lectura)                                                                                                                                                                                                            |
+| document-management     | `documents`                            | classification ENUM(`institutional_document`,`individual_policy`,`personal_private`), organization_id, owner_user_id, category, storage_key, original_filename, mime_type, size_bytes, sha256, uploaded_by_user_id, status, timestamps                                                                        |
+|                         | `document_processing_jobs`             | único (document_id, job_type) — ADR 0022, job_type ENUM(`text_extraction`,`policy_reading`), status ENUM(`queued`,`processing`,`succeeded`,`failed`,`needs_review`), attempts (máx. 3), page_count, character_count, last_error_code, next_retry_at                                                           |
+| claims-tracking         | `claim_trackings`                      | user_id, policy_id, claim_type, insurance_type, status, event_date, submitted_at, next_deadline, amount_requested, amount_approved, amount_received, currency, external_reference. CHECK: recibido ≤ aprobado ≤ solicitado.                                                                                   |
+|                         | `claim_tracking_steps`                 | claim_tracking_id, actor_user_id, from_status, to_status, note, occurred_at; historial de cambios                                                                                                                                                                                                             |
+|                         | `claim_requirements`                   | claim_tracking_id, source_clause_id, title, description, is_fulfilled, fulfilled_at                                                                                                                                                                                                                           |
+|                         | `claim_receipts`                       | claim_tracking_id, amount, currency, received_on, reference, recorded_by_user_id; fuente única de abonos recibidos                                                                                                                                                                                            |
+|                         | `claim_tracking_documents`             | claim_tracking_id, document_id, attached_by_user_id; solo documentos `personal_private` del titular                                                                                                                                                                                                           |
+| insurance-finance       | `personal_expenses`                    | user_id, policy_id NULL, claim_tracking_id NULL, expense_type ENUM(`premium`,`deductible`,`copay`,`out_of_pocket`,`other`), amount DECIMAL(12,2), currency CRC/USD, incurred_on                                                                                                                               |
+| insurance-intelligence  | `ai_interactions`                      | user_id, agent ENUM(8), prompt_version, status ENUM(`answered`,`insufficient_info`,`blocked_by_validator`,`provider_error`), input_tokens, output_tokens                                                                                                                                                      |
+|                         | `ai_citations`                         | ai_interaction_id, extracted_clause_id NULL, knowledge_article_id NULL (CHECK: exactamente uno), quoted_fragment                                                                                                                                                                                              |
+|                         | `chat_conversations` / `chat_messages` | user_id / conversation_id, role, content_encrypted                                                                                                                                                                                                                                                            |
+| knowledge               | `knowledge_sources`                    | name, publisher, url, scope, organization_id, verified_at, verified_by                                                                                                                                                                                                                                        |
+|                         | `knowledge_articles`                   | article_type ENUM(`article`,`guide`,`procedure`), visibility ENUM(`platform`,`organization_public`,`organization_restricted`), organization_id, insurance_product_id NULL, policy_type NULL, source_id NOT NULL, verified_at NOT NULL al publicar, status ENUM(`draft`,`published`,`archived`)                |
+| assistance              | `assistance_providers`                 | organization_id, data_origin (`institutional`/`synthetic`), category, services, visibility, status, source_name/url/updated_at, verified_at/by, effective_from/until; CHECK de vigencia y origen                                                                                                              |
+|                         | `assistance_contacts`                  | provider_id + organization_id + data_origin (FK compuesta), contacto, fuente y fecha de actualización, verified_at/by, is_active; CHECK de medio de contacto                                                                                                                                                  |
+| notifications           | `notifications`                        | user_id, channel ENUM(`in_app`,`email`), type, title, body, **dedupe_key único**, sent_at, read_at                                                                                                                                                                                                            |
+|                         | `notification_preferences`             | user_id, type, email_enabled                                                                                                                                                                                                                                                                                  |
+| platform-administration | `platform_settings`                    | setting_key único, value JSONB, updated_by. **Nunca secretos**                                                                                                                                                                                                                                                |
+
+La migración `20261209000008-create-assistance-directory.js` añade solo
+`assistance_providers` y `assistance_contacts`. Las rutas de gestión siempre
+derivan la organización de la membresía del gestor; el cliente no puede elegirla.
+La marca de verificación registra la confirmación del gestor y la fuente/fecha,
+no certifica una verificación independiente de SegurIA. La referencia de emergencia
+911 para Costa Rica se presenta como orientación fija; no se persiste en una tabla
+de contactos de emergencia. No se implementa un directorio personal de terceros.
 
 **Clasificación documental (CHECK):**
 `institutional_document` → `organization_id` NOT NULL, `owner_user_id` NULL ·
@@ -240,14 +246,14 @@ frontend/src/
 
 ### 9.3 Reglas de eliminación
 
-| Relación | Regla |
-|---|---|
-| `documents` ← `policy_versions`, `product_terms_versions` | RESTRICT |
-| `policies` → `policy_versions` → `extracted_clauses`, `policy_beneficiaries` | CASCADE |
-| `claim_trackings` → `steps`, `requirements` | CASCADE |
-| `insurance_products` ← `policies.insurance_product_id` | SET NULL |
-| `organizations` ← datos institucionales | RESTRICT (se desactiva con `is_active`) |
-| Cuenta o documento de usuario | Procedimiento de §11.4 |
+| Relación                                                                     | Regla                                   |
+| ---------------------------------------------------------------------------- | --------------------------------------- |
+| `documents` ← `policy_versions`, `product_terms_versions`                    | RESTRICT                                |
+| `policies` → `policy_versions` → `extracted_clauses`, `policy_beneficiaries` | CASCADE                                 |
+| `claim_trackings` → `steps`, `requirements`                                  | CASCADE                                 |
+| `insurance_products` ← `policies.insurance_product_id`                       | SET NULL                                |
+| `organizations` ← datos institucionales                                      | RESTRICT (se desactiva con `is_active`) |
+| Cuenta o documento de usuario                                                | Procedimiento de §11.4                  |
 
 ### 9.4 DER
 
@@ -302,16 +308,16 @@ erDiagram
 
 ### 10.2 Los ocho agentes
 
-| Agente | Disparador | Entrada | Límite |
-|---|---|---|---|
-| PolicyReader | WF1 tras subir la póliza | Texto extraído del PDF | Resultado en `needs_review` hasta confirmación del usuario |
-| CoverageAI | Pregunta | Cláusulas de cobertura autorizadas | No garantiza coberturas |
-| ExclusionAI | Pregunta | Exclusiones autorizadas | No decide |
-| CostAdvisor | Vista de costos | **Resultado de `insurance-finance`** | No calcula |
-| ClaimAssistant | Seguimiento propio | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos |
-| DocumentCheck | Checklist | **Metadatos** (categoría, fecha), no contenido médico | Orienta; no aprueba documentos ni trámites |
-| FinancialInsights | Finance propio | Agregados deterministas por moneda y periodo | No calcula ni suma monedas distintas |
-| SeguroChat | Copilot | Cláusulas + Knowledge autorizados | No asesora ni vende |
+| Agente            | Disparador               | Entrada                                                                   | Límite                                                     |
+| ----------------- | ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| PolicyReader      | WF1 tras subir la póliza | Texto extraído del PDF                                                    | Resultado en `needs_review` hasta confirmación del usuario |
+| CoverageAI        | Pregunta                 | Cláusulas de cobertura autorizadas                                        | No garantiza coberturas                                    |
+| ExclusionAI       | Pregunta                 | Exclusiones autorizadas                                                   | No decide                                                  |
+| CostAdvisor       | Vista de costos          | **Resultado de `insurance-finance`**                                      | No calcula                                                 |
+| ClaimAssistant    | Seguimiento propio       | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos                 |
+| DocumentCheck     | Checklist                | **Metadatos** (categoría, fecha), no contenido médico                     | Orienta; no aprueba documentos ni trámites                 |
+| FinancialInsights | Finance propio           | Agregados deterministas por moneda y periodo                              | No calcula ni suma monedas distintas                       |
+| SeguroChat        | Copilot                  | Cláusulas + Knowledge autorizados                                         | No asesora ni vende                                        |
 
 ### 10.3 Flujo común
 
@@ -332,36 +338,36 @@ erDiagram
 
 ### 11.1 Matriz de permisos
 
-| Recurso | Asegurado | Gestor | Admin técnico |
-|---|---|---|---|
-| Pólizas individuales, versiones, cláusulas privadas, beneficiarios | ✅ propias | ❌ | ❌ contenido |
-| `personal_private` (médicos, financieros) | ✅ propios | ❌ | ❌ |
-| Conversaciones, interacciones y citas de IA | ✅ propias | ❌ | ❌ contenido / ✅ métricas de uso |
-| Documentos institucionales y condiciones generales | ✅ lectura de publicados | ✅ administra los de su organización | ✅ metadatos |
-| Catálogo de productos | ✅ lectura | ✅ su organización | ✅ |
-| Knowledge | ✅ según visibilidad (§11.3) | ✅ contenido de su organización | ✅ contenido de plataforma |
-| Estadísticas Business | — | ✅ agregadas de su organización (umbral ≥ 5) | ✅ |
-| Usuarios, organizaciones, configuración | — | — | ✅ |
+| Recurso                                                            | Asegurado                    | Gestor                                       | Admin técnico                     |
+| ------------------------------------------------------------------ | ---------------------------- | -------------------------------------------- | --------------------------------- |
+| Pólizas individuales, versiones, cláusulas privadas, beneficiarios | ✅ propias                   | ❌                                           | ❌ contenido                      |
+| `personal_private` (médicos, financieros)                          | ✅ propios                   | ❌                                           | ❌                                |
+| Conversaciones, interacciones y citas de IA                        | ✅ propias                   | ❌                                           | ❌ contenido / ✅ métricas de uso |
+| Documentos institucionales y condiciones generales                 | ✅ lectura de publicados     | ✅ administra los de su organización         | ✅ metadatos                      |
+| Catálogo de productos                                              | ✅ lectura                   | ✅ su organización                           | ✅                                |
+| Knowledge                                                          | ✅ según visibilidad (§11.3) | ✅ contenido de su organización              | ✅ contenido de plataforma        |
+| Estadísticas Business                                              | —                            | ✅ agregadas de su organización (umbral ≥ 5) | ✅                                |
+| Usuarios, organizaciones, configuración                            | —                            | —                                            | ✅                                |
 
 No existe ningún endpoint de acceso del administrador a contenido privado. Un acceso excepcional requeriría un ADR propio con auditoría.
 
 ### 11.2 Seis puntos de control
 
-| Punto | Mecanismo |
-|---|---|
-| Consulta | Filtro por `owner_user_id` / `organization_id` y `classification` en el propio `where` |
-| Service | `AccessContext` obligatorio en todo service que lee datos |
-| Endpoint | `require-auth` + `require-role`; recurso ajeno → `404` |
-| Descarga | Solo `documents.service.download(ctx, id)` |
+| Punto          | Mecanismo                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------- |
+| Consulta       | Filtro por `owner_user_id` / `organization_id` y `classification` en el propio `where`                  |
+| Service        | `AccessContext` obligatorio en todo service que lee datos                                               |
+| Endpoint       | `require-auth` + `require-role`; recurso ajeno → `404`                                                  |
+| Descarga       | Solo `documents.service.download(ctx, id)`                                                              |
 | Almacenamiento | Prefijos `institutional/{orgId}/` y `users/{userId}/…`, privado, fuera de carpetas públicas y de GitHub |
-| Contexto de IA | `context-builder` solo con fuentes autorizadas |
+| Contexto de IA | `context-builder` solo con fuentes autorizadas                                                          |
 
 ### 11.3 Visibilidad de Knowledge
 
-| Nivel | Quién lo administra | Quién lo ve |
-|---|---|---|
-| `platform` | Admin | Todo asegurado autenticado |
-| `organization_public` | Gestor de esa organización | Todo asegurado autenticado |
+| Nivel                     | Quién lo administra        | Quién lo ve                                                            |
+| ------------------------- | -------------------------- | ---------------------------------------------------------------------- |
+| `platform`                | Admin                      | Todo asegurado autenticado                                             |
+| `organization_public`     | Gestor de esa organización | Todo asegurado autenticado                                             |
 | `organization_restricted` | Gestor de esa organización | Solo asegurados con una póliza vinculada a esa organización o producto |
 
 Toda publicación requiere fuente, `verified_at` y visibilidad definida. Sin venta, cotización ni intermediación.
@@ -391,11 +397,11 @@ Un archivo externo no se recupera con un `ROLLBACK` de PostgreSQL. Procedimiento
 
 ## 12. Integraciones
 
-| Integración | Responsable en el código | Regla |
-|---|---|---|
-| DeepSeek | `insurance-intelligence/deepseek.service.js` | Único punto; minimización; términos de tratamiento por verificar antes de datos reales (ADR 0001, 0003) |
-| Resend | `notifications/notifications.service.js` | **Único emisor de correo.** n8n nunca llama a Resend directamente |
-| n8n | `automation/n8n-workflows/` | Solo dispara endpoints firmados; sin lógica de negocio ni acceso a la base de datos (ADR 0011) |
+| Integración | Responsable en el código                     | Regla                                                                                                   |
+| ----------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| DeepSeek    | `insurance-intelligence/deepseek.service.js` | Único punto; minimización; términos de tratamiento por verificar antes de datos reales (ADR 0001, 0003) |
+| Resend      | `notifications/notifications.service.js`     | **Único emisor de correo.** n8n nunca llama a Resend directamente                                       |
+| n8n         | `automation/n8n-workflows/`                  | Solo dispara endpoints firmados; sin lógica de negocio ni acceso a la base de datos (ADR 0011)          |
 
 **Workflows oficiales:**
 
@@ -425,6 +431,7 @@ exclusivamente `seguria_test`. Los umbrales de cobertura son 80% para
 statements, branches, functions y lines (ADR 0016).
 
 Fuera del alcance: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (inicialmente), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios.
+
 # Alineación de privacidad y tratamiento de datos
 
 La plataforma aplica privacidad y seguridad por diseño y por defecto. En
@@ -451,6 +458,5 @@ recursos privados (`individual_policy`, `personal_private`) solo los ve su
 asegurado dueño; `platform_admin` solo obtiene metadatos institucionales y
 nunca es un permiso universal de lectura. Los services futuros deben recibirlo
 como primer argumento.
-
 
 Las entidades de IA y Knowledge implementadas en las fases 3 y 4 se detallan en `21-contratos-agentes-y-datos-ia.md` (ADR 0022).
