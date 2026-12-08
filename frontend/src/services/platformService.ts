@@ -132,6 +132,15 @@ export interface AutomationRunPage {
   emailDelivery: EmailDelivery;
 }
 /** Los filtros vacíos no se envían: la API solo recibe los parámetros elegidos. */
+function queryString(filters: object) {
+  const query = new URLSearchParams(
+    Object.entries(filters)
+      .filter(([, value]) => value !== undefined && value !== "")
+      .map(([key, value]) => [key, String(value)]),
+  ).toString();
+  return query ? `?${query}` : "";
+}
+
 export const listAutomationRuns = (
   token: string,
   filters: {
@@ -140,14 +149,66 @@ export const listAutomationRuns = (
     page?: number;
     pageSize?: number;
   } = {},
-) => {
-  const query = new URLSearchParams(
-    Object.entries(filters)
-      .filter(([, value]) => value !== undefined && value !== "")
-      .map(([key, value]) => [key, String(value)]),
-  ).toString();
-  return apiRequest<AutomationRunPage>(
-    `/api/admin/automation-runs${query ? `?${query}` : ""}`,
+) =>
+  apiRequest<AutomationRunPage>(
+    `/api/admin/automation-runs${queryString(filters)}`,
     { headers: auth(token) },
   );
-};
+
+export type AuditOutcome = "success" | "denied" | "failure";
+export type AuditAction =
+  | "auth.login"
+  | "auth.logout"
+  | "auth.refresh_reuse"
+  | "auth.password_reset.completed"
+  | "auth.registered"
+  | "auth.email_verified"
+  | "access.user_updated"
+  | "admin.user_lookup"
+  | "organization.created"
+  | "organization.status_changed"
+  | "privacy.consent_changed"
+  | "privacy.request_created"
+  | "privacy.request_cancelled"
+  | "privacy.request_transitioned"
+  | "privacy.exported"
+  | "privacy.rectified"
+  | "account.deletion.requested"
+  | "account.deletion.reauth_denied"
+  | "account.deletion.failed"
+  | "account.deletion.completed"
+  | "account.deletion.notice";
+export interface AuditLogEntry {
+  id: string;
+  occurredAt: string;
+  actorUserId: string | null;
+  actorRole: string | null;
+  action: AuditAction;
+  outcome: AuditOutcome;
+  resourceType: string | null;
+  resourceId: string | null;
+  organizationId: string | null;
+  correlationId: string | null;
+  detailCode: string | null;
+}
+export interface AuditLogPage {
+  items: AuditLogEntry[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+export interface AuditLogFilters {
+  action?: AuditAction | "";
+  outcome?: AuditOutcome | "";
+  actorId?: string;
+  /** ISO 8601. */
+  from?: string;
+  to?: string;
+}
+export const listAuditLogs = (
+  token: string,
+  filters: AuditLogFilters & { page?: number; pageSize?: number } = {},
+) =>
+  apiRequest<AuditLogPage>(`/api/admin/audit-logs${queryString(filters)}`, {
+    headers: auth(token),
+  });

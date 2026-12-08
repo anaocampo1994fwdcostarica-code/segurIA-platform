@@ -1,16 +1,17 @@
 // Contratos HTTP de identidad y sesión (backend/openapi/seguria.openapi.json).
 // Públicas: registro, verificación, login, recuperación y restablecimiento.
 // Basadas en cookie (HttpOnly, la gestiona el navegador): csrf, refresh y logout.
-// Protegidas con Bearer: me.
+// Protegidas con Bearer: me. La baja de la cuenta exige Bearer, cookie y CSRF.
 // Este módulo no guarda tokens: los recibe y los devuelve a quien los custodia en memoria.
 import { apiRequest } from "./api";
-import type {
-  CsrfResponse,
-  GenericAcceptedResponse,
-  IdentityResponse,
-  RegistrationDocumentsResponse,
-  RegistrationRequest,
-  SessionResponse,
+import {
+  DELETION_PHRASE,
+  type CsrfResponse,
+  type GenericAcceptedResponse,
+  type IdentityResponse,
+  type RegistrationDocumentsResponse,
+  type RegistrationRequest,
+  type SessionResponse,
 } from "../types/auth";
 
 export function getRegistrationDocuments(signal?: AbortSignal) {
@@ -75,6 +76,24 @@ export function logout(csrfToken: string | null, signal?: AbortSignal) {
     method: "POST",
     headers: csrfToken ? { "x-csrf-token": csrfToken } : {},
     signal,
+  });
+}
+
+/** Baja irreversible. La frase la fija este módulo; nunca se repite automáticamente. */
+export function deleteAccount(
+  accessToken: string,
+  csrfToken: string,
+  password: string,
+) {
+  return apiRequest<unknown>("/api/auth/account/delete", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "x-csrf-token": csrfToken,
+    },
+    body: { password, confirmation: DELETION_PHRASE },
+    // Incluye bcrypt, borrado de archivos y el aviso final (hasta 60 s del proveedor).
+    timeoutMs: 75_000,
   });
 }
 

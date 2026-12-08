@@ -19,6 +19,8 @@ import LoginPage from "../pages/auth/LoginPage";
 import RecoverPasswordPage from "../pages/auth/RecoverPasswordPage";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
 import MyAccountPage from "../pages/auth/MyAccountPage";
+import DeleteAccountPage from "../pages/private/DeleteAccountPage";
+import AccountDeletedPage from "../pages/public/AccountDeletedPage";
 import PrivacyCenterPage from "../pages/private/PrivacyCenterPage";
 import { PoliciesPage, PolicyDetailPage } from "../pages/private/PoliciesPage";
 import DocumentsPage from "../pages/private/DocumentsPage";
@@ -65,12 +67,15 @@ function Routing() {
             element={<ResetPasswordPage />}
           />
 
+          <Route path="/cuenta-eliminada" element={<AccountDeletedPage />} />
+
           {/* Rutas autenticadas: el guardián restaura la sesión y no muestra contenido privado
             hasta confirmarla (la autorización real la decide siempre el backend). */}
           <Route element={<RequireAuth />}>
             <Route path="/mi-cuenta" element={<MyAccountPage />} />
             <Route path="/inicio" element={<RoleHomeRedirect />} />
             <Route element={<PrivateLayout />}>
+              <Route path="/cuenta/eliminar" element={<DeleteAccountPage />} />
               <Route element={<RequireRole roles={["insured"]} />}>
                 <Route path="/asegurado" element={<InsuredDashboardPage />} />
                 <Route

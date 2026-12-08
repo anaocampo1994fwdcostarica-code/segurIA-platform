@@ -23,6 +23,8 @@ export function createDefaultCoordinator(): SessionCoordinator {
       refreshSession: (csrf) => authService.refreshSession(csrf),
       logout: (csrf) => authService.logout(csrf),
       getMe: (token) => authService.getMe(token),
+      deleteAccount: (token, csrf, password) =>
+        authService.deleteAccount(token, csrf, password),
     },
     locks,
     channel,

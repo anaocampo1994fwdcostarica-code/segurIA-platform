@@ -52,6 +52,9 @@ export function makeApi(): jest.Mocked<SessionApi> {
     refreshSession: jest.fn().mockImplementation(async () => session()),
     logout: jest.fn().mockResolvedValue(undefined),
     getMe: jest.fn().mockResolvedValue({ user: identity }),
+    deleteAccount: jest
+      .fn()
+      .mockResolvedValue({ status: "completed", notice: "sent" }),
   };
 }
 

@@ -28,6 +28,7 @@ export function AuthProvider({
       restore: coordinator.restore,
       authorized: coordinator.authorized,
       fetchIdentity: coordinator.fetchIdentity,
+      deleteAccount: coordinator.deleteAccount,
       clearLocalState: coordinator.clearLocalState,
     }),
     [state, coordinator],

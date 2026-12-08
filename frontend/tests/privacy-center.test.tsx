@@ -119,7 +119,7 @@ describe("Centro de Privacidad", () => {
     api.createPrivacyRequest.mockResolvedValue({
       request: {
         id: "r-1",
-        requestType: "deletion",
+        requestType: "access",
         status: "received",
         createdAt: "",
         updatedAt: "",
@@ -156,7 +156,7 @@ describe("Centro de Privacidad", () => {
 
     await user.selectOptions(
       screen.getByLabelText("Tipo de solicitud"),
-      "deletion",
+      "export",
     );
     await user.click(
       screen.getByRole("button", { name: "Registrar solicitud" }),
@@ -164,9 +164,28 @@ describe("Centro de Privacidad", () => {
     await waitFor(() =>
       expect(api.createPrivacyRequest).toHaveBeenCalledWith(
         expect.any(String),
-        "deletion",
+        "export",
       ),
     );
+  });
+
+  it("lleva la eliminación a su página sin registrar una solicitud", async () => {
+    const user = userEvent.setup();
+    renderAs("insured");
+    await user.selectOptions(
+      await screen.findByLabelText("Tipo de solicitud"),
+      "deletion",
+    );
+    expect(
+      screen.queryByRole("button", { name: "Registrar solicitud" }),
+    ).not.toBeInTheDocument();
+    const link = screen.getByRole("link", {
+      name: "Continuar a eliminar mi cuenta",
+    });
+    expect(link).toHaveAttribute("href", "/cuenta/eliminar");
+    await user.click(link);
+    expect(screen.getByText("Otra pantalla")).toBeInTheDocument();
+    expect(api.createPrivacyRequest).not.toHaveBeenCalled();
   });
 
   it("permite revocar y cancelar solicitudes recibidas; informa errores del servidor", async () => {

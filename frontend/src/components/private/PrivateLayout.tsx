@@ -57,6 +57,7 @@ export default function PrivateLayout() {
               </>
             )}
             <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
+            <NavLink to="/cuenta/eliminar">Eliminar cuenta</NavLink>
           </nav>
           <div className="private-header__user">
             <span className="private-header__name">{user.fullName}</span>

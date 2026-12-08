@@ -196,3 +196,23 @@ export function parseCsrfToken(value: unknown): string {
     return value.csrfToken;
   throw new Error("La respuesta CSRF no es válida.");
 }
+
+/** Frase exacta que exige el backend para la baja de la cuenta. */
+export const DELETION_PHRASE = "ELIMINAR MI CUENTA";
+
+const DELETION_NOTICES = ["sent", "simulated", "disabled", "not_sent"] as const;
+export type DeletionNotice = (typeof DELETION_NOTICES)[number];
+
+/** 200 "completed" (con el resultado del aviso) o 202 "pending". */
+export type AccountDeletion =
+  | { status: "completed"; notice: DeletionNotice | null }
+  | { status: "pending" };
+
+export function parseAccountDeletion(value: unknown): AccountDeletion | null {
+  if (!isRecord(value)) return null;
+  if (value.status === "pending") return { status: "pending" };
+  if (value.status !== "completed") return null;
+  // Un aviso desconocido no permite afirmar nada sobre el correo.
+  const notice = DELETION_NOTICES.find((item) => item === value.notice);
+  return { status: "completed", notice: notice ?? null };
+}

@@ -1,5 +1,6 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import AuditLog from "../../components/admin/AuditLog";
 import AutomationRuns from "../../components/admin/AutomationRuns";
 import { describeN8n } from "../../components/admin/automationLabels";
 import { Alert, Button, Card } from "../../components/design-system";
@@ -18,6 +19,8 @@ const labels: Record<string, string> = {
   in_review: "En revisión",
   completed: "Completada",
   rejected: "Rechazada",
+  cancelled: "Cancelada",
+  deletion: "Eliminación de la cuenta",
 };
 
 export default function PlatformAdminPage() {
@@ -328,22 +331,29 @@ export default function PlatformAdminPage() {
                     {new Date(request.createdAt).toLocaleDateString("es-CR")}
                   </small>
                 </span>
-                {request.status === "received" && (
+                {request.requestType === "deletion" ? (
+                  <small className="phase-muted">
+                    La ejecuta el propio titular
+                  </small>
+                ) : null}
+                {request.status === "received" &&
+                request.requestType !== "deletion" ? (
                   <Button
                     size="sm"
                     onClick={() => void transition(request.id, "in_review")}
                   >
                     Iniciar revisión
                   </Button>
-                )}
-                {request.status === "in_review" && (
+                ) : request.status === "in_review" ? (
                   <span className="phase-inline">
-                    <Button
-                      size="sm"
-                      onClick={() => void transition(request.id, "completed")}
-                    >
-                      Completar
-                    </Button>
+                    {request.requestType !== "deletion" ? (
+                      <Button
+                        size="sm"
+                        onClick={() => void transition(request.id, "completed")}
+                      >
+                        Completar
+                      </Button>
+                    ) : null}
                     <Button
                       size="sm"
                       variant="secondary"
@@ -352,7 +362,7 @@ export default function PlatformAdminPage() {
                       Rechazar
                     </Button>
                   </span>
-                )}
+                ) : null}
               </li>
             ))}
           </ul>
@@ -361,6 +371,7 @@ export default function PlatformAdminPage() {
         )}
       </Card>
       <AutomationRuns />
+      <AuditLog />
       <nav className="dashboard-links" aria-label="Administración">
         <Link to="/admin/conocimiento">Fuentes globales</Link>
         <Link to="/aseguradora">Portal Business (rol requerido)</Link>

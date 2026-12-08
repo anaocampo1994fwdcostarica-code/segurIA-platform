@@ -7,7 +7,7 @@ import { AuthBrand, AuthShell } from "../components/auth/AuthParts";
 import { useAuth } from "./useAuth";
 
 export default function RequireAuth() {
-  const { status, restore, retryAfterSeconds } = useAuth();
+  const { status, restore, retryAfterSeconds, accountDeletion } = useAuth();
   const location = useLocation();
 
   // Solo aquí (ruta privada) se intenta restaurar la sesión; nunca en páginas públicas.
@@ -51,6 +51,9 @@ export default function RequireAuth() {
     );
 
   if (status === "authenticated") return <Outlet />;
+
+  // Tras la baja, la pantalla final prevalece sobre el inicio de sesión.
+  if (accountDeletion) return <Navigate to="/cuenta-eliminada" replace />;
 
   // unauthenticated o uncertain: el destino queda solo como estado interno del router.
   return (

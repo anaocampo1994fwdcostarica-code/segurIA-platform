@@ -17,9 +17,11 @@
 // 6. No hay temporizadores: la renovación ocurre solo ante una solicitud protegida real.
 import { ApiError } from "../services/api";
 import {
+  parseAccountDeletion,
   parseCsrfToken,
   parseIdentity,
   parseSessionResponse,
+  type AccountDeletion,
   type AuthenticatedUser,
   type SessionResponse,
   type SessionUser,
@@ -40,6 +42,8 @@ export interface AuthState {
   user: SessionUser | null;
   notice: AuthNotice;
   retryAfterSeconds: number | null;
+  /** Resultado de la baja de la cuenta; sostiene la pantalla final tras cerrar la sesión. */
+  accountDeletion?: AccountDeletion | null;
 }
 
 export interface LockManagerLike {
@@ -58,6 +62,11 @@ export interface SessionApi {
   refreshSession(csrfToken: string): Promise<unknown>;
   logout(csrfToken: string | null): Promise<unknown>;
   getMe(accessToken: string): Promise<unknown>;
+  deleteAccount(
+    accessToken: string,
+    csrfToken: string,
+    password: string,
+  ): Promise<unknown>;
 }
 
 export interface CoordinatorDeps {
@@ -189,6 +198,7 @@ export function createSessionCoordinator(deps: CoordinatorDeps) {
     csrfToken = session.csrfToken;
     set({
       status: "authenticated",
+      accountDeletion: null,
       user: session.user,
       notice: null,
       retryAfterSeconds: null,
@@ -301,6 +311,7 @@ export function createSessionCoordinator(deps: CoordinatorDeps) {
   async function login(email: string, password: string): Promise<SessionUser> {
     logoutPending = false;
     pendingLogoutCsrf = null;
+    if (state.accountDeletion) set({ accountDeletion: null });
     const gen = (generation += 1);
     const session = parseSessionResponse(
       await exclusive(() => api.login(email, password)),
@@ -408,6 +419,46 @@ export function createSessionCoordinator(deps: CoordinatorDeps) {
     return finishLogout(await remoteLogout(pendingLogoutCsrf));
   }
 
+  /**
+   * Baja de la cuenta. Va bajo el mismo bloqueo que la renovación (usa cookie y CSRF) y NUNCA
+   * se repite: ante 401 renueva la sesión y ante CSRF_INVALID descarta el token, pero es la
+   * persona quien decide volver a enviarla. Si el servidor la acepta, limpia la sesión local
+   * sin llamar a logout.
+   */
+  async function deleteAccount(password: string): Promise<AccountDeletion> {
+    const gen = generation;
+    const token = await ensureAccessToken();
+    try {
+      return await exclusive(async () => {
+        if (gen !== generation) throw new StaleSessionError();
+        csrfToken ??= parseCsrfToken(await api.getCsrfToken());
+        const result = parseAccountDeletion(
+          await api.deleteAccount(accessToken ?? token, csrfToken, password),
+        );
+        if (!result)
+          throw new ApiError("invalid_response", "Respuesta no reconocida.");
+        // Dentro del bloqueo: una renovación en cola queda invalidada.
+        forget();
+        set({
+          status: "unauthenticated",
+          user: null,
+          notice: null,
+          retryAfterSeconds: null,
+          accountDeletion: result,
+        });
+        send({ type: "logged-out" });
+        return result;
+      });
+    } catch (error) {
+      if (gen === generation) {
+        if (isCsrfRejection(error)) csrfToken = null;
+        else if (isApiError(error) && error.status === 401)
+          await refresh().catch(() => undefined);
+      }
+      throw error;
+    }
+  }
+
   /** Limpieza local (p. ej. tras restablecer la contraseña): no llama al servidor. */
   function clearLocalState() {
     toUnauthenticated(null);
@@ -447,6 +498,7 @@ export function createSessionCoordinator(deps: CoordinatorDeps) {
     refresh,
     authorized,
     fetchIdentity,
+    deleteAccount,
     clearLocalState,
     dispose() {
       if (channel) {

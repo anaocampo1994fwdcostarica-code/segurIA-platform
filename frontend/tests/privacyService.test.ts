@@ -12,7 +12,7 @@ it("usa rutas Bearer y nunca envía userId, rol ni versión legal", async () => 
   await privacy.exportMyData("t");
   await privacy.rectifyName("t", "Nombre");
   await privacy.setSpecificConsent("t", "revoked");
-  await privacy.createPrivacyRequest("t", "deletion");
+  await privacy.createPrivacyRequest("t", "access");
   await privacy.cancelPrivacyRequest("t", "r/1");
   expect(request.mock.calls).toEqual([
     ["/api/privacy/me", { headers: auth }],
@@ -27,7 +27,7 @@ it("usa rutas Bearer y nunca envía userId, rol ni versión legal", async () => 
     ],
     [
       "/api/privacy/requests",
-      { method: "POST", headers: auth, body: { requestType: "deletion" } },
+      { method: "POST", headers: auth, body: { requestType: "access" } },
     ],
     ["/api/privacy/requests/r%2F1/cancel", { method: "POST", headers: auth }],
   ]);

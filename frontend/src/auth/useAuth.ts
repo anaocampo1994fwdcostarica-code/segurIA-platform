@@ -8,6 +8,7 @@ export interface AuthContextValue extends AuthState {
   restore: SessionCoordinator["restore"];
   authorized: SessionCoordinator["authorized"];
   fetchIdentity: SessionCoordinator["fetchIdentity"];
+  deleteAccount: SessionCoordinator["deleteAccount"];
   clearLocalState: SessionCoordinator["clearLocalState"];
 }
 

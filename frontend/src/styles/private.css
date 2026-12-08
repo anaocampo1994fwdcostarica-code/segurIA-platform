@@ -879,3 +879,14 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+/* Baja de la cuenta y filtros de auditoría */
+.account-delete__form {
+  max-width: 28rem;
+}
+.audit-log__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}

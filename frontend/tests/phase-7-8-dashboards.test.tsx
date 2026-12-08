@@ -63,6 +63,12 @@ jest.mock("../src/services/platformService", () => ({
   listPrivacyRequests: jest.fn(),
   updatePrivacyRequest: jest.fn(),
   updateOrganization: jest.fn(),
+  listAuditLogs: jest.fn(async () => ({
+    items: [],
+    page: 1,
+    pageSize: 20,
+    total: 0,
+  })),
   listAutomationRuns: jest.fn(async () => ({
     items: [],
     page: 1,
@@ -792,6 +798,12 @@ test("M15 administra organizaciones, solicitudes y roles permitidos desde la int
         createdAt: "2026-12-01",
       },
       {
+        id: "request-deletion",
+        requestType: "deletion",
+        status: "received",
+        createdAt: "2026-12-02",
+      },
+      {
         id: "request-review",
         requestType: "rectification",
         status: "in_review",
@@ -832,6 +844,17 @@ test("M15 administra organizaciones, solicitudes y roles permitidos desde la int
   expect(
     await screen.findByRole("heading", { name: "Administración del sistema" }),
   ).toBeInTheDocument();
+
+  // La baja la ejecuta el titular: sin botones de transición.
+  const deletion = screen.getByText("Eliminación de la cuenta", {
+    selector: "strong",
+  });
+  expect(
+    within(deletion.closest("li")!).queryByRole("button"),
+  ).not.toBeInTheDocument();
+  expect(
+    screen.getAllByRole("button", { name: "Iniciar revisión" }),
+  ).toHaveLength(1);
 
   await user.type(
     screen.getByLabelText("Nombre institucional"),

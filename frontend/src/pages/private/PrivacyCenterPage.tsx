@@ -1,7 +1,9 @@
 // Centro de Privacidad inicial del asegurado (tarea 1.7). Todas las operaciones existen en el
 // backend: consulta, rectificación del nombre, exportación, consentimiento específico y registro
-// de solicitudes. Las solicitudes se atienden manualmente; ninguna elimina datos al instante.
+// de solicitudes. Las solicitudes se atienden manualmente; la baja de la cuenta no se registra
+// aquí: la ejecuta el titular en /cuenta/eliminar.
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   Alert,
   Badge,
@@ -180,8 +182,8 @@ export default function PrivacyCenterPage() {
         </p>
         <Alert tone="info">
           Versión preliminar sujeta a validación jurídica. Las solicitudes se
-          registran y se atienden manualmente; ninguna elimina datos de forma
-          automática.
+          registran y se atienden manualmente. La eliminación de la cuenta es
+          distinta: la ejecuta usted mismo y es irreversible.
         </Alert>
         {feedback && <Alert tone={feedback.tone}>{feedback.text}</Alert>}
       </Card>
@@ -281,6 +283,7 @@ export default function PrivacyCenterPage() {
           className="privacy-center__form"
           onSubmit={(event: FormEvent) => {
             event.preventDefault();
+            if (requestType === "deletion") return;
             void run(
               (token) => privacy.createPrivacyRequest(token, requestType),
               "Solicitud registrada.",
@@ -305,9 +308,25 @@ export default function PrivacyCenterPage() {
               ))}
             </select>
           </div>
-          <Button type="submit" disabled={busy}>
-            Registrar solicitud
-          </Button>
+          {requestType === "deletion" ? (
+            <>
+              <p id="privacy-deletion-help">
+                La eliminación no se registra como solicitud: se confirma en una
+                página aparte, con su contraseña.
+              </p>
+              <Link
+                className="ds-button ds-button--secondary ds-button--md"
+                to="/cuenta/eliminar"
+                aria-describedby="privacy-deletion-help"
+              >
+                Continuar a eliminar mi cuenta
+              </Link>
+            </>
+          ) : (
+            <Button type="submit" disabled={busy}>
+              Registrar solicitud
+            </Button>
+          )}
         </form>
         {data.privacyRequests.length === 0 ? (
           <p>No ha registrado solicitudes.</p>

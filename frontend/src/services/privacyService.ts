@@ -68,7 +68,8 @@ export const setSpecificConsent = (
 
 export const createPrivacyRequest = (
   token: string,
-  requestType: PrivacyRequestType,
+  // La baja no se registra aquí: la ejecuta el titular en /cuenta/eliminar.
+  requestType: Exclude<PrivacyRequestType, "deletion">,
 ) =>
   apiRequest<{ request: PrivacyRequestItem }>("/api/privacy/requests", {
     method: "POST",
