@@ -22,7 +22,7 @@ const PASSWORD = 'Frase sintética para la baja 2026';
 const CONFIRMATION = 'ELIMINAR MI CUENTA';
 const ORIGIN = security.CORS_ALLOWED_ORIGINS[0];
 // Tablas que conservan la referencia a la cuenta anonimizada, con motivo documentado (ADR 0027).
-const RETAINED = ['audit_logs', 'privacy_requests', 'user_consents'];
+const RETAINED = ['audit_logs', 'privacy_requests', 'user_consents', 'user_roles'];
 const created = [];
 let passwordHash;
 
@@ -304,5 +304,5 @@ test('gestor puede darse de baja; la única cuenta administradora no', async () 
   expect(response.body.error).toBe('LAST_PLATFORM_ADMIN');
   await admin.reload();
   expect(admin.status).toBe('active');
-  await admin.update({ role: 'insured' });
+  await models.UserRole.update({ roleCode: 'insured' }, { where: { userId: admin.id } });
 });

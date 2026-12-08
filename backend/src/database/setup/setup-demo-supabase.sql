@@ -103,6 +103,9 @@ BEGIN
   IF to_regclass('seguria.audit_logs') IS NOT NULL THEN
     REVOKE UPDATE, DELETE ON seguria.audit_logs FROM seguria_demo_app;
   END IF;
+  IF to_regclass('seguria.roles') IS NOT NULL THEN
+    REVOKE INSERT, UPDATE, DELETE ON seguria.roles FROM seguria_demo_app;
+  END IF;
 END
 $$;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA seguria TO seguria_demo_app;

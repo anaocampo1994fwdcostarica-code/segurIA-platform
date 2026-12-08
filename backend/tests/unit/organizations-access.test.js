@@ -14,6 +14,7 @@ jest.mock('../../src/database/models', () => {
     OrganizationMembership: { findOne: jest.fn(), findAll: jest.fn(), create: jest.fn() },
     User: { findByPk: jest.fn(), findOne: jest.fn() },
     AuthSession: { update: jest.fn() },
+    UserRole: { update: jest.fn() },
   };
 });
 
@@ -23,7 +24,7 @@ const schema = require('../../src/modules/organizations/organization.schema');
 const organizations = require('../../src/modules/organizations/organization.service');
 const access = require('../../src/modules/identity-access/access-assignment.service');
 
-const { Organization, OrganizationMembership, User, AuthSession } = models;
+const { Organization, OrganizationMembership, User, AuthSession, UserRole } = models;
 const ORG = '11111111-1111-4111-8111-111111111111';
 const USER = '22222222-2222-4222-8222-222222222222';
 const ADMIN = '33333333-3333-4333-8333-333333333333';
@@ -44,6 +45,9 @@ const user = (over = {}) => ({
   email: 'persona@example.test',
   role: 'insured',
   status: 'active',
+  set: jest.fn(function set(key, value) {
+    this[key] = value;
+  }),
   update: jest.fn(async function update(values) {
     Object.assign(this, values);
   }),
@@ -53,6 +57,7 @@ const user = (over = {}) => ({
 beforeEach(() => {
   jest.clearAllMocks();
   AuthSession.update.mockResolvedValue([1]);
+  UserRole.update.mockResolvedValue([1]);
 });
 
 describe('organization.schema', () => {

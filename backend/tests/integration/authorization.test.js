@@ -3,7 +3,7 @@ const { Op } = require('sequelize');
 const request = require('supertest');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
-const { sequelize, Organization, OrganizationMembership, User } = require('../../src/database/models');
+const { sequelize, Organization, OrganizationMembership, User, UserRole } = require('../../src/database/models');
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
@@ -114,7 +114,7 @@ describe('autorización por rol (denegación por defecto)', () => {
   });
 
   test('el rol se lee de la base: degradar en BD surte efecto sin nuevo token', async () => {
-    await User.update({ role: 'insured' }, { where: { id: users.admin.id } });
+    await UserRole.update({ roleCode: 'insured' }, { where: { userId: users.admin.id } });
     expect((await get('/api/admin/organizations', await token('admin'))).status).toBe(403);
   });
 });

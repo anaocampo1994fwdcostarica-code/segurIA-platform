@@ -8,7 +8,7 @@
 // auth_sessions; compatible con el orden de auth.service (users → auth_sessions).
 const audit = require('../platform-administration/audit.service');
 const { Op } = require('sequelize');
-const { sequelize, AuthSession, User } = require('../../database/models');
+const { sequelize, AuthSession, User, UserRole } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { guardDatabase } = require('../../shared/database/guard-database');
 const organizations = require('../organizations/organization.service');
@@ -85,7 +85,15 @@ async function assignAccess(actorUserId, targetUserId, access, now = new Date())
       const changed = user.role !== access.role || currentOrganizationId !== targetOrganizationId;
       if (changed) {
         await organizations.setMembership(user.id, targetOrganizationId, transaction);
-        await user.update({ role: access.role }, { transaction });
+        if (user.role !== access.role) {
+          // C03: la asignación es la fuente de verdad; la base actualiza la copia en users.
+          const [assigned] = await UserRole.update(
+            { roleCode: access.role },
+            { where: { userId: user.id }, transaction },
+          );
+          if (assigned !== 1) throw new Error('Asignación de rol incoherente');
+          user.set('role', access.role);
+        }
         await revokeUserSessions([user.id], now, transaction);
         await audit.record(
           {

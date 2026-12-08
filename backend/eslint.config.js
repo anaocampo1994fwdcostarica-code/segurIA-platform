@@ -33,6 +33,7 @@ module.exports = [
             Organization: 'organizations',
             OrganizationMembership: 'organizations',
             User: 'identity-access',
+            UserRole: 'identity-access',
             LegalDocument: 'identity-access',
             LegalDocumentVersion: 'identity-access',
             UserConsent: 'identity-access',
