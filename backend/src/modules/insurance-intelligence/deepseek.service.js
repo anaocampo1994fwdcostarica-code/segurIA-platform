@@ -7,7 +7,7 @@ const AppError = require('../../shared/errors/AppError');
 const budget = require('./budget.service');
 const { estimateNano, inputTokenBound } = require('../../config/ai-pricing');
 const { AGENT_PROFILES } = require('./prompts');
-const { simulate } = require('./llm-simulator');
+const simulator = require('./llm-simulator');
 const integrations = require('../platform-administration/integration-log.service');
 
 const ENDPOINT = 'https://api.deepseek.com/chat/completions';
@@ -52,8 +52,26 @@ function readChoice(body, schema) {
   return { outcome: 'ok', data: parsed.data };
 }
 
+/** Interpreta una decisión de agente (tool calling nativo, ADR 0032). */
+function readDecision(body) {
+  const choice = body?.choices?.[0];
+  if (choice?.finish_reason === 'length') return { outcome: 'truncated', error: truncated(), retry: true };
+  if (!['tool_calls', 'stop'].includes(choice?.finish_reason))
+    return { outcome: 'bad_finish', error: providerError(), retry: false };
+  const raw = Array.isArray(choice.message?.tool_calls) ? choice.message.tool_calls : [];
+  const calls = raw
+    .filter((call) => typeof call?.id === 'string' && typeof call.function?.name === 'string')
+    .map((call) => ({
+      id: call.id.slice(0, 80),
+      name: call.function.name.slice(0, 64),
+      arguments: String(call.function.arguments ?? '').slice(0, 20_000),
+    }));
+  // Sin llamada no se reintenta aquí: el motor lo devuelve al modelo dentro de sus límites.
+  return { outcome: 'ok', data: calls };
+}
+
 /** Un intento HTTP. Siempre indica cómo debe liquidarse la reserva. */
-async function send(request, signal, schema) {
+async function send(request, signal, read) {
   let response;
   try {
     response = await fetch(ENDPOINT, {
@@ -88,7 +106,7 @@ async function send(request, signal, schema) {
     status: 'settled',
     usage: body?.usage,
     model: String(body?.model ?? env.LLM_MODEL).slice(0, 60),
-    ...readChoice(body, schema),
+    ...read(body),
   };
 }
 
@@ -98,10 +116,19 @@ const addUsage = (total, usage) => {
 };
 
 /** Como máximo un reintento, dentro del mismo tiempo total; cada intento paga su reserva. */
-async function callProvider({ agent, system, user, maxTokens, schema, inputTokens, beforeCall }) {
-  const deadline = Date.now() + env.LLM_TIMEOUT_MS;
-  const signal = AbortSignal.timeout(env.LLM_TIMEOUT_MS);
-  const thinking = !env.AI_THINKING_DISABLED_AGENTS.includes(agent);
+async function callProvider({
+  agent,
+  payload,
+  read,
+  thinking,
+  maxTokens,
+  inputTokens,
+  beforeCall,
+  timeLimitMs = env.LLM_TIMEOUT_MS,
+}) {
+  const duration = Math.max(1, Math.min(env.LLM_TIMEOUT_MS, timeLimitMs));
+  const deadline = Date.now() + duration;
+  const signal = AbortSignal.timeout(duration);
   const operationId = randomUUID();
   let limit = Math.min(maxTokens, env.LLM_MAX_TOKENS);
   let usage = { input: null, output: null };
@@ -134,18 +161,14 @@ async function callProvider({ agent, system, user, maxTokens, schema, inputToken
     const result = await send(
       {
         model: env.LLM_MODEL,
-        messages: [
-          { role: 'system', content: system },
-          { role: 'user', content: user },
-        ],
-        response_format: { type: 'json_object' },
+        ...payload,
         // El razonamiento está activo por defecto en el proveedor y anula temperature.
         ...(!thinking && { thinking: { type: 'disabled' }, temperature: 0.1 }),
         max_tokens: limit,
         stream: false,
       },
       signal,
-      schema,
+      read,
     );
     // Si la liquidación falla, la reserva queda cobrada: nunca se subestima el gasto.
     await budget.settle(reservation, result).catch(() => {});
@@ -181,17 +204,23 @@ async function generate({ agent, system, user, maxTokens, schema, simulationInpu
   try {
     if (env.LLM_PROVIDER === 'simulated') {
       await beforeCall?.();
-      const data = simulate(agent, simulationInput);
+      const data = simulator.simulate(agent, simulationInput);
       const parsed = schema ? schema.safeParse(data) : { success: true, data };
       if (!parsed.success) throw Object.assign(invalidResponse(), { providerOutcome: 'bad_schema' });
       return { data: parsed.data, mode: 'simulated', model: 'simulador-local', usage: { input: null, output: null } };
     }
     const reply = await callProvider({
       agent,
-      system,
-      user,
+      payload: {
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        response_format: { type: 'json_object' },
+      },
+      read: (body) => readChoice(body, schema),
+      thinking: !env.AI_THINKING_DISABLED_AGENTS.includes(agent),
       maxTokens: maxTokens ?? AGENT_PROFILES[agent].maxTokens,
-      schema,
       inputTokens,
       beforeCall,
     });
@@ -202,10 +231,44 @@ async function generate({ agent, system, user, maxTokens, schema, simulationInpu
 }
 
 /**
+ * Una decisión del modelo con herramientas. El razonamiento se desactiva siempre: con él, el
+ * proveedor exige reenviar `reasoning_content`, que SegurIA no solicita, guarda ni reenvía.
+ */
+async function generateDecision({ agent, messages, tools, maxTokens, beforeCall, deadline, simulation }) {
+  if (env.LLM_PROVIDER === 'disabled') throw unavailable();
+  const inputTokens = inputTokenBound(JSON.stringify(messages), JSON.stringify(tools));
+  if (inputTokens > env.AI_MAX_INPUT_TOKENS)
+    throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El contenido supera el límite permitido para la IA');
+  if (active >= env.AI_MAX_CONCURRENCY)
+    throw new AppError(429, 'AI_BUSY', 'Hay demasiadas consultas en curso. Intente de nuevo en un momento');
+  active += 1;
+  try {
+    if (env.LLM_PROVIDER === 'simulated') {
+      await beforeCall?.();
+      const calls = simulator.decide(agent, { ...simulation, tools, messages });
+      return { calls, mode: 'simulated', model: 'simulador-local', usage: { input: null, output: null } };
+    }
+    const reply = await callProvider({
+      agent,
+      payload: { messages, tools, tool_choice: 'required' },
+      read: readDecision,
+      thinking: false,
+      maxTokens: maxTokens ?? AGENT_PROFILES[agent].maxTokens,
+      inputTokens,
+      beforeCall,
+      timeLimitMs: deadline ? deadline - Date.now() : env.LLM_TIMEOUT_MS,
+    });
+    return { calls: reply.data, model: reply.model, usage: reply.usage, mode: 'live' };
+  } finally {
+    active -= 1;
+  }
+}
+
+/**
  * RF-26: cada solicitud deja un resultado saneado. Sin salida hacia el proveedor (apagado, sin
  * presupuesto, límites o requisito previo) queda como «blocked», no como fallo del proveedor.
  */
-async function completeJson(request) {
+async function logged(request, run) {
   const log = (outcome, errorCode) =>
     integrations.record({
       service: 'deepseek',
@@ -215,7 +278,7 @@ async function completeJson(request) {
       errorCode,
     });
   try {
-    const reply = await generate(request);
+    const reply = await run(request);
     await log('success');
     return reply;
   } catch (error) {
@@ -224,4 +287,7 @@ async function completeJson(request) {
   }
 }
 
-module.exports = { completeJson, describeProvider, mode };
+const completeJson = (request) => logged(request, generate);
+const decide = (request) => logged(request, generateDecision);
+
+module.exports = { completeJson, decide, describeProvider, mode };

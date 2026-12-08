@@ -218,3 +218,54 @@ test('limita el tamaño de entrada y la concurrencia', async () => {
   release(completion('{}'));
   await expect(first).resolves.toMatchObject({ mode: 'live' });
 });
+
+// ADR 0032: decisiones de agente con tool calling nativo.
+const decisionRequest = {
+  agent: 'seguro_chat',
+  messages: [{ role: 'user', content: 'u' }],
+  tools: [{ type: 'function', function: { name: 'abstenerse', parameters: { type: 'object' } } }],
+};
+const toolCalls = (calls, finish = 'tool_calls') =>
+  response({
+    model: 'deepseek-flash',
+    choices: [{ finish_reason: finish, message: { content: null, tool_calls: calls, reasoning_content: 'privado' } }],
+    usage: { prompt_tokens: 3, completion_tokens: 2 },
+  });
+const call = { id: 'c1', type: 'function', function: { name: 'abstenerse', arguments: '{"motivo":"sin datos"}' } };
+
+test('decisión real: herramientas obligatorias, sin razonamiento ni modo JSON, con reserva de presupuesto', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls([call]));
+  const reply = await live({ AI_THINKING_DISABLED_AGENTS: '' }).decide(decisionRequest);
+  const body = JSON.parse(spy.mock.calls[0][1].body);
+  expect(body).toMatchObject({ tool_choice: 'required', thinking: { type: 'disabled' }, tools: decisionRequest.tools });
+  expect(body).not.toHaveProperty('response_format');
+  expect(reply.calls).toEqual([{ id: 'c1', name: 'abstenerse', arguments: '{"motivo":"sin datos"}' }]);
+  expect(JSON.stringify(reply)).not.toContain('privado');
+  expect(mockBudget.reserve).toHaveBeenCalled();
+  expect(mockBudget.settle).toHaveBeenCalled();
+});
+
+test('decisión real: sin llamada se devuelve vacía; truncada o filtrada es un error controlado', async () => {
+  jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls(undefined, 'stop'));
+  await expect(live().decide(decisionRequest)).resolves.toMatchObject({ calls: [] });
+  jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls([call], 'content_filter'));
+  await expect(live().decide(decisionRequest)).rejects.toMatchObject({ code: 'AI_PROVIDER_ERROR' });
+  jest.spyOn(global, 'fetch').mockResolvedValue(toolCalls([call], 'length'));
+  await expect(live({ LLM_MAX_TOKENS: '2048' }).decide(decisionRequest)).rejects.toMatchObject({
+    code: 'AI_TRUNCATED',
+  });
+});
+
+test('decisión: proveedor apagado, entrada excesiva y presupuesto agotado no salen a la red', async () => {
+  const spy = jest.spyOn(global, 'fetch');
+  await expect(load({ LLM_PROVIDER: 'disabled' }).decide(decisionRequest)).rejects.toMatchObject({
+    code: 'AI_UNAVAILABLE',
+  });
+  await expect(
+    live().decide({ ...decisionRequest, messages: [{ role: 'user', content: 'x'.repeat(200_000) }] }),
+  ).rejects.toMatchObject({ code: 'AI_INPUT_TOO_LARGE' });
+  const AppError = require('../../src/shared/errors/AppError');
+  mockBudget.reserve.mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'sin saldo'));
+  await expect(live().decide(decisionRequest)).rejects.toMatchObject({ code: 'AI_BUDGET_EXHAUSTED' });
+  expect(spy).not.toHaveBeenCalled();
+});

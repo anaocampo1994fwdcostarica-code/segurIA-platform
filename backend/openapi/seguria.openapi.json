@@ -4221,7 +4221,8 @@
           "504": {
             "description": "Tiempo de espera del proveedor"
           }
-        }
+        },
+        "description": "SeguroChat es un agente (ADR 0032): el modelo decide qué consultar o a qué especialista delegar. La respuesta incluye status, mode (simulated|live|none), route, result, activity (acciones verificables: herramienta, etiqueta y agente), y opcionalmente clarification y calculation."
       }
     },
     "/api/knowledge": {
@@ -7256,6 +7257,91 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/api/ai/memory": {
+      "get": {
+        "tags": ["Copilot"],
+        "summary": "Memoria de los agentes sobre el titular (ADR 0032)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recuerdos propios descifrados: agente, tipo, recurso, vigencia y contenido",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          }
+        }
+      },
+      "delete": {
+        "tags": ["Copilot"],
+        "summary": "Eliminar toda la memoria propia de los agentes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          }
+        }
+      }
+    },
+    "/api/ai/memory/{memoryId}": {
+      "delete": {
+        "tags": ["Copilot"],
+        "summary": "Eliminar un recuerdo propio",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "memoryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Sin contenido"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
           }
         }
       }

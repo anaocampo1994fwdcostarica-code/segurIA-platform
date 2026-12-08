@@ -33,6 +33,9 @@ jest.mock('../../src/database/models', () => {
       'AiCitation',
       'ChatConversation',
       'ChatMessage',
+      'AgentRun',
+      'AgentMemory',
+      'ClaimTracking',
       'PrivacyRequest',
     ],
     {
@@ -172,7 +175,7 @@ test('exige consentimiento vigente antes de leer el documento', async () => {
 
 test('un fallo del proveedor no consume intentos ni se sustituye por una simulación', async () => {
   jest
-    .spyOn(provider, 'completeJson')
+    .spyOn(provider, 'decide')
     .mockRejectedValue(new AppError(502, 'AI_PROVIDER_ERROR', 'El proveedor de IA no respondió correctamente'));
   const response = await as('owner').post(`${base(target)}/analysis`, {});
   expect(response.status).toBe(502);
@@ -185,7 +188,7 @@ test('un reanálisis fallido conserva las cláusulas pendientes de confirmar', a
   const policy = await seedPolicy();
   expect((await as('owner').post(`${base(policy)}/analysis`, {})).body.status).toBe('needs_review');
   jest
-    .spyOn(provider, 'completeJson')
+    .spyOn(provider, 'decide')
     .mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto'));
   const failed = await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
   expect(failed.body.error).toBe('AI_BUDGET_EXHAUSTED');
@@ -197,8 +200,8 @@ test('un reanálisis fallido conserva las cláusulas pendientes de confirmar', a
 });
 
 test('rechaza una salida que no cumple el contrato del agente', async () => {
-  jest.spyOn(provider, 'completeJson').mockResolvedValue({
-    data: { clauses: 'no' },
+  jest.spyOn(provider, 'decide').mockResolvedValue({
+    calls: [{ id: 'x', name: 'finalizar_respuesta', arguments: '{"clauses":"no"}' }],
     mode: 'live',
     model: 'modelo',
     usage: { input: 1, output: 1 },
@@ -237,27 +240,29 @@ test('CoverageAI, ExclusionAI y abstención', async () => {
 });
 
 test('descarta citas inventadas y bloquea lenguaje de aprobación generado', async () => {
-  const reply = (points) => ({
-    data: { outcome: 'answered', points, notFound: [], needsConfirmation: [] },
+  const turn = (name, args) => ({
+    calls: [{ id: 'llamada-1', name, arguments: JSON.stringify(args) }],
     mode: 'live',
     model: 'modelo',
     usage: { input: 5, output: 5 },
   });
-  const spy = jest.spyOn(provider, 'completeJson');
+  const final = (points) =>
+    turn('finalizar_respuesta', { outcome: 'answered', points, notFound: [], needsConfirmation: [] });
+  const search = turn('buscar_clausulas', { consulta: 'hospitalización' });
+  const spy = jest.spyOn(provider, 'decide');
+  spy.mockResolvedValueOnce(search);
   spy.mockResolvedValueOnce(
-    reply([{ statement: 'Cubre todo.', citations: [{ ref: 'C1', quote: 'una frase que no existe' }] }]),
+    final([{ statement: 'Cubre todo.', citations: [{ ref: 'C1', quote: 'una frase que no existe' }] }]),
   );
   const invented = await as('owner').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
   expect(invented.body).toMatchObject({ status: 'insufficient_info', result: { points: [] } });
   const real = db.ExtractedClause.rows.find((c) => c.extractedValue.includes('Hospitalización')).extractedValue;
-  spy.mockImplementationOnce(async ({ simulationInput }) =>
-    reply([
-      {
-        statement: 'Su reclamo queda aprobado.',
-        citations: [{ ref: simulationInput.evidence.find((e) => e.text === real).ref, quote: real }],
-      },
-    ]),
-  );
+  spy.mockResolvedValueOnce(search);
+  spy.mockImplementationOnce(async ({ messages }) => {
+    const { resultados } = JSON.parse(messages.at(-1).content);
+    const { ref } = resultados.find((item) => item.texto === real);
+    return final([{ statement: 'Su reclamo queda aprobado.', citations: [{ ref, quote: real }] }]);
+  });
   const forbidden = await as('owner').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
   expect(forbidden.body.status).toBe('blocked_by_validator');
   expect(forbidden.body.result.points).toEqual([]);
@@ -300,32 +305,34 @@ test('CostAdvisor entrega el cálculo incluso si la explicación falla', async (
   const body = { ...target, currency: 'CRC', amount: '500000', deductible: '100000', copayPercent: 20 };
   const ok = await as('owner').post('/api/ai/cost-advisor', body);
   expect(ok.body).toMatchObject({ status: 'answered', calculation: { estimatedInsurer: '320000.00' } });
-  jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(504, 'AI_TIMEOUT', 'tardó'));
+  jest.spyOn(provider, 'decide').mockRejectedValueOnce(new AppError(504, 'AI_TIMEOUT', 'tardó'));
   const failed = await as('owner').post('/api/ai/cost-advisor', body);
   expect(failed.body).toMatchObject({ status: 'provider_error', explanation: [] });
   expect(failed.body.calculation.estimatedInsurer).toBe('320000.00');
   for (const code of ['AI_BUSY', 'AI_BUDGET_EXHAUSTED']) {
-    jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(429, code, 'sin capacidad'));
+    jest.spyOn(provider, 'decide').mockRejectedValueOnce(new AppError(429, code, 'sin capacidad'));
     const degraded = await as('owner').post('/api/ai/cost-advisor', body);
     expect(degraded.body).toMatchObject({ status: 'provider_error', mode: 'none', errorCode: code });
     expect(degraded.body.notice).toContain('sin explicación');
     expect(degraded.body.calculation.estimatedInsurer).toBe('320000.00');
   }
-  jest.spyOn(provider, 'completeJson').mockRejectedValueOnce(new AppError(422, 'AI_INPUT_TOO_LARGE', 'grande'));
+  jest.spyOn(provider, 'decide').mockRejectedValueOnce(new AppError(422, 'AI_INPUT_TOO_LARGE', 'grande'));
   expect((await as('owner').post('/api/ai/cost-advisor', body)).status).toBe(422);
-  jest.spyOn(provider, 'completeJson').mockResolvedValueOnce({
-    data: { explanation: ['Cálculo orientativo.'], citations: [{ ref: 'C9', quote: 'una cita inventada aquí' }] },
+  const final = (args) => ({
+    calls: [{ id: 'x', name: 'finalizar_respuesta', arguments: JSON.stringify(args) }],
     mode: 'live',
     model: 'm',
     usage: {},
   });
+  jest
+    .spyOn(provider, 'decide')
+    .mockResolvedValueOnce(
+      final({ explanation: ['Cálculo orientativo.'], citations: [{ ref: 'C9', quote: 'una cita inventada aquí' }] }),
+    );
   expect((await as('owner').post('/api/ai/cost-advisor', body)).body.status).toBe('blocked_by_validator');
-  jest.spyOn(provider, 'completeJson').mockResolvedValueOnce({
-    data: { explanation: ['Recibirá 999999 colones.'], citations: [] },
-    mode: 'live',
-    model: 'm',
-    usage: {},
-  });
+  jest
+    .spyOn(provider, 'decide')
+    .mockResolvedValueOnce(final({ explanation: ['Recibirá 999999 colones.'], citations: [] }));
   expect((await as('owner').post('/api/ai/cost-advisor', body)).body.status).toBe('blocked_by_validator');
 });
 

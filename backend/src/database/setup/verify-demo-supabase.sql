@@ -165,6 +165,7 @@ WITH
     WHERE n.nspname = 'seguria' AND c.relkind = 'r'
   ),
   esperadas(nombre) AS (VALUES
+    ('agent_memories'), ('agent_runs'),
     ('ai_budget'), ('ai_citations'), ('ai_interactions'), ('ai_provider_attempts'),
     ('ai_quota_usage'), ('assistance_contacts'), ('assistance_providers'), ('audit_logs'),
     ('auth_sessions'), ('automation_runs'), ('chat_conversations'), ('chat_messages'),
@@ -187,7 +188,7 @@ WITH
     ('audit_logs_no_truncate'), ('documents_open_account'), ('policies_open_account'), ('claim_trackings_open_account'),
     ('personal_expenses_open_account'), ('ai_interactions_open_account'), ('chat_conversations_open_account'), ('ai_quota_usage_open_account'),
     ('notifications_open_account'), ('notification_preferences_open_account'), ('privacy_requests_open_account'), ('user_consents_open_account'),
-    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account'),
+    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account'), ('agent_runs_open_account'), ('agent_memories_open_account'),
     ('users_admin_guard'), ('audit_logs_stamp')
   ),
   funciones AS (

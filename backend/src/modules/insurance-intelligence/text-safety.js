@@ -6,6 +6,9 @@ const stripAccents = (value) => value.normalize('NFD').replace(COMBINING, '');
 const normalize = (value) =>
   String(value)
     .normalize('NFKC')
+    // El texto no confiable viaja con «‹ ›»: se compara igual que el original.
+    .replace(/‹/g, '<')
+    .replace(/›/g, '>')
     .replace(/-\s*\n\s*/g, '')
     .replace(/\s+/g, ' ')
     .trim()

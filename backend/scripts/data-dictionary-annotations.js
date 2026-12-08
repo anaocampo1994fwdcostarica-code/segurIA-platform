@@ -172,6 +172,22 @@ const TABLES = Object.freeze({
     'Contenido cifrado',
     ERASE,
   ),
+  agent_runs: t(
+    'ai',
+    'Traza técnica de cada ejecución de agente: pasos y consumo, sin prompts ni resultados.',
+    'Personal',
+    OWNER,
+    'Sin contenido ni razonamiento',
+    ERASE,
+  ),
+  agent_memories: t(
+    'ai',
+    'Memoria episódica de los agentes, con expiración de 90 días e invalidación.',
+    'Personal (puede incluir salud)',
+    OWNER,
+    'Contenido cifrado',
+    ERASE,
+  ),
   ai_budget: t('ai', 'Presupuesto acumulado de IA.', 'Interno', SYSTEM, NONE, NA),
   ai_provider_attempts: t(
     'ai',

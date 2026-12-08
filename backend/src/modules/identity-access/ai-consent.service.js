@@ -50,14 +50,14 @@ async function getStatus(ctx, transaction) {
   };
 }
 
+/** Bloquea la fila del titular: serializa su consentimiento con lo que dependa de él. */
+async function lockOwner(ctx, transaction) {
+  await User.findOne({ where: ownerScope(ctx, 'id'), attributes: ['id'], lock: transaction.LOCK.UPDATE, transaction });
+}
+
 async function setDecision(ctx, decision, now = new Date()) {
   await sequelize.transaction(async (transaction) => {
-    await User.findOne({
-      where: ownerScope(ctx, 'id'),
-      attributes: ['id'],
-      lock: transaction.LOCK.UPDATE,
-      transaction,
-    });
+    await lockOwner(ctx, transaction);
     const event = await latest(ctx, transaction);
     let versionId = event?.legalDocumentVersionId;
     if (decision === 'granted') {
@@ -73,6 +73,9 @@ async function setDecision(ctx, decision, now = new Date()) {
       { userId: ctx.userId, legalDocumentVersionId: versionId, purpose: PURPOSE, decision, grantedAt: now },
       { transaction },
     );
+    // ADR 0032: la revocación elimina la memoria derivada, en la misma transacción.
+    if (decision !== 'granted')
+      await require('../insurance-intelligence/agent-memory.service').forget(ctx.userId, transaction);
     await audit.record({ action: 'privacy.consent_changed', detailCode: decision }, { transaction });
   });
   return getStatus(ctx);
@@ -92,4 +95,4 @@ async function assertGranted(ctx) {
     throw new AppError(403, 'AI_CONSENT_REQUIRED', 'Debe autorizar el procesamiento con IA antes de continuar');
 }
 
-module.exports = { PURPOSE, assertGranted, getStatus, setDecision };
+module.exports = { PURPOSE, assertGranted, getStatus, lockOwner, setDecision };

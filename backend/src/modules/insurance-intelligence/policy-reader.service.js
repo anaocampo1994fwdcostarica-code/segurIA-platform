@@ -6,6 +6,9 @@ const documents = require('../document-management/document.service');
 const policies = require('../insurance-policies/policy.service');
 const clauses = require('../insurance-policies/clause.service');
 const interactions = require('./interaction.service');
+const { runAgent } = require('./agents/runtime');
+const { getAgent } = require('./agents/definitions');
+const memories = require('./agents/memory-policies');
 const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require('./text-safety');
 
 const MAX_PAGES = 30;
@@ -74,13 +77,7 @@ async function runReading(ctx, version, hadReview) {
   if (characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (posible documento escaneado)');
 
-  const { output, trace } = await interactions.invoke(ctx, 'policy_reader', {
-    policyId: version.policyId,
-    policyVersionId: version.versionId,
-    sections: { documento: pages.map((p) => `[PÁGINA ${p.pageNumber}]\n${p.text}`).join('\n\n') },
-    simulationInput: { pages },
-  });
-  const reading = validateReading(output, pages);
+  const { reading, trace, runId } = await readWithAgent(ctx, version, pages, characterCount);
   const found = reading.clauses.length > 0;
 
   // La llamada externa queda FUERA de la transacción de escritura.
@@ -107,6 +104,58 @@ async function runReading(ctx, version, hadReview) {
       transaction,
     );
   });
+  if (found)
+    await memories.remember(
+      'policy_reader',
+      { ctx, scope: { version }, input: {} },
+      {
+        topics: ['lectura de póliza'],
+        statements: reading.summary.slice(0, 3).map((item) => item.statement.slice(0, 300)),
+        data: { versionNumber: version.versionNumber, pageCount: pages.length, clauses: reading.clauses.length },
+      },
+      runId,
+    );
+}
+
+const incomplete = (run) =>
+  Object.assign(new AppError(502, 'AI_INVALID_RESPONSE', 'La lectura no se completó dentro de los límites'), {
+    usage: run.usage,
+  });
+
+/** El agente decide qué leer; solo se aceptan citas de las páginas que realmente leyó. */
+async function readWithAgent(ctx, version, pages, characterCount) {
+  const agent = getAgent('policy_reader');
+  const base = { agent: agent.id, policyId: version.policyId, policyVersionId: version.versionId };
+  const started = Date.now();
+  let outcome;
+  try {
+    outcome = await runAgent({
+      agentId: agent.id,
+      ctx,
+      scope: { version },
+      input: { pages, characterCount },
+      objective: 'Identifique las cláusulas verificables de esta póliza.',
+    });
+    if (outcome.kind === 'limit' || outcome.kind === 'clarification') throw incomplete(outcome.run);
+  } catch (error) {
+    await interactions.recordFailure(ctx, { ...base, promptVersion: agent.version }, error, Date.now() - started);
+    throw error;
+  }
+  const { run } = outcome;
+  const seen = pages.filter((page) => run.state.facts.pagesRead?.has(page.pageNumber));
+  return {
+    reading: outcome.kind === 'final' ? validateReading(outcome.output, seen) : { clauses: [], summary: [] },
+    runId: run.id,
+    trace: {
+      ...base,
+      promptVersion: agent.version,
+      isSimulated: run.mode === 'simulated',
+      model: run.model,
+      inputTokens: run.usage.input,
+      outputTokens: run.usage.output,
+      latencyMs: Date.now() - started,
+    },
+  };
 }
 
 async function analyze(ctx, policyId, versionId, { reprocess = false } = {}) {

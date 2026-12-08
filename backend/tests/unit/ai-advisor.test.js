@@ -1,19 +1,22 @@
 // Agentes de cálculo (CostAdvisor, DocumentCheck, FinancialInsights): el resultado lo produce el
 // código; el modelo solo explica y no se llama cuando no hay nada que explicar.
-const mockInvoke = jest.fn();
+const mockRun = jest.fn();
 const mockRecord = jest.fn(async () => ({ id: 'registro' }));
-const mockEvidence = jest.fn();
+const mockClauses = jest.fn();
 const mockSummary = jest.fn();
 
 jest.mock('../../src/modules/insurance-intelligence/interaction.service', () => ({
   assertCanRun: jest.fn(),
-  invoke: mockInvoke,
   record: mockRecord,
+  recordFailure: jest.fn(),
 }));
-jest.mock('../../src/modules/insurance-intelligence/evidence', () => ({
-  ...jest.requireActual('../../src/modules/insurance-intelligence/evidence'),
-  buildEvidence: mockEvidence,
+// El bucle se prueba aparte (agent-runtime); aquí, lo que el código decide alrededor.
+jest.mock('../../src/modules/insurance-intelligence/agents/runtime', () => ({ runAgent: mockRun }));
+jest.mock('../../src/modules/insurance-intelligence/agents/sources', () => ({
+  confirmedClauses: mockClauses,
+  searchClauses: mockClauses,
 }));
+jest.mock('../../src/modules/insurance-intelligence/agents/memory-policies', () => ({ remember: jest.fn() }));
 jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
   getOwnVersion: jest.fn(async () => ({ policyId: 'p', versionId: 'v' })),
   getOwnPolicyReference: jest.fn(async () => ({ activeVersionId: null })),
@@ -47,11 +50,21 @@ const metrics = {
   currencies: [{ currency: 'CRC', expenses: '1500.00' }],
   monthly: [{ month: '2026-12', currency: 'CRC', expenses: '1500.00' }],
 };
-const trace = { agent: 'financial_insights', isSimulated: false, promptVersion: 'v2' };
+const finished = (output) => ({
+  kind: 'final',
+  output,
+  run: {
+    id: 'ejecucion',
+    mode: 'live',
+    usage: {},
+    state: { facts: {}, actions: [], evidence: { all: () => [] } },
+  },
+});
 const failure = () => new AppError(502, 'AI_PROVIDER_ERROR', 'El proveedor de IA no respondió correctamente');
 
 beforeEach(() => {
-  mockEvidence.mockResolvedValue([]);
+  mockRun.mockReset();
+  mockClauses.mockResolvedValue([]);
   mockSummary.mockResolvedValue(metrics);
 });
 
@@ -59,7 +72,7 @@ test('CostAdvisor sin cláusulas que citar no llama al modelo', async () => {
   const reply = await advisor.explainCost(ctx, cost);
   expect(reply).toMatchObject({ status: 'insufficient_info', mode: 'none', explanation: [] });
   expect(reply.calculation.estimatedInsurer).toBe('320000.00');
-  expect(mockInvoke).not.toHaveBeenCalled();
+  expect(mockRun).not.toHaveBeenCalled();
 });
 
 test('DocumentCheck no inventa requisitos y conserva los faltantes si el proveedor falla', async () => {
@@ -70,17 +83,17 @@ test('DocumentCheck no inventa requisitos y conserva los faltantes si el proveed
     missing: [],
     notes: [],
   });
-  expect(mockInvoke).not.toHaveBeenCalled();
+  expect(mockRun).not.toHaveBeenCalled();
 
-  mockEvidence.mockResolvedValue([requirement]);
-  mockInvoke.mockRejectedValueOnce(failure());
+  mockClauses.mockResolvedValue([requirement]);
+  mockRun.mockRejectedValueOnce(failure());
   mockRecord.mockClear();
   const degraded = await advisor.checkDocuments(ctx, input);
   expect(degraded).toMatchObject({ status: 'provider_error', mode: 'none', errorCode: 'AI_PROVIDER_ERROR' });
   expect(degraded.missing).toHaveLength(1);
   expect(mockRecord).not.toHaveBeenCalled();
 
-  mockInvoke.mockRejectedValueOnce(new AppError(429, 'AI_QUOTA_EXCEEDED', 'límite'));
+  mockRun.mockRejectedValueOnce(new AppError(429, 'AI_QUOTA_EXCEEDED', 'límite'));
   await expect(advisor.checkDocuments(ctx, input)).rejects.toMatchObject({ code: 'AI_QUOTA_EXCEEDED' });
 });
 
@@ -92,27 +105,23 @@ test('FinancialInsights sin movimientos no llama al modelo', async () => {
   mockSummary.mockResolvedValue({ currencies: [], monthly: [] });
   const reply = await advisor.financialInsights(ctx, {});
   expect(reply).toMatchObject({ status: 'insufficient_info', mode: 'none', observations: [] });
-  expect(mockInvoke).not.toHaveBeenCalled();
+  expect(mockRun).not.toHaveBeenCalled();
 });
 
 test('FinancialInsights no envía identificadores y descarta cifras que no constan', async () => {
-  mockInvoke.mockResolvedValueOnce({
-    output: { summary: 'Gastos registrados en CRC: 1500.', observations: [] },
-    trace,
-  });
+  mockRun.mockResolvedValueOnce(finished({ summary: 'Gastos registrados en CRC: 1500.', observations: [] }));
   await expect(advisor.financialInsights(ctx, {})).resolves.toMatchObject({ status: 'answered', mode: 'live' });
-  expect(JSON.stringify(mockInvoke.mock.calls[0][2].sections)).not.toContain(metrics.policyId);
+  expect(JSON.stringify(mockRun.mock.calls[0][0].objective)).not.toContain(metrics.policyId);
 
-  mockInvoke.mockResolvedValueOnce({
-    output: { summary: 'Resumen.', observations: [{ statement: 'Ahorró 999999.', source: 'currencies' }] },
-    trace,
-  });
+  mockRun.mockResolvedValueOnce(
+    finished({ summary: 'Resumen.', observations: [{ statement: 'Ahorró 999999.', source: 'currencies' }] }),
+  );
   const blocked = await advisor.financialInsights(ctx, {});
   expect(blocked).toMatchObject({ status: 'blocked_by_validator', observations: [] });
 });
 
 test('FinancialInsights entrega las métricas aunque el presupuesto esté agotado', async () => {
-  mockInvoke.mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto'));
+  mockRun.mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto'));
   const reply = await advisor.financialInsights(ctx, {});
   expect(reply).toMatchObject({ status: 'provider_error', errorCode: 'AI_BUDGET_EXHAUSTED', metrics });
 });

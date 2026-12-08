@@ -63,6 +63,8 @@ module.exports = [
             AiCitation: 'insurance-intelligence',
             ChatConversation: 'insurance-intelligence',
             ChatMessage: 'insurance-intelligence',
+            AgentRun: 'insurance-intelligence',
+            AgentMemory: 'insurance-intelligence',
             Notification: 'notifications',
             NotificationPreference: 'notifications',
             AutomationRun: 'notifications',

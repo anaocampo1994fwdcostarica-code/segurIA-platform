@@ -61,6 +61,8 @@ describe('contrato OpenAPI inicial', () => {
       '/api/ai/exclusions',
       '/api/ai/financial-insights',
       '/api/ai/interactions',
+      '/api/ai/memory',
+      '/api/ai/memory/{memoryId}',
       '/api/ai/policies/{policyId}/versions/{versionId}/analysis',
       '/api/ai/policies/{policyId}/versions/{versionId}/analysis/confirm',
       '/api/ai/policies/{policyId}/versions/{versionId}/pages/{pageNumber}',

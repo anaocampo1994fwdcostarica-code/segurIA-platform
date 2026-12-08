@@ -1,0 +1,87 @@
+// Herramientas de solo lectura sobre la póliza de la sesión y Knowledge visible.
+const { z } = require('zod');
+const { CLAUSE_TYPES } = require('../../../insurance-policies/clause.service');
+const { defineTool } = require('../tool-registry');
+const sources = require('../sources');
+
+const POLICY_AGENTS = [
+  'seguro_chat',
+  'coverage_ai',
+  'exclusion_ai',
+  'claim_assistant',
+  'cost_advisor',
+  'document_check',
+  'policy_reader',
+];
+const hasVersion = (run) => Boolean(run.scope.version);
+const query = z.string().trim().min(2).max(300).describe('Qué se busca, en palabras del dominio');
+const found = z.object({
+  resultados: z.array(
+    z.object({ ref: z.string(), tipo: z.string(), pagina: z.number().nullable(), texto: z.string() }),
+  ),
+  aviso: z.string().optional(),
+});
+
+const show = (run, items) => ({
+  resultados: run.state.evidence.add(items).map((item) => ({
+    ref: item.ref,
+    tipo: item.kind,
+    pagina: item.pageNumber,
+    texto: item.text,
+  })),
+  ...(items.length === 0 && { aviso: 'Sin resultados. Pruebe otra consulta o abstenerse.' }),
+});
+
+defineTool({
+  name: 'consultar_poliza',
+  label: 'Póliza consultada',
+  description:
+    'Devuelve el ramo, la versión y cuántas cláusulas confirmadas hay de cada tipo en la póliza de esta consulta. No devuelve el texto.',
+  agents: POLICY_AGENTS,
+  available: hasVersion,
+  input: z.strictObject({}),
+  output: z.object({ ramo: z.string(), version: z.number(), clausulasConfirmadas: z.record(z.string(), z.number()) }),
+  async run(args, run) {
+    const { version } = run.scope;
+    const rows = await sources.confirmedClauses(run.ctx, version);
+    const count = {};
+    for (const row of rows) count[row.clauseType] = (count[row.clauseType] ?? 0) + 1;
+    return { ramo: version.policyType, version: version.versionNumber, clausulasConfirmadas: count };
+  },
+});
+
+defineTool({
+  name: 'buscar_clausulas',
+  label: 'Cláusulas recuperadas',
+  description:
+    'Busca cláusulas CONFIRMADAS de la póliza (máx. 8) y devuelve su texto literal con una referencia (C1, C2…) para citar. Puede llamarse otra vez con otros tipos.',
+  agents: POLICY_AGENTS,
+  available: hasVersion,
+  maxChars: 9_000,
+  input: z.strictObject({
+    consulta: query,
+    tipos: z.array(z.enum(CLAUSE_TYPES)).min(1).max(CLAUSE_TYPES.length).optional(),
+  }),
+  output: found,
+  async run({ consulta, tipos }, run) {
+    // El agente solo alcanza sus propios tipos de cláusula, pida lo que pida el modelo.
+    const allowed = run.agent.clauseTypes;
+    const types = allowed ? (tipos ?? allowed).filter((type) => allowed.includes(type)) : tipos;
+    if (types && types.length === 0) return show(run, []);
+    return show(run, await sources.searchClauses(run.ctx, run.scope.version, { types, query: consulta }));
+  },
+});
+
+defineTool({
+  name: 'consultar_conocimiento',
+  label: 'Material verificado consultado',
+  description:
+    'Busca en SegurIA Knowledge (material publicado y verificado, máx. 4). Explica conceptos o procedimientos; no es parte del contrato. Referencias K1, K2…',
+  agents: ['seguro_chat', 'coverage_ai', 'claim_assistant'],
+  available: hasVersion,
+  input: z.strictObject({ consulta: query }),
+  output: found,
+  async run({ consulta }, run) {
+    return show(run, await sources.searchKnowledge(run.ctx, run.scope.version, { query: consulta }));
+  },
+});

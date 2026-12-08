@@ -1,6 +1,7 @@
 // Modo de pruebas SIN modelo de IA: reglas deterministas sobre el propio texto recibido.
 // Solo lo invoca deepseek.service; toda respuesta queda marcada como simulada.
 const { keywords, stripAccents } = require('./text-safety');
+const { decide } = require('./agent-simulator');
 
 const HEADINGS = [
   ['coverage', /^cobertura\b/],
@@ -103,4 +104,4 @@ function simulate(agent, input) {
   return answer(input);
 }
 
-module.exports = { simulate };
+module.exports = { answer, decide, readClauses, simulate };

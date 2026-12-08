@@ -12,6 +12,7 @@ const advisor = require('./advisor.service');
 const chat = require('./chat.service');
 const interactions = require('./interaction.service');
 const provider = require('./deepseek.service');
+const memory = require('./agent-memory.service');
 const budget = require('./budget.service');
 const claims = require('../claims-tracking/claims.service');
 const policies = require('../insurance-policies/policy.service');
@@ -176,6 +177,26 @@ router.delete(
   '/conversations/:conversationId',
   handle(async (ctx, req, res) => {
     await chat.remove(ctx, conversationId(req));
+    return res.status(204).end();
+  }),
+);
+
+// ADR 0032: el titular consulta y elimina la memoria que los agentes guardan sobre él.
+router.get(
+  '/memory',
+  handle(async (ctx, req, res) => res.json({ memories: await memory.listOwn(ctx) })),
+);
+router.delete(
+  '/memory/:memoryId',
+  handle(async (ctx, req, res) => {
+    await memory.removeOwn(ctx, schema.parseId(req.params.memoryId));
+    return res.status(204).end();
+  }),
+);
+router.delete(
+  '/memory',
+  handle(async (ctx, req, res) => {
+    await memory.forgetOwn(ctx);
     return res.status(204).end();
   }),
 );

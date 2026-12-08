@@ -4,7 +4,7 @@
 > aplicar las migraciones. No editar a mano. Sustituye al DER preliminar de `08-arquitectura.md` y
 > al diccionario parcial de `21-contratos-agentes-y-datos-ia.md`.
 
-Esquema `public`: 42 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
+Esquema `public`: 44 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
 sin acceso para el rol de la aplicación.
 
 ## 1. Clasificación, propiedad y conservación
@@ -14,6 +14,8 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 
 | Tabla | Dominio | Clasificación | Propietario y aislamiento | Cifrado o protección | Al dar de baja |
 | --- | --- | --- | --- | --- | --- |
+| `agent_memories` | Inteligencia artificial | Personal (puede incluir salud) | Titular (`AccessContext`; recurso ajeno → 404) | Contenido cifrado | Se borra |
+| `agent_runs` | Inteligencia artificial | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Sin contenido ni razonamiento | Se borra |
 | `ai_budget` | Inteligencia artificial | Interno | Sistema | Control de acceso de la aplicación | No aplica |
 | `ai_citations` | Inteligencia artificial | Hereda de la fuente | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
 | `ai_interactions` | Inteligencia artificial | Personal (puede incluir salud) | Titular (`AccessContext`; recurso ajeno → 404) | Resultado cifrado | Se borra |
@@ -399,6 +401,15 @@ erDiagram
 
 ```mermaid
 erDiagram
+  claim_trackings |o--o{ agent_memories : "claim_tracking_id"
+  chat_conversations |o--o{ agent_memories : "conversation_id"
+  policies |o--o{ agent_memories : "policy_id"
+  policy_versions |o--o{ agent_memories : "policy_version_id"
+  agent_runs |o--o{ agent_memories : "run_id"
+  users ||--o{ agent_memories : "user_id"
+  policies |o--o{ agent_runs : "policy_id"
+  policy_versions |o--o{ agent_runs : "policy_version_id"
+  users ||--o{ agent_runs : "user_id"
   ai_interactions ||--o{ ai_citations : "ai_interaction_id"
   extracted_clauses |o--o{ ai_citations : "extracted_clause_id"
   knowledge_articles |o--o{ ai_citations : "knowledge_article_id"
@@ -411,6 +422,44 @@ erDiagram
   users ||--o{ chat_conversations : "user_id"
   ai_interactions |o--o{ chat_messages : "ai_interaction_id"
   chat_conversations ||--o{ chat_messages : "conversation_id"
+  agent_memories {
+    uuid id PK
+    uuid user_id FK
+    character_varying agent
+    character_varying memory_type
+    uuid policy_id FK
+    uuid policy_version_id FK
+    uuid claim_tracking_id FK
+    uuid conversation_id FK
+    uuid run_id FK
+    text content_encrypted
+    character_varying source_fingerprint
+    timestamp_with_time_zone expires_at
+    timestamp_with_time_zone invalidated_at
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  agent_runs {
+    uuid id PK
+    uuid user_id FK
+    uuid parent_run_id
+    character_varying agent
+    uuid policy_id FK
+    uuid policy_version_id FK
+    character_varying stop_reason
+    character_varying error_code
+    character_varying prompt_version
+    boolean is_simulated
+    character_varying model
+    smallint decisions
+    smallint tool_calls
+    jsonb steps
+    integer input_tokens
+    integer output_tokens
+    integer latency_ms
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
   ai_budget {
     smallint id PK
     bigint committed_nano
@@ -663,6 +712,102 @@ erDiagram
 ```
 
 ## 3. Diccionario de datos
+
+### agent_memories
+
+Memoria episódica de los agentes, con expiración de 90 días e invalidación.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| user_id | uuid | no |  | FK → users |
+| agent | character varying(24) | no |  |  |
+| memory_type | character varying(12) | no |  |  |
+| policy_id | uuid | sí |  | FK → policies |
+| policy_version_id | uuid | sí |  | FK → policy_versions |
+| claim_tracking_id | uuid | sí |  | FK → claim_trackings |
+| conversation_id | uuid | sí |  | FK → chat_conversations |
+| run_id | uuid | sí |  | FK → agent_runs |
+| content_encrypted | text | no |  |  |
+| source_fingerprint | character varying(64) | no |  |  |
+| expires_at | timestamp with time zone | no |  |  |
+| invalidated_at | timestamp with time zone | sí |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `agent_memories_agent_ck`: `CHECK (((agent)::text = ANY ((ARRAY['policy_reader'::character varying, 'coverage_ai'::character varying, 'exclusion_ai'::character varying, 'cost_advisor'::character varying, 'document_check'::character varying, 'seguro_chat'::character varying, 'claim_assistant'::character varying, 'financial_insights'::character varying])::text[])))`
+- `agent_memories_type_ck`: `CHECK (((memory_type)::text = ANY ((ARRAY['episodic'::character varying, 'preference'::character varying])::text[])))`
+- `agent_memories_claim_tracking_id_fkey`: `FOREIGN KEY (claim_tracking_id) REFERENCES claim_trackings(id) ON DELETE CASCADE`
+- `agent_memories_conversation_id_fkey`: `FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id) ON DELETE CASCADE`
+- `agent_memories_policy_id_fkey`: `FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE`
+- `agent_memories_policy_version_id_fkey`: `FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
+- `agent_memories_run_id_fkey`: `FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL`
+- `agent_memories_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- `agent_memories_pkey`: `PRIMARY KEY (id)`
+
+Índices:
+
+- `agent_memories_claim_tracking_id_idx`: `agent_memories USING btree (claim_tracking_id)`
+- `agent_memories_conversation_id_idx`: `agent_memories USING btree (conversation_id)`
+- `agent_memories_pkey`: `UNIQUE agent_memories USING btree (id)`
+- `agent_memories_policy_id_idx`: `agent_memories USING btree (policy_id)`
+- `agent_memories_policy_version_id_idx`: `agent_memories USING btree (policy_version_id)`
+- `agent_memories_recall_idx`: `agent_memories USING btree (user_id, agent, policy_version_id, expires_at)`
+- `agent_memories_run_id_idx`: `agent_memories USING btree (run_id)`
+
+Disparadores:
+
+- `agent_memories_open_account` → `reject_closed_account()`
+
+### agent_runs
+
+Traza técnica de cada ejecución de agente: pasos y consumo, sin prompts ni resultados.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no |  | PK |
+| user_id | uuid | no |  | FK → users |
+| parent_run_id | uuid | sí |  |  |
+| agent | character varying(24) | no |  |  |
+| policy_id | uuid | sí |  | FK → policies |
+| policy_version_id | uuid | sí |  | FK → policy_versions |
+| stop_reason | character varying(24) | no |  |  |
+| error_code | character varying(40) | sí |  |  |
+| prompt_version | character varying(40) | no |  |  |
+| is_simulated | boolean | no |  |  |
+| model | character varying(60) | sí |  |  |
+| decisions | smallint | no |  |  |
+| tool_calls | smallint | no |  |  |
+| steps | jsonb | no | '[]'::jsonb |  |
+| input_tokens | integer | sí |  |  |
+| output_tokens | integer | sí |  |  |
+| latency_ms | integer | no |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `agent_runs_agent_ck`: `CHECK (((agent)::text = ANY ((ARRAY['policy_reader'::character varying, 'coverage_ai'::character varying, 'exclusion_ai'::character varying, 'cost_advisor'::character varying, 'document_check'::character varying, 'seguro_chat'::character varying, 'claim_assistant'::character varying, 'financial_insights'::character varying])::text[])))`
+- `agent_runs_decisions_ck`: `CHECK ((decisions >= 0))`
+- `agent_runs_stop_ck`: `CHECK (((stop_reason)::text = ANY ((ARRAY['final'::character varying, 'clarification'::character varying, 'abstention'::character varying, 'step_limit'::character varying, 'tool_limit'::character varying, 'time_limit'::character varying, 'token_limit'::character varying, 'repetition_limit'::character varying, 'invalid_decisions'::character varying, 'error'::character varying])::text[])))`
+- `agent_runs_tools_ck`: `CHECK ((tool_calls >= 0))`
+- `agent_runs_policy_id_fkey`: `FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE`
+- `agent_runs_policy_version_id_fkey`: `FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
+- `agent_runs_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- `agent_runs_pkey`: `PRIMARY KEY (id)`
+
+Índices:
+
+- `agent_runs_pkey`: `UNIQUE agent_runs USING btree (id)`
+- `agent_runs_policy_idx`: `agent_runs USING btree (policy_id)`
+- `agent_runs_user_idx`: `agent_runs USING btree (user_id, created_at)`
+- `agent_runs_version_idx`: `agent_runs USING btree (policy_version_id)`
+
+Disparadores:
+
+- `agent_runs_open_account` → `reject_closed_account()`
 
 ### ai_budget
 

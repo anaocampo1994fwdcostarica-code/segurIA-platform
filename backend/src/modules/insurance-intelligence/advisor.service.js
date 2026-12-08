@@ -1,13 +1,20 @@
-// CostAdvisor y DocumentCheck: el código calcula y decide; la IA solo explica con citas.
+// CostAdvisor, DocumentCheck y FinancialInsights como agentes híbridos (ADR 0032): el código
+// calcula y decide lo comprobable; el modelo elige qué consultar y explica con verificación.
 const policies = require('../insurance-policies/policy.service');
 const claims = require('../claims-tracking/claims.service');
 const financeService = require('../insurance-finance/finance.service');
 const documents = require('../document-management/document.service');
 const finance = require('../insurance-finance/cost-calculation.service');
+const AppError = require('../../shared/errors/AppError');
 const interactions = require('./interaction.service');
-const { buildEvidence, describe, verifyCitations } = require('./evidence');
-const { validatePoints } = require('./answer.service');
-const { hasForbiddenLanguage, numbersSupported } = require('./text-safety');
+const { runAgent } = require('./agents/runtime');
+const { getAgent } = require('./agents/definitions');
+const { checkExplanation, safeText } = require('./agents/outcome');
+const { validatePoints } = require('./agents/shape');
+const { splitRequirements } = require('./agents/requirements');
+const sources = require('./agents/sources');
+const memories = require('./agents/memory-policies');
+const { hasForbiddenLanguage, numbersSupported, redact } = require('./text-safety');
 
 const COST_DISCLAIMER =
   'Estimación calculada por SegurIA con los valores que usted indicó. No es una liquidación ni garantiza pago.';
@@ -41,120 +48,184 @@ function degraded(error) {
   };
 }
 
-/** Explicación opcional: el cálculo determinista se entrega aunque la IA falle. */
-async function explain(ctx, version, calculation, evidence) {
-  // Sin cláusulas que citar no hay nada que explicar: no se llama al modelo.
-  if (evidence.length === 0) {
-    await interactions.record(ctx, {
-      ...traceWithoutCall('cost_advisor', version),
-      status: 'insufficient_info',
-      result: { calculation },
-    });
-    return { status: 'insufficient_info', mode: 'none', explanation: [], citations: [] };
-  }
+const INCOMPLETE = 'El resultado calculado por SegurIA se muestra sin explicación completa.';
+
+const activity = (run) => run.state.actions.map(({ tool, label, agent }) => ({ tool, label, agent }));
+
+/**
+ * Ejecuta el bucle de un agente híbrido. Un fallo del proveedor no impide entregar el cálculo.
+ * @returns {Promise<{ outcome, run, trace, mode } | { failure }>}
+ */
+async function runHybrid(ctx, agentId, request, base) {
+  const started = Date.now();
+  const known = { ...base, agent: agentId, promptVersion: getAgent(agentId).version };
   try {
-    const { output, trace } = await interactions.invoke(ctx, 'cost_advisor', {
-      policyId: version.policyId,
-      policyVersionId: version.versionId,
-      sections: { calculo: JSON.stringify(calculation), evidencia: describe(evidence) },
-      simulationInput: { calculation, evidence },
-    });
-    const verified = verifyCitations(output.citations, evidence);
-    const citations = verified ?? [];
-    const allowed = [...Object.values(calculation), ...citations.map((c) => c.quote)];
-    const clean =
-      verified !== null && output.explanation.every((t) => !hasForbiddenLanguage(t) && numbersSupported(t, allowed));
-    const status = clean ? 'answered' : 'blocked_by_validator';
-    await interactions.record(ctx, { ...trace, status, citations, result: { calculation } });
-    return {
-      status,
-      mode: trace.isSimulated ? 'simulated' : 'live',
-      explanation: clean ? output.explanation : [],
-      citations,
+    const outcome = await runAgent({ agentId, ctx, ...request });
+    const { run } = outcome;
+    const trace = {
+      ...known,
+      isSimulated: run.mode === 'simulated',
+      model: run.model,
+      inputTokens: run.usage.input,
+      outputTokens: run.usage.output,
+      latencyMs: Date.now() - started,
     };
+    return { outcome, run, trace, mode: trace.isSimulated ? 'simulated' : 'live' };
   } catch (error) {
-    return { ...degraded(error), explanation: [], citations: [] };
+    await interactions.recordFailure(ctx, known, error, Date.now() - started);
+    return { failure: degraded(error) };
   }
 }
+
+/** Estado y aviso cuando el bucle termina sin respuesta final. */
+const unfinished = (outcome) => ({
+  status: 'insufficient_info',
+  notice: outcome.kind === 'clarification' ? safeText(outcome.question, INCOMPLETE) : INCOMPLETE,
+});
 
 async function explainCost(ctx, input) {
   await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, input.policyId, input.versionId);
   const calculation = finance.estimate(input);
-  const evidence = await buildEvidence(ctx, version, {
-    types: ['deductible', 'copay', 'limit', 'coverage'],
-    ...(input.clauseIds.length > 0 && { clauseIds: input.clauseIds }),
+  const reply = (extra) => ({
+    calculation,
+    explanation: [],
+    citations: [],
+    activity: [],
+    mode: 'none',
+    ...extra,
+    disclaimer: COST_DISCLAIMER,
   });
-  return { calculation, ...(await explain(ctx, version, calculation, evidence)), disclaimer: COST_DISCLAIMER };
-}
-
-/** Los faltantes los determina el código a partir de lo que el titular asoció. */
-function splitRequirements(requirements, items, metadata) {
-  const assigned = new Map(items.map((item) => [item.requirementClauseId, item.documentId]));
-  const provided = [];
-  const missing = [];
-  for (const item of requirements) {
-    const document = metadata.get(assigned.get(item.id));
-    const entry = { requirementClauseId: item.id, title: item.title, pageNumber: item.pageNumber, quote: item.text };
-    if (document) provided.push({ ...entry, document });
-    else missing.push(entry);
+  // Sin cláusulas que citar no hay nada que explicar: no se llama al modelo.
+  const clauses = await sources.confirmedClauses(ctx, version, ['deductible', 'copay', 'limit', 'coverage']);
+  if (!clauses.some((clause) => !input.clauseIds.length || input.clauseIds.includes(clause.id))) {
+    await interactions.record(ctx, {
+      ...traceWithoutCall('cost_advisor', version),
+      status: 'insufficient_info',
+      result: { calculation },
+    });
+    return reply({ status: 'insufficient_info' });
   }
-  return { provided, missing };
+  const { currency, amount, deductible, copayPercent, copayFixed, limit, clauseIds } = input;
+  const scenario = { currency, amount, deductible, copayPercent, copayFixed, limit };
+  const scope = { version };
+  const agentInput = { scenario, clauseIds };
+  const result = await runHybrid(
+    ctx,
+    'cost_advisor',
+    {
+      scope,
+      input: agentInput,
+      objective: `Explique este escenario de gasto: ${JSON.stringify(scenario)}`,
+      userText: JSON.stringify(scenario),
+    },
+    { policyId: version.policyId, policyVersionId: version.versionId },
+  );
+  if (result.failure) return reply(result.failure);
+  const { outcome, run, trace, mode } = result;
+  if (outcome.kind !== 'final') {
+    const state = unfinished(outcome);
+    await interactions.record(ctx, { ...trace, status: state.status, result: { calculation } });
+    return reply({ ...state, mode, activity: activity(run) });
+  }
+  const checked = checkExplanation(outcome.output, run.state.evidence.all(), [calculation]);
+  const status = checked.clean ? 'answered' : 'blocked_by_validator';
+  await interactions.record(ctx, { ...trace, status, citations: checked.citations, result: { calculation } });
+  if (checked.clean)
+    await memories.remember(
+      'cost_advisor',
+      { ctx, scope, input: agentInput },
+      {
+        topics: ['escenario de gasto'],
+        statements: [],
+        clauseIds: checked.citations.map((c) => c.id),
+        data: { scenario, calculation },
+      },
+      run.id,
+    );
+  const { explanation, citations } = checked;
+  return reply({ status, mode, explanation, citations, activity: activity(run) });
 }
 
 async function checkDocuments(ctx, input) {
   await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, input.policyId, input.versionId);
-  const requirements = await buildEvidence(ctx, version, { types: ['requirement'] });
+  const requirements = await sources.searchClauses(ctx, version, { types: ['requirement'], limit: 20 });
   // Solo metadatos propios (categoría y fecha); el contenido de los documentos no se lee.
   const ids = [...new Set(input.items.map((item) => item.documentId).filter(Boolean))];
   const rows = ids.length ? await documents.getOwnDocumentMetadata(ctx, ids) : [];
   const lists = splitRequirements(requirements, input.items, new Map(rows.map((d) => [d.id, d])));
-  let notes = [];
-  let status = 'insufficient_info';
-  let mode = 'none';
-  let trace = traceWithoutCall('document_check', version);
-  let failure = {};
-  if (requirements.length > 0) {
-    try {
-      const reply = await interactions.invoke(ctx, 'document_check', {
-        policyId: version.policyId,
-        policyVersionId: version.versionId,
-        sections: { tramite: input.procedureType, requisitos: describe(requirements) },
-        simulationInput: { evidence: requirements },
-      });
-      trace = reply.trace;
-      mode = trace.isSimulated ? 'simulated' : 'live';
-      notes = validatePoints(reply.output.notes, requirements).filter((n) => !hasForbiddenLanguage(n.statement));
-      status = 'answered';
-    } catch (error) {
-      const { errorCode, notice, ...state } = degraded(error);
-      ({ status, mode } = state);
-      failure = { errorCode, notice };
-    }
-  }
-  // Un fallo del proveedor ya quedó registrado por invoke.
-  if (status !== 'provider_error')
+  const reply = (extra) => ({
+    ...lists,
+    notes: [],
+    activity: [],
+    mode: 'none',
+    ...extra,
+    disclaimer: CHECK_DISCLAIMER,
+  });
+  const summary = { provided: lists.provided.length, missing: lists.missing.length };
+  if (requirements.length === 0) {
     await interactions.record(ctx, {
-      ...trace,
-      status,
-      citations: notes.flatMap((n) => n.citations),
-      result: { provided: lists.provided.length, missing: lists.missing.length },
+      ...traceWithoutCall('document_check', version),
+      status: 'insufficient_info',
+      result: summary,
     });
-  return { status, mode, ...lists, notes, ...failure, disclaimer: CHECK_DISCLAIMER };
+    return reply({ status: 'insufficient_info' });
+  }
+  const scope = { version };
+  const agentInput = { procedureType: input.procedureType, items: input.items };
+  const result = await runHybrid(
+    ctx,
+    'document_check',
+    { scope, input: agentInput, objective: `Verifique los requisitos del trámite ${input.procedureType}.` },
+    { policyId: version.policyId, policyVersionId: version.versionId },
+  );
+  // Un fallo del proveedor ya quedó registrado.
+  if (result.failure) return reply(result.failure);
+  const { outcome, run, trace, mode } = result;
+  const notes =
+    outcome.kind === 'final'
+      ? validatePoints(outcome.output.notes, run.state.evidence.all()).filter((n) => !hasForbiddenLanguage(n.statement))
+      : [];
+  // Sin haber consultado los requisitos no hay respuesta que dar por buena.
+  let state = unfinished(outcome);
+  if (outcome.kind === 'final')
+    state = run.state.evidence.all().length ? { status: 'answered' } : { status: 'insufficient_info' };
+  await interactions.record(ctx, {
+    ...trace,
+    status: state.status,
+    citations: notes.flatMap((n) => n.citations),
+    result: summary,
+  });
+  if (state.status === 'answered') {
+    const titles = (list) => list.map((item) => redact(item.title, version));
+    await memories.remember(
+      'document_check',
+      { ctx, scope, input: agentInput },
+      {
+        topics: ['verificación documental'],
+        statements: [],
+        data: {
+          procedureType: input.procedureType,
+          missing: titles(lists.missing),
+          provided: titles(lists.provided),
+        },
+      },
+      run.id,
+    );
+  }
+  return reply({ ...state, mode, notes, activity: activity(run) });
 }
 
 async function checkClaimDocuments(ctx, claimId, items) {
   const claim = await claims.get(ctx, claimId);
   const policy = await policies.getOwnPolicyReference(ctx, claim.policyId);
-  if (!policy.activeVersionId) {
-    const AppError = require('../../shared/errors/AppError');
+  if (!policy.activeVersionId)
     throw new AppError(
       409,
       'POLICY_VERSION_UNAVAILABLE',
       'La póliza no tiene una versión vigente para comprobar requisitos',
     );
-  }
   return checkDocuments(ctx, {
     policyId: claim.policyId,
     versionId: policy.activeVersionId,
@@ -166,10 +237,28 @@ async function checkClaimDocuments(ctx, claimId, items) {
 const INSIGHTS_DISCLAIMER =
   'Orientación informativa. Los movimientos registrados pueden estar incompletos y no constituyen asesoría financiera.';
 
+/** Solo constan las cifras que el código calculó para esta ejecución. */
+function checkInsights(output, known) {
+  const knownFor = (source) => known.map((data) => JSON.stringify(data[source]));
+  const clean =
+    !hasForbiddenLanguage(output.summary) &&
+    numbersSupported(output.summary, [...knownFor('currencies'), ...knownFor('monthly')]) &&
+    output.observations.every(
+      ({ statement, source }) => !hasForbiddenLanguage(statement) && numbersSupported(statement, knownFor(source)),
+    );
+  return clean
+    ? { status: 'answered', summary: output.summary, observations: output.observations }
+    : {
+        status: 'blocked_by_validator',
+        summary: 'La explicación se descartó porque no coincide con los indicadores.',
+        observations: [],
+      };
+}
+
 async function financialInsights(ctx, filters) {
   await interactions.assertCanRun(ctx);
   const metrics = await financeService.summary(ctx, filters);
-  const empty = { metrics, observations: [], disclaimer: INSIGHTS_DISCLAIMER };
+  const empty = { metrics, observations: [], activity: [], disclaimer: INSIGHTS_DISCLAIMER };
   // Sin movimientos no hay indicadores que explicar: no se llama al modelo.
   if (metrics.currencies.length === 0 && metrics.monthly.length === 0) {
     const summary = 'No hay movimientos registrados para el periodo y los filtros seleccionados.';
@@ -182,36 +271,42 @@ async function financialInsights(ctx, filters) {
     });
     return { ...empty, interactionId: interaction.id, status: 'insufficient_info', mode: 'none', summary };
   }
-  // Los identificadores internos no viajan al proveedor.
-  const indicators = { ...metrics, policyId: undefined };
-  let reply;
-  try {
-    reply = await interactions.invoke(ctx, 'financial_insights', {
-      sections: { indicadores_calculados: JSON.stringify(indicators) },
-      simulationInput: { metrics },
-    });
-  } catch (error) {
-    return { ...empty, ...degraded(error), summary: '' };
+  const agentInput = { filters };
+  const result = await runHybrid(
+    ctx,
+    'financial_insights',
+    { input: agentInput, objective: 'Explique mis indicadores de gastos y abonos del periodo solicitado.' },
+    {},
+  );
+  if (result.failure) return { ...empty, ...result.failure, summary: '' };
+  const { outcome, run, trace, mode } = result;
+  let shaped;
+  if (outcome.kind === 'final')
+    shaped = checkInsights(outcome.output, [metrics, ...(run.state.facts.indicators ?? [])]);
+  else {
+    const { status, notice } = unfinished(outcome);
+    shaped = { status, summary: notice, observations: [] };
   }
-  const { output, trace } = reply;
-  const clean =
-    !hasForbiddenLanguage(output.summary) &&
-    numbersSupported(output.summary, [JSON.stringify(indicators)]) &&
-    output.observations.every(
-      ({ statement, source }) =>
-        !hasForbiddenLanguage(statement) && numbersSupported(statement, [JSON.stringify(metrics[source])]),
+  const { status, ...content } = shaped;
+  const interaction = await interactions.record(ctx, { ...trace, status, result: content });
+  if (status === 'answered')
+    await memories.remember(
+      'financial_insights',
+      { ctx, scope: {}, input: agentInput },
+      {
+        topics: ['indicadores financieros'],
+        statements: [content.summary.slice(0, 300)],
+        data: { filters, currencies: metrics.currencies },
+      },
+      run.id,
     );
-  const status = clean ? 'answered' : 'blocked_by_validator';
-  const result = clean
-    ? { summary: output.summary, observations: output.observations }
-    : { summary: 'La explicación se descartó porque no coincide con los indicadores.', observations: [] };
-  const interaction = await interactions.record(ctx, { ...trace, status, result });
   return {
     interactionId: interaction.id,
     status,
-    mode: trace.isSimulated ? 'simulated' : 'live',
+    mode,
     metrics,
-    ...result,
+    ...content,
+    activity: activity(run),
     disclaimer: INSIGHTS_DISCLAIMER,
   };
 }

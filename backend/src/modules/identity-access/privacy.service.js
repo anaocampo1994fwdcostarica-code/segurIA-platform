@@ -23,6 +23,7 @@ const documents = require('../document-management/document.service');
 const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
 const interactions = require('../insurance-intelligence/interaction.service');
+const agentMemory = require('../insurance-intelligence/agent-memory.service');
 const conversations = require('../insurance-intelligence/chat.service');
 const notifications = require('../notifications/transactional.service');
 
@@ -118,17 +119,27 @@ async function getMyData(ctx) {
 /** Exportación portable (JSON). Mismo contenido que la consulta, con fecha de generación. */
 async function exportMyData(ctx, now = new Date()) {
   ownerScope(ctx);
-  const [core, ownPolicies, ownDocuments, ownClaims, ownExpenses, ownInteractions, ownConversations, ownNotices] =
-    await Promise.all([
-      getMyData(ctx),
-      policies.exportOwn(ctx),
-      documents.exportOwn(ctx),
-      claims.exportOwn(ctx),
-      finance.exportOwn(ctx),
-      interactions.exportOwn(ctx),
-      conversations.exportOwn(ctx),
-      notifications.exportOwn(ctx),
-    ]);
+  const [
+    core,
+    ownPolicies,
+    ownDocuments,
+    ownClaims,
+    ownExpenses,
+    ownInteractions,
+    ownConversations,
+    ownNotices,
+    ownAgentMemory,
+  ] = await Promise.all([
+    getMyData(ctx),
+    policies.exportOwn(ctx),
+    documents.exportOwn(ctx),
+    claims.exportOwn(ctx),
+    finance.exportOwn(ctx),
+    interactions.exportOwn(ctx),
+    conversations.exportOwn(ctx),
+    notifications.exportOwn(ctx),
+    agentMemory.exportOwn(ctx),
+  ]);
   const policiesWithClauses = await Promise.all(
     ownPolicies.map(async (policy) => ({
       ...policy,
@@ -152,6 +163,7 @@ async function exportMyData(ctx, now = new Date()) {
     aiInteractions: ownInteractions,
     conversations: ownConversations,
     notifications: ownNotices,
+    agentMemory: ownAgentMemory,
     exclusions: [
       'Credenciales, hashes de contraseñas, tokens y datos de terceros no forman parte de esta exportación.',
     ],

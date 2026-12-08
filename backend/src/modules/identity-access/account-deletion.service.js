@@ -22,6 +22,7 @@ const claims = require('../claims-tracking/claims.service');
 const documents = require('../document-management/document.service');
 const storage = require('../document-management/document-storage.service');
 const finance = require('../insurance-finance/finance.service');
+const agentMemory = require('../insurance-intelligence/agent-memory.service');
 const conversations = require('../insurance-intelligence/chat.service');
 const interactions = require('../insurance-intelligence/interaction.service');
 const policies = require('../insurance-policies/policy.service');
@@ -32,7 +33,17 @@ const { unauthenticated } = require('./access-token.service');
 const { comparePassword } = require('./password.service');
 
 // Orden compatible con las claves foráneas: lo que referencia se borra antes que lo referenciado.
-const ERASERS = [finance, claims, conversations, interactions, policies, documents, transactional, organizations];
+const ERASERS = [
+  finance,
+  agentMemory,
+  claims,
+  conversations,
+  interactions,
+  policies,
+  documents,
+  transactional,
+  organizations,
+];
 const OPEN_REQUESTS = ['received', 'in_review'];
 
 const reauthenticationFailed = () => new AppError(403, 'REAUTHENTICATION_FAILED', 'La contraseña no es correcta');
