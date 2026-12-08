@@ -1,0 +1,33 @@
+// Fuente única de las rutas exclusivas de cada rol: Routing.tsx las protege con RequireRole y
+// el inicio de sesión las consulta para no enviar a nadie a un portal ajeno. Solo datos (sin
+// páginas) para que ambos puedan importarlo sin ciclos.
+import type { UserRole } from "../types/auth";
+
+export const ROLE_ROUTES = {
+  insured: [
+    "/asegurado",
+    "/asegurado/asistencia",
+    "/asegurado/proveedores",
+    "/asegurado/polizas",
+    "/asegurado/reembolsos",
+    "/asegurado/finanzas",
+    "/asegurado/polizas/:policyId",
+    "/asegurado/polizas/:policyId/analisis",
+    "/asegurado/copilot",
+    "/asegurado/agentes",
+    "/asegurado/conocimiento",
+    "/asegurado/documentos",
+    "/asegurado/notificaciones",
+    "/asegurado/privacidad",
+  ],
+  insurer_manager: [
+    "/aseguradora",
+    "/aseguradora/proveedores",
+    "/aseguradora/productos",
+    "/aseguradora/documentos",
+    "/aseguradora/conocimiento",
+  ],
+  platform_admin: ["/admin", "/admin/conocimiento"],
+} as const satisfies Record<UserRole, readonly string[]>;
+
+export type RolePath = (typeof ROLE_ROUTES)[UserRole][number];

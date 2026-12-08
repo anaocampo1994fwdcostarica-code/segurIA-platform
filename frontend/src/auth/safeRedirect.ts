@@ -2,6 +2,8 @@
 // solo rutas relativas del propio origen, sin esquema, host, barras dobles ni barras
 // invertidas, y nunca las pantallas de autenticación (evita bucles).
 // Tarea 1.6: /inicio lleva al portal del rol autenticado.
+import { matchRoutes } from "react-router-dom";
+
 export const DEFAULT_AFTER_LOGIN = "/inicio";
 
 const AUTH_PATHS = [
@@ -11,6 +13,8 @@ const AUTH_PATHS = [
   "/verificar-correo",
   "/registro",
 ];
+// Se comparan como lo hace el router: "/Registro" o "/%72egistro" son la misma pantalla.
+const AUTH_ROUTES = AUTH_PATHS.map((path) => ({ path: `${path}/*` }));
 
 export function safeInternalPath(
   candidate: unknown,
@@ -29,11 +33,8 @@ export function safeInternalPath(
     return fallback;
   }
   if (url.origin !== "http://seguria.invalid") return fallback;
-  if (
-    AUTH_PATHS.some(
-      (p) => url.pathname === p || url.pathname.startsWith(`${p}/`),
-    )
-  )
-    return fallback;
+  // La normalización de "." y ".." puede dejar un "//host" que no estaba al principio.
+  if (url.pathname.startsWith("//")) return fallback;
+  if (matchRoutes(AUTH_ROUTES, url.pathname)) return fallback;
   return `${url.pathname}${url.search}`;
 }
