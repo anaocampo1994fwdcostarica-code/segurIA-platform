@@ -11,6 +11,137 @@
 .phase-page > p {
   margin-block: 0;
 }
+
+.dashboard-page {
+  width: min(100% - 2rem, 76rem);
+  margin-inline: auto;
+  padding-block: var(--space-6);
+}
+.dashboard-page h1,
+.dashboard-page h2,
+.dashboard-page h3,
+.dashboard-page p {
+  margin-block-start: 0;
+}
+.dashboard-page h1 {
+  margin-bottom: var(--space-2);
+}
+.dashboard-page h2 {
+  font-size: 1.25rem;
+}
+.dashboard-page > header {
+  max-width: 58rem;
+}
+.dashboard-metrics,
+.dashboard-columns,
+.dashboard-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: var(--space-3);
+}
+.dashboard-metrics > * {
+  display: grid;
+  gap: 0.45rem;
+}
+.dashboard-metrics strong {
+  font-size: 1.8rem;
+}
+.dashboard-metrics small,
+.dashboard-updated,
+.dashboard-info-card small {
+  color: var(--color-text-muted);
+}
+.dashboard-updated {
+  align-self: center;
+}
+.dashboard-page > .dashboard-columns,
+.dashboard-page > .dashboard-metrics,
+.dashboard-page > .dashboard-links {
+  margin-block: var(--space-2);
+}
+.dashboard-list {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.dashboard-list > li,
+.dashboard-list > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.65rem;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.dashboard-list li > span,
+.dashboard-list li > strong {
+  display: grid;
+  gap: 0.25rem;
+}
+.dashboard-currency {
+  border: 1px solid var(--color-border-soft);
+  border-radius: 0.7rem;
+  padding: 1rem;
+}
+.dashboard-currency p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.dashboard-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.dashboard-links a {
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--color-border);
+  border-radius: 0.6rem;
+}
+.dashboard-info-card {
+  padding: 1rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: 0.75rem;
+}
+.dashboard-info-card p {
+  line-height: 1.55;
+}
+.dashboard-info-card small {
+  display: block;
+  line-height: 1.5;
+}
+.assistance-emergency {
+  border-inline-start: 0.35rem solid var(--color-danger, #b42318);
+}
+.assistance-emergency h2 {
+  color: var(--color-danger, #b42318);
+}
+.phase-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.phase-inline label {
+  flex: 1 1 10rem;
+}
+.dashboard-page .phase-form {
+  margin-block: 1rem;
+}
+@media (max-width: 42rem) {
+  .dashboard-page {
+    width: min(100% - 1rem, 76rem);
+    padding-block: var(--space-4);
+  }
+  .dashboard-updated {
+    align-self: start;
+  }
+  .dashboard-list > li {
+    align-items: flex-start;
+  }
+}
 .phase-form,
 .phase-filters,
 .phase-inline {

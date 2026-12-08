@@ -360,6 +360,32 @@ it("representa el estado vacío de finanzas sin inventar movimientos", async () 
   ).toBeInTheDocument();
 });
 
+it("muestra Otros gastos por separado de los gastos de bolsillo", async () => {
+  jest.mocked(finance.getFinanceSummary).mockResolvedValue({
+    summary: {
+      ...emptySummary,
+      currencies: [
+        {
+          ...currencySummary,
+          outOfPocket: "7.75",
+          other: "3.25",
+        },
+      ],
+    },
+  });
+  render(<FinancePage />);
+  await screen.findByText("Otros gastos");
+  expect(screen.getByText("Otros gastos").nextElementSibling).toHaveTextContent(
+    "3.25",
+  );
+  expect(
+    screen.getByText("Otros gastos").nextElementSibling,
+  ).not.toHaveTextContent("7.75 +");
+  expect(
+    screen.getByText("Gasto directo", { selector: "dt" }).nextElementSibling,
+  ).toHaveTextContent("7.75");
+});
+
 it.each([
   ["live", "answered", "DeepSeek real"],
   ["none", "answered", /^Agente determinista:/],

@@ -1,0 +1,907 @@
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { AuthContext } from "../src/auth/useAuth";
+import AssistancePage from "../src/pages/private/AssistancePage";
+import BusinessDashboardPage from "../src/pages/private/BusinessDashboardPage";
+import InsuredDashboardPage from "../src/pages/private/InsuredDashboardPage";
+import PlatformAdminPage from "../src/pages/private/PlatformAdminPage";
+import {
+  createProvider,
+  createProviderContact,
+  getAssistance,
+  getProviders,
+  listManagedProviders,
+  updateProvider,
+  updateProviderContact,
+} from "../src/services/assistanceService";
+import { getBusinessDashboard } from "../src/services/businessService";
+import { getInsuredDashboard } from "../src/services/dashboardService";
+import {
+  assignUserAccess,
+  createOrganization,
+  findUser,
+  getPlatformOverview,
+  listOrganizations,
+  listPrivacyRequests,
+  updateOrganization,
+  updatePrivacyRequest,
+} from "../src/services/platformService";
+
+jest.mock("../src/config", () => ({
+  API_BASE_URL: "",
+  API_TIMEOUT_MS: 10_000,
+}));
+jest.mock("../src/services/dashboardService", () => ({
+  getInsuredDashboard: jest.fn(),
+}));
+jest.mock("../src/services/assistanceService", () => ({
+  getAssistance: jest.fn(),
+  getProviders: jest.fn(),
+  listManagedProviders: jest.fn(),
+  createProvider: jest.fn(),
+  createProviderContact: jest.fn(),
+  updateProvider: jest.fn(),
+  updateProviderContact: jest.fn(),
+}));
+jest.mock("../src/services/businessService", () => ({
+  getBusinessDashboard: jest.fn(),
+}));
+jest.mock("../src/services/platformService", () => ({
+  getPlatformOverview: jest.fn(),
+  listOrganizations: jest.fn(),
+  listPrivacyRequests: jest.fn(),
+  createOrganization: jest.fn(),
+  findUser: jest.fn(),
+  assignUserAccess: jest.fn(),
+  listPrivacyRequests: jest.fn(),
+  updatePrivacyRequest: jest.fn(),
+  updateOrganization: jest.fn(),
+}));
+
+const dashboardMock = jest.mocked(getInsuredDashboard);
+const assistanceMock = jest.mocked(getAssistance);
+const providersMock = jest.mocked(getProviders);
+const managedProvidersMock = jest.mocked(listManagedProviders);
+const createProviderMock = jest.mocked(createProvider);
+const createContactMock = jest.mocked(createProviderContact);
+const updateProviderMock = jest.mocked(updateProvider);
+const updateContactMock = jest.mocked(updateProviderContact);
+const businessMock = jest.mocked(getBusinessDashboard);
+const platformMock = jest.mocked(getPlatformOverview);
+const organizationsMock = jest.mocked(listOrganizations);
+const requestsMock = jest.mocked(listPrivacyRequests);
+const createOrganizationMock = jest.mocked(createOrganization);
+const findUserMock = jest.mocked(findUser);
+const assignUserMock = jest.mocked(assignUserAccess);
+const updateOrganizationMock = jest.mocked(updateOrganization);
+const updateRequestMock = jest.mocked(updatePrivacyRequest);
+
+function renderWithRole(
+  role: "insured" | "insurer_manager" | "platform_admin",
+  element: React.ReactNode,
+) {
+  const value = {
+    user: {
+      id: "synthetic-user",
+      fullName: "Persona Sintética",
+      email: "persona@example.test",
+      role,
+      status: "active",
+      organization:
+        role === "insurer_manager"
+          ? { id: "org-a", name: "Aseguradora Sintética", isActive: true }
+          : null,
+    },
+    authorized: async <T,>(operation: (token: string) => Promise<T>) =>
+      operation("synthetic-token"),
+  };
+  render(
+    <AuthContext.Provider value={value as never}>
+      <MemoryRouter>{element}</MemoryRouter>
+    </AuthContext.Provider>,
+  );
+}
+
+beforeEach(() => jest.clearAllMocks());
+
+test("M01 muestra cifras autorizadas y mantiene CRC y USD separados", async () => {
+  dashboardMock.mockResolvedValue({
+    dashboard: {
+      generatedAt: "2026-12-07T12:00:00.000Z",
+      policies: {
+        total: 1,
+        active: 1,
+        pendingAnalysis: 0,
+        upcomingRenewals: [],
+      },
+      documents: { total: 2 },
+      claims: { total: 1, byStatus: { in_review: 1 }, upcomingDeadlines: [] },
+      finance: {
+        currencies: [
+          {
+            currency: "CRC",
+            expenses: "123456789012345.67",
+            reimbursementsReceived: "0.00",
+          },
+          {
+            currency: "USD",
+            expenses: "12.34",
+            reimbursementsReceived: "1.00",
+          },
+        ],
+        monthly: [],
+        from: null,
+        to: null,
+        policyId: null,
+        methodology: "",
+      },
+      notifications: { available: false, items: [], reason: "No disponible." },
+      quickLinks: [{ label: "Asistencia", href: "/asegurado/asistencia" }],
+      ai: { automaticRequests: false },
+    },
+  });
+  renderWithRole("insured", <InsuredDashboardPage />);
+  expect(
+    await screen.findByRole("heading", { name: "Mi resumen" }),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByText(/CRC 123\s456\s789\s012\s345\.67/),
+  ).toBeInTheDocument();
+  expect(screen.getByText("USD 12.34")).toBeInTheDocument();
+  expect(
+    screen.getByText(/no hace consultas automáticas/i),
+  ).toBeInTheDocument();
+  expect(dashboardMock).toHaveBeenCalledWith("synthetic-token");
+});
+
+test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Finance", async () => {
+  dashboardMock.mockResolvedValue({
+    dashboard: {
+      generatedAt: "2026-12-07T12:00:00.000Z",
+      policies: {
+        total: 1,
+        active: 0,
+        pendingAnalysis: 1,
+        upcomingRenewals: [
+          {
+            id: "p1",
+            policyType: "auto",
+            insurerName: null,
+            renewalDate: "2026-12-20",
+          },
+        ],
+      },
+      documents: { total: 0 },
+      claims: {
+        total: 1,
+        byStatus: { in_review: 1 },
+        upcomingDeadlines: [
+          {
+            id: "c1",
+            title: "Reembolso sintético",
+            status: "in_review",
+            nextDeadline: "2026-12-18",
+            currency: "CRC",
+          },
+        ],
+      },
+      finance: {
+        currencies: [],
+        monthly: [],
+        from: null,
+        to: null,
+        policyId: null,
+        methodology: "",
+      },
+      notifications: { available: true, items: [], reason: "Disponible." },
+      quickLinks: [],
+      ai: { automaticRequests: false },
+    },
+  });
+  renderWithRole("insured", <InsuredDashboardPage />);
+  expect(await screen.findByText(/Aseguradora no indicada/)).toHaveTextContent(
+    "20",
+  );
+  expect(screen.getByText("Reembolso sintético")).toBeInTheDocument();
+  expect(screen.getByText(/in_review/)).toBeInTheDocument();
+  expect(
+    screen.getByText("Aún no hay movimientos para resumir."),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/Notificaciones:/)).not.toBeInTheDocument();
+});
+
+test("M06 comunica 911 y ausencia de información verificada sin inventar proveedores", async () => {
+  assistanceMock.mockResolvedValue({
+    overview: {
+      emergency: { country: "CR", number: "911", instruction: "Contacte 911" },
+      policyTypes: [],
+      policies: [],
+      guides: [],
+      providers: [],
+      limitations: ["No garantiza coberturas."],
+    },
+  });
+  providersMock.mockResolvedValue({ providers: [] });
+  renderWithRole("insured", <AssistancePage />);
+  expect(
+    await screen.findByRole("heading", { name: "SegurIA Asistencia" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Emergencias en Costa Rica: 911/),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByText(
+      /No hay proveedores con datos institucionales verificados/,
+    ),
+  ).toBeInTheDocument();
+});
+
+test("M06 presenta fuentes, pólizas, contactos y filtros del directorio", async () => {
+  const user = userEvent.setup();
+  assistanceMock.mockResolvedValue({
+    overview: {
+      emergency: { country: "CR", number: "911", instruction: "Contacte 911" },
+      policyTypes: [],
+      policies: [
+        {
+          id: "policy-1",
+          policyType: "medical",
+          insurerName: "Aseguradora A",
+          status: "active",
+        },
+        {
+          id: "policy-2",
+          policyType: "auto",
+          insurerName: null,
+          status: "active",
+        },
+      ],
+      guides: [
+        {
+          id: "guide-1",
+          title: "Guía con fuente",
+          content: "Contenido sintético",
+          articleType: "guide",
+          policyType: "medical",
+          source: {
+            name: "Fuente A",
+            publisher: "Editor A",
+            referenceUrl: "https://example.test/a",
+            verifiedAt: "2026-12-01",
+          },
+        },
+        {
+          id: "guide-2",
+          title: "Guía sin fuente",
+          content: "Contenido",
+          articleType: "guide",
+          policyType: "auto",
+          source: null,
+        },
+      ],
+      providers: [
+        {
+          id: "provider-institutional",
+          organizationId: "org-a",
+          dataOrigin: "institutional",
+          name: "Proveedor institucional",
+          category: "medical",
+          specialty: "Consulta",
+          services: ["Orientación"],
+          location: "San José",
+          serviceArea: "Costa Rica",
+          visibility: "insured",
+          status: "active",
+          effectiveFrom: "2026-12-01",
+          effectiveUntil: null,
+          source: {
+            name: "Fuente institucional",
+            url: "https://example.test/provider",
+            updatedAt: "2026-12-01",
+            verifiedAt: "2026-12-02",
+          },
+          contacts: [
+            {
+              id: "contact-1",
+              dataOrigin: "institutional",
+              name: "Contacto sintético",
+              role: "Asistencia",
+              phone: "555-0100",
+              email: "contacto@example.test",
+              isActive: true,
+              source: {
+                name: "Fuente de contacto",
+                url: "https://example.test/contact",
+                updatedAt: "2026-12-01",
+                verifiedAt: "2026-12-02",
+              },
+            },
+          ],
+        },
+      ],
+      limitations: [],
+    },
+  });
+  providersMock.mockResolvedValue({
+    providers: [
+      {
+        id: "provider-institutional",
+        organizationId: "org-a",
+        dataOrigin: "institutional",
+        name: "Proveedor institucional",
+        category: "medical",
+        specialty: "Consulta",
+        services: ["Orientación"],
+        location: "San José",
+        serviceArea: "Costa Rica",
+        visibility: "insured",
+        status: "active",
+        effectiveFrom: "2026-12-01",
+        effectiveUntil: null,
+        source: {
+          name: "Fuente institucional",
+          url: null,
+          updatedAt: "2026-12-01",
+          verifiedAt: "2026-12-02",
+        },
+        contacts: [
+          {
+            id: "contact-1",
+            dataOrigin: "institutional",
+            name: "Contacto sintético",
+            role: "Asistencia",
+            phone: "555-0100",
+            email: "contacto@example.test",
+            isActive: true,
+            source: {
+              name: "Fuente contacto",
+              url: "https://example.test/contact",
+              updatedAt: "2026-12-01",
+              verifiedAt: "2026-12-02",
+            },
+          },
+        ],
+      },
+    ],
+  });
+  renderWithRole("insured", <AssistancePage />);
+  expect(
+    await screen.findByText("Proveedor institucional"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Fuente confirmada por personal/),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "555-0100" })).toHaveAttribute(
+    "href",
+    "tel:555-0100",
+  );
+  expect(
+    screen.getByRole("link", { name: "contacto@example.test" }),
+  ).toHaveAttribute("href", "mailto:contacto@example.test");
+  expect(screen.getByText(/Editor A/)).toBeInTheDocument();
+  expect(screen.getByText(/Fuente no disponible/)).toBeInTheDocument();
+  expect(screen.getByText(/Pólizas relacionadas/)).toHaveTextContent(
+    "Aseguradora A",
+  );
+
+  await user.selectOptions(
+    screen.getByLabelText("Filtrar guías por seguro"),
+    "medical",
+  );
+  await user.type(screen.getByLabelText("Buscar proveedor"), "Proveedor");
+  await user.selectOptions(screen.getByLabelText("Categoría"), "medical");
+  await waitFor(() =>
+    expect(assistanceMock).toHaveBeenCalledWith("synthetic-token", "medical"),
+  );
+  await waitFor(() =>
+    expect(providersMock).toHaveBeenLastCalledWith("synthetic-token", {
+      q: "Proveedor",
+      category: "medical",
+    }),
+  );
+});
+
+test("M11 identifica datos sintéticos y la página gestor ofrece administración de fuente", async () => {
+  managedProvidersMock.mockResolvedValue({
+    providers: [
+      {
+        id: "provider-1",
+        organizationId: "org-a",
+        dataOrigin: "synthetic",
+        name: "Proveedor sintético",
+        category: "medical",
+        specialty: null,
+        services: [],
+        location: null,
+        serviceArea: null,
+        visibility: "insured",
+        status: "active",
+        effectiveFrom: "2026-12-01",
+        effectiveUntil: null,
+        source: {
+          name: "Fuente de prueba",
+          url: null,
+          updatedAt: "2026-12-01",
+          verifiedAt: "2026-12-02",
+        },
+        contacts: [],
+      },
+    ],
+  });
+  renderWithRole("insurer_manager", <AssistancePage />);
+  expect(
+    await screen.findByText("Datos sintéticos de prueba"),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Registrar proveedor institucional" }),
+  ).toBeInTheDocument();
+  expect(screen.getByLabelText(/Confirmo que la fuente/)).toBeRequired();
+});
+
+test("M11 permite al gestor registrar fuentes y cambiar estados de sus contactos y proveedores", async () => {
+  const baseProvider = {
+    id: "provider-a",
+    organizationId: "org-a",
+    dataOrigin: "institutional" as const,
+    name: "Proveedor A",
+    category: "medical",
+    specialty: null,
+    services: [],
+    location: null,
+    serviceArea: null,
+    visibility: "insured",
+    status: "active",
+    effectiveFrom: "2026-12-01",
+    effectiveUntil: null,
+    source: {
+      name: "Fuente A",
+      url: null,
+      updatedAt: "2026-12-01",
+      verifiedAt: "2026-12-02",
+    },
+    contacts: [
+      {
+        id: "contact-a",
+        dataOrigin: "institutional" as const,
+        name: "Contacto A",
+        role: null,
+        phone: "555-0100",
+        email: null,
+        isActive: false,
+        source: {
+          name: "Fuente contacto",
+          url: null,
+          updatedAt: "2026-12-01",
+          verifiedAt: "2026-12-02",
+        },
+      },
+    ],
+  };
+  const inactiveProvider = {
+    ...baseProvider,
+    id: "provider-b",
+    name: "Proveedor B",
+    status: "inactive",
+    contacts: [
+      { ...baseProvider.contacts[0], id: "contact-b", isActive: true },
+    ],
+  };
+  managedProvidersMock.mockResolvedValue({
+    providers: [baseProvider, inactiveProvider],
+  });
+  createProviderMock.mockResolvedValue({ provider: baseProvider });
+  createContactMock.mockResolvedValue({ contact: baseProvider.contacts[0] });
+  updateProviderMock.mockResolvedValue({ provider: baseProvider });
+  updateContactMock.mockResolvedValue({ contact: baseProvider.contacts[0] });
+  renderWithRole("insurer_manager", <AssistancePage />);
+
+  const providerForm = screen
+    .getByRole("heading", { name: "Registrar proveedor institucional" })
+    .closest("section")
+    ?.querySelector("form");
+  expect(providerForm).not.toBeNull();
+  fireEvent.change(screen.getByLabelText("Nombre"), {
+    target: { value: "Proveedor nuevo" },
+  });
+  fireEvent.change(within(providerForm!).getByLabelText("Categoría"), {
+    target: { value: "medical" },
+  });
+  fireEvent.change(screen.getByLabelText("Servicios separados por coma"), {
+    target: { value: "Consulta, , Terapia" },
+  });
+  fireEvent.change(screen.getByLabelText("Nombre de la fuente"), {
+    target: { value: "Fuente comprobada" },
+  });
+  fireEvent.change(within(providerForm!).getByLabelText("Fuente actualizada"), {
+    target: { value: "2026-12-01" },
+  });
+  fireEvent.change(within(providerForm!).getByLabelText("Vigente desde"), {
+    target: { value: "2026-12-01" },
+  });
+  fireEvent.click(screen.getByLabelText(/Confirmo que la fuente/));
+  fireEvent.submit(providerForm!);
+  expect(
+    await screen.findByText("Proveedor registrado con la fuente indicada."),
+  ).toBeInTheDocument();
+  expect(createProviderMock).toHaveBeenCalledWith(
+    "synthetic-token",
+    expect.objectContaining({
+      services: ["Consulta", "Terapia"],
+      specialty: null,
+      location: null,
+      sourceUrl: null,
+    }),
+  );
+
+  const providerCard = screen.getByText("Proveedor A").closest("article");
+  const contactForm = within(providerCard!)
+    .getByLabelText("Nombre del contacto")
+    .closest("form");
+  fireEvent.change(within(contactForm!).getByLabelText("Nombre del contacto"), {
+    target: { value: "Contacto nuevo" },
+  });
+  fireEvent.change(within(contactForm!).getByLabelText("Fuente"), {
+    target: { value: "Fuente contacto" },
+  });
+  fireEvent.change(within(contactForm!).getByLabelText("Fuente actualizada"), {
+    target: { value: "2026-12-01" },
+  });
+  fireEvent.change(within(contactForm!).getByLabelText("Teléfono"), {
+    target: { value: "555-0101" },
+  });
+  fireEvent.click(
+    within(contactForm!).getByLabelText(/Confirmo que verifiqué este contacto/),
+  );
+  fireEvent.submit(contactForm!);
+  await waitFor(() =>
+    expect(createContactMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "provider-a",
+      expect.objectContaining({ role: null, email: null, sourceUrl: null }),
+    ),
+  );
+
+  fireEvent.click(screen.getByRole("button", { name: "Desactivar proveedor" }));
+  await waitFor(() =>
+    expect(updateProviderMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "provider-a",
+      { status: "inactive" },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reactivar proveedor" }));
+  await waitFor(() =>
+    expect(updateProviderMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "provider-b",
+      { status: "active" },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Reactivar contacto" }));
+  await waitFor(() =>
+    expect(updateContactMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "provider-a",
+      "contact-a",
+      { isActive: true },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Desactivar contacto" }));
+  await waitFor(() =>
+    expect(updateContactMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "provider-b",
+      "contact-b",
+      { isActive: false },
+    ),
+  );
+});
+
+test("M14 suprime estadísticas por debajo de cinco titulares", async () => {
+  businessMock.mockResolvedValue({
+    dashboard: {
+      organization: { id: "org-a", name: "Aseguradora", isActive: true },
+      products: { total: 0, active: 0, items: [] },
+      providers: { total: 0, active: 0, items: [] },
+      knowledge: { total: 0, published: 0 },
+      statistics: {
+        available: false,
+        minimumCohort: 5,
+        reason: "El grupo no alcanza el umbral.",
+      },
+      privacy:
+        "No se exponen pólizas individuales, documentos personales ni datos financieros.",
+    },
+  });
+  renderWithRole("insurer_manager", <BusinessDashboardPage />);
+  expect(
+    await screen.findByRole("heading", { name: "Aseguradora" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/mínimo de 5 titulares/)).toBeInTheDocument();
+  expect(
+    await screen.findByText(/no se exponen pólizas individuales/i),
+  ).toBeInTheDocument();
+});
+
+test("M14 muestra solo los agregados autorizados y los elementos institucionales disponibles", async () => {
+  businessMock.mockResolvedValue({
+    dashboard: {
+      organization: null,
+      products: {
+        total: 1,
+        active: 1,
+        items: [
+          {
+            id: "product",
+            name: "Producto",
+            policyType: "medical",
+            isActive: true,
+          },
+        ],
+      },
+      providers: {
+        total: 1,
+        active: 1,
+        items: [
+          {
+            id: "provider",
+            name: "Red A",
+            category: "medical",
+            source: { name: "Fuente A" },
+          },
+        ],
+      },
+      knowledge: { total: 2, published: 1 },
+      statistics: {
+        available: true,
+        minimumCohort: 5,
+        insuredCount: 8,
+        policyCount: 10,
+      },
+      privacy: "Sin datos personales.",
+    },
+  });
+  renderWithRole("insurer_manager", <BusinessDashboardPage />);
+  expect(await screen.findByText("Producto")).toBeInTheDocument();
+  expect(
+    screen.getByText(/Titulares del grupo/).parentElement,
+  ).toHaveTextContent("8");
+  expect(screen.getByText("Producto")).toBeInTheDocument();
+  expect(screen.getByText("Red A")).toBeInTheDocument();
+  expect(
+    screen.getByText(/1 artículos publicados y 1 borradores/),
+  ).toBeInTheDocument();
+});
+
+test("M15 presenta únicamente estado agregado y declara integraciones pendientes", async () => {
+  platformMock.mockResolvedValue({
+    dashboard: {
+      users: {
+        byRole: { insured: 3, insurer_manager: 1 },
+        byStatus: { active: 4 },
+      },
+      organizations: { byStatus: { true: 1 } },
+      privacyRequests: { byStatus: {} },
+      services: {
+        database: "available",
+        email: "disabled",
+        n8n: "not_integrated",
+        aiProvider: "deepseek",
+      },
+      aiConsumption: {
+        budgetLimitUsd: "0.10",
+        committedUsd: "0.002500000",
+        attempts: 1,
+      },
+      security: ["Acceso privado por rol."],
+      audit: {
+        available: false,
+        reason: "No existe registro de auditoría consultable.",
+      },
+      privacy: "Sin contenido privado.",
+    },
+  });
+  organizationsMock.mockResolvedValue({ organizations: [] });
+  requestsMock.mockResolvedValue({ requests: [] });
+  renderWithRole("platform_admin", <PlatformAdminPage />);
+  expect(
+    await screen.findByRole("heading", { name: "Administración del sistema" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("not_integrated")).toBeInTheDocument();
+  expect(
+    screen.getByText(/no existe registro de auditoría consultable/i),
+  ).toBeInTheDocument();
+  expect(screen.queryByText(/API key/i)).not.toBeInTheDocument();
+});
+
+test("M15 administra organizaciones, solicitudes y roles permitidos desde la interfaz", async () => {
+  const user = userEvent.setup();
+  platformMock.mockResolvedValue({
+    dashboard: {
+      users: {
+        byRole: { insured: 2, custom_role: 1 },
+        byStatus: { active: 3 },
+      },
+      organizations: { byStatus: { true: 1, false: 1 } },
+      privacyRequests: { byStatus: { received: 1, in_review: 1 } },
+      services: {
+        database: "available",
+        email: "disabled",
+        n8n: "not_integrated",
+        aiProvider: "simulated",
+      },
+      aiConsumption: {
+        budgetLimitUsd: "0.10",
+        committedUsd: "0.00",
+        attempts: 0,
+      },
+      security: ["Acceso por rol."],
+      audit: { available: true, reason: "" },
+      privacy: "Resumen agregado.",
+    },
+  });
+  organizationsMock.mockResolvedValue({
+    organizations: [
+      {
+        id: "org-active",
+        name: "Aseguradora activa",
+        legalId: "SINT-A",
+        isActive: true,
+      },
+      {
+        id: "org-inactive",
+        name: "Aseguradora inactiva",
+        legalId: "SINT-B",
+        isActive: false,
+      },
+    ],
+  });
+  requestsMock.mockResolvedValue({
+    requests: [
+      {
+        id: "request-received",
+        requestType: "access",
+        status: "received",
+        createdAt: "2026-12-01",
+      },
+      {
+        id: "request-review",
+        requestType: "rectification",
+        status: "in_review",
+        createdAt: "2026-12-02",
+      },
+    ],
+  });
+  const userToAssign = {
+    id: "user-a",
+    fullName: "Persona sintética",
+    email: "persona@example.test",
+    role: "insured",
+    status: "active",
+    organizationId: null,
+  };
+  findUserMock.mockResolvedValue({ user: userToAssign });
+  createOrganizationMock.mockResolvedValue({
+    organization: {
+      id: "org-new",
+      name: "Nueva",
+      legalId: "SINT-C",
+      isActive: true,
+    },
+  });
+  assignUserMock.mockResolvedValue({ user: userToAssign });
+  updateOrganizationMock.mockResolvedValue({
+    organization: {
+      id: "org-active",
+      name: "Aseguradora activa",
+      legalId: "SINT-A",
+      isActive: false,
+    },
+  });
+  updateRequestMock.mockResolvedValue({
+    request: { id: "request-received", status: "in_review" },
+  });
+  renderWithRole("platform_admin", <PlatformAdminPage />);
+  expect(
+    await screen.findByRole("heading", { name: "Administración del sistema" }),
+  ).toBeInTheDocument();
+
+  await user.type(
+    screen.getByLabelText("Nombre institucional"),
+    "Aseguradora nueva",
+  );
+  await user.type(
+    screen.getByLabelText("Identificador legal institucional"),
+    "SINT-C",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Registrar organización" }),
+  );
+  await waitFor(() => expect(createOrganizationMock).toHaveBeenCalled());
+  await user.click(screen.getByRole("button", { name: "Desactivar" }));
+  await waitFor(() =>
+    expect(updateOrganizationMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "org-active",
+      false,
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Activar" }));
+  await waitFor(() =>
+    expect(updateOrganizationMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "org-inactive",
+      true,
+    ),
+  );
+
+  await user.click(screen.getByRole("button", { name: "Iniciar revisión" }));
+  await waitFor(() =>
+    expect(updateRequestMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "request-received",
+      "in_review",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Completar" }));
+  await waitFor(() =>
+    expect(updateRequestMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "request-review",
+      "completed",
+    ),
+  );
+  await user.click(screen.getByRole("button", { name: "Rechazar" }));
+  await waitFor(() =>
+    expect(updateRequestMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "request-review",
+      "rejected",
+    ),
+  );
+
+  await user.type(
+    screen.getByLabelText("Correo de la cuenta"),
+    "persona@example.test",
+  );
+  await user.click(screen.getByRole("button", { name: "Buscar cuenta" }));
+  expect(await screen.findByText(/Persona sintética/)).toBeInTheDocument();
+  await user.selectOptions(screen.getByLabelText("Rol"), "insurer_manager");
+  await user.selectOptions(screen.getByLabelText("Organización"), "org-active");
+  await user.click(screen.getByRole("button", { name: "Guardar acceso" }));
+  await waitFor(() =>
+    expect(assignUserMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "user-a",
+      "insurer_manager",
+      "org-active",
+    ),
+  );
+
+  await user.type(
+    screen.getByLabelText("Correo de la cuenta"),
+    "persona@example.test",
+  );
+  await user.click(screen.getByRole("button", { name: "Buscar cuenta" }));
+  await screen.findByText(/Persona sintética/);
+  await user.selectOptions(screen.getByLabelText("Rol"), "insured");
+  await user.click(screen.getByRole("button", { name: "Guardar acceso" }));
+  await waitFor(() =>
+    expect(assignUserMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "user-a",
+      "insured",
+      null,
+    ),
+  );
+  expect(
+    screen.queryByRole("option", { name: /Administrador/ }),
+  ).not.toBeInTheDocument();
+});

@@ -32,6 +32,8 @@ export default function PrivateLayout() {
                 <NavLink to="/asegurado/polizas">Mis pólizas</NavLink>
                 <NavLink to="/asegurado/reembolsos">Reembolsos</NavLink>
                 <NavLink to="/asegurado/finanzas">Finanzas</NavLink>
+                <NavLink to="/asegurado/asistencia">Asistencia</NavLink>
+                <NavLink to="/asegurado/proveedores">Proveedores</NavLink>
                 <NavLink to="/asegurado/documentos">Mis documentos</NavLink>
                 <NavLink to="/asegurado/copilot">Copilot</NavLink>
                 <NavLink to="/asegurado/agentes">Agentes IA</NavLink>
@@ -42,12 +44,16 @@ export default function PrivateLayout() {
             {user.role === "insurer_manager" && (
               <>
                 <NavLink to="/aseguradora/productos">Productos</NavLink>
+                <NavLink to="/aseguradora/proveedores">Proveedores</NavLink>
                 <NavLink to="/aseguradora/documentos">Documentos</NavLink>
                 <NavLink to="/aseguradora/conocimiento">Conocimiento</NavLink>
               </>
             )}
             {user.role === "platform_admin" && (
-              <NavLink to="/admin/conocimiento">Conocimiento</NavLink>
+              <>
+                <NavLink to="/admin/conocimiento">Conocimiento</NavLink>
+                <NavLink to="/admin">Administración</NavLink>
+              </>
             )}
             <NavLink to="/mi-cuenta">Mi cuenta</NavLink>
           </nav>

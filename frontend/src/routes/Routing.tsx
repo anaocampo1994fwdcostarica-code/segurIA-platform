@@ -15,11 +15,6 @@ import { AuthProvider } from "../auth/AuthContext";
 import RequireAuth from "../auth/RequireAuth";
 import RequireRole, { RoleHomeRedirect } from "../auth/RequireRole";
 import PrivateLayout from "../components/private/PrivateLayout";
-import {
-  AdminHomePage,
-  InsuredHomePage,
-  InsurerHomePage,
-} from "../pages/private/PortalHomePages";
 import LoginPage from "../pages/auth/LoginPage";
 import RecoverPasswordPage from "../pages/auth/RecoverPasswordPage";
 import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
@@ -35,6 +30,10 @@ import KnowledgePage from "../pages/private/KnowledgePage";
 import KnowledgeAdminPage from "../pages/private/KnowledgeAdminPage";
 import ClaimsPage from "../pages/private/ClaimsPage";
 import FinancePage from "../pages/private/FinancePage";
+import InsuredDashboardPage from "../pages/private/InsuredDashboardPage";
+import AssistancePage from "../pages/private/AssistancePage";
+import BusinessDashboardPage from "../pages/private/BusinessDashboardPage";
+import PlatformAdminPage from "../pages/private/PlatformAdminPage";
 
 const DesignSystemPage = import.meta.env.DEV
   ? lazy(() => import("../pages/DesignSystemPage"))
@@ -72,7 +71,15 @@ function Routing() {
             <Route path="/inicio" element={<RoleHomeRedirect />} />
             <Route element={<PrivateLayout />}>
               <Route element={<RequireRole roles={["insured"]} />}>
-                <Route path="/asegurado" element={<InsuredHomePage />} />
+                <Route path="/asegurado" element={<InsuredDashboardPage />} />
+                <Route
+                  path="/asegurado/asistencia"
+                  element={<AssistancePage />}
+                />
+                <Route
+                  path="/asegurado/proveedores"
+                  element={<AssistancePage />}
+                />
                 <Route path="/asegurado/polizas" element={<PoliciesPage />} />
                 <Route path="/asegurado/reembolsos" element={<ClaimsPage />} />
                 <Route path="/asegurado/finanzas" element={<FinancePage />} />
@@ -100,7 +107,14 @@ function Routing() {
                 />
               </Route>
               <Route element={<RequireRole roles={["insurer_manager"]} />}>
-                <Route path="/aseguradora" element={<InsurerHomePage />} />
+                <Route
+                  path="/aseguradora"
+                  element={<BusinessDashboardPage />}
+                />
+                <Route
+                  path="/aseguradora/proveedores"
+                  element={<AssistancePage />}
+                />
                 <Route
                   path="/aseguradora/productos"
                   element={<InsuranceProductsPage />}
@@ -115,7 +129,7 @@ function Routing() {
                 />
               </Route>
               <Route element={<RequireRole roles={["platform_admin"]} />}>
-                <Route path="/admin" element={<AdminHomePage />} />
+                <Route path="/admin" element={<PlatformAdminPage />} />
                 <Route
                   path="/admin/conocimiento"
                   element={<KnowledgeAdminPage />}

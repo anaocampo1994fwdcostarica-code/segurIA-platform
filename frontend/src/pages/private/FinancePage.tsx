@@ -312,10 +312,12 @@ export default function FinancePage() {
                     <dd>{item.copay}</dd>
                   </div>
                   <div>
+                    <dt>Gasto directo</dt>
+                    <dd>{item.outOfPocket}</dd>
+                  </div>
+                  <div>
                     <dt>Otros gastos</dt>
-                    <dd>
-                      {item.outOfPocket} + {item.other}
-                    </dd>
+                    <dd>{item.other}</dd>
                   </div>
                   <div>
                     <dt>Reembolsos recibidos</dt>
