@@ -1,3 +1,4 @@
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { verify } = require('../../src/modules/notifications/automation-signature');
@@ -11,18 +12,39 @@ test('existen exactamente los tres workflows oficiales', () => {
   expect(files).toHaveLength(3);
 });
 
-test.each(files)('%s firma como espera el backend, sin secretos ni acceso directo', (file) => {
+test.each(files)('%s firma como espera el backend, sin código, secretos ni acceso directo', (file) => {
   const text = fs.readFileSync(path.join(directory, file), 'utf8');
   const workflow = JSON.parse(text);
   expect(workflow.active).toBe(false);
-  expect(text).not.toMatch(/api\.resend\.com|postgres|Bearer|re_[A-Za-z0-9]{8}|credentials/i);
-  expect(workflow.nodes.map((node) => node.type.split('.')[1])).toEqual(['scheduleTrigger', 'code', 'httpRequest']);
+  // Sin nodos de código ni acceso al entorno de n8n; la clave vive en una credencial cifrada.
+  expect(text).not.toMatch(/api\.resend\.com|deepseek|postgres|Bearer|re_[A-Za-z0-9]{8}|\$env|require\(|hmacSecret/i);
+  expect(workflow.nodes.map((node) => node.type.split('.')[1])).toEqual([
+    'scheduleTrigger',
+    'set',
+    'crypto',
+    'httpRequest',
+  ]);
+  const [, prepare, signer, http] = workflow.nodes;
+  expect(signer.parameters).toMatchObject({ action: 'hmac', type: 'SHA256', encoding: 'hex' });
+  expect(signer.credentials).toEqual({ crypto: { id: 'seguriaHmac', name: 'SegurIA HMAC' } });
+  expect(http.parameters.options.redirect.redirect.followRedirects).toBe(false);
 
-  const run = new Function('require', '$env', workflow.nodes[1].parameters.jsCode);
-  const [{ json }] = run(require, { SEGURIA_AUTOMATION_SECRET: secret, SEGURIA_API_URL: 'http://backend' });
-  const endpoint = new URL(json.url).pathname;
-  expect(contract.paths).toHaveProperty([endpoint, 'post']);
-  expect(verify({ secret, timestamp: json.timestamp, signature: json.signature, path: endpoint })).toBe(true);
+  // Reproduce las expresiones de n8n y comprueba que el backend acepta el resultado.
+  const values = Object.fromEntries(prepare.parameters.assignments.assignments.map((a) => [a.name, a.value]));
+  values.timestamp = String(Math.floor(Date.now() / 1000));
+  const render = (template) => template.replace(/^=/, '').replace(/\{\{ \$json\.(\w+) \}\}/g, (_, key) => values[key]);
+  values.signature = crypto.createHmac('sha256', secret).update(render(signer.parameters.value)).digest('hex');
+  const headers = Object.fromEntries(http.parameters.headerParameters.parameters.map((h) => [h.name, render(h.value)]));
+  expect(new URL(render(http.parameters.url)).hostname).toBe('host.docker.internal');
+  expect(contract.paths).toHaveProperty([values.path, 'post']);
+  expect(
+    verify({
+      secret,
+      timestamp: headers['X-SegurIA-Timestamp'],
+      signature: headers['X-SegurIA-Signature'],
+      path: values.path,
+    }),
+  ).toBe(true);
 });
 
 describe('disparador local (preparación de M16)', () => {

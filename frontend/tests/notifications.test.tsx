@@ -144,6 +144,47 @@ describe("bandeja", () => {
     ).toHaveLength(1);
   });
 
+  it("marca todas como leídas, recarga y retira la acción", async () => {
+    let done = false;
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({
+          notifications: done
+            ? [{ ...unread, readAt: unread.createdAt }, read]
+            : [unread, read],
+        }),
+      "POST /api/notifications/read-all": () => {
+        done = true;
+        return reply({ updated: 1 });
+      },
+    });
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Marcar todas como leídas" }),
+    );
+    expect(
+      await screen.findByText(
+        "Todas las notificaciones se marcaron como leídas.",
+      ),
+    ).toBeInTheDocument();
+    expect(await screen.findAllByText("Leída")).toHaveLength(2);
+    expect(
+      screen.queryByRole("button", { name: "Marcar todas como leídas" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("si marcar todas falla, informa y conserva las pendientes", async () => {
+    mockApi({ "POST /api/notifications/read-all": failure });
+    renderPage();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Marcar todas como leídas" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "No se pudieron marcar las notificaciones como leídas.",
+    );
+    expect(screen.getByText("Sin leer")).toBeInTheDocument();
+  });
+
   it("si marcar falla, informa sin texto del servidor y conserva el estado", async () => {
     mockApi({ "POST /api/notifications/n-1/read": failure });
     renderPage();

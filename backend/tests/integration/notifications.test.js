@@ -198,6 +198,11 @@ test('solo el titular ve y marca sus avisos', async () => {
   expect((await request(app).get('/api/notifications')).status).toBe(401);
   const read = await as('owner').post(`/api/notifications/${notice.id}/read`);
   expect(read.body.notification.readAt).not.toBeNull();
+  expect((await as('other').post('/api/notifications/read-all')).body).toEqual({ updated: 0 });
+  expect((await as('admin').post('/api/notifications/read-all')).status).toBe(403);
+  expect((await as('owner').post('/api/notifications/read-all')).body).toEqual({ updated: 2 });
+  const after = await as('owner').get('/api/notifications');
+  expect(after.body.notifications.every((item) => item.readAt)).toBe(true);
   const exported = await as('owner').get('/api/privacy/export');
   expect(exported.body.notifications.items).toHaveLength(4);
 });

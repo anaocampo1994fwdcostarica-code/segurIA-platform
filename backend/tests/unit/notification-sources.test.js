@@ -23,6 +23,7 @@ jest.mock('../../src/modules/notifications/transactional.service', () => ({
   getPreferences: jest.fn(),
   setPreference: jest.fn(),
   markRead: jest.fn(),
+  markAllRead: jest.fn(),
 }));
 
 const express = require('express');
@@ -94,6 +95,13 @@ describe('rutas del titular', () => {
     const extra = { type: 'claim_deadline', emailEnabled: true, userId: 'otro' };
     expect((await request(app).post('/api/notifications/preferences').send(extra)).status).toBe(400);
     expect((await request(app).post('/api/notifications/no-es-uuid/read')).status).toBe(404);
+  });
+
+  test('marcan todo con el contexto de la sesión', async () => {
+    service.markAllRead.mockResolvedValue({ updated: 2 });
+    const response = await request(app).post('/api/notifications/read-all');
+    expect(response.body).toEqual({ updated: 2 });
+    expect(service.markAllRead).toHaveBeenCalledWith({ userId: 'user-a', role: 'insured' });
   });
 
   test('propagan errores del servicio', async () => {

@@ -30,6 +30,11 @@ export const markNotificationRead = (token: string, id: string) =>
     `/api/notifications/${encodeURIComponent(id)}/read`,
     { method: "POST", headers: bearer(token) },
   );
+export const markAllNotificationsRead = (token: string) =>
+  apiRequest<{ updated: number }>("/api/notifications/read-all", {
+    method: "POST",
+    headers: bearer(token),
+  });
 export const getNotificationPreferences = (token: string) =>
   apiRequest<{ preferences: NotificationPreference[] }>(
     "/api/notifications/preferences",

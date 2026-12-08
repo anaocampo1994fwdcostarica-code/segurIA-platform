@@ -3,6 +3,7 @@ import { useAction } from "../../hooks/useAction";
 import { useResource } from "../../hooks/useResource";
 import {
   listNotifications,
+  markAllNotificationsRead,
   markNotificationRead,
   type AppNotification,
 } from "../../services/notificationService";
@@ -44,10 +45,38 @@ export default function NotificationInbox() {
     setPendingId(null);
   }
 
+  async function markAll() {
+    if (action.busy) return;
+    setAnnouncement("");
+    await action.run(
+      markAllNotificationsRead,
+      "No se pudieron marcar las notificaciones como leídas.",
+      () => {
+        // Se recarga para reflejar las fechas del servidor.
+        void resource.reload();
+        setAnnouncement("Todas las notificaciones se marcaron como leídas.");
+        document.getElementById("inbox-title")?.focus();
+      },
+    );
+  }
+
   return (
     <Card aria-labelledby="inbox-title">
       <div className="phase-heading-row">
-        <h2 id="inbox-title">Bandeja</h2>
+        <h2 id="inbox-title" tabIndex={-1}>
+          Bandeja
+        </h2>
+        {unread > 0 && (
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            aria-disabled={action.busy}
+            onClick={() => void markAll()}
+          >
+            Marcar todas como leídas
+          </Button>
+        )}
         {notifications && (
           <Button
             type="button"

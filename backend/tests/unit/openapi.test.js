@@ -92,6 +92,7 @@ describe('contrato OpenAPI inicial', () => {
       '/api/legal-documents/registration',
       '/api/notifications',
       '/api/notifications/preferences',
+      '/api/notifications/read-all',
       '/api/notifications/{notificationId}/read',
       '/api/organizations/current',
       '/api/organizations/current/business',

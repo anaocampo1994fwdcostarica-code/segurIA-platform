@@ -182,6 +182,14 @@ async function markRead(ctx, notificationId, now = new Date()) {
   return serialize(row);
 }
 
+async function markAllRead(ctx, now = new Date()) {
+  const [updated] = await Notification.update(
+    { readAt: now },
+    { where: { ...ownerScope(ctx), channel: 'in_app', readAt: null } },
+  );
+  return { updated };
+}
+
 async function getPreferences(ctx) {
   const rows = await NotificationPreference.findAll({ where: ownerScope(ctx) });
   return Object.keys(TYPES).map((type) => ({
@@ -216,6 +224,7 @@ module.exports = {
   getPreferences,
   list,
   listUnread,
+  markAllRead,
   markRead,
   notify,
   setPreference,

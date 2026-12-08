@@ -184,6 +184,16 @@ describe('titular', () => {
     });
   });
 
+  test('el marcado global solo afecta avisos propios sin leer', async () => {
+    Notification.update.mockResolvedValue([3]);
+    await expect(service.markAllRead(ctx, NOW)).resolves.toEqual({ updated: 3 });
+    expect(Notification.update).toHaveBeenCalledWith(
+      { readAt: NOW },
+      { where: { userId: 'user-a', channel: 'in_app', readAt: null } },
+    );
+    await expect(service.markAllRead({ userId: 'x', role: 'insurer_manager' })).rejects.toMatchObject({ status: 404 });
+  });
+
   test('un aviso ajeno responde 404 y otro rol no tiene avisos', async () => {
     Notification.findOne.mockResolvedValue(null);
     await expect(service.markRead(ctx, 'n-2')).rejects.toMatchObject({ status: 404 });

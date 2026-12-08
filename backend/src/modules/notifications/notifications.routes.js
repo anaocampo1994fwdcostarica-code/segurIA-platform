@@ -36,6 +36,10 @@ router.post(
   }),
 );
 router.post(
+  '/read-all',
+  handle(async (req, res) => res.json(await service.markAllRead(req.accessContext))),
+);
+router.post(
   '/:notificationId/read',
   handle(async (req, res) => {
     if (!z.uuid().safeParse(req.params.notificationId).success)
