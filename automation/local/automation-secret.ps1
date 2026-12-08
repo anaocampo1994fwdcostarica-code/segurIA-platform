@@ -1,16 +1,40 @@
 # Configura AUTOMATION_HMAC_SECRET sin mostrarlo: ni en pantalla, ni en argumentos, ni en logs.
+#   -Action encryption-key : crea la clave de cifrado de n8n en %LOCALAPPDATA% (una sola vez).
 #   -Action generate : crea 32 bytes con el generador criptografico y los escribe en el .env local.
 #   -Action import   : carga ese mismo valor en n8n como credencial cifrada "SegurIA HMAC".
 # Lo ejecuta la responsable. Compatible con Windows PowerShell 5.1.
 param(
   [Parameter(Mandatory = $true)]
-  [ValidateSet('generate', 'import')]
+  [ValidateSet('encryption-key', 'generate', 'import')]
   [string]$Action,
-  [string]$EnvFile = (Join-Path $PSScriptRoot '..\..\backend\.env.manual'),
+  [string]$EnvFile,
   [switch]$Rotate
 )
 
 $ErrorActionPreference = 'Stop'
+# En Windows PowerShell 5.1, $PSScriptRoot esta vacio al evaluar los valores por defecto.
+if (-not $EnvFile) { $EnvFile = Join-Path $PSScriptRoot '..\..\backend\.env.manual' }
+
+function New-RandomSecret {
+  $bytes = New-Object byte[] 32
+  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+  try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+  $value = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
+  [Array]::Clear($bytes, 0, $bytes.Length)
+  return $value
+}
+
+if ($Action -eq 'encryption-key') {
+  $directory = Join-Path $env:LOCALAPPDATA 'SegurIA\n8n'
+  $keyFile = Join-Path $directory 'encryption-key'
+  # Nunca se reemplaza: sin la clave anterior las credenciales guardadas quedan ilegibles.
+  if (Test-Path -LiteralPath $keyFile) { Write-Output 'La clave de cifrado de n8n ya existe. No se cambia.'; return }
+  New-Item -ItemType Directory -Force -Path $directory | Out-Null
+  [IO.File]::WriteAllText($keyFile, (New-RandomSecret), (New-Object System.Text.UTF8Encoding($false)))
+  Write-Output 'Clave de cifrado de n8n creada fuera de OneDrive. Guarde una copia en un lugar seguro.'
+  return
+}
+
 $name = 'AUTOMATION_HMAC_SECRET'
 if (-not (Test-Path -LiteralPath $EnvFile)) { throw 'No existe el archivo de entorno indicado.' }
 $path = (Resolve-Path -LiteralPath $EnvFile).Path
@@ -28,11 +52,7 @@ if ($Action -eq 'generate') {
     Write-Output "$name ya esta configurado. No se cambia (use -Rotate para reemplazarlo)."
     return
   }
-  $bytes = New-Object byte[] 32
-  $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
-  try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-  $secret = [Convert]::ToBase64String($bytes).TrimEnd('=').Replace('+', '-').Replace('/', '_')
-  [Array]::Clear($bytes, 0, $bytes.Length)
+  $secret = New-RandomSecret
   if ($match.Success) {
     $content = ([regex]$pattern).Replace($content, "$name=$secret", 1)
   } else {
@@ -61,7 +81,8 @@ $json = ConvertTo-Json -Compress -Depth 4 -InputObject @(
 )
 $compose = Join-Path $PSScriptRoot 'docker-compose.yml'
 # El valor viaja por la entrada estandar; el archivo temporal vive solo dentro del contenedor.
-$shell = 'umask 077; trap ''rm -f /tmp/cred.json'' EXIT HUP INT TERM; cat > /tmp/cred.json; n8n import:credentials --input=/tmp/cred.json'
+# tr elimina el BOM que PowerShell antepone al canalizar (el JSON es solo ASCII).
+$shell = 'umask 077; trap ''rm -f /tmp/cred.json'' EXIT HUP INT TERM; tr -d ''\357\273\277'' > /tmp/cred.json; n8n import:credentials --input=/tmp/cred.json'
 $json | docker compose -f $compose exec -T n8n sh -c $shell
 $exit = $LASTEXITCODE
 $json = $null
