@@ -5,6 +5,9 @@ const audit = require('../platform-administration/audit.service');
 const { sequelize, LegalDocument, LegalDocumentVersion, User, UserConsent } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
+const env = require('../../config/env');
+
+const SYNTHETIC_ACCOUNT = /@(?:[a-z0-9-]+\.)*example\.test$/i;
 
 const PURPOSE = 'ai_processing';
 
@@ -75,7 +78,16 @@ async function setDecision(ctx, decision, now = new Date()) {
   return getStatus(ctx);
 }
 
+/** ADR 0030: en demo solo las cuentas sintéticas pueden enviar contenido a la IA. */
+async function assertSyntheticAccountInDemo(ctx) {
+  if (env.APP_ENV !== 'demo') return;
+  const user = await User.findOne({ where: ownerScope(ctx, 'id'), attributes: ['email'] });
+  if (!SYNTHETIC_ACCOUNT.test(user?.email ?? ''))
+    throw new AppError(403, 'AI_DEMO_SYNTHETIC_ONLY', 'En la demostración la IA solo admite cuentas sintéticas');
+}
+
 async function assertGranted(ctx) {
+  await assertSyntheticAccountInDemo(ctx);
   if (!(await getStatus(ctx)).granted)
     throw new AppError(403, 'AI_CONSENT_REQUIRED', 'Debe autorizar el procesamiento con IA antes de continuar');
 }

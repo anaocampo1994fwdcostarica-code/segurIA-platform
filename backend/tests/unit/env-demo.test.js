@@ -47,6 +47,23 @@ describe('config/env con APP_ENV=demo', () => {
   });
   const logged = () => consoleError.mock.calls.flat().join('\n');
 
+  test('IA y almacenamiento remoto quedan apagados salvo habilitación explícita', () => {
+    const env = loadEnv();
+    expect(env).toMatchObject({ AI_DEMO_ENABLED: false, DOCUMENT_STORAGE_DRIVER: 'local', LLM_PROVIDER: 'disabled' });
+  });
+
+  test('IA en demo: solo con activación explícita y límites reducidos', () => {
+    const ai = {
+      LLM_PROVIDER: 'simulated',
+      AI_DEMO_ENABLED: 'true',
+      AI_DAILY_LIMIT: '20',
+      AI_RATE_LIMIT_PER_MINUTE: '5',
+    };
+    expect(loadEnv(ai).LLM_PROVIDER).toBe('simulated');
+    expect(() => loadEnv({ ...ai, AI_DEMO_ENABLED: 'false' })).toThrow('process.exit(1)');
+    expect(() => loadEnv({ ...ai, AI_DAILY_LIMIT: '60' })).toThrow('process.exit(1)');
+  });
+
   test('configuración demo completa: válida, CA normalizada y cookies Secure', () => {
     const env = loadEnv();
     expect(env).toMatchObject({ APP_ENV: 'demo', HOST: '0.0.0.0', COOKIE_SECURE: true, DB_SSL_CA: FAKE_PEM });

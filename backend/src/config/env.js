@@ -9,6 +9,7 @@ const { SSL_MODES, resolveCa } = require('./db-tls');
 const { checkDemoServerConfig } = require('./demo-config');
 const { checkRemotePassword } = require('./remote-password');
 const { PRICES } = require('./ai-pricing');
+const { checkDemoAi, checkDemoStorage } = require('./demo-features');
 
 // Secretos de firma (ADR 0010): base64url SIN relleno de 32 a 96 bytes aleatorios
 // (43 a 128 caracteres). Sin valores por defecto: si faltan, el servidor no arranca.
@@ -38,6 +39,14 @@ const AI_AGENTS = [
 
 // ADR 0025: lista EXACTA de direcciones de prueba autorizadas; nunca todo el dominio resend.dev.
 const RESEND_TEST_RECIPIENTS = Object.freeze(['delivered@resend.dev', 'delivered+seguria@resend.dev']);
+
+// ADR 0019: orígenes loopback EXACTOS a los que puede apuntar un enlace capturado. El 5173 es el
+// puerto habitual del entorno manual; el 5174 es el predeterminado de `npm run dev:manual`.
+const MANUAL_CAPTURE_PUBLIC_URLS = Object.freeze([
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
+]);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -79,6 +88,26 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   DOCUMENT_STORAGE_PATH: z.preprocess((value) => (value === '' ? undefined : value), z.string().optional()),
+  // ADR 0029: 'supabase' solo en demo; sin él, demo y producción no admiten cargas de PDF.
+  DOCUMENT_STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
+  SUPABASE_STORAGE_URL: z.preprocess((value) => (value === '' ? undefined : value), z.string().url().optional()),
+  SUPABASE_STORAGE_SECRET_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(20).optional(),
+  ),
+  SUPABASE_STORAGE_BUCKET: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(/^[a-z0-9-]{3,63}$/)
+      .optional(),
+  ),
+  DOCUMENT_ENCRYPTION_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
+  // ADR 0030: habilitación explícita de la IA en demo, solo con cuentas sintéticas.
+  AI_DEMO_ENABLED: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
   // Claves independientes para cifrado autenticado y búsqueda exacta de números de póliza.
   POLICY_NUMBER_ENCRYPTION_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
   POLICY_NUMBER_HMAC_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
@@ -186,7 +215,8 @@ if (result.data.LLM_PROVIDER === 'deepseek' && !Object.hasOwn(PRICES, result.dat
   process.exit(1);
 }
 const productionLike = result.data.NODE_ENV === 'production' || ['production', 'demo'].includes(result.data.APP_ENV);
-if (result.data.LLM_PROVIDER !== 'disabled' && productionLike) {
+const demoAi = result.data.APP_ENV === 'demo' && result.data.AI_DEMO_ENABLED;
+if (result.data.LLM_PROVIDER !== 'disabled' && productionLike && !demoAi) {
   // Sin validación jurídica y contractual del proveedor, la IA solo opera en entornos locales.
   console.error('Configuración insegura: la IA permanece deshabilitada en demo y producción.');
   process.exit(1);
@@ -243,12 +273,12 @@ if (result.data.MANUAL_CAPTURE_ENABLED) {
     result.data.NODE_ENV === 'development' &&
     result.data.HOST === '127.0.0.1' &&
     result.data.PORT === 3001 &&
-    result.data.APP_PUBLIC_URL === 'http://127.0.0.1:5174' &&
+    MANUAL_CAPTURE_PUBLIC_URLS.includes(result.data.APP_PUBLIC_URL) &&
     result.data.EMAIL_PROVIDER === 'disabled' &&
     isManualWrapperAuthorized() &&
     result.data.MANUAL_CAPTURE_TTL_MS <= result.data.EMAIL_VERIFICATION_TTL_MINUTES * 60 * 1000;
   if (!validKey || !validRecipients || !validContext) {
-    console.error('ConfiguraciÃ³n insegura: la captura manual requiere un contexto manual autorizado.');
+    console.error('Configuración insegura: la captura manual requiere un contexto manual autorizado.');
     process.exit(1);
   }
 }
@@ -284,6 +314,8 @@ if (result.data.APP_ENV === 'demo') {
   // Solo demo: alta entropía para el rol remoto. Las contraseñas locales no cambian.
   targetProblems.push(...checkRemotePassword(result.data.DB_APP_PASSWORD, 'DB_APP_PASSWORD'));
 }
+
+targetProblems.push(...checkDemoStorage(result.data), ...checkDemoAi(result.data));
 
 let DB_SSL_CA;
 if (result.data.DB_SSL_MODE === 'verify-full') {

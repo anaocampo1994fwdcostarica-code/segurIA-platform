@@ -44,6 +44,14 @@ test('configuración de modelo y presupuesto: se rechaza lo que impediría contr
   expect(loadEnv({ AI_THINKING_DISABLED_AGENTS: 'otro' }).message).toContain('AI_THINKING_DISABLED_AGENTS');
 });
 
+// ADR 0030: la excepción de demo exige AI_DEMO_ENABLED; producción sigue bloqueada con ella.
+test.each([
+  { APP_ENV: 'production', AI_DEMO_ENABLED: 'true' },
+  { NODE_ENV: 'production', AI_DEMO_ENABLED: 'true' },
+])('AI_DEMO_ENABLED no abre otros entornos (%o)', (target) => {
+  expect(loadEnv({ ...target, LLM_PROVIDER: 'simulated' }).message).toContain('deshabilitada en demo y producción');
+});
+
 test.each([{ NODE_ENV: 'production' }, { APP_ENV: 'production' }, { APP_ENV: 'demo' }])(
   'la IA no puede habilitarse fuera de entornos locales (%o)',
   (target) => {
