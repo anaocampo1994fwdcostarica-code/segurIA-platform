@@ -97,3 +97,10 @@ o finanzas a gestores o administradores. No se incorporan datos reales.
 - `notification_preferences`: tipo y activación de correo, apagada por defecto.
 - Hacia Resend solo saldría la dirección autorizada y un texto genérico; hoy el envío está deshabilitado. La prueba A/B usó un token falso y no se conservan direcciones ni identificadores.
 - n8n no recibe datos personales: dispara y obtiene conteos.
+
+## Actualización M16 (2026-12-07, ADR 0026)
+
+- `automation_runs`: datos técnicos (workflow, estado, tiempos, conteos, código de error, identificador de ejecución de n8n y huella SHA-256 de la firma). Sin titulares ni contenido. Acceso: `platform_admin`. Retención: 90 días.
+- `notifications` (canal correo): identificador del proveedor, estado de entrega, código técnico y fecha. Se eliminan con la cuenta; la exportación del titular incluye el estado.
+- Hacia Resend, si se activa: además del destinatario y el texto genérico, una etiqueta con el identificador aleatorio del aviso. El proveedor devolvería eventos firmados; no se guarda su contenido.
+- n8n: almacena su credencial cifrada y un historial de ejecuciones con conteos, purgado a las 72 horas.

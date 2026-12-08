@@ -666,3 +666,9 @@ Limitaciones: no se validó con NVDA, VoiceOver ni dispositivos reales; no exist
 - M12: implementado para asegurados (bandeja, preferencias, resumen en M01, tres disparos firmados y correo en texto). Pendiente: activación del correo.
 - M16: preparado (tres workflows inactivos y disparador local del contrato). Pendiente: instalar y validar n8n.
 - Resend: sin activar.
+
+## Actualización M16 (2026-12-07, ADR 0026)
+
+- M16: n8n 3.4.5 local instalado y los tres workflows ejecutados con datos sintéticos; siguen sin publicar (el disparo por horario no se ha probado).
+- RF-27/HU-27 y HU-28: implementados. El webhook de Resend queda preparado e inactivo.
+- Pendiente: publicar los workflows tras la revisión de la responsable, activar el correo (R43/R89) y desplegar.

@@ -276,3 +276,15 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R93 (cerrado en local):** migración aplicada en `seguria_manual`; sigue pendiente en `seguria_dev` y en la demostración.
 - **R94 (abierto, medio):** RF-27/HU-27 sin cubrir: el administrador no puede consultar las ejecuciones de los workflows.
 - **R95 (abierto, bajo):** `backend/.env.manual` y su secreto de automatización están dentro de una carpeta sincronizada por OneDrive.
+
+### Actualización M16 (2026-12-07, ADR 0026)
+
+- **R91 (mitigado):** una solicitud firmada repetida responde 409; solo se admite si el intento anterior falló.
+- **R92 (cerrado en local):** los tres workflows se ejecutaron en n8n 3.4.5. El disparo por horario sigue sin probarse.
+- **R93 (cerrado):** migraciones aplicadas en `seguria_test`, `seguria_dev` y `seguria_manual`; pendientes en la demostración.
+- **R94 (cerrado):** el administrador consulta las ejecuciones. Queda fuera lo que nunca llega al backend (R98).
+- **R95 (abierto, bajo):** sin cambios; `backend/.env.manual` contiene ahora el secreto de automatización y se sincroniza por OneDrive, con su historial de versiones. Mitigación: secreto exclusivo local y rotación con `-Rotate`. La clave de cifrado de n8n está fuera de OneDrive.
+- **R96 (abierto, medio):** cualquier contenedor de Docker Desktop alcanza los servicios en loopback del equipo por `host.docker.internal`, incluido el backend manual. Los endpoints exigen sesión o firma. No ejecutar contenedores de procedencia desconocida junto al entorno.
+- **R97 (abierto, bajo):** perder la clave de cifrado de n8n deja ilegibles sus credenciales. Mitigación: copia segura de la clave; si se pierde, regenerar y reimportar.
+- **R98 (abierto, bajo):** un fallo en el que n8n no llega al backend no aparece en el panel; solo en n8n.
+- **R99 (abierto, bajo):** el webhook de Resend no se ha probado con eventos reales y requiere URL HTTPS pública y autorización.

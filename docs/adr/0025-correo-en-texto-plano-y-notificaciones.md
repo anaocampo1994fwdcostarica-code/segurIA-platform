@@ -3,6 +3,7 @@
 - Estado: Aceptado para implementación; el envío real permanece **sin activar**
 - Fecha: 2026-12-07 · Responsable: Ana María Ocampo Esquivel
 - Complementa los ADR 0011 y 0019 · Relacionado con R43
+- Actualizado por el ADR 0026: n8n ejecutado en local, horarios diarios de WF-02 y WF-03, y brechas RF-27/HU-28 cubiertas
 
 ## Contexto
 
