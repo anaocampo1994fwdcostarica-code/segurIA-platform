@@ -120,6 +120,8 @@ async function getStatus(now = new Date()) {
 
 async function list({ service, outcome, page, pageSize }) {
   const { rows, count } = await IntegrationLog.findAndCountAll({
+    // Lista explícita: una columna nueva no se publica sin decidirlo.
+    attributes: ['id', 'service', 'operation', 'mode', 'outcome', 'errorCode', 'correlationId', 'createdAt'],
     where: { ...(service && { service }), ...(outcome && { outcome }) },
     order: [
       ['createdAt', 'DESC'],

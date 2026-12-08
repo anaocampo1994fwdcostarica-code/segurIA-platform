@@ -3,7 +3,7 @@
   "info": {
     "title": "SegurIA API",
     "version": "0.1.0",
-    "description": "API modular de SegurIA; paneles compuestos exclusivamente desde servicios autorizados y agregados con umbral de privacidad."
+    "description": "API modular de SegurIA; paneles compuestos exclusivamente desde servicios autorizados y agregados con umbral de privacidad. Esta documentación solo se sirve en desarrollo, pruebas y entorno manual; en demo y producción no se registra. Matriz de exposición por entorno: docs/arquitectura/25-exposicion-de-la-api.md."
   },
   "servers": [
     {

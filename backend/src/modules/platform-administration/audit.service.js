@@ -70,6 +70,20 @@ async function list({ action, outcome, actorId, from, to, page, pageSize }) {
     }),
   };
   const { rows, count } = await AuditLog.findAndCountAll({
+    // Lista explícita: una columna nueva no se publica sin decidirlo.
+    attributes: [
+      'id',
+      'occurredAt',
+      'actorUserId',
+      'actorRole',
+      'action',
+      'outcome',
+      'resourceType',
+      'resourceId',
+      'organizationId',
+      'correlationId',
+      'detailCode',
+    ],
     where,
     order: [
       ['occurredAt', 'DESC'],

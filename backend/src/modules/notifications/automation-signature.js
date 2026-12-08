@@ -1,5 +1,5 @@
 // Firma de las llamadas de n8n (ADR 0025): HMAC-SHA256 de "<ts>.POST.<ruta sin query>".
-// La repetición dentro de la tolerancia es inocua: los avisos se deduplican.
+// Una firma ya procesada se rechaza (automation-runs.service) y los avisos además se deduplican.
 const crypto = require('node:crypto');
 
 const TOLERANCE_SECONDS = 300;

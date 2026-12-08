@@ -93,6 +93,7 @@ function createHarness(domain) {
       patch: (url, body) => auth(request(app).patch(url)).send(body),
       delete: (url) => auth(request(app).delete(url)),
       upload: (url) => auth(request(app).post(url)),
+      bearer: () => `Bearer ${token}`,
       async login() {
         const response = await request(app)
           .post('/api/auth/login')
