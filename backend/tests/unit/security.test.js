@@ -21,14 +21,27 @@ describe('fundamentos de seguridad HTTP', () => {
   });
 
   test('CORS permite el origen explícito de desarrollo', async () => {
-    const response = await request(buildSecurityApp()).get('/probe').set('Origin', 'http://127.0.0.1:5173');
+    const response = await request(buildSecurityApp()).get('/probe').set('Origin', 'http://localhost:5173');
     expect(response.status).toBe(200);
+    expect(response.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+  });
+
+  test('CORS conserva compatibilidad explícita con el loopback IPv4', async () => {
+    const response = await request(buildSecurityApp()).get('/probe').set('Origin', 'http://127.0.0.1:5173');
     expect(response.headers['access-control-allow-origin']).toBe('http://127.0.0.1:5173');
   });
 
   test('CORS no devuelve autorización para un origen ajeno', async () => {
     const response = await request(buildSecurityApp()).get('/probe').set('Origin', 'https://evil.example');
     expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  test('un origen ajeno recibe 403 explícito, no un error interno', async () => {
+    const app = buildSecurityApp();
+    app.use(require('../../src/middlewares/error-handler'));
+    const response = await request(app).get('/probe').set('Origin', 'https://evil.example');
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('ORIGIN_NOT_ALLOWED');
   });
 
   test('rate limit responde 429 al superar el límite configurado', async () => {

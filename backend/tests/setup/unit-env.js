@@ -4,7 +4,14 @@
 //   redirigir las pruebas unitarias a otra base.
 // - DB_PORT=1 (puerto cerrado): si una prueba unitaria intentara usar PostgreSQL por
 //   error, fallaría de inmediato en lugar de conectarse a una base real.
+const { randomBytes } = require('node:crypto');
+
+// Secretos de autenticación generados en cada ejecución: nunca se versionan valores.
 const SYNTHETIC_ENV = {
+  JWT_ACCESS_SECRET: randomBytes(32).toString('base64url'),
+  CSRF_SECRET: randomBytes(32).toString('base64url'),
+  POLICY_NUMBER_ENCRYPTION_KEY: randomBytes(32).toString('base64url'),
+  POLICY_NUMBER_HMAC_KEY: randomBytes(32).toString('base64url'),
   NODE_ENV: 'test',
   HOST: '127.0.0.1',
   PORT: '3001',
@@ -15,6 +22,11 @@ const SYNTHETIC_ENV = {
   DB_APP_PASSWORD: 'unit-test-synthetic-value',
   DB_POOL_MAX: '1',
 };
+
+// IA deshabilitada por defecto: cada suite de IA activa el modo simulado. Ninguna clave ni
+// proveedor heredados pueden generar llamadas reales o costos.
+delete process.env.DEEPSEEK_API_KEY;
+delete process.env.LLM_PROVIDER;
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('DB_')) delete process.env[name];

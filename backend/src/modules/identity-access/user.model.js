@@ -1,9 +1,9 @@
 const { DataTypes, Model } = require('sequelize');
 
 const ROLES = ['insured', 'insurer_manager', 'platform_admin'];
-const ACCOUNT_STATUSES = ['pending_email_verification', 'active', 'suspended', 'locked', 'pending_deletion'];
+const ACCOUNT_STATUSES = ['pending_email_verification', 'active', 'suspended', 'locked', 'pending_deletion', 'deleted'];
 
-module.exports = (sequelize) => {
+const exported = (sequelize) => {
   class User extends Model {}
 
   User.init(
@@ -26,7 +26,11 @@ module.exports = (sequelize) => {
   User.associate = (models) => {
     User.hasMany(models.UserConsent, { foreignKey: 'userId', as: 'consents' });
     User.hasMany(models.EmailVerificationToken, { foreignKey: 'userId', as: 'emailVerificationTokens' });
+    User.hasOne(models.OrganizationMembership, { foreignKey: 'userId', as: 'membership' });
   };
 
   return User;
 };
+
+module.exports = exported;
+module.exports.ROLES = ROLES;

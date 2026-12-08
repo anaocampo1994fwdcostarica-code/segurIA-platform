@@ -31,4 +31,26 @@ describe('seeder de organización de demostración', () => {
       id: 'a0000000-0000-4000-8000-000000000001',
     });
   });
+
+  describe('guarda de destino local (ADR 0020)', () => {
+    const original = { host: process.env.DB_HOST, appEnv: process.env.APP_ENV };
+    afterEach(() => {
+      process.env.DB_HOST = original.host;
+      if (original.appEnv === undefined) delete process.env.APP_ENV;
+      else process.env.APP_ENV = original.appEnv;
+    });
+
+    test.each([
+      [{ DB_HOST: 'aws-0-us-east-1.pooler.supabase.com' }, /loopback/],
+      [{ DB_HOST: '10.0.0.5' }, /loopback/],
+      [{ APP_ENV: 'demo' }, /db:demo/],
+    ])('up y down rechazan %p antes de tocar la base', async (overrides, message) => {
+      Object.assign(process.env, overrides);
+      const queryInterface = { bulkInsert: jest.fn(), bulkDelete: jest.fn() };
+      await expect(seeder.up(queryInterface)).rejects.toThrow(message);
+      await expect(seeder.down(queryInterface)).rejects.toThrow(message);
+      expect(queryInterface.bulkInsert).not.toHaveBeenCalled();
+      expect(queryInterface.bulkDelete).not.toHaveBeenCalled();
+    });
+  });
 });

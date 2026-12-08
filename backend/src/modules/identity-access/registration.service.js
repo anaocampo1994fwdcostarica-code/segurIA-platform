@@ -1,3 +1,4 @@
+const audit = require('../platform-administration/audit.service');
 const { UniqueConstraintError } = require('sequelize');
 const { sequelize, User, UserConsent } = require('../../database/models');
 const { hashPassword } = require('./password.service');
@@ -53,6 +54,7 @@ async function registerInsured({ fullName, email, password, legalDecisions }) {
         { transaction },
       );
       const verification = await createVerificationToken(user.id, { transaction });
+      await audit.record({ action: 'auth.registered', actorUserId: user.id, actorRole: user.role }, { transaction });
       return {
         response: GENERIC_REGISTRATION_RESPONSE,
         delivery: { to: user.email, userId: user.id, ...verification },

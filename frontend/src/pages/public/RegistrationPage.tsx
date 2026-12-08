@@ -8,6 +8,7 @@ import {
   Logo,
 } from "../../components/design-system";
 import { ApiError } from "../../services/api";
+import { describeApiError, errorCategory } from "../../services/apiErrors";
 import {
   getRegistrationDocuments,
   registerInsured,
@@ -67,17 +68,11 @@ function ArrowIcon() {
   );
 }
 
+// Contrato real del backend: detalles.fields = [{ path, message }] (ver types/api.ts).
 function errorMessage(error: unknown, fallback: string) {
-  if (!(error instanceof ApiError)) return fallback;
-  if (error.status === 429)
-    return "Demasiadas solicitudes. Intente nuevamente más tarde.";
-  if (error.status === 503)
+  if (errorCategory(error) === "unavailable")
     return "Por el momento, no podemos continuar con su registro. Intente nuevamente más tarde.";
-  if (error.status === 400 && error.detalles?.length)
-    return error.detalles[0]?.mensaje ?? fallback;
-  if (error.kind === "network" || error.kind === "timeout")
-    return "No pudimos conectar con el servicio. Intente nuevamente más tarde.";
-  return fallback;
+  return describeApiError(error, fallback);
 }
 
 function documentTitle(document: RegistrationLegalDocument) {

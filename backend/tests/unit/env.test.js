@@ -42,7 +42,13 @@ describe('config/env', () => {
 
   test('valores por defecto (HOST, PORT, DB_PORT, DB_POOL_MAX)', () => {
     const env = loadEnv({}, ['HOST', 'PORT', 'DB_PORT', 'DB_POOL_MAX']);
-    expect(env).toMatchObject({ HOST: '127.0.0.1', PORT: 3000, DB_PORT: 5432, DB_POOL_MAX: 10 });
+    expect(env).toMatchObject({
+      HOST: '127.0.0.1',
+      PORT: 3000,
+      DB_PORT: 5432,
+      DB_POOL_MAX: 10,
+      APP_PUBLIC_URL: 'http://localhost:5173',
+    });
   });
 
   test.each(['DB_MIGRATOR_USER', 'DB_MIGRATOR_PASSWORD'])('rechaza %s en el servidor', (name) => {

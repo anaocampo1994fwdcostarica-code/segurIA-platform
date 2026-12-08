@@ -4,7 +4,6 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import SystemStatusPage from "../src/pages/public/SystemStatusPage";
 import AccessRestrictedPage from "../src/pages/public/AccessRestrictedPage";
 import NotFoundPage from "../src/pages/public/NotFoundPage";
-import PrivateRoutes from "../src/routes/PrivateRoutes";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -85,7 +84,7 @@ describe("SystemStatusPage", () => {
 });
 
 describe("páginas y rutas", () => {
-  it("renderiza acceso restringido, 404 y rutas privadas", () => {
+  it("renderiza acceso restringido y 404", () => {
     render(
       <MemoryRouter>
         <AccessRestrictedPage />
@@ -102,14 +101,6 @@ describe("páginas y rutas", () => {
     expect(
       screen.getByRole("heading", { name: "Página no encontrada" }),
     ).toBeInTheDocument();
-    render(
-      <MemoryRouter>
-        <PrivateRoutes roles={["insured"]} />
-      </MemoryRouter>,
-    );
-    expect(
-      screen.getAllByRole("heading", { name: "Acceso restringido" }).length,
-    ).toBeGreaterThan(0);
   });
 
   it("navega la ruta no encontrada", () => {

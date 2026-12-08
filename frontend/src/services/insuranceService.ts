@@ -1,0 +1,221 @@
+import { apiDownload, apiRequest, apiUpload } from "./api";
+
+export type PolicyType = "medical" | "auto" | "life" | "travel" | "home";
+export interface PolicyDocument {
+  id: string;
+  category: string;
+  filename: string;
+  sizeBytes: number;
+  sha256: string;
+  createdAt: string;
+}
+export interface PolicyVersion {
+  id: string;
+  versionNumber: number;
+  effectiveFrom: string;
+  status: string;
+  document: PolicyDocument;
+}
+export interface PolicySummary {
+  id: string;
+  policyType: PolicyType;
+  policyNumberMasked: string;
+  startDate: string | null;
+  endDate: string | null;
+  renewalDate: string | null;
+  insurerName: string | null;
+  status: string;
+  currentVersion: PolicyVersion | null;
+  createdAt: string;
+}
+export interface PolicyDetail extends PolicySummary {
+  policyNumber: string;
+  insurerOrganizationId: string | null;
+  insuranceProductId: string | null;
+  premiumAmount: string | null;
+  currency: string | null;
+  paymentFrequency: string | null;
+  notes: string | null;
+  versions: PolicyVersion[];
+}
+export interface PolicyInput {
+  policyType: PolicyType;
+  policyNumber: string;
+  insurerOrganizationId?: string;
+  insuranceProductId?: string;
+  startDate?: string;
+  endDate?: string;
+  renewalDate?: string;
+  premiumAmount?: string;
+  currency?: string;
+  paymentFrequency?: string;
+  notes?: string;
+}
+
+export interface InsuranceProductSummary {
+  id: string;
+  organizationId: string;
+  organizationName: string;
+  policyType: PolicyType;
+  name: string;
+  productCode: string;
+  isActive: boolean;
+  termsVersions: Array<{
+    id: string;
+    versionNumber: number;
+    effectiveFrom: string;
+    status: string;
+    document: PolicyDocument;
+  }>;
+}
+
+export const listPolicies = (token: string) =>
+  apiRequest<{ policies: PolicySummary[] }>("/api/policies", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+export const getPolicy = (id: string, token: string) =>
+  apiRequest<{ policy: PolicyDetail }>(
+    `/api/policies/${encodeURIComponent(id)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+export const listInsuranceProducts = (token: string) =>
+  apiRequest<{ products: InsuranceProductSummary[] }>(
+    "/api/insurance-products",
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+export function createPolicy(input: PolicyInput, file: File, token: string) {
+  const form = new FormData();
+  Object.entries(input).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") form.append(key, value);
+  });
+  form.append("file", file);
+  return apiUpload<{ policy: { id: string; status: string } }>(
+    "/api/policies",
+    form,
+    token,
+  );
+}
+export function addPolicyVersion(
+  id: string,
+  effectiveFrom: string,
+  file: File,
+  token: string,
+) {
+  const form = new FormData();
+  form.append("effectiveFrom", effectiveFrom);
+  form.append("file", file);
+  return apiUpload<{ version: { id: string; status: string } }>(
+    `/api/policies/${encodeURIComponent(id)}/versions`,
+    form,
+    token,
+  );
+}
+export const confirmPolicyVersion = (
+  policyId: string,
+  versionId: string,
+  token: string,
+) =>
+  apiRequest<{ version: { id: string; status: string } }>(
+    `/api/policies/${encodeURIComponent(policyId)}/versions/${encodeURIComponent(versionId)}/confirm`,
+    { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
+  );
+export const downloadPolicyVersion = (
+  policyId: string,
+  versionId: string,
+  token: string,
+) =>
+  apiDownload(
+    `/api/policies/${encodeURIComponent(policyId)}/versions/${encodeURIComponent(versionId)}/content`,
+    token,
+  );
+
+export interface ManagedDocument {
+  id: string;
+  classification: string;
+  category: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  status: string;
+  processingStatus: string | null;
+  createdAt: string;
+}
+export const listDocuments = (token: string) =>
+  apiRequest<{ documents: ManagedDocument[] }>("/api/documents", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+export function uploadPrivateDocument(
+  category: "personal_private" | "institutional",
+  file: File,
+  token: string,
+) {
+  const form = new FormData();
+  form.append("category", category);
+  form.append("file", file);
+  return apiUpload<{ document: ManagedDocument }>(
+    "/api/documents",
+    form,
+    token,
+  );
+}
+export const downloadDocument = (id: string, token: string) =>
+  apiDownload(`/api/documents/${encodeURIComponent(id)}/content`, token);
+
+export function createInsuranceProduct(
+  input: { policyType: PolicyType; name: string; productCode: string },
+  token: string,
+) {
+  return apiRequest<{
+    product: Omit<
+      InsuranceProductSummary,
+      "termsVersions" | "organizationName"
+    >;
+  }>("/api/organizations/current/insurance-products", {
+    method: "POST",
+    body: input,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+}
+export function addProductTerms(
+  productId: string,
+  effectiveFrom: string,
+  file: File,
+  token: string,
+) {
+  const form = new FormData();
+  form.append("effectiveFrom", effectiveFrom);
+  form.append("file", file);
+  return apiUpload<{
+    version: {
+      id: string;
+      versionNumber: number;
+      status: string;
+      needsReview: boolean;
+    };
+  }>(
+    `/api/organizations/current/insurance-products/${encodeURIComponent(productId)}/terms`,
+    form,
+    token,
+  );
+}
+export const publishProductTerms = (
+  productId: string,
+  versionId: string,
+  token: string,
+) =>
+  apiRequest<{ version: { id: string; status: string } }>(
+    `/api/organizations/current/insurance-products/${encodeURIComponent(productId)}/terms/${encodeURIComponent(versionId)}/publish`,
+    { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
+  );
+export const downloadProductTerms = (
+  productId: string,
+  versionId: string,
+  token: string,
+) =>
+  apiDownload(
+    `/api/insurance-products/${encodeURIComponent(productId)}/terms/${encodeURIComponent(versionId)}/content`,
+    token,
+  );

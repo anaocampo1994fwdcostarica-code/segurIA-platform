@@ -46,14 +46,14 @@ function PublicNavigation({
         <span className="home-navigation__auth" aria-label="Acceso de usuarios">
           <a
             className="home-navigation__login"
-            href="/login"
+            href="/iniciar-sesion"
             onClick={onSelect}
           >
             Inicio de sesión
           </a>
           <a
             className="home-navigation__register"
-            href="/register"
+            href="/registro"
             onClick={onSelect}
           >
             Registrarse

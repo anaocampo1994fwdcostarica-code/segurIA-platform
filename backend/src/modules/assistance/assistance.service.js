@@ -1,0 +1,209 @@
+const { Op, col, cast, where: sqlWhere } = require('sequelize');
+const { AssistanceContact, AssistanceProvider } = require('../../database/models');
+const AppError = require('../../shared/errors/AppError');
+const { organizationScope, ownerScope } = require('../../shared/access/access-context');
+const policies = require('../insurance-policies/policy.service');
+const knowledge = require('../knowledge/knowledge.service');
+const organizations = require('../organizations/organization.service');
+
+const notFound = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
+const today = () => new Date().toISOString().slice(0, 10);
+const invalid = () => new AppError(400, 'INVALID_ASSISTANCE_INPUT', 'Revise los datos de asistencia ingresados');
+
+function serializeContact(row) {
+  return {
+    id: row.id,
+    dataOrigin: row.dataOrigin,
+    name: row.name,
+    role: row.role,
+    phone: row.phone,
+    email: row.email,
+    isActive: row.isActive,
+    source: { name: row.sourceName, url: row.sourceUrl, updatedAt: row.sourceUpdatedAt, verifiedAt: row.verifiedAt },
+  };
+}
+
+function serializeProvider(row, includeContacts = true) {
+  return {
+    id: row.id,
+    dataOrigin: row.dataOrigin,
+    organizationId: row.organizationId,
+    name: row.name,
+    category: row.category,
+    specialty: row.specialty,
+    services: row.services,
+    location: row.location,
+    serviceArea: row.serviceArea,
+    visibility: row.visibility,
+    status: row.status,
+    effectiveFrom: row.effectiveFrom,
+    effectiveUntil: row.effectiveUntil,
+    source: {
+      name: row.sourceName,
+      url: row.sourceUrl,
+      updatedAt: row.sourceUpdatedAt,
+      verifiedAt: row.verifiedAt,
+    },
+    contacts: includeContacts ? (row.contacts ?? []).map(serializeContact) : undefined,
+  };
+}
+
+const providerInclude = [{ model: AssistanceContact, as: 'contacts', where: { isActive: true }, required: false }];
+
+async function listPublicProviders(ctx, filter = {}) {
+  ownerScope(ctx);
+  const linked = await policies.listLinkedInsurers(ctx);
+  const requested = filter.organizationId ? linked.filter((id) => id === filter.organizationId) : linked;
+  // Una aseguradora desactivada deja de publicar su directorio.
+  const active = await Promise.all(requested.map((id) => organizations.getActiveOrganization(id)));
+  const where = {
+    organizationId: { [Op.in]: requested.filter((_, index) => active[index]) },
+    status: 'active',
+    visibility: 'insured',
+    effectiveFrom: { [Op.lte]: today() },
+    [Op.and]: [
+      { [Op.or]: [{ effectiveUntil: null }, { effectiveUntil: { [Op.gte]: today() } }] },
+      ...(filter.q
+        ? [
+            {
+              [Op.or]: [
+                { name: { [Op.iLike]: `%${filter.q}%` } },
+                { specialty: { [Op.iLike]: `%${filter.q}%` } },
+                { serviceArea: { [Op.iLike]: `%${filter.q}%` } },
+                { location: { [Op.iLike]: `%${filter.q}%` } },
+                { category: { [Op.iLike]: `%${filter.q}%` } },
+                sqlWhere(cast(col('services'), 'text'), { [Op.iLike]: `%${filter.q}%` }),
+              ],
+            },
+          ]
+        : []),
+    ],
+    ...(filter.category && { category: filter.category }),
+  };
+  if (!where.organizationId[Op.in].length) return [];
+  const rows = await AssistanceProvider.findAll({
+    where,
+    include: providerInclude,
+    order: [['name', 'ASC']],
+    limit: 100,
+  });
+  return rows.map((row) => serializeProvider(row));
+}
+
+async function getAssistanceOverview(ctx, { policyType } = {}) {
+  ownerScope(ctx);
+  const ownPolicies = await policies.list(ctx);
+  const selected = policyType ? ownPolicies.filter((item) => item.policyType === policyType) : ownPolicies;
+  const guideTypes = policyType ? [policyType] : ['medical', 'auto', 'life', 'travel', 'home'];
+  const guides = (await Promise.all(guideTypes.map((type) => knowledge.listVisible(ctx, { policyType: type })))).flat();
+  const uniqueGuides = [
+    ...new Map(
+      guides
+        .filter((article) => ['guide', 'procedure', 'article'].includes(article.articleType))
+        .map((article) => [article.id, article]),
+    ).values(),
+  ];
+  const linked = [...new Set(selected.map((item) => item.insurerOrganizationId).filter(Boolean))];
+  const providers = await listPublicProviders(ctx, { organizationId: linked.length === 1 ? linked[0] : undefined });
+  return {
+    emergency: {
+      country: 'CR',
+      number: '911',
+      instruction:
+        'Ante una emergencia en Costa Rica, contacte primero al 911. SegurIA no es un servicio de emergencias ni despacha asistencia.',
+    },
+    policyTypes: ['medical', 'auto', 'life', 'travel', 'home'].map((type) => ({
+      type,
+      hasPolicy: selected.some((item) => item.policyType === type),
+    })),
+    policies: selected.map(({ id, policyType: type, insurerName, status }) => ({
+      id,
+      policyType: type,
+      insurerName,
+      status,
+    })),
+    guides: uniqueGuides,
+    providers,
+    limitations: [
+      'La orientación es informativa: no diagnostica ni garantiza coberturas.',
+      'Contactos y proveedores solo se muestran con fuente y verificación institucional vigentes.',
+    ],
+  };
+}
+
+async function listManaged(ctx) {
+  const organizationId = organizationScope(ctx).organizationId;
+  const rows = await AssistanceProvider.findAll({
+    where: { organizationId },
+    include: [{ model: AssistanceContact, as: 'contacts', required: false }],
+    order: [['name', 'ASC']],
+    limit: 200,
+  });
+  return rows.map((row) => serializeProvider(row));
+}
+
+async function createProvider(ctx, input) {
+  const { organizationId } = organizationScope(ctx);
+  const row = await AssistanceProvider.create({
+    ...Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'verificationConfirmed')),
+    organizationId,
+    verifiedAt: new Date(),
+    verifiedByUserId: ctx.userId,
+    status: 'active',
+  });
+  return serializeProvider(row, false);
+}
+
+async function updateProvider(ctx, providerId, input) {
+  const { organizationId } = organizationScope(ctx);
+  const row = await AssistanceProvider.findOne({ where: { id: providerId, organizationId } });
+  if (!row) throw notFound();
+  const { verificationConfirmed, ...changes } = input;
+  const { effectiveFrom, effectiveUntil } = { ...row.get({ plain: true }), ...changes };
+  if (effectiveUntil && effectiveUntil < effectiveFrom) throw invalid();
+  await row.update({
+    ...changes,
+    ...(verificationConfirmed && { verifiedAt: new Date(), verifiedByUserId: ctx.userId }),
+  });
+  return serializeProvider(row, false);
+}
+
+async function createContact(ctx, providerId, input) {
+  const { organizationId } = organizationScope(ctx);
+  const provider = await AssistanceProvider.findOne({ where: { id: providerId, organizationId } });
+  if (!provider) throw notFound();
+  const row = await AssistanceContact.create({
+    ...Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'verificationConfirmed')),
+    providerId,
+    organizationId,
+    dataOrigin: provider.dataOrigin,
+    verifiedAt: new Date(),
+    verifiedByUserId: ctx.userId,
+    isActive: true,
+  });
+  return serializeContact(row);
+}
+
+async function updateContact(ctx, providerId, contactId, input) {
+  const { organizationId } = organizationScope(ctx);
+  const row = await AssistanceContact.findOne({ where: { id: contactId, providerId, organizationId } });
+  if (!row) throw notFound();
+  const { verificationConfirmed, ...changes } = input;
+  const { phone, email } = { ...row.get({ plain: true }), ...changes };
+  if (!phone && !email) throw invalid();
+  await row.update({
+    ...changes,
+    ...(verificationConfirmed && { verifiedAt: new Date(), verifiedByUserId: ctx.userId }),
+  });
+  return serializeContact(row);
+}
+
+module.exports = {
+  createContact,
+  createProvider,
+  getAssistanceOverview,
+  listManaged,
+  listPublicProviders,
+  updateContact,
+  updateProvider,
+};

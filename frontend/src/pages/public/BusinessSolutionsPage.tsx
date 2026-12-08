@@ -30,7 +30,7 @@ const sections = [
 function BusinessSolutionsPage() {
   return (
     <PublicLayout>
-      <main className="business-page">
+      <main id="contenido" tabIndex={-1} className="business-page">
         <section
           className="business-page__hero"
           aria-labelledby="business-title"

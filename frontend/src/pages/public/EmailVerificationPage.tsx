@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -38,6 +38,15 @@ function ArrowIcon() {
     >
       <path d="M19 12H5m6-6-6 6 6 6" />
     </svg>
+  );
+}
+
+function isTransientError(error: unknown) {
+  return (
+    error instanceof ApiError &&
+    (error.status === 429 ||
+      error.kind === "network" ||
+      error.kind === "timeout")
   );
 }
 
@@ -113,6 +122,7 @@ function ResendForm({ onSuccess }: { onSuccess: () => void }) {
 
 export default function EmailVerificationPage() {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const [token, setToken] = useState<string | null>(() => extractToken());
   const [state, setState] = useState<VerificationState>(() =>
     searchParams.get("resend") === "1"
@@ -122,20 +132,29 @@ export default function EmailVerificationPage() {
         : "invalid",
   );
   const [error, setError] = useState("");
+  const [verifying, setVerifying] = useState(false);
 
   function verify() {
     if (!token) {
       setState("invalid");
       return;
     }
+    if (verifying) return;
     const currentToken = token;
     setToken(null);
+    setError("");
+    setVerifying(true);
     void verifyEmail(currentToken)
       .then(() => setState("activated"))
       .catch((requestError: unknown) => {
         setError(publicError(requestError));
-        setState("invalid");
-      });
+        // Un fallo transitorio no consume el enlace: se conserva solo en memoria
+        // para reintentar sin exigir un nuevo correo. El rechazo del servidor sí
+        // invalida la acción y obliga a solicitar un enlace nuevo.
+        if (isTransientError(requestError)) setToken(currentToken);
+        else setState("invalid");
+      })
+      .finally(() => setVerifying(false));
   }
 
   if (state === "resend")
@@ -196,7 +215,9 @@ export default function EmailVerificationPage() {
               Su correo electrónico ha sido verificado correctamente. Ya puede
               continuar.
             </p>
-            <Button type="button">Iniciar sesión</Button>
+            <Button type="button" onClick={() => navigate("/iniciar-sesion")}>
+              Iniciar sesión
+            </Button>
           </Card>
         </section>
       </main>
@@ -259,8 +280,12 @@ export default function EmailVerificationPage() {
           </p>
           {error && <Alert tone="error">{error}</Alert>}
           <div className="auth-actions auth-actions--stacked">
-            <Button onClick={verify} disabled={!token}>
-              Verificar correo
+            <Button
+              onClick={verify}
+              disabled={!token || verifying}
+              aria-busy={verifying}
+            >
+              {verifying ? "Verificando…" : "Verificar correo"}
             </Button>
             <Button variant="secondary" onClick={() => setState("resend")}>
               Solicitar un nuevo enlace

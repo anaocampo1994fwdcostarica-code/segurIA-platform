@@ -65,57 +65,268 @@ resultados no obtenidos.
 
 ## Riesgos incorporados en la consolidación documental
 
-| # | Riesgo | Probabilidad | Impacto | Mitigación | Estado |
-|---|---|---:|---:|---|---|
-| R23 | Tratar datos sensibles sin validación jurídica y consentimiento aplicable | Media | Crítico | Solo datos sintéticos; documentos preliminares; validación jurídica antes de datos reales | Abierto |
-| R24 | Evidencia insuficiente de consentimiento, revocación o solicitudes de derechos | Media | Alto | Diseñar trazabilidad y centro de privacidad antes de implementar | Abierto |
-| R25 | Transferencia internacional o uso de IA sin condiciones verificables | Media | Alto | Revisar proveedor, contrato, minimización y controles técnicos antes de habilitarlo | Abierto |
-| R26 | Conservación o eliminación incompatible con la finalidad | Media | Alto | Definir plazos y eliminación verificable con validación jurídica | Abierto |
-| R27 | Tratamiento de datos de terceros o menores sin evaluación específica | Baja | Crítico | Revisión jurídica y controles de alcance antes de admitirlos | Abierto |
-| R28 | Exposición de documentos privados por autorización insuficiente | Baja | Crítico | `AccessContext`, pruebas de aislamiento y revisión de endpoints | Abierto |
-| R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes | Media | Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex | Abierto |
-| R30 | Referencias de acciones no fijadas por SHA completo | Baja | Medio | SHA completos fijados y ejecución remota #8 informada como exitosa; conservar seguimiento ante futuras actualizaciones | Mitigado |
-| R31 | Preparación de PostgreSQL CI divergente de las guardas locales | Baja | Alto | Reutilizar configuración, marcador, roles mínimos y pruebas de identidad | Abierto |
-| R32 | Mantenimiento limitado de `swagger-ui-express` y dependencia transitiva de `swagger-ui-dist` | Media | Medio | Mantener versión exacta, revisar avisos y actualizar solo con validación | Abierto |
-| R33 | Telemetría de instalación de Scarf activada accidentalmente | Baja | Medio | `scarfSettings.enabled=false`, `SCARF_ANALYTICS=false` y revisión del lockfile | Mitigado |
-| R34 | Exposición accidental de documentación técnica | Baja | Alto | Habilitar solo en desarrollo/pruebas; producción deshabilitada por defecto y pruebas de regresión | Mitigado parcialmente |
-| R35 | Integración futura de Swagger UI con CSP/Helmet no implementados | Media | Medio | No afirmar controles inexistentes; revisar seguridad perimetral antes de staging | Abierto |
+| #   | Riesgo                                                                                       | Probabilidad | Impacto | Mitigación                                                                                                                                                                                                                                                                                 | Estado                |
+| --- | -------------------------------------------------------------------------------------------- | -----------: | ------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------- |
+| R23 | Tratar datos sensibles sin validación jurídica y consentimiento aplicable                    |        Media | Crítico | Solo datos sintéticos; documentos preliminares; validación jurídica antes de datos reales                                                                                                                                                                                                  | Abierto               |
+| R24 | Evidencia insuficiente de consentimiento, revocación o solicitudes de derechos               |        Media |    Alto | Centro de Privacidad inicial, consentimientos append-only y `privacy_requests` con estados (tarea 1.7); falta validación jurídica de plazos                                                                                                                                                | Mitigado parcialmente |
+| R25 | Transferencia internacional o uso de IA sin condiciones verificables                         |        Media |    Alto | Revisar proveedor, contrato, minimización y controles técnicos antes de habilitarlo                                                                                                                                                                                                        | Abierto               |
+| R26 | Conservación o eliminación incompatible con la finalidad                                     |        Media |    Alto | Definir plazos y eliminación verificable con validación jurídica                                                                                                                                                                                                                           | Abierto               |
+| R27 | Tratamiento de datos de terceros o menores sin evaluación específica                         |         Baja | Crítico | Revisión jurídica y controles de alcance antes de admitirlos                                                                                                                                                                                                                               | Abierto               |
+| R28 | Exposición de documentos privados por autorización insuficiente                              |         Baja | Crítico | `AccessContext` y matriz automatizada de aislamiento (1.8), incluida denegación por defecto, IDOR y separación de roles; evidencia `docs/auditoria/calidad/2026-12-07-tarea-1-8-aislamiento.md`. No cubre módulos privados aún no implementados ni sustituye validación autenticada manual | Mitigado parcialmente |
+| R29 | Pérdida de trazabilidad entre fuentes, decisiones y agentes                                  |        Media |   Medio | ADR, inventarios, auditorías con procedencia y continuidad Claude Code/Codex                                                                                                                                                                                                               | Abierto               |
+| R30 | Referencias de acciones no fijadas por SHA completo                                          |         Baja |   Medio | SHA completos fijados y ejecución remota #8 informada como exitosa; conservar seguimiento ante futuras actualizaciones                                                                                                                                                                     | Mitigado              |
+| R31 | Preparación de PostgreSQL CI divergente de las guardas locales                               |         Baja |    Alto | Reutilizar configuración, marcador, roles mínimos y pruebas de identidad                                                                                                                                                                                                                   | Abierto               |
+| R32 | Mantenimiento limitado de `swagger-ui-express` y dependencia transitiva de `swagger-ui-dist` |        Media |   Medio | Mantener versión exacta, revisar avisos y actualizar solo con validación                                                                                                                                                                                                                   | Abierto               |
+| R33 | Telemetría de instalación de Scarf activada accidentalmente                                  |         Baja |   Medio | `scarfSettings.enabled=false`, `SCARF_ANALYTICS=false` y revisión del lockfile                                                                                                                                                                                                             | Mitigado              |
+| R34 | Exposición accidental de documentación técnica                                               |         Baja |    Alto | Habilitar solo en desarrollo/pruebas; producción deshabilitada por defecto y pruebas de regresión                                                                                                                                                                                          | Mitigado parcialmente |
+| R35 | Integración futura de Swagger UI con CSP/Helmet no implementados                             |        Media |   Medio | No afirmar controles inexistentes; revisar seguridad perimetral antes de staging                                                                                                                                                                                                           | Abierto               |
 
 > Responsable del proyecto y del seguimiento de riesgos: **Ana María Ocampo Esquivel** · FWD Costa Rica · 2026
 
-| # | Riesgo | Probabilidad | Impacto | Mitigación | Responsable | Estado |
-|---|---|---|---|---|---|---|
-| R01 | La IA inventa coberturas o exclusiones | Media | Alto | Citas obligatorias, validación de citas (existencia, autorización, versión, correspondencia), respuesta de información insuficiente, avisos en la interfaz. Estas medidas reducen pero no eliminan el riesgo | Ana María Ocampo Esquivel | Abierto |
-| R02 | Fuga de datos entre organizaciones | Baja | Crítico | `AccessContext` obligatorio, filtros en consultas, `404` para lo ajeno, pruebas de aislamiento en CI | Ana María Ocampo Esquivel | Abierto |
-| R03 | Gestor o administrador accede a documentos privados | Baja | Crítico | Tres clasificaciones con CHECK, ningún endpoint administrativo de contenido privado, pruebas de integración | Ana María Ocampo Esquivel | Abierto |
-| R04 | Transferencia de datos personales a DeepSeek fuera de Costa Rica | Media | Alto | Solo datos sintéticos; minimización; consentimiento; revisión de términos antes de datos reales | Ana María Ocampo Esquivel | Abierto |
-| R05 | Mala extracción de PDF | Media | Medio | Estado `needs_review`, confirmación del usuario, correcciones como datos derivados | Ana María Ocampo Esquivel | Abierto |
-| R06 | PDF escaneado sin texto | Media | Bajo | Aviso claro al usuario; OCR fuera del alcance inicial | Ana María Ocampo Esquivel | Abierto |
-| R07 | Correos duplicados entre Express y n8n | Media | Medio | Backend como único emisor; `dedupe_key` único | Ana María Ocampo Esquivel | Abierto |
-| R08 | Eliminación incompleta de archivos externos | Media | Alto | Procedimiento en dos fases, idempotente y reanudable | Ana María Ocampo Esquivel | Abierto |
-| R09 | Números de emergencia desactualizados | Baja | Alto | Solo números verificados con fuente y fecha; 911 primero en CR | Ana María Ocampo Esquivel | Abierto |
-| R10 | Filtración de secretos (API keys, JWT) | Baja | Alto | `.env` ignorado, `.env.example` sin valores, secretos fuera de `platform_settings`, rotación | Ana María Ocampo Esquivel | Abierto |
-| R11 | Costo o indisponibilidad de DeepSeek | Media | Medio | Rate limit por usuario, `max_tokens`, registro de uso, error `502` genérico | Ana María Ocampo Esquivel | Abierto |
-| R12 | Plazo insuficiente para los 16 módulos | Alta | Alto | Trabajo por bloques demostrables, estados honestos (implementado, parcial, pendiente) sin sacrificar seguridad | Ana María Ocampo Esquivel | Abierto |
-| R13 | Cronograma desalineado con los entregables oficiales | Media | Alto | Incorporar el plan de producción y el documento del proyecto final al repositorio y revalidar el plan | Ana María Ocampo Esquivel | Abierto |
-| R14 | Diferencias entre el diseño implementado y la identidad visual aprobada | Media | Medio | Incorporar libro de marca y mockups antes de construir la interfaz | Ana María Ocampo Esquivel | Abierto |
-| R15 | Rendimiento de bcrypt con factor 12 | Baja | Bajo | Medir el tiempo de hash; ajustar si fuera necesario mediante un ADR | Ana María Ocampo Esquivel | Abierto |
-| R16 | Vulnerabilidad moderada en `uuid` 8.3.2 (GHSA-w5hq-g745-h8pq), transitiva de `sequelize` (producción) | Baja | Bajo | Solo afecta v3/v5/v6 con parámetro `buf`; Sequelize usa `uuidv1()` y `uuidv4()` sin `buf` y los UUID de SegurIA los genera PostgreSQL. No se aplica `audit fix --force` (instalaría Sequelize 3). Revisar al publicarse una versión de Sequelize 6 corregida | Ana María Ocampo Esquivel | Aceptado (monitoreo) |
-| R17 | Vulnerabilidades moderadas en `glob`, `minimatch`, `editorconfig`, `js-beautify` (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249), transitivas de `sequelize-cli` (solo desarrollo) | Baja | Bajo | Herramienta local que no se despliega ni procesa entradas de usuarios; `js-beautify` solo se usa al generar plantillas, no al migrar. No se aplica `audit fix --force` (bajaría sequelize-cli a 6.6.2) | Ana María Ocampo Esquivel | Aceptado (monitoreo) |
-| R19 | Pruebas de integración que alteren datos fuera de `seguria_test` | Alta | Alto | Migrador verifica identidad efectiva antes de migrar/sembrar; hallazgo E.1: las limpiezas con usuario app no llaman el helper de identidad, por lo que la suite de integración queda bloqueada hasta corregir y probar esa guarda | Ana María Ocampo Esquivel | Abierto |
-| R20 | Actualización accidental a TypeScript 7 o 6.1 rompe ESLint | Baja | Medio | Versión fijada con `~6.0.3` y `package-lock.json` versionado (ADR 0015) | Ana María Ocampo Esquivel | Mitigado |
-| R18 | Credencial del migrador legible en el equipo local | Media | Medio | Separada en `.env.migrations`; el servidor se niega a arrancar si la recibe (ADR 0014). No es aislamiento del sistema operativo; en staging/producción, solo en la plataforma de despliegue | Ana María Ocampo Esquivel | Mitigado parcialmente |
-\n+## R36 — validaciÃ³n visual integral pendiente
-\n+La revisiÃ³n manual de la landing y de la nueva pÃ¡gina empresarial en los viewports definidos permanece pendiente antes de una publicaciÃ³n comercial.
+| #                                                                                                                                                          | Riesgo                                                                                                                                                                        | Probabilidad | Impacto | Mitigación                                                                                                                                                                                                                                                   | Responsable               | Estado                |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------- | --------------------- |
+| R01                                                                                                                                                        | La IA inventa coberturas o exclusiones                                                                                                                                        | Media        | Alto    | Citas obligatorias, validación de citas (existencia, autorización, versión, correspondencia), respuesta de información insuficiente, avisos en la interfaz. Estas medidas reducen pero no eliminan el riesgo                                                 | Ana María Ocampo Esquivel | Abierto               |
+| R02                                                                                                                                                        | Fuga de datos entre organizaciones                                                                                                                                            | Baja         | Crítico | `AccessContext` obligatorio, filtros en consultas, `404` para lo ajeno, pruebas de aislamiento en CI                                                                                                                                                         | Ana María Ocampo Esquivel | Abierto               |
+| R03                                                                                                                                                        | Gestor o administrador accede a documentos privados                                                                                                                           | Baja         | Crítico | Tres clasificaciones con CHECK, ningún endpoint administrativo de contenido privado, pruebas de integración                                                                                                                                                  | Ana María Ocampo Esquivel | Abierto               |
+| R04                                                                                                                                                        | Transferencia de datos personales a DeepSeek fuera de Costa Rica                                                                                                              | Media        | Alto    | Solo datos sintéticos; minimización; consentimiento; revisión de términos antes de datos reales                                                                                                                                                              | Ana María Ocampo Esquivel | Abierto               |
+| R05                                                                                                                                                        | Mala extracción de PDF                                                                                                                                                        | Media        | Medio   | Estado `needs_review`, confirmación del usuario, correcciones como datos derivados                                                                                                                                                                           | Ana María Ocampo Esquivel | Abierto               |
+| R06                                                                                                                                                        | PDF escaneado sin texto                                                                                                                                                       | Media        | Bajo    | Aviso claro al usuario; OCR fuera del alcance inicial                                                                                                                                                                                                        | Ana María Ocampo Esquivel | Abierto               |
+| R07                                                                                                                                                        | Correos duplicados entre Express y n8n                                                                                                                                        | Media        | Medio   | Backend como único emisor; `dedupe_key` único                                                                                                                                                                                                                | Ana María Ocampo Esquivel | Abierto               |
+| R08                                                                                                                                                        | Eliminación incompleta de archivos externos                                                                                                                                   | Media        | Alto    | Procedimiento en dos fases, idempotente y reanudable                                                                                                                                                                                                         | Ana María Ocampo Esquivel | Abierto               |
+| R09                                                                                                                                                        | Números de emergencia desactualizados                                                                                                                                         | Baja         | Alto    | Solo números verificados con fuente y fecha; 911 primero en CR                                                                                                                                                                                               | Ana María Ocampo Esquivel | Abierto               |
+| R10                                                                                                                                                        | Filtración de secretos (API keys, JWT)                                                                                                                                        | Baja         | Alto    | `.env` ignorado, `.env.example` sin valores, secretos fuera de `platform_settings`, rotación                                                                                                                                                                 | Ana María Ocampo Esquivel | Abierto               |
+| R11                                                                                                                                                        | Costo o indisponibilidad de DeepSeek                                                                                                                                          | Media        | Medio   | Rate limit y cuota diaria atómica por usuario, presupuesto global con reserva previa (ADR 0024), topes de entrada y salida, un reintento, registro por intento y errores diferenciados. No es un tope contractual del proveedor                              | Ana María Ocampo Esquivel | Mitigado parcialmente |
+| R12                                                                                                                                                        | Plazo insuficiente para los 16 módulos                                                                                                                                        | Alta         | Alto    | Trabajo por bloques demostrables, estados honestos (implementado, parcial, pendiente) sin sacrificar seguridad                                                                                                                                               | Ana María Ocampo Esquivel | Abierto               |
+| R13                                                                                                                                                        | Cronograma desalineado con los entregables oficiales                                                                                                                          | Media        | Alto    | Incorporar el plan de producción y el documento del proyecto final al repositorio y revalidar el plan                                                                                                                                                        | Ana María Ocampo Esquivel | Abierto               |
+| R14                                                                                                                                                        | Diferencias entre el diseño implementado y la identidad visual aprobada                                                                                                       | Media        | Medio   | Incorporar libro de marca y mockups antes de construir la interfaz                                                                                                                                                                                           | Ana María Ocampo Esquivel | Abierto               |
+| R15                                                                                                                                                        | Rendimiento de bcrypt con factor 12                                                                                                                                           | Baja         | Bajo    | Medir el tiempo de hash; ajustar si fuera necesario mediante un ADR                                                                                                                                                                                          | Ana María Ocampo Esquivel | Abierto               |
+| R16                                                                                                                                                        | Vulnerabilidad moderada en `uuid` 8.3.2 (GHSA-w5hq-g745-h8pq), transitiva de `sequelize` (producción)                                                                         | Baja         | Bajo    | Solo afecta v3/v5/v6 con parámetro `buf`; Sequelize usa `uuidv1()` y `uuidv4()` sin `buf` y los UUID de SegurIA los genera PostgreSQL. No se aplica `audit fix --force` (instalaría Sequelize 3). Revisar al publicarse una versión de Sequelize 6 corregida | Ana María Ocampo Esquivel | Aceptado (monitoreo)  |
+| R17                                                                                                                                                        | Vulnerabilidades moderadas en `glob`, `minimatch`, `editorconfig`, `js-beautify` (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249), transitivas de `sequelize-cli` (solo desarrollo) | Baja         | Bajo    | Herramienta local que no se despliega ni procesa entradas de usuarios; `js-beautify` solo se usa al generar plantillas, no al migrar. No se aplica `audit fix --force` (bajaría sequelize-cli a 6.6.2)                                                       | Ana María Ocampo Esquivel | Aceptado (monitoreo)  |
+| R19                                                                                                                                                        | Pruebas de integración que alteren datos fuera de `seguria_test`                                                                                                              | Alta         | Alto    | Migrador verifica identidad efectiva antes de migrar/sembrar; hallazgo E.1: las limpiezas con usuario app no llaman el helper de identidad, por lo que la suite de integración queda bloqueada hasta corregir y probar esa guarda                            | Ana María Ocampo Esquivel | Abierto               |
+| R20                                                                                                                                                        | Actualización accidental a TypeScript 7 o 6.1 rompe ESLint                                                                                                                    | Baja         | Medio   | Versión fijada con `~6.0.3` y `package-lock.json` versionado (ADR 0015)                                                                                                                                                                                      | Ana María Ocampo Esquivel | Mitigado              |
+| R18                                                                                                                                                        | Credencial del migrador legible en el equipo local                                                                                                                            | Media        | Medio   | Separada en `.env.migrations`; el servidor se niega a arrancar si la recibe (ADR 0014). No es aislamiento del sistema operativo; en staging/producción, solo en la plataforma de despliegue                                                                  | Ana María Ocampo Esquivel | Mitigado parcialmente |
+| \n+## R36 — validaciÃ³n visual integral pendiente                                                                                                          |
+| \n+La revisiÃ³n manual de la landing y de la nueva pÃ¡gina empresarial en los viewports definidos permanece pendiente antes de una publicaciÃ³n comercial. |
 
-### Actualizaci�n E.1.1.d � R19 abierto
+### Actualización E.1.1.d — R19 abierto
 
-La limpieza de fixtures en las suites de registro y verificaci�n ahora requiere `withTestDatabase`: comprobaci�n de `NODE_ENV=test` e identidad efectiva `seguria_test`/`seguria_test_app`/marcador `seguria:test` dentro de la misma transacci�n que reciben los `destroy()`. Se corrigi� la validaci�n estructural de respuestas no iterables y se a�adieron pruebas de callback inv�lido. La regresi�n unitaria ejecutada pas� 32 suites y 267 pruebas (c�digo 0); cobertura: statements 88.81 %, branches 85.27 %, functions 86.63 %, lines 90.58 %. Cobertura del helper: 92.30 %, 92.30 %, 100 %, 100 %, respectivamente.
+La limpieza de fixtures en las suites de registro y verificación ahora requiere `withTestDatabase`: comprobación de `NODE_ENV=test` e identidad efectiva `seguria_test`/`seguria_test_app`/marcador `seguria:test` dentro de la misma transacción que reciben los `destroy()`. Se corrigió la validación estructural de respuestas no iterables y se añadieron pruebas de callback inválido. La regresión unitaria ejecutada pasó 32 suites y 267 pruebas (código 0); cobertura: statements 88.81 %, branches 85.27 %, functions 86.63 %, lines 90.58 %. Cobertura del helper: 92.30 %, 92.30 %, 100 %, 100 %, respectivamente.
 
-Los resultados de rollback/commit provienen de mocks y no acreditan transacciones reales. La revisi�n de los hooks `afterAll` fue est�tica; no se probaron din�micamente las cuatro combinaciones de �xito y fallo de limpieza/cierre. Cuando el error primario no sea un `Error` extensible, el error secundario de cierre puede no conservarse. No se ejecut� integraci�n ni se accedi� a PostgreSQL; queda pendiente validar en `seguria_test` y realizar auditor�a independiente. Estado R19: abierto, mitigaci�n pendiente de validaci�n operativa.
+Los resultados de rollback/commit provienen de mocks y no acreditan transacciones reales. La revisión de los hooks `afterAll` fue estática; no se probaron dinámicamente las cuatro combinaciones de éxito y fallo de limpieza/cierre. Cuando el error primario no sea un `Error` extensible, el error secundario de cierre puede no conservarse. No se ejecutó integración ni se accedió a PostgreSQL; queda pendiente validar en `seguria_test` y realizar auditoría independiente. Estado R19: abierto, mitigación pendiente de validación operativa.
 
-### E.1.3 � Cierre acotado de R19 (2026-12-03)
+### E.1.3 — Cierre acotado de R19 (2026-12-03)
 
-Evidencia operativa aportada por la responsable del proyecto, obtenida mediante ejecuci�n local controlada el 3 de diciembre de 2026: prevalidaci�n PostgreSQL y 54/54 permisos; escenarios A, B y C; rollback real; identidad `seguria_test`/`seguria_test_app` y marcador `seguria:test`; PID compartido por transacci�n; cero sesiones concurrentes observadas; cero filas sint�ticas residuales y seis conteos iguales. Se reportan adem�s 32 suites/267 pruebas unitarias y 3 suites/18 pruebas de integraci�n aprobadas. Estos resultados no fueron repetidos por Codex en E.1.3.
+Evidencia operativa aportada por la responsable del proyecto, obtenida mediante ejecución local controlada el 3 de diciembre de 2026: prevalidación PostgreSQL y 54/54 permisos; escenarios A, B y C; rollback real; identidad `seguria_test`/`seguria_test_app` y marcador `seguria:test`; PID compartido por transacción; cero sesiones concurrentes observadas; cero filas sintéticas residuales y seis conteos iguales. Se reportan además 32 suites/267 pruebas unitarias y 3 suites/18 pruebas de integración aprobadas. Estos resultados no fueron repetidos por Codex en E.1.3.
 
-R19 se considera mitigado y verificado �nicamente para los hooks destructivos de las suites de integraci�n existentes. La consulta de concurrencia es puntual; conteos iguales no prueban contenido exhaustivamente; identidad incompatible fue simulada; no hay validaci�n din�mica exhaustiva de las cuatro rutas de cierre; la salida del escenario C tuvo superposici�n visual y globalSetup no individualiz� migraciones/seeders. Esto no autoriza datos reales ni producci�n. La tarea 1.4.6 contin�a pendiente.
+R19 se considera mitigado y verificado únicamente para los hooks destructivos de las suites de integración existentes. La consulta de concurrencia es puntual; conteos iguales no prueban contenido exhaustivamente; identidad incompatible fue simulada; no hay validación dinámica exhaustiva de las cuatro rutas de cierre; la salida del escenario C tuvo superposición visual y globalSetup no individualizó migraciones/seeders. Esto no autoriza datos reales ni producción. La tarea 1.4.6 continúa pendiente.
+
+## Riesgos de autenticación (tarea 1.5, bloque A)
+
+- **R51:** la rotación estricta de refresh tokens revoca la sesión si dos pestañas
+  renuevan a la vez. Mitigación prevista: una renovación en vuelo por pestaña y
+  coordinación con `navigator.locks` (bloque C). El backend falla de forma segura
+  (cierra la sesión) y no depende del navegador. Estado abierto hasta el bloque C.
+- **R52:** la lista local de contraseñas comunes es corta (65 entradas) porque, con
+  el mínimo de 15 caracteres y el filtrado de datos personales, pocas entradas
+  publicadas sobreviven; se complementa con el rechazo de bloques repetidos. No
+  equivale a consultar un corpus completo de filtraciones. Estado aceptado para el
+  alcance académico.
+
+## Riesgos de autenticación (tarea 1.5, bloque B)
+
+- **R51 (actualizado):** comprobado con pruebas de integración: dos renovaciones
+  simultáneas con la misma cookie dejan una respuesta 200 y otra 401 y la sesión queda
+  revocada (`reuse`); nunca hay dos refresh tokens vigentes. Sigue abierto hasta que el
+  bloque C implemente la renovación única y la coordinación entre pestañas.
+- **R53:** los limitadores de login, refresh, CSRF, logout y recuperación usan memoria
+  del proceso: se reinician con el servidor y no se comparten entre instancias. Válido
+  para la única instancia de la fase académica; varias réplicas requieren un almacén
+  compartido. No bloquean cuentas de forma permanente. Estado aceptado.
+- **R54:** el tiempo de respuesta de `forgot-password` no es perfectamente uniforme: una
+  cuenta elegible añade una inserción en la base. El correo se envía en segundo plano y
+  la diferencia es de milisegundos frente a la latencia de red. Estado aceptado.
+- **R55:** cada solicitud de recuperación invalida el enlace anterior (decisión del ADR:
+  un solo token utilizable). Un tercero que conozca el correo puede invalidar el enlace
+  de la víctima y agotar las 5 emisiones diarias. No obtiene acceso a la cuenta; la
+  víctima puede reintentar al día siguiente. Mitigación futura: no invalidar un token
+  vigente reciente o contar la cuota por emisiones solicitadas desde sesión. Estado aceptado.
+
+## Riesgos de autenticación (tarea 1.5, bloque C)
+
+- **R51 (actualizado, parcialmente mitigado):** el frontend implementa renovación única por
+  pestaña (single-flight), exclusión entre pestañas con `navigator.locks` que abarca CSRF y
+  refresh, ausencia de renovación automática sin Web Locks, y suspensión sin reintentos ante
+  una renovación incierta. **Verificado solo con pruebas automatizadas con simulaciones**
+  (Web Locks y canal falsos); **no se ha probado con varias pestañas de un navegador real**
+  (bloque D). Sigue abierto: una renovación legítima duplicada fuera de estas defensas
+  revoca la sesión (rotación estricta del backend).
+- **R56:** si el cierre de sesión remoto no puede confirmarse (503/red), la pestaña oculta lo
+  privado y avisa, pero la cookie puede seguir vigente; tras recargar, una ruta privada
+  restauraría la sesión. Se ofrece reintentar el cierre desde la pantalla de inicio de sesión.
+- **R57:** los navegadores sin Web Locks no recuperan la sesión tras recargar: se exige iniciar
+  sesión de nuevo. Es una limitación aceptada frente a una exclusión mutua simulada.
+
+- **R51 (bloque D, sigue parcialmente mitigado):** validados en navegador real el cierre de sesión propagado y la restauración tras F5 con dos pestañas, pero **no** renovaciones simultáneas con pestañas reales. No puede declararse mitigado por completo hasta ejecutar esa prueba con una sesión de prueba.
+- **R56 y R57:** sin cambios; no se ejercitaron en el entorno manual.
+
+## Riesgos de accesibilidad (tarea 1.3.1)
+
+**Cierre documental 2026-12-06:** implementación aprobada visualmente por la responsable. La validación alcanzó 22 suites y 201 pruebas, con cobertura frontend de 92,71 % statements, 87,21 % branches, 91,54 % functions y 94,68 % lines. Se mantienen las limitaciones de R58 y R59: no hay validación con NVDA/VoiceOver ni dispositivos reales, ni evaluación con personas usuarias con daltonismo; las paletas son adaptaciones, no corrección ni simulación clínica. El widget se limita a páginas públicas y no se declara conformidad integral WCAG AA.
+
+- **R58 (abierto, bajo):** la lectura en voz alta depende de las voces locales del dispositivo y de errores
+  conocidos de los navegadores (cortes en textos largos); es una ayuda y no sustituye a un lector de pantalla.
+  Mitigación: texto troceado, solo voces locales, controles deshabilitados sin soporte y aviso en la interfaz.
+- **R59 (abierto, bajo):** las adaptaciones de color no corrigen la visión ni se validaron con personas
+  usuarias; comunicarlas como adaptación de paleta, no como cumplimiento. El cumplimiento WCAG 2.2 AA no está
+  certificado y solo se comprobó en la landing; extender el widget a auth/áreas privadas exige adaptar su CSS.
+
+## Riesgos de infraestructura remota de demostración (tarea 2.0.2, ADR 0020)
+
+- **R60 (abierto, medio):** el plan Free de Supabase pausa el proyecto por inactividad y no ofrece copias
+  descargables ni PITR. Mitigación: base desechable con datos exclusivamente sintéticos y migraciones reproducibles.
+- **R61 (abierto, medio):** la conexión directa es solo IPv6 y Render no garantiza IPv6 saliente; se usa el
+  session pooler. El certificado del pooler se validó frente a la CA descargada con `servername` = host del pooler
+  (TLS `verify-full`, 2026-12-04).
+- **R62 (abierto, medio):** Render Free no tiene IP de salida fija; no hay restricción de red por IP. Defensa:
+  TLS `verify-full`, credenciales CSPRNG (política de alta entropía validada al cargar: 32+ caracteres
+  Base64URL, app ≠ migrador), roles `NOSUPERUSER NOBYPASSRLS` y Data API deshabilitada.
+- **R63 (cerrado 2026-12-04):** Supavisor aplicó `search_path` por rol y las nueve tablas quedaron en `seguria`
+  (ninguna en `public`). Se mantienen `verify-demo-supabase.sql` y la verificación de identidad en runner y arranque.
+- **R64 (abierto, medio):** no está verificado que los rewrites Vercel → Render preserven cookies, `Origin` y
+  CSRF de mismo origen; no se debilitarán SameSite/CORS/CSRF para compensar.
+- **R65 (abierto, bajo):** `TRUST_PROXY=false` en demo puede registrar la IP del proxy en el rate limit hasta
+  fijar los saltos reales; el valor `true` (cualquier mayúscula/espacio) se rechaza en **todos** los entornos.
+
+- **R66 (abierto, medio):** el runner demo depende de un contrato interno de `sequelize-cli` 6.6.5 / Umzug 2.3.0 /
+  Sequelize 6.37.8 (`getMigrator` llama a `sequelize.createSchema`), neutralizado por `demo-migration-preload.js`
+  (lista blanca `seguria_meta`, solo lectura). Una actualización puede romperlo en silencio. Mitigación:
+  versiones directas fijadas exactas y pruebas que ejecutan el CLI real con un `pg` simulado
+  (`demo-migration-contract.test.js`); cualquier actualización exige revalidar el contrato.
+- **R67 (abierto, bajo):** tras `ALTER ROLE ... PASSWORD` el pooler rechazó el login durante un lapso breve.
+  **Hipótesis, no causa confirmada:** posible caché de autenticación del pooler. Mitigación: reintento acotado
+  (máx. 5 intentos, 15-30 s) en `verificar-roles.js`.
+- **R68 (aceptado, bajo):** el rol de aplicación conserva `USAGE` residual sobre `public` (sin `CREATE` y sin
+  tablas de SegurIA); es un permiso gestionado por Supabase que no se modifica.
+- **R69 (abierto, bajo):** `migrate:undo` remoto no se ha ejecutado; su protección (`--confirm=<ref>`) solo está
+  probada con pruebas unitarias. Validarlo antes de depender de él.
+
+## Riesgos de roles y organizaciones (tarea 1.6)
+
+- **R70 (abierto, medio):** la regla "solo un `insurer_manager` tiene membresía" la aplica el service
+  dentro de una transacción con bloqueo de fila, no un trigger (el rol de aplicación no recibe
+  `EXECUTE` sobre funciones en demo). Una escritura directa en la base podría romperla.
+  Mitigación: única vía de escritura por API de administración y pruebas de integración; las rutas
+  institucionales exigen además rol `insurer_manager` leído de la base.
+- **R71 (abierto, bajo):** el acceso de `platform_admin` solo puede concederse fuera de la API
+  (operación administrativa en base de datos). Falta documentar ese procedimiento operativo antes
+  del despliegue.
+- **R72 (abierto, bajo):** cada petición de un gestor añade una consulta para resolver su organización
+  vigente. Coste aceptable en el alcance académico; revisar si crece el volumen.
+- **R73 (abierto, bajo):** la migración del directorio sigue pendiente en Supabase demo y solo debe aplicarse si el despliegue de ese incremento se autoriza. No se requiere para la operación local; nunca ejecutar contra Supabase sin autorización específica.
+
+### Actualización fase 2 — M02/M09 (2026-12-07)
+
+- **R73 actualizado:** las migraciones de organización de la tarea 1.6 y las dos nuevas migraciones M02/M09 constan aplicadas en desarrollo local y manual. Supabase demo no se modificó en esta tarea; cualquier diferencia de su esquema debe verificarse por separado antes de un despliegue que requiera estas tablas.
+- **R74 (abierto, alto):** los PDF se almacenan localmente y no hay persistencia compartida, copia de respaldo ni alta disponibilidad. La carga está deshabilitada en demo/producción; no habilitarla hasta desplegar y probar un adaptador privado duradero, retención y recuperación.
+- **R75 (abierto, alto):** la pérdida, exposición o rotación descoordinada de las claves de cifrado/HMAC puede exponer o volver irrecuperables números de póliza y romper la detección de duplicados. Mantener las claves fuera de Git; definir respaldo, acceso y rotación antes de producción.
+- **R76 (abierto, medio):** PDF.js extrae texto de PDF sintéticos y convencionales, pero no se usa OCR ni se acredita una revisión antimalware/sanitización. Archivos sin texto quedan en revisión y no pueden publicarse como condiciones ni confirmarse como versión.
+- **R77 (abierto, medio):** la extracción y descarga consumen memoria proporcional al documento; existen límites de 15 MiB, 200 páginas y 1 000 000 de caracteres. Revisar límites, concurrencia y limpieza de archivos temporales antes de habilitar cargas con volumen real.
+
+### Actualización fases 3 y 4 — IA (2026-12-07)
+
+- **R25 (sigue abierto, alto):** el adaptador DeepSeek está implementado pero deshabilitado por defecto y bloqueado en demo/producción. Sin términos, retención ni transferencia verificados no se usan datos reales ni se ha llamado al proveedor.
+- **R78 (abierto, alto):** la cita literal reduce invenciones pero no acredita que la interpretación sea correcta ni completa. Mitigación: confirmación humana, citas visibles, abstención y avisos; falta evaluación con el modelo real.
+- **R79 (abierto, medio):** la redacción por patrones no elimina nombres ni otros identificadores libres. Solo documentos sintéticos.
+- **R80 (abierto, medio):** la protección ante prompt injection (datos delimitados, sin herramientas, contrato estricto, citas verificadas) no es completa; un documento hostil puede degradar el resultado.
+- **R81 (abierto, medio):** perder `POLICY_NUMBER_ENCRYPTION_KEY` deja ilegibles resultados y conversaciones (clave derivada).
+- **R82 (abierto, bajo):** límites de frecuencia y concurrencia en memoria del proceso; no sirven para varias instancias. La cuota diaria puede excederse levemente con peticiones simultáneas.
+- **R83 actualizado (abierto, medio):** la exportación v2 incluye pólizas/cláusulas propias, metadatos de documentos, reclamos, finanzas, interacciones y conversaciones. No existe retención automática; validar plazos y borrado con asesoría jurídica antes de datos reales.
+- **R84 (abierto, medio):** los plazos de reembolso se registran y muestran, pero aún no generan recordatorios automáticos ni sincronización n8n. La persona titular debe vigilar las fechas hasta implementar y validar las notificaciones.
+- **R85 (abierto, alto):** ClaimAssistant y FinancialInsights usan el simulador validado; no se evaluaron con un proveedor real ni con datos reales. Mantenerlos identificados como simulados y no habilitar transmisión externa antes de revisar consentimiento, contratos y evaluación.
+- **R86 (abierto, medio):** los movimientos son registros manuales del usuario y no estados de cuenta conciliados. Evitar presentarlos como contabilidad certificada o como estado oficial de la aseguradora.
+
+### Actualización IA real (2026-12-07, ADR 0024)
+
+- R01: validado con DeepSeek real y datos sintéticos, incluida una instrucción maliciosa dentro de un PDF que no se obedeció. Una muestra pequeña no elimina el riesgo. Abierto.
+- R04 y R25: la API ya recibió datos, solo sintéticos. Sigue **pendiente** la validación jurídica y contractual de DeepSeek (conservación, entrenamiento, transferencia internacional). Abierto; no se admiten datos reales.
+- Nuevo, precios fijos en código: si el proveedor cambia tarifas, la estimación puede quedar corta. Revisar antes de ampliar el presupuesto. Abierto.
+- Nuevo, respuestas fuera de esquema o truncadas: se observaron en real; se reintenta una vez y, si persiste, se informa sin mostrar contenido. Mitigado parcialmente.
+
+### Actualización fases 7 y 8 (2026-12-07)
+
+- **R73 actualizado:** migración `20261209000008-create-assistance-directory.js` aplicada a `seguria_test` (up, down y reaplicación), `seguria_dev` y `seguria_manual`. Supabase demo no se modificó.
+- **R87 (abierto, medio):** los datos del directorio son confirmados por el gestor de la organización; SegurIA no comprueba la legitimidad, disponibilidad ni vigencia real de cada proveedor. Mostrar fuente/fecha y distinguir los datos sintéticos; no presentarlos como recomendación certificada.
+- **R88 (abierto, bajo):** la bandeja de notificaciones, la consulta de auditoría y n8n no están integrados en estos paneles. La interfaz informa su estado/no disponibilidad y no simula su funcionamiento.
+
+### Actualización correo y M12 (2026-12-07, ADR 0025)
+
+- **R42 (abierto):** confirmado experimentalmente que con HTML hubo reescritura de enlaces y píxel de apertura. Mitigación: correo solo en texto. No depende de una garantía del proveedor.
+- **R43 (mitigado parcialmente, no aceptado):** en texto plano no se observó reescritura. Los tokens siguen bloqueados con remitente `@resend.dev` hasta aprobación expresa (`EMAIL_AUTH_RESEND_DEV_APPROVED`). Sustituye «no se enviarán tokens válidos» solo si esa aprobación se registra.
+- **R44 (abierto):** open tracking observado en HTML; no observado en texto plano.
+- **R89 (abierto, medio):** Resend almacena y muestra el contenido, token incluido, 30 días; evitarlo es de pago. Mitigación: cuentas sintéticas, enlace a localhost, vencimiento y uso único.
+- **R90 (abierto, medio):** el proveedor puede cambiar el tratamiento del texto plano sin aviso. Repetir la prueba inocua antes de cada activación.
+- **R91 (abierto, bajo):** la firma de n8n no usa nonce; una repetición dentro de 300 s solo vuelve a ejecutar un proceso deduplicado.
+- **R92 (abierto, bajo):** workflows no ejecutados en un n8n real; requieren `crypto` y acceso a `$env` en el nodo Code.
+- **R93 (abierto, bajo):** la migración de notificaciones solo está aplicada en `seguria_test`.
+- **R93 (actualización):** la bandeja de M12 requiere esa migración antes de reiniciar un backend con el código nuevo.
+
+### Actualización M12 y M16 (2026-12-07)
+
+- **R92 (actualización):** los workflows ya no necesitan `crypto` ni `$env`; siguen sin ejecutarse en un n8n real.
+- **R93 (cerrado en local):** migración aplicada en `seguria_manual`; sigue pendiente en `seguria_dev` y en la demostración.
+- **R94 (abierto, medio):** RF-27/HU-27 sin cubrir: el administrador no puede consultar las ejecuciones de los workflows.
+- **R95 (abierto, bajo):** `backend/.env.manual` y su secreto de automatización están dentro de una carpeta sincronizada por OneDrive.
+
+### Actualización M16 (2026-12-07, ADR 0026)
+
+- **R91 (mitigado):** una solicitud firmada repetida responde 409; solo se admite si el intento anterior falló.
+- **R92 (cerrado en local):** los tres workflows se ejecutaron en n8n 3.4.5. El disparo por horario sigue sin probarse.
+- **R93 (cerrado):** migraciones aplicadas en `seguria_test`, `seguria_dev` y `seguria_manual`; pendientes en la demostración.
+- **R94 (cerrado):** el administrador consulta las ejecuciones. Queda fuera lo que nunca llega al backend (R98).
+- **R95 (abierto, bajo):** sin cambios; `backend/.env.manual` contiene ahora el secreto de automatización y se sincroniza por OneDrive, con su historial de versiones. Mitigación: secreto exclusivo local y rotación con `-Rotate`. La clave de cifrado de n8n está fuera de OneDrive.
+- **R96 (abierto, medio):** cualquier contenedor de Docker Desktop alcanza los servicios en loopback del equipo por `host.docker.internal`, incluido el backend manual. Los endpoints exigen sesión o firma. No ejecutar contenedores de procedencia desconocida junto al entorno.
+- **R97 (abierto, bajo):** perder la clave de cifrado de n8n deja ilegibles sus credenciales. Mitigación: copia segura de la clave; si se pierde, regenerar y reimportar.
+- **R98 (abierto, bajo):** un fallo en el que n8n no llega al backend no aparece en el panel; solo en n8n.
+- **R99 (abierto, bajo):** el webhook de Resend no se ha probado con eventos reales y requiere URL HTTPS pública y autorización.
+
+### Cierre de validación M16 (2026-12-07)
+
+- **R92 (cerrado en local):** el disparo por horario de WF-01 se comprobó con publicación temporal. Los horarios diarios de WF-02 y WF-03 se verificaron en su configuración, sin esperar su disparo.
+- **R97 (abierto, bajo):** procedimiento de respaldo documentado en `automation/n8n-workflows/README.md`; la copia la debe hacer la responsable.
+- **R100 (abierto, bajo):** el README de workflows se revirtió sin causa determinada durante el cierre. Revisar `git diff` antes de cada commit.
+
+### Validación de Resend y cierre de la fase 3 (2026-12-07)
+
+- **R43 y R89 (sin cambios, no aceptados):** no se envió ningún token.
+- **R90 (abierto, medio):** la prueba inocua no se repitió antes de esta activación; solo se autorizó un envío, sin token. Repetirla antes de cualquier activación futura.
+- **R95 (abierto, bajo):** la API Key se retiró de `.env.manual`, pero puede constar en el historial de OneDrive. Se mitiga al revocarla en Resend (pendiente de la responsable).
+- **R99 (abierto, bajo):** el aviso quedó «aceptado»; la entrega no está confirmada.
+- **R101 (abierto, bajo):** el panel administrativo muestra el estado agregado, no el identificador del proveedor de cada correo; hoy se consulta en la base.
+
+### Verificación en el panel de Resend y revocación de la clave (2026-12-07)
+
+- **R43 y R89 (sin cambios, abiertos, no aceptados):** el correo verificado no llevaba token; la verificación no aporta evidencia sobre el tratamiento de enlaces con token.
+- **R90 (abierto, medio):** en el panel, el cuerpo de la solicitud tenía `html: null` y el contenido en `text`, con el enlace original `http://localhost:5173/iniciar-sesion`. Solo se revisó el cuerpo de la solicitud, no el mensaje final recibido. El texto copiado del panel parece unir los saltos de línea; no se ha determinado si es un defecto del mensaje o del copiado.
+- **R95 (abierto, bajo):** la API Key `SegurIA-Development` fue revocada por la responsable; una copia en el historial de OneDrive ya no es utilizable. El riesgo sigue abierto por el secreto de automatización de `backend/.env.manual`.
+- **R99 (abierto, bajo):** Resend registró los eventos *Sent* y *Delivered* hacia la dirección sintética `delivered+seguria@resend.dev`. Esa es la entrega en el proveedor; la recepción de esos eventos por el webhook de SegurIA sigue sin probar (requiere URL HTTPS pública), y la base mantiene el estado `accepted`.
+
+### Baja de cuenta y auditoría (2026-12-07, ADR 0027)
+
+- **R102 (abierto, medio):** la política de conservación de la baja no tiene validación jurídica ni plazos. Solo datos sintéticos.
+- **R103 (abierto, medio):** respaldos, registros del proveedor y exportaciones descargadas pueden conservar datos de una cuenta eliminada.
+- **R104 (abierto, bajo):** una baja pendiente se reintenta cada diez minutos sin alertar a nadie; el aviso final no se reintenta.
+- **R105 (abierto, bajo):** `audit_logs` crece sin purga mientras no exista un plazo aprobado.
+- **R106 (reducido, 2026-12-08):** las migraciones 20261210000001–2 están aplicadas en `seguria_dev` y `seguria_manual`; Supabase demo sigue sin ellas.
+
+### Roles (2026-12-08, ADR 0028)
+
+- **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` pendiente en desarrollo, manual y demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
+- **R108 (cerrado, 2026-12-08):** el login respeta la ruta pendiente aunque el rol no la permita y muestra «Acceso no autorizado» (observado en la validación manual; anterior a este trabajo).
+- **R109 (reducido, 2026-12-08: scripts de preparación y verificación actualizados y la consulta posterior probada en local; sin ejecutar en Supabase):** las migraciones 20261211000001–2 y el código de asignación deben desplegarse juntos. `verify-demo-supabase.sql` no comprueba aún los privilegios de `roles` ni `TEMPORARY`.
+
+## Riesgos del cierre del segundo avance (2026-12-08)
+
+- **R110 (abierto, bajo):** con SQL arbitrario, el rol de la aplicación aún puede suplantar o inutilizar un administrador **existente** (contraseña, sesiones, tokens, estado). Ver ADR 0028.
+- **R111 (abierto, medio):** los respaldos no incluyen PDF privados ni claves, no son periódicos, no se cifran y permanecen en el mismo equipo. Sin las claves los campos cifrados no se recuperan (RNF-14 parcial).
+- **R112 (cerrado, 2026-12-08):** el anteproyecto original embebe el libro de marca y los mockups, nombres de entidades reales y menciones regulatorias, y el repositorio es público. Con autorización de la responsable se versionó solo una copia abreviada y depurada (`anteproyecto-version-abreviada.md`).
+- **R113 (abierto, bajo):** `main` y `develop` no tienen protección de rama en GitHub.

@@ -28,6 +28,8 @@
 | [0017](../adr/0017-politica-tratamiento-datos.md) | Política de tratamiento de datos y privacidad | Aceptado como gobernanza; implementación pendiente | 2026-11-28 | Consolidación documental |
 | [0019](../adr/0019-entorno-validacion-manual.md) | Entorno aislado de validación manual | Aceptado; implementado para una instancia local | 2026-12-03 | Tarea 1.4.5 |
 
+| [0021](../adr/0021-almacenamiento-y-politicas-m02-m09.md) | Implementación inicial de pólizas y documentos (M02/M09) | Aceptado con límites | 2026-12-07 | Fase 2 |
+
 ## Desviaciones respecto a los documentos de FWD
 
 | Documento FWD | Indica | SegurIA usa | ADR |

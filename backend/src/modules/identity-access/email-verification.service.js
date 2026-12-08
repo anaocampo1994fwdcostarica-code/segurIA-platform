@@ -1,3 +1,4 @@
+const audit = require('../platform-administration/audit.service');
 const crypto = require('node:crypto');
 const { Op } = require('sequelize');
 const { sequelize, EmailVerificationToken, User } = require('../../database/models');
@@ -58,6 +59,7 @@ async function verifyEmail(token) {
       { where: { userId: user.id, id: { [Op.ne]: record.id }, usedAt: null, invalidatedAt: null }, transaction },
     );
     await user.update({ status: 'active', emailVerifiedAt: now }, { transaction });
+    await audit.record({ action: 'auth.email_verified', actorUserId: user.id }, { transaction });
     return { message: 'El correo electrónico fue verificado correctamente.' };
   });
 }

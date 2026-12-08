@@ -146,3 +146,83 @@ test("rechaza contraseña corta antes de enviar", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent(/entre 15 y 64/i);
   expect(mockedRegister).not.toHaveBeenCalled();
 });
+
+async function fillValidForm(confirmation = "Contraseña segura 123") {
+  await screen.findByLabelText("Nombre completo");
+  fireEvent.change(screen.getByLabelText("Nombre completo"), {
+    target: { value: "Persona Sintética" },
+  });
+  fireEvent.change(screen.getByLabelText("Correo electrónico"), {
+    target: { value: "persona@example.test" },
+  });
+  fireEvent.change(screen.getByLabelText("Contraseña"), {
+    target: { value: "Contraseña segura 123" },
+  });
+  fireEvent.change(screen.getByLabelText("Confirmar contraseña"), {
+    target: { value: confirmation },
+  });
+  fireEvent.click(screen.getAllByRole("checkbox")[0]);
+  fireEvent.click(screen.getAllByRole("checkbox")[1]);
+}
+
+test("rechaza una confirmación de contraseña distinta sin enviar", async () => {
+  renderPage();
+  await fillValidForm("Otra contraseña distinta");
+  fireEvent.click(screen.getByRole("button", { name: /crear mi cuenta/i }));
+  expect(screen.getByRole("alert")).toHaveTextContent(/no coincide/i);
+  expect(mockedRegister).not.toHaveBeenCalled();
+});
+
+test("impide envíos duplicados mientras procesa", async () => {
+  mockedRegister.mockImplementationOnce(() => new Promise(() => undefined));
+  renderPage();
+  await fillValidForm();
+  fireEvent.click(screen.getByRole("button", { name: /crear mi cuenta/i }));
+  const busy = screen.getByRole("button", { name: /procesando/i });
+  expect(busy).toBeDisabled();
+  fireEvent.submit(busy.closest("form") as HTMLFormElement);
+  expect(mockedRegister).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  [new ApiError("network", "offline"), /no pudimos conectar/i],
+  [new ApiError("http", "boom", { status: 500 }), /no pudimos procesar/i],
+  [new ApiError("http", "rate", { status: 429 }), /demasiadas solicitudes/i],
+])(
+  "muestra un mensaje genérico ante fallos del servicio (%#)",
+  async (failure, message) => {
+    mockedRegister.mockRejectedValueOnce(failure);
+    renderPage();
+    await fillValidForm();
+    fireEvent.click(screen.getByRole("button", { name: /crear mi cuenta/i }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText(/boom|offline/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /crear mi cuenta/i }),
+    ).toBeEnabled();
+  },
+);
+
+test("interpreta el contrato real detalles.fields y no muestra el texto del servidor", async () => {
+  mockedRegister.mockRejectedValueOnce(
+    new ApiError("http", "TEXTO DEL SERVIDOR", {
+      status: 400,
+      code: "VALIDATION_ERROR",
+      detalles: {
+        fields: [
+          {
+            path: "password",
+            message: "La contraseña es demasiado común o repetitiva",
+          },
+        ],
+      },
+    }),
+  );
+  renderPage();
+  await fillValidForm();
+  fireEvent.click(screen.getByRole("button", { name: /crear mi cuenta/i }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    /demasiado común o repetitiva/i,
+  );
+  expect(screen.queryByText(/TEXTO DEL SERVIDOR/)).not.toBeInTheDocument();
+});

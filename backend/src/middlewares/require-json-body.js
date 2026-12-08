@@ -19,9 +19,12 @@ function hasBody(req) {
   return length !== undefined && Number(length) > 0;
 }
 
-function requireJsonBody({ types = DEFAULT_TYPES } = {}) {
+function requireJsonBody({ types = DEFAULT_TYPES, allowMultipart = () => false } = {}) {
   return function requireJsonBodyMiddleware(req, res, next) {
     if (METHODS_WITHOUT_BODY.has(req.method) || !hasBody(req)) return next();
+    // Excepción explícita para los dos endpoints de carga PDF; cada ruta aplica multer
+    // con límites estrictos y valida el archivo antes de persistirlo.
+    if (req.is('multipart/form-data') && allowMultipart(req)) return next();
     // req.is() devuelve false si no hay Content-Type o si no coincide con ningún tipo.
     if (req.is(types)) return next();
     return res.status(415).json({

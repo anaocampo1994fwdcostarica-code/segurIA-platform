@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { z } = require('zod');
-const { checkEnvironmentTarget } = require('./environment-guard');
+const { checkEnvironmentTarget, checkLocalCliTarget } = require('./environment-guard');
 
 // sequelize-cli no recibe --env-file: los archivos se cargan de forma nativa (sin dotenv), si existen.
 //   .env             → conexión común (DB_HOST, DB_PORT, DB_NAME)
@@ -34,10 +34,14 @@ const env = result.data;
 // Barreras (ADR 0016): esta configuración es SOLO de desarrollo/producción.
 // Las pruebas usan src/config/database.test.js (npm run db:test:*).
 const nodeEnv = process.env.NODE_ENV ?? 'development';
+// ADR 0020: además, solo hosts loopback y nunca APP_ENV=demo (el remoto usa npm run db:demo:*).
 const targetProblems =
   nodeEnv === 'test'
     ? ['NODE_ENV=test no está permitido aquí: use npm run db:test:* (src/config/database.test.js)']
-    : checkEnvironmentTarget({ nodeEnv, database: env.DB_NAME, user: env.DB_MIGRATOR_USER, role: 'migrator' });
+    : [
+        ...checkLocalCliTarget({ appEnv: process.env.APP_ENV, host: env.DB_HOST }),
+        ...checkEnvironmentTarget({ nodeEnv, database: env.DB_NAME, user: env.DB_MIGRATOR_USER, role: 'migrator' }),
+      ];
 if (targetProblems.length > 0) {
   console.error(`Configuración de migraciones insegura:\n${targetProblems.map((p) => `- ${p}`).join('\n')}`);
   process.exit(1);

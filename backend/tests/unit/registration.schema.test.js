@@ -43,4 +43,26 @@ describe('esquema de registro', () => {
       }),
     ).toThrow('La solicitud de registro no es válida');
   });
+
+  test.each(['qwertyuiop1234567890', 'contraseñacontraseña'])(
+    'rechaza contraseñas comunes o repetitivas (%s)',
+    (password) => {
+      let error;
+      try {
+        parseRegistration({
+          fullName: 'Persona Sintética',
+          email: 'persona@example.test',
+          password,
+          legalDecisions: [decision],
+        });
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+      expect(error.detalles.fields).toEqual([
+        { path: 'password', message: 'La contraseña es demasiado común o repetitiva' },
+      ]);
+      expect(JSON.stringify(error.detalles)).not.toContain(password);
+    },
+  );
 });

@@ -19,6 +19,9 @@ jest.mock('../../src/config/manual-runtime-context', () => ({
 jest.mock('../../src/modules/identity-access/email-verification.service', () => ({
   consumeCapturedVerification: jest.fn().mockResolvedValue(true),
 }));
+jest.mock('../../src/modules/identity-access/password-reset.service', () => ({
+  isCapturedPasswordResetUsable: jest.fn().mockResolvedValue(true),
+}));
 
 const service = require('../../src/modules/notifications/manual-capture.service');
 const { consumeCapturedVerification } = require('../../src/modules/identity-access/email-verification.service');
@@ -138,12 +141,82 @@ describe('manual capture service', () => {
     await expect(service.consumeVerification('valeria.solis@example.test')).resolves.toBeNull();
     service.captureVerification({ to: 'valeria.solis@example.test', token, expiresAt });
     service.clearCaptures();
-    expect(service.snapshotForTests()).toEqual({ size: 0, recipients: [] });
+    expect(service.snapshotForTests()).toEqual({ size: 0, recipients: [], resetRecipients: [] });
   });
 
   test('credencial usa comparación de longitud y contenido', () => {
     expect(service.credentialsEqual('secret', 'secret')).toBe(true);
     expect(service.credentialsEqual('secret', 'other')).toBe(false);
     expect(service.credentialsEqual('secret', undefined)).toBe(false);
+  });
+
+  describe('recuperación de contraseña', () => {
+    const { isCapturedPasswordResetUsable } = require('../../src/modules/identity-access/password-reset.service');
+    const issuedAt = new Date();
+    const recipient = 'valeria.solis@example.test';
+    beforeEach(() => isCapturedPasswordResetUsable.mockResolvedValue(true));
+
+    test('separa los enlaces de verificación y recuperación', async () => {
+      service.captureVerification({ to: recipient, token, expiresAt });
+      expect(service.capturePasswordReset({ to: recipient, token: 'r'.repeat(43), expiresAt, issuedAt })).toEqual({
+        captured: true,
+      });
+      await expect(service.consumePasswordReset(recipient)).resolves.toEqual({
+        resetUrl: `http://127.0.0.1:5174/restablecer-contrasena#token=${'r'.repeat(43)}`,
+      });
+      await expect(service.consumePasswordReset(recipient)).resolves.toBeNull();
+      await expect(service.consumeVerification(recipient)).resolves.toMatchObject({
+        verificationUrl: expect.stringContaining('/verificar-correo#token='),
+      });
+    });
+
+    test('una notificación retrasada no reemplaza un enlace más reciente', async () => {
+      const newer = { to: recipient, token: 'n'.repeat(43), expiresAt, issuedAt: new Date(issuedAt.getTime() + 1000) };
+      expect(service.capturePasswordReset(newer)).toEqual({ captured: true });
+      expect(service.capturePasswordReset({ to: recipient, token: 'o'.repeat(43), expiresAt, issuedAt })).toEqual({
+        captured: false,
+        reason: 'stale',
+      });
+      await expect(service.consumePasswordReset(recipient)).resolves.toMatchObject({
+        resetUrl: expect.stringContaining('n'.repeat(43)),
+      });
+    });
+
+    test('descarta el enlace si el token ya no es utilizable en la base', async () => {
+      service.capturePasswordReset({ to: recipient, token: 'r'.repeat(43), expiresAt, issuedAt });
+      isCapturedPasswordResetUsable.mockResolvedValue(false);
+      await expect(service.consumePasswordReset(recipient)).resolves.toBeNull();
+      expect(service.snapshotForTests().resetRecipients).toEqual([]);
+    });
+
+    test('rechaza destinatarios no autorizados, tokens inválidos, consumidos y vencidos', async () => {
+      expect(service.capturePasswordReset({ to: 'otra@example.test', token, expiresAt, issuedAt }).reason).toBe(
+        'unauthorized',
+      );
+      expect(service.capturePasswordReset({ to: recipient, token: 'malo', expiresAt, issuedAt }).reason).toBe(
+        'unauthorized',
+      );
+      expect(
+        service.capturePasswordReset({ to: recipient, token, expiresAt: new Date(Date.now() - 1), issuedAt }).reason,
+      ).toBe('expired');
+      service.capturePasswordReset({ to: recipient, token, expiresAt, issuedAt });
+      await service.consumePasswordReset(recipient);
+      expect(
+        service.capturePasswordReset({ to: recipient, token, expiresAt, issuedAt: new Date(Date.now() + 5000) }).reason,
+      ).toBe('already-consumed');
+      await expect(service.consumePasswordReset('otra@example.test')).resolves.toBeNull();
+    });
+
+    test('no se activa fuera del entorno manual autorizado', () => {
+      manualEnv.APP_ENV = 'development';
+      try {
+        expect(service.capturePasswordReset({ to: recipient, token, expiresAt, issuedAt })).toEqual({
+          captured: false,
+          reason: 'disabled',
+        });
+      } finally {
+        manualEnv.APP_ENV = 'manual';
+      }
+    });
   });
 });

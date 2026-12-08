@@ -17,9 +17,9 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react()],
     server: {
-      // Solo IPv4 local (no expone el servidor a la red). Abrir con http://127.0.0.1:5173;
-      // "localhost" puede resolverse a IPv6 (::1) y no conectar.
-      host: "127.0.0.1",
+      // Solo loopback (no expone el servidor a la red). Abrir con http://localhost:5173;
+      // El proxy mantiene IPv4 explícito hacia el backend.
+      host: "localhost",
       port: manual ? 5174 : 5173,
       strictPort: true,
       proxy: {

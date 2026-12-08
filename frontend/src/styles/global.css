@@ -117,8 +117,8 @@ h2,
   padding: var(--space-2) var(--space-4);
   font: inherit;
   font-weight: 600;
-  color: var(--color-primary-contrast);
-  background: var(--color-primary);
+  color: var(--color-action-text);
+  background: var(--color-action);
   border: none;
   border-radius: var(--space-2);
   text-decoration: none;

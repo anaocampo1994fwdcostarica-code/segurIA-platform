@@ -20,6 +20,9 @@ La configuración se carga mediante archivos separados y comandos explícitos.
 Las guardas comprueban nombre de base, usuario configurado e identidad efectiva
 de PostgreSQL, incluido el marcador `seguria:manual`.
 
+> **Actualización 2026-12-07:** el ADR 0025 define la única excepción a `EMAIL_PROVIDER=disabled`,
+> con activación explícita y destinatario sintético.
+
 ## Consecuencias
 
 Se evita alterar `seguria_dev` o `seguria_test` y se mantiene separada la

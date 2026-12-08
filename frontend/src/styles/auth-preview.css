@@ -558,3 +558,53 @@
     transition: none !important;
   }
 }
+
+/* Autenticación funcional (tarea 1.5, bloque C): inicio de sesión, recuperación y cuenta. */
+.auth-password-field--single .auth-inline-button {
+  top: 1.5rem;
+  bottom: auto;
+  display: grid;
+  height: 2.5rem;
+  place-items: center;
+}
+.auth-forgot-link {
+  justify-self: end;
+  margin-top: -0.25rem;
+  font-size: 0.8125rem;
+}
+.auth-footnote--center {
+  margin: 0;
+  text-align: center;
+}
+.auth-button-link {
+  display: inline-grid;
+  place-items: center;
+  text-decoration: none;
+}
+.auth-loading {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+.auth-account__list {
+  display: grid;
+  gap: 0.625rem;
+  margin: 0;
+}
+.auth-account__list > div {
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--ocean-100);
+}
+.auth-account__list dt {
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+}
+.auth-account__list dd {
+  margin: 0;
+  color: var(--ocean-900);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}

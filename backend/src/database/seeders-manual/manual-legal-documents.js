@@ -23,6 +23,16 @@ const MANUAL_DOCUMENTS = Object.freeze([
     content:
       'DOCUMENTO SINTÉTICO DE PRUEBA — SIN VALIDEZ JURÍDICA.\n\nEste aviso ficticio explica que los datos de esta prueba se utilizan únicamente para validar el registro y la verificación de correo de SegurIA.',
   },
+  {
+    id: 'b5000000-0000-4000-8000-000000000003',
+    versionId: 'b5000000-0000-4000-8000-000000000103',
+    documentType: 'specific_consent',
+    slug: 'manual-synthetic-specific-consent',
+    purpose: 'specific_consent',
+    version: 'manual-synthetic-1.0',
+    content:
+      'DOCUMENTO SINTÉTICO DE PRUEBA — SIN VALIDEZ JURÍDICA.\n\nEste texto ficticio permite probar el otorgamiento y la revocación de un consentimiento específico en SegurIA. No autoriza tratamientos de datos reales, no describe una finalidad comercial real y no crea obligaciones legales.',
+  },
 ]);
 
 const MANUAL_DOCUMENT_IDS = Object.freeze(MANUAL_DOCUMENTS.map((document) => document.id));
@@ -115,8 +125,8 @@ async function findExisting(queryInterface, transaction) {
     `SELECT id, document_type, slug, audience, status
        FROM legal_documents
       WHERE audience = 'registration'
-        AND document_type IN ('terms_and_conditions', 'privacy_notice')`,
-    { transaction },
+        AND document_type IN (:documentTypes)`,
+    { replacements: { documentTypes: MANUAL_DOCUMENTS.map(({ documentType }) => documentType) }, transaction },
   );
   const [versionsResult] = await queryInterface.sequelize.query(
     `SELECT id, legal_document_id, version, content, content_hash, status,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
+import { useOptionalAccessibility } from "../../accessibility/useAccessibility";
 import { Card } from "../design-system";
 import { insuranceCategories } from "../../data/insuranceCategories";
 
@@ -9,6 +10,9 @@ function InsuranceCategoryCarousel() {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [transitioning, setTransitioning] = useState(true);
+  // "Detener animaciones" del menú de accesibilidad detiene también el avance automático.
+  const motionStopped =
+    useOptionalAccessibility()?.preferences.motion === "reduced";
   const [reduced, setReduced] = useState(
     () =>
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
@@ -21,13 +25,14 @@ function InsuranceCategoryCarousel() {
     return () => media.removeEventListener("change", update);
   }, []);
   useEffect(() => {
-    if (!playing || hovered || focused || reduced) return undefined;
+    if (!playing || hovered || focused || reduced || motionStopped)
+      return undefined;
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible")
         setCurrent((value) => value + 1);
     }, 5000);
     return () => window.clearInterval(timer);
-  }, [playing, hovered, focused, reduced]);
+  }, [playing, hovered, focused, reduced, motionStopped]);
   const goTo = (value: number) => {
     setTransitioning(true);
     setCurrent(

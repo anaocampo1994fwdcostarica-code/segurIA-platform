@@ -1,7 +1,8 @@
 # SegurIA · Backend
 
 API REST de SegurIA: Node.js 24 LTS, Express 5 (CommonJS), Sequelize 6 y PostgreSQL 17.
-Arquitectura: `docs/arquitectura/08-arquitectura.md`. Usuarios de base de datos: ADR 0014.
+Arquitectura: `docs/arquitectura/08-arquitectura.md`. Modelo de datos (DER y diccionario):
+`docs/arquitectura/22-modelo-de-datos.md`, regenerable con `node scripts/generate-data-dictionary.js`. Usuarios de base de datos: ADR 0014.
 
 ## Configuración local
 
@@ -32,6 +33,13 @@ npm run db:migrate
 npm run db:seed        # datos SINTÉTICOS (Aseguradora Demo S.A.)
 npm run dev
 ```
+
+En desarrollo, el frontend se abre en `http://localhost:5173`; Vite reenvía
+`/api` al backend local en `http://127.0.0.1:3000`. El backend continúa
+escuchando solo en `127.0.0.1:3000` y `APP_PUBLIC_URL` debe ser
+`http://localhost:5173` para que los enlaces de verificación y recuperación
+usen el origen habitual. CORS acepta únicamente los dos orígenes loopback
+explícitos, sin comodines.
 
 ## Scripts
 
@@ -75,3 +83,40 @@ límite específico. El proveedor de correo está deshabilitado por defecto;
 remitente y un dominio autorizados. No se realizan envíos reales con la
 configuración predeterminada. El contrato detallado está en
 `docs/arquitectura/19-verificacion-correo-electronico.md`.
+
+## Pólizas y documentos (M02/M09)
+
+Las migraciones `20261208000001` y `20261208000002` crean las tablas de documentos,
+procesamiento acotado, productos, condiciones, pólizas y versiones. Ejecútelas con
+los runners del entorno objetivo (`db:migrate`, `db:test:migrate` o
+`db:manual:migrate`); no se ejecutan al arrancar el backend.
+
+Las cargas PDF están limitadas a 15 MiB, 200 páginas y 1 000 000 de caracteres.
+Los originales se guardan fuera del repositorio en un directorio privado por
+`APP_ENV`; `DOCUMENT_STORAGE_PATH` opcional debe apuntar fuera del repositorio.
+No se persiste el texto extraído ni se procesa OCR. Las cargas están deshabilitadas
+para `demo` y producción hasta incorporar almacenamiento privado duradero.
+
+Las operaciones con números de póliza requieren
+`POLICY_NUMBER_ENCRYPTION_KEY` y `POLICY_NUMBER_HMAC_KEY`, ambas de 32 bytes
+codificadas en Base64URL. Genere valores independientes con un CSPRNG, guárdelos
+solo en el gestor de secretos del entorno y resguárdelos antes de usarlos: no se
+registran, versionan ni muestran. La pérdida de la clave AES impide descifrar los
+números; la rotación requiere un procedimiento coordinado para conservar búsquedas.
+
+## Inteligencia artificial (fases 3 y 4)
+
+La IA está **deshabilitada por defecto**. Configure en el `.env` local (nunca en el chat ni en GitHub):
+
+- `LLM_PROVIDER=simulated`: respuestas de prueba identificadas, sin red ni costo.
+- `LLM_PROVIDER=deepseek` y `DEEPSEEK_API_KEY`: modelo real, **solo con datos sintéticos**.
+- Modelo: `LLM_MODEL=deepseek-flash`. Presupuesto global acumulado: `AI_BUDGET_USD` (con `0`, el valor por defecto, no se llama al proveedor).
+- Límites: `AI_RATE_LIMIT_PER_MINUTE`, `AI_DAILY_LIMIT`, `AI_MAX_CONCURRENCY`, `AI_MAX_INPUT_TOKENS`, `LLM_MAX_TOKENS`, `LLM_TIMEOUT_MS`.
+- Razonamiento: `AI_THINKING_DISABLED_AGENTS` (por defecto, los tres agentes de cálculo).
+- Consumo por agente y modelo: `SELECT agent, model, status, count(*), sum(charged_nano) / 1e9 AS usd FROM ai_provider_attempts GROUP BY 1,2,3;` Detalle en el ADR 0024.
+
+Requiere las claves de póliza (de ellas se deriva el cifrado de resultados). Después de migrar:
+
+- desarrollo: `npx sequelize-cli db:seed --seed 20261209000001-synthetic-ai-content.js`
+- manual: `npm run db:manual:seed:ai`
+- PDF ficticio para probar: `node scripts/synthetic-policy-pdf.js <ruta.pdf>`

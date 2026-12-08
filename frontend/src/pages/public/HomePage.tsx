@@ -26,7 +26,7 @@ const benefits = [
 function HomePage() {
   return (
     <PublicLayout>
-      <main id="contenido">
+      <main id="contenido" tabIndex={-1}>
         <section id="inicio" className="home-hero" aria-labelledby="home-title">
           <div className="home-container home-hero__grid">
             <PublicHeroCarousel />

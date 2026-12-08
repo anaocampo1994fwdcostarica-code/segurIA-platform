@@ -1,0 +1,45 @@
+# n8n Community Edition solo para este equipo (ADR 0025). No contiene secretos.
+# Datos y credenciales cifradas en un volumen de Docker; la clave de cifrado en
+# %LOCALAPPDATA%\SegurIA\n8n. Ambos fuera del repositorio y de OneDrive.
+name: seguria-n8n
+
+services:
+  n8n:
+    # Versión fijada por digest (índice multiplataforma) para una instalación reproducible.
+    image: docker.n8n.io/n8nio/n8n:3.4.5@sha256:099941b764c43f6f3acd2683714fe32abb3a7eb3a2f3cb9ace1c7ad9bd0d668d
+    restart: 'no'
+    ports:
+      # Solo loopback: n8n no queda accesible desde la red.
+      - '127.0.0.1:5678:5678'
+    environment:
+      GENERIC_TIMEZONE: America/Costa_Rica
+      TZ: America/Costa_Rica
+      N8N_DIAGNOSTICS_ENABLED: 'false'
+      N8N_VERSION_NOTIFICATIONS_ENABLED: 'false'
+      N8N_TEMPLATES_ENABLED: 'false'
+      N8N_PERSONALIZATION_ENABLED: 'false'
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: 'true'
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: 'true'
+      # La clave se lee de un archivo montado: no aparece en las variables del contenedor.
+      N8N_ENCRYPTION_KEY_FILE: /run/secrets/n8n_encryption_key
+      # Los nodos HTTP no pueden llamar a redes privadas, salvo al backend de este equipo.
+      N8N_SSRF_PROTECTION_ENABLED: 'true'
+      N8N_SSRF_ALLOWED_HOSTNAMES: host.docker.internal
+      N8N_PUBLIC_API_DISABLED: 'true'
+      # Las respuestas del backend solo traen conteos; aun así se guarda lo mínimo.
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_SAVE_MANUAL_EXECUTIONS: 'false'
+      EXECUTIONS_DATA_PRUNE: 'true'
+      EXECUTIONS_DATA_MAX_AGE: '72'
+    volumes:
+      - n8n_data:/home/node/.n8n
+    secrets:
+      - n8n_encryption_key
+
+volumes:
+  n8n_data:
+
+secrets:
+  n8n_encryption_key:
+    file: ${LOCALAPPDATA}/SegurIA/n8n/encryption-key

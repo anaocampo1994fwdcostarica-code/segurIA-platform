@@ -40,16 +40,16 @@ Si un documento no está disponible, se informa antes de asumir su contenido. Si
 - No guardar secretos en el código, en `platform_settings` ni en GitHub.
 - No borrar migraciones, datos ni archivos sin autorización.
 - No incorporar funcionalidades fuera del anteproyecto ni los 12 temas complementarios de investigación de FWD.
-- No versionar `docs/fwd/`, `docs/anteproyecto/`, `docs/marca/` ni `docs/mockups/` (referencia local). Nunca usar `git add -f` para evadir el `.gitignore`.
+- No versionar `docs/fwd/`, `docs/anteproyecto/`, `docs/marca/` ni `docs/mockups/` (referencia local). Única excepción autorizada: `docs/anteproyecto/SegurIA_Anteproyecto_Multirramo_version_abreviada.pdf` (`docs/gobernanza/anteproyecto-version-abreviada.md`). Nunca usar `git add -f` para evadir el `.gitignore`.
 
 ## Política de Git
 
-Rama de trabajo: `Ana`. No modificar ni cambiar a `main`.
+Flujo `main` / `develop` / `feature/*` / `fix/*` (C05, `docs/gobernanza/flujo-git.md`). `main` solo se actualiza mediante pull request autorizado; `Ana` se conserva.
 
 ### Antes de comenzar una tarea
 
 1. Verificar el repositorio.
-2. Verificar que la rama activa sea `Ana`.
+2. Verificar la rama activa y, para un cambio nuevo, crear `feature/*` o `fix/*` desde `develop`.
 3. Ejecutar `git status`.
 4. Ejecutar `git fetch origin`.
 5. Revisar si hay cambios nuevos en `origin/main` o `origin/Ana`.
@@ -60,13 +60,17 @@ No ejecutar `git pull origin main` automáticamente después de cada commit.
 
 ### Al finalizar una tarea
 
+Regla de integridad: comprobar el resultado de cada comando de staging; si falla,
+detener commit y push. Revisar `git diff --cached` antes de confirmar y no publicar
+estados intermedios que rompan frontend o backend.
+
 1. Ejecutar las pruebas y verificaciones correspondientes.
 2. Revisar `git status` y `git diff`.
 3. Verificar que no haya secretos, credenciales, documentos privados ni datos personales reales.
 4. Preparar con `git add` solo los archivos de la tarea. `git add .` solo si se comprobó que todo lo detectado pertenece a la tarea y puede versionarse.
 5. Revisar `git diff --cached`.
 6. Crear un commit convencional, corto y en español.
-7. Ejecutar `git push origin Ana` y verificar que fue exitoso.
+7. Ejecutar `git push origin <rama de trabajo>`, verificar que fue exitoso y abrir el PR hacia `develop`.
 8. Informar hash, mensaje y estado final de Git.
 
 ### Convenciones de commits
@@ -86,3 +90,10 @@ Ver el estado en `docs/arquitectura/10-plan-implementacion.md`.
 La tarea 0.7 incluye pruebas frontend, cobertura, auditoría de dependencias y
 actualización de ADR/gobernanza. La auditoría npm requiere conectividad al
 registry y no debe sustituirse por resultados históricos.
+
+## Protección de archivos de credenciales
+
+- Toda búsqueda general (grep, rg, Select-String, Glob, listados recursivos con contenido) realizada por asistentes o subagentes debe excluir explícitamente los archivos `.env` reales: `**/.env`, `**/.env.*` y cualquier archivo de credenciales, salvo las plantillas `*.example`.
+- Las plantillas `.env*.example` pueden leerse.
+- Los archivos reales de credenciales (`.env`, `.env.manual*`, `.env.test*`, `.env.migrations`, `.env.demo`, `.env.demo.migrations`, certificados y claves) solo se abren cuando sea estrictamente necesario y esté autorizado, sin imprimir sus valores (por ejemplo, comprobando solo si una variable existe o cumple un formato).
+- Al delegar en subagentes, incluir esta restricción en sus instrucciones.
