@@ -302,3 +302,10 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R95 (abierto, bajo):** la API Key se retiró de `.env.manual`, pero puede constar en el historial de OneDrive. Se mitiga al revocarla en Resend (pendiente de la responsable).
 - **R99 (abierto, bajo):** el aviso quedó «aceptado»; la entrega no está confirmada.
 - **R101 (abierto, bajo):** el panel administrativo muestra el estado agregado, no el identificador del proveedor de cada correo; hoy se consulta en la base.
+
+### Verificación en el panel de Resend y revocación de la clave (2026-12-07)
+
+- **R43 y R89 (sin cambios, abiertos, no aceptados):** el correo verificado no llevaba token; la verificación no aporta evidencia sobre el tratamiento de enlaces con token.
+- **R90 (abierto, medio):** en el panel, el cuerpo de la solicitud tenía `html: null` y el contenido en `text`, con el enlace original `http://localhost:5173/iniciar-sesion`. Solo se revisó el cuerpo de la solicitud, no el mensaje final recibido. El texto copiado del panel parece unir los saltos de línea; no se ha determinado si es un defecto del mensaje o del copiado.
+- **R95 (abierto, bajo):** la API Key `SegurIA-Development` fue revocada por la responsable; una copia en el historial de OneDrive ya no es utilizable. El riesgo sigue abierto por el secreto de automatización de `backend/.env.manual`.
+- **R99 (abierto, bajo):** Resend registró los eventos *Sent* y *Delivered* hacia la dirección sintética `delivered+seguria@resend.dev`. Esa es la entrega en el proveedor; la recepción de esos eventos por el webhook de SegurIA sigue sin probar (requiere URL HTTPS pública), y la base mantiene el estado `accepted`.

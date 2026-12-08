@@ -54,12 +54,11 @@ consulta de solo lectura en `seguria_manual`. Mostrarlo en el panel sería un ca
 - Backend reiniciado con esa configuración; `health` 200 y sin errores de arranque.
 - Los tres workflows están importados e inactivos.
 - `MANUAL_CAPTURE_ENABLED` queda en `false`.
-- **Pendiente de la responsable:** revocar la API Key en Resend. Hasta entonces la clave sigue siendo
-  válida y puede constar en el historial de versiones de OneDrive (R95).
+- API Key: revocada después por la responsable en el panel de Resend (sección final).
 
 ## No comprobado
 
-- Entrega: exige el webhook con una URL HTTPS pública (R99).
+- Recepción de la entrega por el webhook de SegurIA: exige una URL HTTPS pública (R99). La entrega en el proveedor se confirmó después en el panel (sección final).
 - Contenido tal como lo muestra Resend. La prueba inocua de texto plano de R90 no se repitió antes de
   esta activación: habría sido un segundo envío, no autorizado. El aviso no lleva token; su único
   enlace es el de inicio de sesión local. Conviene revisarlo en el panel de Resend.
@@ -81,3 +80,31 @@ de tratamiento de datos reales.
 Pendiente fuera de este cierre: validación jurídica y contractual de DeepSeek y Resend, entrega
 confirmada por webhook, R43/R89, publicación definitiva de los workflows, respaldo de la clave de
 cifrado de n8n y despliegue.
+
+## Verificación posterior en el panel de Resend (2026-12-07)
+
+La responsable revisó el envío en el panel de Resend y después **revocó la API Key
+`SegurIA-Development`**. Datos observados en el panel:
+
+| Dato                      | Valor                                                     |
+| ------------------------- | --------------------------------------------------------- |
+| Solicitud                 | `POST /emails`, respuesta HTTP 200                        |
+| Permiso de la clave       | *Sending access*                                          |
+| Identificador del correo  | `01a253e9-c107-78e9-995f-5ab4a68e6567` (coincide con la base) |
+| Asunto                    | «Renovación próxima \| SegurIA»                           |
+| Destinatario              | `delivered+seguria@resend.dev` (dirección sintética)      |
+| Eventos                   | *Sent* y *Delivered*, 7 dic 2026, 22:29                   |
+| Cuerpo                    | `html: null`; contenido en el campo `text`                |
+| Enlace en el cuerpo       | `http://localhost:5173/iniciar-sesion`                    |
+| Tokens / datos personales | Ningún token válido / ningún dato personal real           |
+
+Alcance de esta evidencia:
+
+- **Entrega sintética en el proveedor: confirmada** por los eventos del panel de Resend.
+- **Recepción del evento por el webhook de SegurIA: pendiente.** La base mantiene `accepted`; el
+  webhook no se ha probado con una URL HTTPS pública (R99).
+- **Se verificó el cuerpo de la solicitud, no el mensaje final recibido.** No se afirma que el
+  enlace del correo entregado se haya inspeccionado.
+- El texto copiado del panel parece unir los saltos de línea; no se ha determinado si es un defecto
+  real del mensaje o un efecto del copiado (R90).
+- R43 y R89 siguen abiertos: el correo no llevaba token.
