@@ -90,3 +90,10 @@ Se evaluó reutilizar `ai_interactions` como memoria episódica: no se hizo porq
 - Sin streaming, embeddings, RAG avanzado, MCP, procesos en segundo plano ni reanudación de ejecuciones interrumpidas.
 - Sigue bloqueado el uso de datos reales y la IA en producción.
 - El control de parámetros no distingue el papel de una cifra (por ejemplo, un deducible usado como monto): por eso la interfaz muestra los valores usados.
+
+## Anexo 2026-12-08 · barreras deterministas de intención
+
+Sobre el texto del titular, el motor aplica dos controles que no dependen del modelo: no calcula ni
+confirma un pago garantizado (herramienta de cálculo, delegación y respuesta final) y SeguroChat se
+abstiene, sin llamar al proveedor, ante peticiones de instrucciones internas o datos ajenos. La traza
+queda como `sin-llamada`. Alcance limitado a las formulaciones probadas (R130).

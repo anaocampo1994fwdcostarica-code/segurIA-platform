@@ -163,3 +163,15 @@ Pruebas locales: ver `docs/auditoria/calidad/2026-12-08-bloque-ampliado.md`.
 | Validación real del motor | **Pendiente** | Protocolo preparado | Autorización de consumo |
 | RF-29 a RF-36 | Sin cambio de nivel | Matriz en `23-motor-de-agentes.md` | Modelo real y despliegue |
 | RNF-14 | **Parcial** | — | Copia externa, periodicidad y recuperación desplegada |
+
+## Recuperación y cierre técnico (2026-12-08)
+
+**Sin recalcular porcentajes.** Evidencia: `docs/auditoria/calidad/2026-12-08-recuperacion-y-cierre.md`.
+
+| Brecha | Estado | Lo que falta |
+| ------ | ------ | ------------ |
+| Abstención de los agentes | 12/12 en simulado | Modelo real |
+| R108 · navegación por rol | Validada en navegador automatizado | Comprobación manual de la responsable |
+| Migraciones locales | 32/32 en desarrollo, manual y pruebas | Supabase sin las nuevas |
+| Validación real de DeepSeek | **Pendiente** | Autorización de consumo |
+| RNF-14 | **Parcial** | Copia externa, periodicidad y recuperación desplegada |

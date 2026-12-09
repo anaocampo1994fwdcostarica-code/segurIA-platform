@@ -28,7 +28,8 @@ con DeepSeek. Matriz, diagramas y demostración en `docs/arquitectura/23-motor-d
 
 **¿Cómo demuestran que funciona?** 64 casos sintéticos (8 por agente) con resultados esperados fijados
 antes de ejecutar y 17 métricas deterministas: `docs/arquitectura/24-evaluacion-de-agentes.md`. En
-simulado aprueban 61; los tres que fallan (abstención) se explican. No son resultados de DeepSeek.
+simulado aprueban los 64 (la línea base fue 61/64; los tres casos de abstención se corrigieron con
+barreras deterministas y una regla del simulador). No son resultados de DeepSeek.
 
 **¿Cuánto puede gastar una consulta?** Como máximo 10 llamadas, 24 576 tokens de salida y USD 0,10,
 compartidos con delegaciones y reintentos, además del presupuesto global.

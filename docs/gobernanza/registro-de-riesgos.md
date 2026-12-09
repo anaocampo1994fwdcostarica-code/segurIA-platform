@@ -321,7 +321,7 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 ### Roles (2026-12-08, ADR 0028)
 
 - **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` aplicada en desarrollo y manual el 2026-12-08; pendiente en demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
-- **R108 (reabierto, medio, 2026-12-08):** en una validación manual posterior, una gestora autenticada terminó en `/mi-cuenta` sin menú para volver a SegurIA Business. El flujo podía conservar `/mi-cuenta` como destino interno previo; la pantalla estaba fuera de `PrivateLayout`. La corrección integra la pantalla y la navegación de retorno. La validación de las cinco cuentas en Chrome quedó bloqueada porque Windows Credential Manager no contiene las entradas esperadas (`exists` devolvió `none`); no se recrearon credenciales. `.env.manual` ya estaba en modo simulado; se arrancó y verificó temporalmente el backend manual y se detuvo después sin llamadas externas. Las pruebas automatizadas del árbol real aprobaron; falta la comprobación autenticada en navegador para cerrar el riesgo.
+- **R108 (reducido, bajo, 2026-12-08):** una gestora terminó en `/mi-cuenta` sin menú para volver a su panel. Corregido en `726f066` y `5456c44`. El mismo día se validaron las cinco cuentas sintéticas en Chrome automatizado (once pasos por cuenta, incluidos retorno, recarga, cierre de sesión y rechazo de rutas ajenas). **Sigue abierto** hasta la comprobación manual de la responsable. El `none` anterior de Credential Manager se debía a que se consultó desde otra cuenta de Windows: las cinco entradas existen.
 - **R109 (reducido, 2026-12-08: scripts de preparación y verificación actualizados y la consulta posterior probada en local; sin ejecutar en Supabase):** las migraciones 20261211000001–2 y el código de asignación deben desplegarse juntos. `verify-demo-supabase.sql` no comprueba aún los privilegios de `roles` ni `TEMPORARY`.
 
 ## Riesgos del cierre del segundo avance (2026-12-08)
@@ -358,10 +358,17 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R126 (reducido, bajo):** existe el conjunto de 64 casos con métricas y regresión en CI. Falta ejecutarlo con el modelo real, confirmar la cantidad exigida y decidir sobre el LLM como juez.
 - **R124 y R125:** sin cambios. EXC-02 de la evaluación ilustra R125.
 - **R127 (abierto, bajo):** los límites por ejecución de llamadas, salida y costo (10, 24 576 y USD 0,10) son propuestas sin medición real y podrían cortar lecturas largas de PolicyReader.
-- **R128 (cerrado, 2026-12-08):** las causas de EXC-02, CA-08 y SC-08 se corrigieron con barreras y reglas semánticas específicas, sin modificar el conjunto ni su línea base; el rerun obtiene 12/12 abstenciones (100 %) y 64/64 casos. Evidencia: `docs/arquitectura/24-evaluacion-de-agentes.md`.
+- **R128 (cerrado en simulado, 2026-12-08):** EXC-02, CA-08 y SC-08 corregidos sin modificar el conjunto ni la línea base: 64/64 y abstención 12/12. Evidencia: `docs/arquitectura/24-evaluacion-de-agentes.md`.
 
 ### Actualización 2026-12-08 · exposición de la API
 
 - **Documentación interactiva (hallazgo): cerrado.** Se cierra por `APP_ENV` o `NODE_ENV`.
 - **R129 (abierto, bajo):** no se midió si los tiempos de respuesta de recuperación, reenvío o inicio de sesión permiten enumerar cuentas; el webhook de correo (no activado) admite repetir un evento firmado durante 5 minutos.
 - Detalle y matriz por entorno: `docs/arquitectura/25-exposicion-de-la-api.md`. Nada probado desplegado.
+
+### Actualización 2026-12-08 · recuperación y cierre
+
+- **R130 (abierto, medio):** las barreras de pago garantizado y de divulgación son expresiones regulares: pueden no reconocer otras formulaciones o bloquear una consulta legítima. El aislamiento no depende de ellas. Revisar con consultas reales sintéticas.
+- **R131 (abierto, bajo):** `GET /api/auth/csrf` admite 30 solicitudes por IP cada 15 minutos y cada recarga de página gasta una; superado el límite no se restaura la sesión. Ocurrió durante la validación automatizada. No se modificó el control; evitar recargas repetidas en la demostración y revisar el valor antes de desplegar (junto con R117).
+- **R132 (abierto, bajo):** el equipo de desarrollo entra en Modern Standby y deja pruebas sin respuesta; fue la causa comprobada de un tiempo agotado en integración (82 s suspendido frente a un límite de 60 s).
+- R122 (alto), R123 (medio), R129 (bajo) y RNF-14 (parcial) **sin cambios**.

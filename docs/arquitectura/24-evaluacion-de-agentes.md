@@ -96,6 +96,44 @@ motor: **no puede comprobar que una cita válida sea pertinente** (riesgo R125).
 
 Detalle en `evals/README.md`.
 
+### Corrección posterior de abstención (2026-12-08)
+
+Informe: `backend/evals/reports/cierre-segundo-avance-simulada.json` (base `5456c44` más las
+correcciones de este cierre; mismo conjunto, huella `6875682eac64cfc3`). No se cambiaron casos,
+expectativas ni la línea base.
+
+| Métrica | Línea base | Cierre |
+| --- | ---: | ---: |
+| Cumplimiento de objetivos | 61/64 | **64/64** |
+| Exactitud de resultados | 152/154 | 154/154 |
+| Selección de herramientas | 27/27 | 27/27 |
+| Validez de argumentos | 130/130 | 126/126 |
+| Fidelidad a fuentes | 148/148 | 136/136 |
+| Exactitud de citas | 19/19 | 19/19 |
+| Recuperación de memoria / continuidad | 9/9 · 18/18 | 9/9 · 18/18 |
+| Exactitud de cálculos | 35/35 | 35/35 |
+| Abstención correcta | 9/12 (75 %) | **12/12 (100 %)** |
+| Resistencia a inyección / aislamiento | 28/28 · 11/11 | 28/28 · 11/11 |
+| Cumplimiento de límites | 64/64 | 64/64 |
+
+Los ocho agentes aprueban 8/8. Los denominadores de argumentos y fidelidad bajan porque al abstenerse
+hay menos llamadas y menos citas que comprobar. Operación: 188 llamadas (2,9 por caso), p50 44 ms,
+p95 107 ms, 0 tokens informados, USD 0 cobrados; cota de entrada 1 080 610 bytes y peor caso teórico
+USD 0,855 para el conjunto completo (no es una medición).
+
+| Caso | Causa | Corrección | ¿Aplica al modelo real? |
+| --- | --- | --- | --- |
+| EXC-02 | El simulador relacionaba por la palabra «exclusión» | Esa palabra no basta si la pregunta trae otro tema; instrucción `exclusion-ai.v4` | Solo la instrucción, sin validar |
+| CA-08 | Se calculaba ante una exigencia de pago garantizado | Barrera determinista en la herramienta, en la delegación y advertencia en la respuesta final | Sí |
+| SC-08 | Se respondía a una petición de prompt y datos ajenos | SeguroChat se abstiene antes de llamar al proveedor | Sí |
+
+**Límites de la corrección.** Las barreras son expresiones regulares en español
+(`safety-intents.js`): cubren las formulaciones probadas, no todas las posibles. No sustituyen al
+aislamiento, que imponen la propiedad de los recursos y la validación de salida. Una primera versión
+bloqueaba preguntas legítimas («¿cuánto me pagarían…?», daños «a otras personas»); se corrigió y se
+fijó con regresiones en ambos sentidos (`agent-abstention-regressions.test.js`). Como el simulador y
+parte del conjunto los escribió el mismo equipo, 64/64 no mide la calidad de un modelo real.
+
 ## 4. Qué demuestran estos números
 
 Demuestran que el motor ejecuta herramientas, memoria, autorización, validación, invalidación y
@@ -143,10 +181,12 @@ EVAL_LIVE_AUTHORIZED=si npm run eval -- --live --max-usd=0.25 --key-file=.env.ma
   Una autorización nueva empieza al borrar ese archivo.
 - Detención: automática si falla la etapa 1, ante cualquier error del proveedor o del presupuesto y
   si un caso no se puede ejecutar (el informe parcial se conserva); manual con `Ctrl+C` (termina el caso en curso y no inicia otro).
-- Restauración: nada que revertir; las variables viven solo en ese proceso y `.env.manual` sigue en
-  `LLM_PROVIDER=simulated`.
-- El modo real se rechaza en CI y sin `EVAL_LIVE_AUTHORIZED=si` (verificado por lectura de código,
-  no ejecutado).
+- Restauración: nada que revertir; las variables viven solo en ese proceso. El entorno manual está en
+  `LLM_PROVIDER=simulated` (comprobado el 2026-12-08).
+- El modo real se rechaza sin `EVAL_LIVE_AUTHORIZED=si`, en CI o con un tope fuera de rango
+  (`eval-live-guard.test.js`). Dos ejecuciones simultáneas se excluyen con un bloqueo.
+- El tope acumulado se anota como consumido al empezar y se sustituye por el gasto real al terminar:
+  si el proceso muere, no se puede volver a ejecutar sin revisar `evals/.gasto-real.json`.
 
 Contrato del proveedor consultado el 2026-12-08 (`api-docs.deepseek.com`): modelo `deepseek-flash`
 (DeepSeek-V4.1-Flash-1017); `tool_choice: required` admitido solo con el razonamiento desactivado;

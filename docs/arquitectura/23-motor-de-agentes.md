@@ -103,7 +103,15 @@ La lista efectiva de cada agente está en `agents/definitions.js`; una herramien
 
 ## 6. Matriz académica de los ocho agentes
 
-Común a los ocho: **modelo** DeepSeek `deepseek-flash` o simulador; **bucle** de `runtime.js`; **instrucciones** versionadas `<agente>.v3` sobre un bloque común; **límites** de `limits.js`; **seguridad** consentimiento revalidado, propiedad, lista de acceso, Zod, datos delimitados, validación de salida; **memoria de trabajo** y traza en `agent_runs`.
+Común a los ocho: **modelo** DeepSeek `deepseek-flash` o simulador; **bucle** de `runtime.js`; **instrucciones** versionadas sobre un bloque común (SeguroChat, ExclusionAI y CostAdvisor v4; demás prompts según `agents/definitions.js`); **límites** de `limits.js` y `meter.js`; **seguridad** consentimiento revalidado, propiedad, lista de acceso, Zod, datos delimitados y validación de salida; **memoria de trabajo** y traza en `agent_runs`.
+
+Los topes acumulados por consulta, incluyendo delegaciones y reintentos, son: 7 decisiones (PolicyReader
+puede usar 6 propias), 9 herramientas, profundidad 1, hasta 2 delegaciones y 60 s; el medidor permite
+hasta 10 llamadas al proveedor, 2 × `AI_MAX_INPUT_TOKENS` (200 000 con el valor por defecto), 24 576
+tokens de salida, 8 192 por llamada y USD 0,10 reservados como peor caso. El proveedor admite una
+repetición como máximo por decisión; la espera por concurrencia usa el mismo plazo total. Concurrencia
+por proceso predeterminada: 2. `ai_budget` reserva de forma atómica el presupuesto global configurado;
+la evaluación real tiene además un tope acumulado de USD 0,25 (propuesto, no autorizado).
 
 | Agente | Herramientas propias | Corto plazo | Semántica | Episódica | Validación de salida | Limitaciones |
 |---|---|---|---|---|---|---|

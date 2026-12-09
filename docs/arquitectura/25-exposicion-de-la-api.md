@@ -61,7 +61,7 @@ Ocultar una URL no cuenta como control: cada clase tiene una barrera verificada.
 | Inventario completo, sin autenticación, límites, entornos, captura, documentación, health | `tests/unit/api-exposure.test.js` |
 | Rol incorrecto en cada ruta, routers institucionales aislados, consentimiento, enumeración; acceso cruzado en IA, póliza y documento; campos sensibles en las lecturas sin parámetros y en los detalles principales | `tests/integration/api-exposure.test.js` |
 | HMAC, repetición y entradas de n8n; firma del webhook; captura manual | pruebas de automatización y de captura existentes |
-| Secretos en el repositorio | búsqueda en archivos versionados: solo contraseñas desechables del PostgreSQL de CI, una clave ficticia de prueba y plantillas sin valores |
+| Secretos en el historial | revisión local de solo lectura (2026-12-08): 1843 blobs de texto sin claves de proveedor, tokens, claves privadas, URL con contraseña ni archivos `.env` reales; no sustituye a un escáner especializado |
 
 ## 6. Hallazgos
 

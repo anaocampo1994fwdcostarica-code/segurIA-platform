@@ -8,7 +8,7 @@ La guía no contiene contraseñas, claves ni enlaces con token.
 | # | Requisito | Cómo comprobarlo |
 | - | --------- | ---------------- |
 | 1 | PostgreSQL 17 en ejecución | Servicio `postgresql-x64-17` activo |
-| 2 | `seguria_manual` con las 28 migraciones | `cd backend; npm run db:manual:migrate:status` |
+| 2 | `seguria_manual` con las 32 migraciones | `cd backend; npm run db:manual:migrate:status` |
 | 3 | Backend manual en `127.0.0.1:3001` | `cd backend; npm run manual` y `GET http://127.0.0.1:3001/api/ready` |
 | 4 | Frontend manual | `cd frontend; npm run dev:manual -- --port 5173 --strictPort` → `http://localhost:5173` |
 | 5 | PDF ficticio | `cd backend; node scripts/synthetic-policy-pdf.js <ruta.pdf>` |
@@ -24,21 +24,21 @@ Antes del día de la presentación:
   producto, proveedor, artículo y documento de la Aseguradora Norte.
 - Inicio de sesión cada 15 minutos: 30 por equipo (incluidos los correctos), 10 fallidos por equipo y
   5 fallidos por cuenta. Reiniciar el backend reinicia los contadores.
+- Recargas de página: 30 cada 15 minutos por equipo (R131). Navegue con el menú; si la sesión no se
+  restaura tras muchas recargas, reinicie el backend manual.
+- Si Credential Manager responde `none`, está usando otra cuenta de Windows: ejecute los comandos
+  desde su PowerShell habitual.
 - `health` responde aunque el proceso sea antiguo: reinicie el backend tras actualizar el código.
 - El origen del navegador debe estar en `CORS_ALLOWED_ORIGINS` de `backend/.env.manual`.
 
 ### 1.1 IA y correo
 
 - **Correo:** `EMAIL_PROVIDER=disabled`. No se usa Resend.
-- **IA:** el entorno manual puede tener DeepSeek real configurado, con presupuesto acumulado
-  limitado. Por defecto, la demostración **no consume DeepSeek**: se muestran los resultados ya
-  guardados (historial de análisis y conversaciones). Para ejecutar un agente en vivo sin costo se
-  puede poner `LLM_PROVIDER=simulated` en `.env.manual` y reiniciar (las respuestas aparecen
-  identificadas como simuladas: dígalo). Usar DeepSeek en vivo es una decisión expresa de la
-  responsable.
+- **IA:** el 2026-12-08 el entorno manual está en `LLM_PROVIDER=simulated`: los agentes se ejecutan sin
+  costo y la interfaz lo identifica como simulado. Dígalo al presentar.
 
-**Atención:** si `.env.manual` tiene `LLM_PROVIDER=deepseek`, ejecutar cualquier agente o enviar un
-mensaje al Copilot consume presupuesto real. Cambie a `simulated` antes o muestre solo el historial.
+**Atención:** si `.env.manual` cambiara a `LLM_PROVIDER=deepseek`, ejecutar cualquier agente consume
+presupuesto real. Usar DeepSeek en vivo es una decisión expresa de la responsable.
 
 ## 2. Cuentas sintéticas
 
