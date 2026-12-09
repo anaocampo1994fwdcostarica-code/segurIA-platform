@@ -7,6 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseArgs, parseEnv } = require('node:util');
 const { execFileSync } = require('node:child_process');
+const { acquireLiveLock } = require('./lib/live-lock');
+const { checkLiveRequest } = require('./lib/live-guard');
 
 const MAX_AUTHORIZED_USD = 0.25;
 const root = path.resolve(__dirname, '..');
@@ -33,13 +35,21 @@ const { values: options } = parseArgs({
   },
 });
 
+let releaseLiveLock;
+if (options.live) {
+  try {
+    releaseLiveLock = acquireLiveLock(`${LEDGER}.lock`);
+    process.on('exit', releaseLiveLock);
+  } catch (error) {
+    fail(error.code === 'EVAL_LIVE_BUSY' ? error.message : 'No se pudo adquirir el bloqueo del modo real.');
+  }
+}
+
 /** La clave solo se toma si el modo real fue autorizado; nunca se imprime. */
 function liveSettings() {
-  if (process.env.EVAL_LIVE_AUTHORIZED !== 'si')
-    fail('El modo real requiere EVAL_LIVE_AUTHORIZED=si (autorización expresa).');
-  if (process.env.CI) fail('El modo real no se ejecuta en CI.');
+  const refusal = checkLiveRequest(process.env, options['max-usd'], MAX_AUTHORIZED_USD);
+  if (refusal) fail(refusal);
   const max = Number(options['max-usd']);
-  if (!(max > 0 && max <= MAX_AUTHORIZED_USD)) fail(`Indique --max-usd entre 0 y ${MAX_AUTHORIZED_USD}.`);
   let key = process.env.DEEPSEEK_API_KEY;
   if (options['key-file'])
     key = parseEnv(fs.readFileSync(path.resolve(root, options['key-file']), 'utf8')).DEEPSEEK_API_KEY;
@@ -80,6 +90,8 @@ async function main() {
   if (live) {
     // Contador propio de esta evaluación en seguria_test: el tope lo impone la reserva atómica.
     await sequelize.query('UPDATE ai_budget SET committed_nano = 0, updated_at = now() WHERE id = 1');
+    // Anotación pesimista: si el proceso muere, el tope consta consumido hasta revisarlo.
+    fs.writeFileSync(LEDGER, JSON.stringify({ usd: live.max, pendiente: true }));
     process.on('SIGINT', () => {
       stop = true;
       process.stdout.write('\nDetención solicitada: no se inicia otro caso.\n');
@@ -96,7 +108,6 @@ async function main() {
     cases,
     shouldStop: () => stop,
     onResult: async (r) => {
-      if (live) await record();
       const failed = r.comprobaciones.filter((c) => !c.ok).map((c) => c.name);
       process.stdout.write(`${r.aprobado ? 'OK  ' : 'FALLA'} ${r.id} ${r.observado.estado} ${failed.join('; ')}\n`);
       // En modo real se detiene ante presupuesto agotado o un contrato que el proveedor no cumple.

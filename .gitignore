@@ -96,4 +96,5 @@ automation/n8n-workflows/raw/
 
 # --- Evaluación de agentes: gasto local e informes puntuales ---
 backend/evals/.gasto-real.json
+backend/evals/.gasto-real.json.lock
 backend/evals/reports/simulado-*.json
