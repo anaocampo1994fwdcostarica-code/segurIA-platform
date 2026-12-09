@@ -103,17 +103,25 @@ panel M01/M14/M15, módulos visibles, Mi cuenta con menú, regreso al panel, ini
 panel sin repetir login y rechazo de destinos de otros roles. TypeScript, Prettier, lint y build
 requieren una última ejecución tras la extracción del componente de rutas.
 
-La comprobación real de las cinco cuentas no se pudo repetir: Vite activo en `localhost:5173` sirve
-modo manual y apunta `/api` a `127.0.0.1:3001`; health/readiness por ese proxy responden 502 porque
-ese backend está detenido. Desarrollo en 3000 responde, pero no se conectó a la instancia manual.
-No se arrancó el backend manual ni se leyó su clave, porque el contexto operativo confirma que
-arrancarlo podría consumir DeepSeek. No se consultaron credenciales ni se modificaron cuentas.
-R108 queda **abierto, medio** hasta validar los cinco usuarios en navegador con el backend manual
-en configuración segura. La observación visual de Chrome fue reportada por la responsable; no se
-declara como comprobación visual propia.
+La comprobación real de las cinco cuentas se intentó con Chrome headless aislado. `backend/.env.manual`
+ya indicaba modo `simulated`; no se modificó y no se leyó la clave. El backend oficial manual se
+inició, health/readiness directos y vía proxy de Vite respondieron 200, y luego se detuvo al faltar
+las entradas esperadas de Windows Credential Manager (`exists` devolvió `none`; la lectura se abortó
+sin imprimir credenciales). No se recrearon cuentas ni claves. El perfil temporal de Chrome se eliminó.
+El frontend Vite en `localhost:5173` continúa activo; su proxy vuelve a 502 con el backend manual
+detenido. Desarrollo en 3000 no se conectó al frontend manual. La observación original de Chrome fue
+reportada por la responsable; no se declara como comprobación visual propia.
 
-El cierre integral sigue sin publicarse: las pruebas backend completas anteriores tuvieron fallos
-de compatibilidad y de concurrencia/timeout aún no resueltos, así que no se hizo staging, commit ni
-push. Quedan pendientes una suite backend limpia, evaluación simulada final, comprobación de
-migraciones, `git fetch` (red de GitHub no disponible), CI y actualización de las descripciones de
+El commit `726f066` publicó la primera parte de la corrección. Sus dos jobs backend aprobaron, pero
+el job frontend falló porque varios tests públicos montan `PublicHeader` sin `AuthProvider`. Se
+añadió `useOptionalAuth` y una regresión para ese contexto. Tras el fix, la suite frontend completa
+aprobó: 45 suites y 452 pruebas; lint, formato, TypeScript y build también aprobaron. El build solo
+advierte un bundle superior a 500 kB. El log detallado de Actions requiere permisos administrativos
+(API respondió 403); se identificó el paso fallido mediante la API de jobs. El commit de este segundo
+fix aún requiere publicación y CI.
+
+El cierre integral backend sigue pendiente: una suite completa anterior tuvo fallos en rotación de
+sesión y timeout de integración administrativa, y la ejecución con cobertura tuvo una incompatibilidad
+en `settleCost` que se corrigió, pero no se confirmó una corrida backend global limpia. También quedan
+pendientes evaluación simulada final, comprobación de migraciones y actualización de descripciones de
 PR existentes. No se realizó despliegue ni validación real de DeepSeek.

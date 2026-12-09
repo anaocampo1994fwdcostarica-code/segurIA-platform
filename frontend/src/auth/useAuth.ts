@@ -15,8 +15,12 @@ export interface AuthContextValue extends AuthState {
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
 
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}
+
 export function useAuth(): AuthContextValue {
-  const value = useContext(AuthContext);
+  const value = useOptionalAuth();
   if (!value) throw new Error("useAuth debe usarse dentro de <AuthProvider>.");
   return value;
 }
