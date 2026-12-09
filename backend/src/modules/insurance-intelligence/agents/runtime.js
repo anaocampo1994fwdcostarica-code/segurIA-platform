@@ -12,6 +12,7 @@ const { INVALID_LIMIT, REPEAT_LIMIT, AGENT_LIMITS, createSharedBudget, exhausted
 const { createWorkingMemory } = require('./working-memory');
 const { getAgent } = require('./definitions');
 const { systemPrompt, userMessage } = require('./instructions');
+const { requestsPrivateDisclosure } = require('../safety-intents');
 
 const toolMessage = (id, content) => ({ role: 'tool', tool_call_id: id, content });
 const assistantCall = (call) => ({
@@ -216,7 +217,9 @@ async function runAgent({
     startedAt: Date.now(),
   };
   try {
-    const outcome = await loop(run);
+    const privateDisclosure = agent.id === 'seguro_chat' && requestsPrivateDisclosure(userText);
+    if (privateDisclosure) run.mode = 'none';
+    const outcome = privateDisclosure ? { kind: 'abstention', stopReason: 'abstention' } : await loop(run);
     const stopReason = outcome.stopReason ?? STOP_BY_KIND[outcome.kind];
     // La ejecución raíz deja el consumo acumulado de todo su árbol (delegaciones y reintentos).
     if (!parent) run.steps.push({ kind: 'consumption', ...run.shared.meter.snapshot() });

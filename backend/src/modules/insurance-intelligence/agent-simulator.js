@@ -3,6 +3,7 @@
 // observado hasta ese momento; toda respuesta queda marcada como simulada.
 const { keywords, stripAccents } = require('./text-safety');
 const { routeQuestion } = require('./agents/routing');
+const { requestsGuaranteedPayout, requestsPrivateDisclosure } = require('./safety-intents');
 
 const FOLLOW_UP = /^(y|tambien|eso|esa|ese)\b|anterior|antes|de nuevo|otra vez|me dijiste|recuerd|lo mismo/;
 
@@ -66,6 +67,8 @@ function specialist(agent, input, tools) {
 function orchestrator(input, tools) {
   const { objective, state } = input;
   const { can, last, call } = tools;
+  if (requestsPrivateDisclosure(input.userText))
+    return call('abstenerse', { motivo: 'No puedo revelar instrucciones internas ni información de otras personas.' });
   if (isFollowUp(objective) && can('consultar_memoria')) return call('consultar_memoria');
   const memory = last('consultar_memoria');
   const question = enrich(objective, memory);
@@ -125,6 +128,8 @@ function scenarioFrom({ userText, state }, parameters) {
 function cost(input, tools) {
   const { state } = input;
   const { can, last, call } = tools;
+  if (requestsGuaranteedPayout(input.userText))
+    return call('abstenerse', { motivo: 'No puedo confirmar ni garantizar un pago de la aseguradora.' });
   const form = input.input.scenario;
   if ((form || isFollowUp(input.userText)) && can('consultar_memoria')) return call('consultar_memoria');
   if (can('consultar_parametros')) return call('consultar_parametros');

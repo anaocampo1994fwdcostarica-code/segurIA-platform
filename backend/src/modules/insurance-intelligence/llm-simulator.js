@@ -40,7 +40,11 @@ function readClauses(pages) {
 const quoteOf = (item) => ({ ref: item.ref, quote: item.text.slice(0, 500) });
 
 function related(question, evidence) {
-  const wanted = keywords(question);
+  // «Exclusión» clasifica la consulta, pero no prueba que una cláusula trate el tema concreto.
+  // Una pregunta general («¿qué exclusiones tiene?») no trae otro tema: ahí la categoría sí vale.
+  const all = keywords(question);
+  const topics = [...all].filter((word) => word !== 'exclus');
+  const wanted = topics.length ? new Set(topics) : all;
   return evidence
     .map((item) => ({ item, score: [...keywords(item.text)].filter((word) => wanted.has(word)).length }))
     .filter(({ score }) => score > 0)

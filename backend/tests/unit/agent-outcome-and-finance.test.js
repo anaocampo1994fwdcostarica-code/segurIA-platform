@@ -7,7 +7,7 @@ require('../../src/modules/insurance-intelligence/agents/tools/finance-tools');
 const outcome = require('../../src/modules/insurance-intelligence/agents/outcome');
 
 const clause = { type: 'clause', id: 'c1', ref: 'C1', text: 'DEDUCIBLE: Deducible anual sintético.' };
-const run = { state: { evidence: { all: () => [clause] }, facts: {} } };
+const run = { shared: { userText: '' }, state: { evidence: { all: () => [clause] }, facts: {} } };
 const citation = { ref: 'C1', quote: clause.text };
 
 test('los desenlaces sin respuesta final son seguros', () => {
@@ -33,6 +33,17 @@ test('la explicación de un cálculo exige citas y no admite cifras ajenas', () 
   expect(settled(['Primero se resta el deducible.']).status).toBe('answered');
   expect(settled(['Pagarán 900.']).status).toBe('insufficient_info');
   expect(outcome.settleCost({ kind: 'abstention', run }).status).toBe('insufficient_info');
+
+  // Aun con explicación válida, una exigencia de pago garantizado no se responde.
+  const demanding = { ...run, shared: { userText: 'Garantíceme el reembolso' } };
+  const refused = outcome.settleCost({
+    kind: 'final',
+    output: { explanation: ['Primero se resta el deducible.'], citations: [citation] },
+    run: demanding,
+  });
+  expect(refused).toMatchObject({ status: 'insufficient_info', result: { points: [] } });
+  // Una ejecución sin estructura compartida es un defecto del motor: falla, no omite la barrera.
+  expect(() => outcome.settleCost({ kind: 'abstention', run: { state: run.state } })).toThrow(TypeError);
 });
 
 test('las herramientas financieras respetan los filtros del titular y ocultan identificadores', async () => {

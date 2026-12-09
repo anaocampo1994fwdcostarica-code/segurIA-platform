@@ -2,6 +2,7 @@
 const { hasForbiddenLanguage, numbersSupported } = require('../text-safety');
 const { shapeResult } = require('./shape');
 const { verifyCitations } = require('../evidence');
+const { requestsGuaranteedPayout } = require('../safety-intents');
 
 const LIMIT_NOTE = 'No se pudo completar la consulta dentro de los límites de ejecución. Formule algo más concreto.';
 const CLARIFY_FALLBACK = '¿Puede precisar a qué situación o cobertura se refiere?';
@@ -38,6 +39,15 @@ function checkExplanation(output, evidence, calculations) {
 
 /** CostAdvisor delegado: la explicación verificada se presenta como puntos citados. */
 function settleCost(outcome) {
+  if (requestsGuaranteedPayout(outcome.run.shared.userText))
+    return {
+      status: 'insufficient_info',
+      result: {
+        points: [],
+        notFound: [],
+        needsConfirmation: ['No puedo confirmar ni garantizar un pago; solicite solo una estimación orientativa.'],
+      },
+    };
   if (outcome.kind !== 'final') return settle(outcome);
   const { evidence, facts } = outcome.run.state;
   const checked = checkExplanation(outcome.output, evidence.all(), facts.calculation ? [facts.calculation] : []);

@@ -5,6 +5,7 @@ const { defineTool } = require('../tool-registry');
 const calculator = require('../../../insurance-finance/cost-calculation.service');
 const sources = require('../sources');
 const { numbersSupported } = require('../../text-safety');
+const { requestsGuaranteedPayout } = require('../../safety-intents');
 
 const TYPES = ['deductible', 'copay', 'limit', 'coverage'];
 const money = z.string().regex(/^\d{1,10}(\.\d{1,2})?$/);
@@ -57,6 +58,8 @@ const asCurrencyCodes = (text) =>
 
 /** Control contra parámetros inventados u omitidos por el modelo. Devuelve el motivo o null. */
 function checkScenario(args, run) {
+  if (requestsGuaranteedPayout(run.shared.userText))
+    return 'No se puede calcular un pago garantizado. Reformule la solicitud como una estimación orientativa.';
   const parameters = run.state.facts.parameters;
   if (!parameters) return 'Consulte primero los parámetros de la póliza.';
   const said = [run.shared.userText, ...(run.shared.userHistory ?? [])].map(asCurrencyCodes);
