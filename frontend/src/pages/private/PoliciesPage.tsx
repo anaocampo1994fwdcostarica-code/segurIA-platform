@@ -169,65 +169,71 @@ export function PoliciesPage() {
       </Card>
       <Card>
         <h2>¿Qué información podrá conocer?</h2>
-        <p>Coberturas y beneficios contratados; deducibles, copagos y coaseguros; límites y sublímites; exclusiones y restricciones; requisitos y condiciones; procedimientos para utilizar el seguro.</p>
+        <p>
+          Coberturas y beneficios contratados; deducibles, copagos y coaseguros;
+          límites y sublímites; exclusiones y restricciones; requisitos y
+          condiciones; procedimientos para utilizar el seguro.
+        </p>
       </Card>
       <details>
         <summary>Consultar análisis anteriores</summary>
-      <section aria-labelledby="policy-list-title">
-        <h2 id="policy-list-title">Análisis anteriores</h2>
-        {(policiesResource.error || !policies) && (
-          <LoadState
-            error={policiesResource.error}
-            label="Cargando pólizas"
-            onRetry={() => void policiesResource.reload()}
-          />
-        )}
-        {!policies ? null : policies.length === 0 ? (
-          <Card>
-            <p>Aún no hay pólizas registradas.</p>
-          </Card>
-        ) : (
-          <ul className="insurance-list">
-            {policies.map((policy) => (
-              <li key={policy.id}>
-                <Card>
-                  <div>
-                    <span className="insurance-tag">
-                      {TYPES[policy.policyType]}
-                    </span>
-                    <h3>
-                      {TYPES[policy.policyType]} · {policy.policyNumberMasked}
-                    </h3>
-                    <p>{policy.insurerName ?? "Aseguradora no especificada"}</p>
-                    <p>
-                      Versión {policy.currentVersion?.versionNumber ?? 1} ·{" "}
-                      {policy.status === "active"
-                        ? "Vigente"
-                        : policy.status === "needs_review"
-                          ? "Requiere revisión"
-                          : "Pendiente de confirmar"}
-                    </p>
-                  </div>
-                  <div className="insurance-actions">
-                    <Link
-                      className="ds-button ds-button--secondary"
-                      to={`/asegurado/polizas/${policy.id}`}
-                    >
-                      Ver detalle
-                    </Link>
-                    <Link
-                      className="ds-button ds-button--ghost"
-                      to={`/asegurado/polizas/${policy.id}/analisis`}
-                    >
-                      Analizar con IA
-                    </Link>
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+        <section aria-labelledby="policy-list-title">
+          <h2 id="policy-list-title">Análisis anteriores</h2>
+          {(policiesResource.error || !policies) && (
+            <LoadState
+              error={policiesResource.error}
+              label="Cargando pólizas"
+              onRetry={() => void policiesResource.reload()}
+            />
+          )}
+          {!policies ? null : policies.length === 0 ? (
+            <Card>
+              <p>Aún no hay pólizas registradas.</p>
+            </Card>
+          ) : (
+            <ul className="insurance-list">
+              {policies.map((policy) => (
+                <li key={policy.id}>
+                  <Card>
+                    <div>
+                      <span className="insurance-tag">
+                        {TYPES[policy.policyType]}
+                      </span>
+                      <h3>
+                        {TYPES[policy.policyType]} · {policy.policyNumberMasked}
+                      </h3>
+                      <p>
+                        {policy.insurerName ?? "Aseguradora no especificada"}
+                      </p>
+                      <p>
+                        Versión {policy.currentVersion?.versionNumber ?? 1} ·{" "}
+                        {policy.status === "active"
+                          ? "Vigente"
+                          : policy.status === "needs_review"
+                            ? "Requiere revisión"
+                            : "Pendiente de confirmar"}
+                      </p>
+                    </div>
+                    <div className="insurance-actions">
+                      <Link
+                        className="ds-button ds-button--secondary"
+                        to={`/asegurado/polizas/${policy.id}`}
+                      >
+                        Ver detalle
+                      </Link>
+                      <Link
+                        className="ds-button ds-button--ghost"
+                        to={`/asegurado/polizas/${policy.id}/analisis`}
+                      >
+                        Analizar con IA
+                      </Link>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </details>
     </div>
   );
