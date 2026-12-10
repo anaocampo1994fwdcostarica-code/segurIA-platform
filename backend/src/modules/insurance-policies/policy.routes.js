@@ -10,6 +10,7 @@ const contractDocuments = require('./contract-document.service');
 const contractResolution = require('./contract-resolution.service');
 const benefits = require('./benefit.service');
 const contractClauses = require('./contract-clause.service');
+const contractPolicyReader = require('../insurance-intelligence/contract-policy-reader.service');
 const { benefit, contractClause, contractDocument, confirmContractDocument, parseVersion } = require('./policy.schema');
 const { MAX_BYTES } = require('../document-management/document-storage.service');
 const jobs = require('../insurance-intelligence/agent-events.service');
@@ -94,6 +95,18 @@ router.post(
     if (!parsed.success) throw new AppError(400, 'INVALID_CONTRACT_CLAUSE', 'Revise la cláusula y su cita');
     return res.status(201).json({ clause: await contractClauses.add(req.accessContext, id(req.params.policyId), parsed.data) });
   }),
+);
+router.post(
+  '/:policyId/contract-documents/:contractDocumentId/analyze',
+  handle(async (req, res) => res.json(await contractPolicyReader.analyze(
+    req.accessContext, id(req.params.policyId), id(req.params.contractDocumentId),
+  ))),
+);
+router.post(
+  '/:policyId/contract-clauses/:contractClauseId/confirm',
+  handle(async (req, res) => res.json({ clause: await contractClauses.confirmPolicyReaderCandidate(
+    req.accessContext, id(req.params.policyId), id(req.params.contractClauseId),
+  ) })),
 );
 router.get(
   '/:policyId/benefits/resolution',

@@ -1,4 +1,4 @@
-const { UniqueConstraintError } = require('sequelize');
+const { Op, UniqueConstraintError } = require('sequelize');
 const { PolicyContractClause, sequelize } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const contractDocuments = require('./contract-document.service');
@@ -23,7 +23,7 @@ async function add(ctx, policyId, input) {
     const row = await sequelize.transaction(async (transaction) => {
       const clause = await PolicyContractClause.create({
         ...input, policyId, ownerUserId: ctx.userId, recordedByUserId: ctx.userId,
-        evidenceStatus: 'literal_verified',
+        evidenceStatus: 'literal_verified', sourceType: 'manual', analysisRunId: null,
       }, { transaction });
       await agentMemory.invalidateForPolicy(ctx, policyId, transaction);
       return clause;
@@ -34,6 +34,53 @@ async function add(ctx, policyId, input) {
       throw new AppError(409, 'CLAUSE_ALREADY_RECORDED', 'La cláusula ya consta en este documento');
     throw error;
   }
+}
+
+async function recordPolicyReaderProposals(ctx, policyId, sourceContractDocumentId, runId, proposals) {
+  const sources = await contractDocuments.list(ctx, policyId);
+  const source = sources.find((item) => item.id === sourceContractDocumentId);
+  if (!source) throw missing();
+  return sequelize.transaction(async (transaction) => {
+    if (proposals.length === 0) return [];
+    await PolicyContractClause.bulkCreate(proposals.map((proposal) => ({
+      ...proposal, policyId, ownerUserId: ctx.userId, sourceContractDocumentId,
+      evidenceStatus: 'needs_review', sourceType: 'policy_reader', analysisRunId: runId,
+      recordedByUserId: ctx.userId,
+    })), { transaction, ignoreDuplicates: true });
+    const rows = await PolicyContractClause.findAll({
+      where: {
+        sourceContractDocumentId,
+        [Op.or]: proposals.map(({ clauseKey, sourcePage, sourceQuote }) => ({ clauseKey, sourcePage, sourceQuote })),
+      },
+      order: [['sourcePage', 'ASC'], ['clauseKey', 'ASC']],
+      transaction,
+    });
+    return rows.map((row) => row.toJSON());
+  });
+}
+
+async function confirmPolicyReaderCandidate(ctx, policyId, contractClauseId) {
+  const available = await contractDocuments.list(ctx, policyId);
+  const row = await PolicyContractClause.findOne({
+    where: { id: contractClauseId, policyId, ownerUserId: ctx.userId, evidenceStatus: 'needs_review' },
+  });
+  if (!row || row.sourceType !== 'policy_reader'
+    || !available.some((item) => item.id === row.sourceContractDocumentId)) throw missing();
+  const source = available.find((item) => item.id === row.sourceContractDocumentId);
+  const extracted = await documents.extractOwnDocumentPages(ctx, source.documentId);
+  const page = extracted.pages.find((item) => item.pageNumber === row.sourcePage);
+  if (!page?.text || !normalize(page.text).includes(normalize(row.sourceQuote)))
+    throw new AppError(409, 'QUOTE_NOT_VERIFIED', 'La cita ya no coincide con la página del documento');
+  return sequelize.transaction(async (transaction) => {
+    const locked = await PolicyContractClause.findOne({
+      where: { id: row.id, policyId, ownerUserId: ctx.userId, evidenceStatus: 'needs_review' },
+      transaction, lock: transaction.LOCK.UPDATE,
+    });
+    if (!locked || locked.sourceType !== 'policy_reader') throw missing();
+    await locked.update({ evidenceStatus: 'literal_verified' }, { transaction });
+    await agentMemory.invalidateForPolicy(ctx, policyId, transaction);
+    return locked.toJSON();
+  });
 }
 
 async function list(ctx, policyId) {
@@ -47,7 +94,8 @@ async function list(ctx, policyId) {
 
 function resolveClauses(clauses, sources, asOf) {
   const applicable = new Map(sources.applicable.map((item) => [item.id, item]));
-  const candidates = clauses.filter((item) => applicable.has(item.sourceContractDocumentId)
+  const candidates = clauses.filter((item) => item.evidenceStatus === 'literal_verified'
+    && applicable.has(item.sourceContractDocumentId)
     && (!item.effectiveFrom || item.effectiveFrom <= asOf)
     && (!item.effectiveTo || item.effectiveTo >= asOf));
   const byKey = new Map();
@@ -81,4 +129,4 @@ async function resolveForDate(ctx, policyId, asOf) {
   return { sources, clauses: resolveClauses(await list(ctx, policyId), sources, asOf) };
 }
 
-module.exports = { add, list, resolveClauses, resolveForDate };
+module.exports = { add, confirmPolicyReaderCandidate, list, recordPolicyReaderProposals, resolveClauses, resolveForDate };

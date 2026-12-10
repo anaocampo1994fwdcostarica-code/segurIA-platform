@@ -57,7 +57,7 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `personal_expenses` | Trámites y finanzas | Financiera | Titular (`AccessContext`; recurso ajeno → 404) | Montos decimales exactos | Se borra |
 | `policies` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Número cifrado y HMAC | Se borra |
 | `policy_benefits` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Cita verificada por página; claves compuestas con titular | Se borra |
-| `policy_contract_clauses` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Cita verificada por página; clave compuesta con titular | Se borra |
+| `policy_contract_clauses` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Cita comprobada por página antes de confirmar; las propuestas no se resuelven hasta confirmación humana | Se borra |
 | `policy_contract_documents` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con titular; hash SHA-256 del original | Se borra |
 | `policy_versions` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Documento con SHA-256 | Se borra |
 | `privacy_requests` | Privacidad y auditoría | Personal | Titular; `platform_admin` lista y gestiona metadatos | Sin texto libre | Se conserva |
@@ -347,6 +347,8 @@ erDiagram
     uuid recorded_by_user_id FK
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    character_varying source_type
+    uuid analysis_run_id
   }
   policy_contract_documents {
     uuid id PK
@@ -2529,7 +2531,7 @@ Restricciones:
 
 ### policy_contract_clauses
 
-Cláusulas contractuales tipadas con cita literal, documento, página y vigencia.
+Cláusulas contractuales manuales o propuestas por PolicyReader, con estado de revisión, documento, página y cita literal.
 
 | Columna | Tipo | Nulo | Valor por defecto | Clave |
 | --- | --- | --- | --- | --- |
@@ -2549,12 +2551,17 @@ Cláusulas contractuales tipadas con cita literal, documento, página y vigencia
 | recorded_by_user_id | uuid | no |  | FK → users |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| source_type | character varying(16) | no | 'manual'::character varying |  |
+| analysis_run_id | uuid | sí |  |  |
 
 Restricciones:
 
+- `policy_contract_clauses_analysis_run_ck`: `CHECK (((((source_type)::text = 'manual'::text) AND (analysis_run_id IS NULL)) OR (((source_type)::text = 'policy_reader'::text) AND (analysis_run_id IS NOT NULL))))`
 - `policy_contract_clauses_clause_type_check`: `CHECK (((clause_type)::text = ANY ((ARRAY['coverage'::character varying, 'exclusion'::character varying, 'exception'::character varying, 'requirement'::character varying, 'waiting_period'::character varying, 'territorial_restriction'::character varying, 'special_condition'::character varying, 'network_condition'::character varying, 'definition'::character varying, 'procedure'::character varying, 'limit'::character varying, 'sublimit'::character varying])::text[])))`
 - `policy_contract_clauses_dates_ck`: `CHECK (((effective_to IS NULL) OR (effective_from IS NULL) OR (effective_to >= effective_from)))`
+- `policy_contract_clauses_evidence_status_ck`: `CHECK (((evidence_status)::text = ANY ((ARRAY['needs_review'::character varying, 'literal_verified'::character varying, 'rejected'::character varying])::text[])))`
 - `policy_contract_clauses_source_page_check`: `CHECK ((source_page > 0))`
+- `policy_contract_clauses_source_type_ck`: `CHECK (((source_type)::text = ANY ((ARRAY['manual'::character varying, 'policy_reader'::character varying])::text[])))`
 - `policy_contract_clauses_recorded_by_user_id_fkey`: `FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE RESTRICT`
 - `policy_contract_clauses_source_owner_fk`: `FOREIGN KEY (source_contract_document_id, policy_id, owner_user_id) REFERENCES policy_contract_documents(id, policy_id, owner_user_id) ON DELETE RESTRICT`
 - `policy_contract_clauses_pkey`: `PRIMARY KEY (id)`
@@ -2562,6 +2569,7 @@ Restricciones:
 
 Índices:
 
+- `policy_contract_clauses_analysis_idx`: `policy_contract_clauses USING btree (source_contract_document_id, evidence_status, source_type)`
 - `policy_contract_clauses_pkey`: `UNIQUE policy_contract_clauses USING btree (id)`
 - `policy_contract_clauses_policy_key_idx`: `policy_contract_clauses USING btree (policy_id, clause_key)`
 - `policy_contract_clauses_unique_source_quote_uk`: `UNIQUE policy_contract_clauses USING btree (source_contract_document_id, clause_key, source_page, source_quote)`

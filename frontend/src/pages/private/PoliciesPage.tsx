@@ -259,6 +259,7 @@ export function PolicyDetailPage() {
   const [benefitResolution, setBenefitResolution] = useState<insurance.BenefitResolution | null>(null);
   const [contractClauses, setContractClauses] = useState<insurance.ContractClause[]>([]);
   const [clauseResolution, setClauseResolution] = useState<insurance.ContractClauseResolution | null>(null);
+  const [contractAnalysisNotice, setContractAnalysisNotice] = useState<string | null>(null);
   useEffect(() => {
     if (!policyId) return;
     let active = true;
@@ -357,6 +358,35 @@ export function PolicyDetailPage() {
       await policyResource.reload();
     } catch (error) {
       if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo verificar la cita del PDF.'));
+    } finally { setBusy(false); }
+  }
+  async function analyzeContractDocument(documentId: string) {
+    if (busy) return;
+    setBusy(true); setError(null); setContractAnalysisNotice(null);
+    try {
+      const result = await authorized((token) => insurance.analyzePolicyContractDocument(policyId, documentId, token), { safeToRepeat: false });
+      setContractClauses((current) => {
+        const byId = new Map(current.map((clause) => [clause.id, clause]));
+        result.clauses.forEach((clause) => byId.set(clause.id, clause));
+        return [...byId.values()];
+      });
+      setContractAnalysisNotice(result.clauses.length
+        ? `Análisis ${result.mode}; ${result.clauses.length} propuesta(s) pendiente(s) de revisión humana.`
+        : 'No se obtuvo evidencia suficiente. No se usó OCR.');
+      setClauseResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo analizar el texto de este documento.'));
+    } finally { setBusy(false); }
+  }
+  async function confirmReaderClause(clauseId: string) {
+    if (busy) return;
+    setBusy(true); setError(null);
+    try {
+      const response = await authorized((token) => insurance.confirmPolicyReaderClause(policyId, clauseId, token), { safeToRepeat: false });
+      setContractClauses((current) => current.map((clause) => clause.id === clauseId ? response.clause : clause));
+      setClauseResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo confirmar la cita del PolicyReader.'));
     } finally { setBusy(false); }
   }
   async function submitBenefit(event: FormEvent<HTMLFormElement>) {
@@ -533,6 +563,10 @@ export function PolicyDetailPage() {
                   <p>{entry.document.filename} · {entry.confirmationStatus === "confirmed" ? "Confirmado" : "Sin confirmar"}</p>
                   <p>Vigencia declarada: {entry.effectiveFrom ?? "No consta"} – {entry.effectiveTo ?? "No consta"}</p>
                   <p>SHA-256: <code>{entry.document.sha256}</code></p>
+                  {entry.documentType !== 'unclassified' && <Button type="button" variant="secondary"
+                    onClick={() => void analyzeContractDocument(entry.id)} disabled={busy}>
+                    Analizar texto extraíble
+                  </Button>}
                   {entry.documentType !== 'unclassified' && entry.confirmationStatus !== 'confirmed' && (
                     <form onSubmit={(event) => void confirmContractSource(event, entry.id)}>
                       <FormField label={`Página de evidencia de ${entry.document.filename}`} name="pageNumber" type="number" min="1" required />
@@ -565,11 +599,15 @@ export function PolicyDetailPage() {
           </Card>
           <Card>
             <h2>Cláusulas contractuales verificables</h2>
-            <p>Registre citas literales de texto extraíble. Las cláusulas solo se consultan por fecha cuando las fuentes contractuales no tienen conflictos; esto no determina cobertura oficial.</p>
+            <p>PolicyReader puede proponer citas desde el texto extraíble de cada documento. Revise cada propuesta y confírmela antes de usarla. Sin OCR; esto no determina cobertura oficial.</p>
+            {contractAnalysisNotice && <Alert tone="success">{contractAnalysisNotice}</Alert>}
             {contractClauses.length > 0 && <ul className="insurance-list">
               {contractClauses.map((clause) => <li key={clause.id}>
                 <strong>{clause.title}</strong> · {clause.clauseType.replaceAll('_', ' ')} · página {clause.sourcePage}
+                <p>{clause.evidenceStatus === 'literal_verified' ? 'Cita verificada' : 'Pendiente de revisión humana'}</p>
                 <p>{clause.sourceQuote}</p>
+                {clause.sourceType === 'policy_reader' && clause.evidenceStatus === 'needs_review' && <Button type="button"
+                  onClick={() => void confirmReaderClause(clause.id)} disabled={busy}>Verificar cita y confirmar</Button>}
               </li>)}
             </ul>}
             <form className="insurance-form" onSubmit={(event) => void submitContractClause(event)}>

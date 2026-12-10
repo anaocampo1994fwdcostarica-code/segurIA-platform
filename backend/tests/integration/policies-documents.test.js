@@ -21,6 +21,8 @@ const {
 } = require('../../src/database/models');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const storage = require('../../src/modules/document-management/document-storage.service');
+const interactions = require('../../src/modules/insurance-intelligence/interaction.service');
+const runtime = require('../../src/modules/insurance-intelligence/agents/runtime');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
@@ -273,13 +275,44 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   const recordedClause = await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput);
   expect(recordedClause.status).toBe(201);
   expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput)).status).toBe(409);
+  const analysisOutput = {
+    summary: [{ statement: 'La atención debe realizarse en una red autorizada.', clauseIndexes: [0] }],
+    clauses: [{ clauseType: 'network_condition', title: 'Condición de red detectada', sectionRef: null,
+      pageNumber: 1, quote: clauseInput.sourceQuote, amount: null, currency: null }],
+  };
+  const assertAi = jest.spyOn(interactions, 'assertCanRun').mockResolvedValue('generation');
+  const runAgent = jest.spyOn(runtime, 'runAgent').mockResolvedValue({ kind: 'final', output: analysisOutput,
+    run: { id: '54a1a65a-3a22-458b-a47a-047f847b5ff6', mode: 'simulated',
+      state: { facts: { pagesRead: new Set([1]) } } } });
+  const proposed = await request(app).post(`${base}/${general.body.document.id}/analyze`)
+    .set('Authorization', `Bearer ${tokens.a}`).send({});
+  expect(proposed.status).toBe(200);
+  expect(proposed.body).toMatchObject({ status: 'needs_review', mode: 'simulated', clauses: [
+    expect.objectContaining({ evidenceStatus: 'needs_review', sourceType: 'policy_reader',
+      sourceQuote: clauseInput.sourceQuote, sourcePage: 1 }),
+  ] });
+  expect(runAgent).toHaveBeenCalledWith(expect.objectContaining({ agentId: 'policy_reader' }));
+  const beforeClauseConfirmation = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(beforeClauseConfirmation.body.clauses).toHaveLength(1);
+  const proposalId = proposed.body.clauses[0].id;
+  const confirmedProposal = await request(app).post(`${clauseUrl}/${proposalId}/confirm`)
+    .set('Authorization', `Bearer ${tokens.a}`).send({});
+  expect(confirmedProposal.status).toBe(200);
+  expect(confirmedProposal.body.clause.evidenceStatus).toBe('literal_verified');
+  const afterClauseConfirmation = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(afterClauseConfirmation.body.clauses).toHaveLength(2);
+  assertAi.mockRestore();
+  runAgent.mockRestore();
   const clauseResolution = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
     .set('Authorization', `Bearer ${tokens.a}`);
   expect(clauseResolution.status).toBe(200);
-  expect(clauseResolution.body.clauses).toEqual([expect.objectContaining({
+  expect(clauseResolution.body.clauses).toEqual(expect.arrayContaining([expect.objectContaining({
     clauseKey: 'hospitalizacion_red', status: 'documented',
     effective: [expect.objectContaining({ sourcePage: 1, sourceQuote: clauseInput.sourceQuote })],
-  })]);
+  }), expect.objectContaining({ clauseKey: 'network_condition_condicion_de_red_detectada', status: 'documented' })]));
+  expect(clauseResolution.body.clauses).toHaveLength(2);
   expect((await request(app).get(clauseUrl).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
   expect((await request(app).get(clauseUrl).set('Authorization', `Bearer ${tokens.manager}`)).status).toBe(403);
   for (const amount of ['100000000.00', '250000000.00', '500000000.00']) {

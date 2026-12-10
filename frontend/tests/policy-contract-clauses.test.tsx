@@ -32,6 +32,7 @@ beforeEach(() => {
     id: "clause-1", sourceContractDocumentId: "contract-1", clauseKey: "red_hospitalaria",
     clauseType: "network_condition", title: "Condición de red", sectionRef: "3.2",
     sourcePage: 2, sourceQuote: "Atención en red autorizada", effectiveFrom: "2026-01-01", effectiveTo: null,
+    evidenceStatus: "literal_verified", sourceType: "manual", analysisRunId: null,
   } });
   jest.mocked(insurance.resolvePolicyContractClauses).mockResolvedValue({
     sources: { status: "resolved_sources", conflicts: [] },
@@ -39,8 +40,37 @@ beforeEach(() => {
       id: "clause-1", sourceContractDocumentId: "contract-1", clauseKey: "red_hospitalaria",
       clauseType: "network_condition", title: "Condición de red", sectionRef: "3.2",
       sourcePage: 2, sourceQuote: "Atención en red autorizada", effectiveFrom: "2026-01-01", effectiveTo: null,
+      evidenceStatus: "literal_verified", sourceType: "manual", analysisRunId: null,
     }], overridden: [] }],
   });
+});
+
+test("muestra propuestas de PolicyReader y exige confirmarlas antes de usarlas", async () => {
+  const candidate = {
+    id: "candidate-1", sourceContractDocumentId: "contract-1", clauseKey: "coverage_red",
+    clauseType: "coverage", title: "Atención en red", sectionRef: null, sourcePage: 2,
+    sourceQuote: "Atención en red autorizada", effectiveFrom: "2026-01-01", effectiveTo: null,
+    evidenceStatus: "needs_review", sourceType: "policy_reader", analysisRunId: "run-1",
+  };
+  jest.mocked(insurance.analyzePolicyContractDocument).mockResolvedValue({ status: "needs_review",
+    sourceDocumentId: "contract-1", runId: "run-1", mode: "simulated", summary: [], clauses: [candidate] });
+  jest.mocked(insurance.confirmPolicyReaderClause).mockResolvedValue({ clause: {
+    ...candidate, evidenceStatus: "literal_verified",
+  } });
+  render(<MemoryRouter initialEntries={[`/asegurado/polizas/${policy.id}`]}>
+    <Routes><Route path="/asegurado/polizas/:policyId" element={<PolicyDetailPage />} /></Routes>
+  </MemoryRouter>);
+  await screen.findByRole("heading", { name: "Cláusulas contractuales verificables" });
+  fireEvent.click(screen.getByRole("button", { name: "Analizar texto extraíble" }));
+  await waitFor(() => expect(insurance.analyzePolicyContractDocument).toHaveBeenCalledWith(
+    policy.id, "contract-1", "synthetic-token",
+  ));
+  expect(await screen.findByText("Pendiente de revisión humana")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Verificar cita y confirmar" }));
+  await waitFor(() => expect(insurance.confirmPolicyReaderClause).toHaveBeenCalledWith(
+    policy.id, "candidate-1", "synthetic-token",
+  ));
+  expect(await screen.findByText("Cita verificada")).toBeInTheDocument();
 });
 
 test("registra citas contractuales verificables y consulta cláusulas por fecha", async () => {

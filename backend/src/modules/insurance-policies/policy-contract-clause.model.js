@@ -16,6 +16,8 @@ module.exports = (sequelize) => {
     effectiveFrom: { type: DataTypes.DATEONLY, allowNull: true },
     effectiveTo: { type: DataTypes.DATEONLY, allowNull: true },
     evidenceStatus: { type: DataTypes.STRING(24), allowNull: false },
+    sourceType: { type: DataTypes.STRING(16), allowNull: false },
+    analysisRunId: { type: DataTypes.UUID, allowNull: true },
     recordedByUserId: { type: DataTypes.UUID, allowNull: false },
   }, { sequelize, modelName: 'PolicyContractClause', tableName: 'policy_contract_clauses', underscored: true });
   PolicyContractClause.associate = (models) => {

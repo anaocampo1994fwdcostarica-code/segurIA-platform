@@ -80,6 +80,17 @@ export interface ContractClause {
   sourceQuote: string;
   effectiveFrom: string | null;
   effectiveTo: string | null;
+  evidenceStatus: string;
+  sourceType: string;
+  analysisRunId: string | null;
+}
+export interface ContractPolicyReaderResult {
+  status: string;
+  sourceDocumentId: string;
+  runId: string;
+  mode: string;
+  summary: Array<{ statement: string; pages: number[] }>;
+  clauses: ContractClause[];
 }
 export interface ContractClauseResolution {
   sources: { status: string; conflicts: Array<{ documentIds: string[]; reason: string }> };
@@ -213,6 +224,16 @@ export const listPolicyContractClauses = (policyId: string, token: string) =>
   apiRequest<{ clauses: ContractClause[] }>(
     `/api/policies/${encodeURIComponent(policyId)}/contract-clauses`,
     { headers: { Authorization: `Bearer ${token}` } },
+  );
+export const analyzePolicyContractDocument = (policyId: string, documentId: string, token: string) =>
+  apiRequest<ContractPolicyReaderResult>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-documents/${encodeURIComponent(documentId)}/analyze`,
+    { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
+  );
+export const confirmPolicyReaderClause = (policyId: string, clauseId: string, token: string) =>
+  apiRequest<{ clause: ContractClause }>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-clauses/${encodeURIComponent(clauseId)}/confirm`,
+    { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
   );
 export const confirmPolicyVersion = (
   policyId: string,

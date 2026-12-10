@@ -1540,6 +1540,30 @@
         "responses": { "200": { "description": "Cláusulas aplicables, sustituidas y conflictos" }, "400": { "description": "Fecha inválida" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
       }
     },
+    "/api/policies/{policyId}/contract-clauses/{contractClauseId}/confirm": {
+      "post": {
+        "summary": "Verifica la cita extraída por PolicyReader y confirma la cláusula para su uso",
+        "operationId": "confirmPolicyContractClause",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "contractClauseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Cláusula confirmada tras cotejo de página" }, "404": { "description": "Póliza o cláusula ajena" }, "409": { "description": "La cita no coincide o ya se confirmó" } }
+      }
+    },
+    "/api/policies/{policyId}/contract-documents/{contractDocumentId}/analyze": {
+      "post": {
+        "summary": "Solicita análisis explícito del texto extraíble del documento mediante PolicyReader, sin OCR",
+        "operationId": "analyzePolicyContractDocument",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "contractDocumentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": { "200": { "description": "Propuestas de cláusulas pendientes de revisión humana" }, "403": { "description": "Procesamiento IA no autorizado" }, "404": { "description": "Póliza o documento ajeno" }, "422": { "description": "PDF sin texto extraíble o fuera de límites" }, "503": { "description": "IA deshabilitada" } }
+      }
+    },
     "/api/policies/{policyId}/contract-resolution": {
       "get": {
         "summary": "Resuelve fuentes contractuales por fecha y declara conflictos sin decidir cobertura",
