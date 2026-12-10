@@ -279,8 +279,11 @@ async function createPolicyDocument(ctx, category, prepared, transaction) {
     attributes: ['id'],
     transaction,
   });
-  if (duplicate)
-    throw new AppError(409, 'DUPLICATE_POLICY_DOCUMENT', 'Este documento ya está asociado a una póliza de su cuenta');
+  if (duplicate) {
+    throw new AppError(409, 'DUPLICATE_POLICY_DOCUMENT', 'Este documento ya está asociado a una póliza de su cuenta', {
+      documentId: duplicate.id,
+    });
+  }
   const document = await Document.create(
     {
       classification: 'individual_policy',

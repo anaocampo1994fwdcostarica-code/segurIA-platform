@@ -8,6 +8,7 @@ import {
 import DocumentsPage from "../src/pages/private/DocumentsPage";
 import InsuranceProductsPage from "../src/pages/private/InsuranceProductsPage";
 import * as insurance from "../src/services/insuranceService";
+import * as ai from "../src/services/intelligenceService";
 import type { ReactNode } from "react";
 import { pdfBlob } from "./helpers/pdfEngineMock";
 import { ApiError } from "../src/services/api";
@@ -17,6 +18,7 @@ jest.mock("../src/auth/useAuth", () => ({
   useAuth: () => mockAuthHook(),
 }));
 jest.mock("../src/services/insuranceService");
+jest.mock("../src/services/intelligenceService");
 jest.mock("../src/services/insightsService");
 jest.mock("../src/components/pdf/pdfEngine", () => ({
   openPdf: jest.fn(async () =>
@@ -117,6 +119,10 @@ function renderPage(element: ReactNode) {
     <MemoryRouter initialEntries={["/asegurado/polizas"]}>
       <Routes>
         <Route path="/asegurado/polizas" element={element} />
+        <Route
+          path="/asegurado/polizas/:policyId/analisis"
+          element={<div>análisis de póliza existente</div>}
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -137,6 +143,12 @@ beforeEach(() => {
     .mocked(insurance.listInsuranceProducts)
     .mockResolvedValue({ products: [] });
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
+  jest.mocked(ai.getAiConsent).mockResolvedValue({
+    available: false,
+    granted: false,
+    document: null,
+    updatedAt: null,
+  } as never);
   jest.mocked(insurance.getPolicy).mockResolvedValue({ policy: detail });
   jest
     .mocked(insurance.listPolicyContractClauses)
@@ -327,15 +339,13 @@ test("muestra pólizas solo desde el servicio autenticado", async () => {
 test("carga una p\u00f3liza sint\u00e9tica sin pedir datos que debe extraer el an\u00e1lisis", async () => {
   const user = userEvent.setup();
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
-  jest
-    .mocked(insurance.createPolicy)
-    .mockResolvedValue({
-      policy: {
-        id: policy.id,
-        versionId: "version-new",
-        status: "pending_review",
-      },
-    });
+  jest.mocked(insurance.createPolicy).mockResolvedValue({
+    policy: {
+      id: policy.id,
+      versionId: "version-new",
+      status: "pending_review",
+    },
+  });
   renderPage(<PoliciesPage />);
   await screen.findByText("A\u00fan no hay p\u00f3lizas registradas.");
   expect(
@@ -357,6 +367,33 @@ test("carga una p\u00f3liza sint\u00e9tica sin pedir datos que debe extraer el a
       "synthetic-access-token",
     ),
   );
+});
+
+test("abre el análisis ya guardado cuando el PDF seleccionado está duplicado", async () => {
+  const user = userEvent.setup();
+  jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
+  jest
+    .mocked(ai.getAnalysis)
+    .mockResolvedValue({ status: "not_started" } as never);
+  jest.mocked(insurance.createPolicy).mockRejectedValue(
+    new ApiError("http", "duplicate", {
+      status: 409,
+      code: "DUPLICATE_POLICY_DOCUMENT",
+      detalles: { policyId: policy.id, versionId: "version-existing" },
+    }),
+  );
+  renderPage(<PoliciesPage />);
+  await screen.findByText("Aún no hay pólizas registradas.");
+  const input = screen.getByLabelText("Documento PDF de la póliza");
+  await user.upload(
+    input,
+    new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
+  );
+  fireEvent.submit(input.closest("form")!);
+  expect(
+    await screen.findByText("análisis de póliza existente"),
+  ).toBeInTheDocument();
+  expect(ai.analyzePolicy).not.toHaveBeenCalled();
 });
 
 test("gestor usa la vista institucional sin mostrar textos de documentos privados", async () => {

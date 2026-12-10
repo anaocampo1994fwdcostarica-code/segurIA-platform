@@ -12,6 +12,7 @@ import {
 } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
 import * as ai from "../../services/intelligenceService";
+import { ApiError } from "../../services/api";
 import { useResource } from "../../hooks/useResource";
 import { formatDate, formatMoney } from "../../utils/format";
 
@@ -32,7 +33,6 @@ export function PoliciesPage() {
     "No pudimos cargar sus pólizas.",
   );
   const policies = policiesResource.data?.policies;
-  const [policyType, setPolicyType] = useState<insurance.PolicyType>("medical");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -40,7 +40,6 @@ export function PoliciesPage() {
     event.preventDefault();
     if (busy) return;
     const formElement = event.currentTarget;
-    const form = new FormData(formElement);
     const file = (
       formElement.elements.namedItem("file") as HTMLInputElement | null
     )?.files?.[0];
@@ -49,7 +48,8 @@ export function PoliciesPage() {
       return;
     }
     const input: insurance.PolicyInput = {
-      policyType: form.get("policyType") as insurance.PolicyType,
+      // La demostración académica actual se realiza con seguro médico.
+      policyType: "medical",
     };
     setBusy(true);
     setError(null);
@@ -83,6 +83,45 @@ export function PoliciesPage() {
         `/asegurado/polizas/${created.policy.id}/analisis?versionId=${encodeURIComponent(created.policy.versionId)}`,
       );
     } catch (e) {
+      if (e instanceof ApiError && e.code === "DUPLICATE_POLICY_DOCUMENT") {
+        const details = e.detalles as {
+          policyId?: unknown;
+          versionId?: unknown;
+        } | null;
+        if (
+          typeof details?.policyId === "string" &&
+          typeof details.versionId === "string"
+        ) {
+          try {
+            const target = {
+              policyId: details.policyId,
+              versionId: details.versionId,
+            };
+            await authorized(async (token) => {
+              const [consent, existing] = await Promise.all([
+                ai.getAiConsent(token),
+                ai.getAnalysis(token, target),
+              ]);
+              if (
+                consent.available &&
+                consent.granted &&
+                existing.status === "not_started"
+              )
+                await ai.analyzePolicy(token, target, false);
+            });
+            navigate(
+              `/asegurado/polizas/${target.policyId}/analisis?versionId=${encodeURIComponent(target.versionId)}`,
+            );
+            return;
+          } catch {
+            // El análisis asociado se puede abrir igualmente para ver su estado.
+            navigate(
+              `/asegurado/polizas/${details.policyId}/analisis?versionId=${encodeURIComponent(details.versionId)}`,
+            );
+            return;
+          }
+        }
+      }
       if (!(e instanceof StaleSessionError))
         setError(
           describeUploadError(
@@ -98,53 +137,24 @@ export function PoliciesPage() {
     <div className="insurance-page">
       <header className="insurance-page__heading">
         <div>
-          <p className="private-portal__eyebrow">Su espacio de asegurado</p>
-          <h1>Mis pólizas</h1>
+          <h1>Analizar mi póliza</h1>
           <p>
             {
-              "Conozca qu\u00e9 cubren sus seguros, cu\u00e1les son sus beneficios, cu\u00e1nto debe pagar y qu\u00e9 condiciones debe cumplir para utilizarlos."
+              "Conozca qué cubre su seguro, cuáles son sus beneficios, cuánto debe pagar y qué condiciones debe cumplir para utilizarlo."
             }
           </p>
         </div>
-        <Link
-          className="ds-button ds-button--primary"
-          to="/asegurado/documentos"
-        >
-          Mis documentos
-        </Link>
       </header>
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
-        <h2>Analizar mi póliza</h2>
-        <p>
-          Suba el documento de su póliza y SegurIA le ayudará a comprender sus
-          coberturas, beneficios, exclusiones y condiciones contractuales.
-        </p>
+        <h2>Cargue el documento de su póliza</h2>
         <form
           className="insurance-form"
           onSubmit={(event) => void create(event)}
         >
-          <label>
-            Tipo de seguro
-            <select
-              name="policyType"
-              required
-              value={policyType}
-              onChange={(event) =>
-                setPolicyType(event.target.value as insurance.PolicyType)
-              }
-            >
-              {Object.entries(TYPES).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
           <PdfFilePicker
-            label="Documento PDF de la póliza"
+            label="Arrastre o seleccione su PDF"
             required
-            showPageCount
             status={busy ? "saving" : saved ? "saved" : "idle"}
             onFileChange={() => setSaved(false)}
           />
@@ -153,12 +163,18 @@ export function PoliciesPage() {
             admitido: 15 MB.
           </p>
           <Button className="pdf-submit" type="submit" disabled={busy}>
-            {busy ? "Preparando análisis…" : "Analizar póliza"}
+            {busy ? "Preparando análisis…" : "Analizar mi póliza"}
           </Button>
         </form>
       </Card>
+      <Card>
+        <h2>¿Qué información podrá conocer?</h2>
+        <p>Coberturas y beneficios contratados; deducibles, copagos y coaseguros; límites y sublímites; exclusiones y restricciones; requisitos y condiciones; procedimientos para utilizar el seguro.</p>
+      </Card>
+      <details>
+        <summary>Consultar análisis anteriores</summary>
       <section aria-labelledby="policy-list-title">
-        <h2 id="policy-list-title">Pólizas registradas</h2>
+        <h2 id="policy-list-title">Análisis anteriores</h2>
         {(policiesResource.error || !policies) && (
           <LoadState
             error={policiesResource.error}
@@ -212,6 +228,7 @@ export function PoliciesPage() {
           </ul>
         )}
       </section>
+      </details>
     </div>
   );
 }
@@ -309,45 +326,6 @@ export function PolicyDetailPage() {
           describeApiError(
             e,
             "No se pudo confirmar la versión. Los PDF sin texto requieren revisión.",
-          ),
-        );
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function updateMetadata(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (busy) return;
-    const form = new FormData(event.currentTarget);
-    const input = Object.fromEntries(
-      ["policyNumber", "startDate", "endDate", "renewalDate"]
-        .map((key) => [key, String(form.get(key) ?? "").trim()])
-        .filter(([, value]) => value),
-    ) as {
-      policyNumber?: string;
-      startDate?: string;
-      endDate?: string;
-      renewalDate?: string;
-    };
-    if (!Object.keys(input).length) {
-      setError("Complete al menos un dato administrativo para guardar.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      await authorized(
-        (token) => insurance.updatePolicyMetadata(policyId, input, token),
-        { safeToRepeat: false },
-      );
-      await policyResource.reload();
-      setSaved(true);
-    } catch (error) {
-      if (!(error instanceof StaleSessionError))
-        setError(
-          describeApiError(
-            error,
-            "No se pudieron guardar los datos de la póliza.",
           ),
         );
     } finally {
@@ -727,46 +705,6 @@ export function PolicyDetailPage() {
                   : "No indicada"}
               </dd>
             </dl>
-          </Card>
-          <Card>
-            <h2>Completar datos administrativos</h2>
-            <p>
-              Revise o complete los datos del documento. Estos cambios
-              administrativos no modifican las condiciones contractuales.
-            </p>
-            <form
-              className="insurance-form"
-              onSubmit={(event) => void updateMetadata(event)}
-            >
-              <FormField
-                label="Número de póliza"
-                name="policyNumber"
-                defaultValue={policy.policyNumber ?? ""}
-                maxLength={100}
-              />
-              <FormField
-                label="Inicio de vigencia"
-                name="startDate"
-                type="date"
-                defaultValue={policy.startDate ?? ""}
-              />
-              <FormField
-                label="Vencimiento"
-                name="endDate"
-                type="date"
-                defaultValue={policy.endDate ?? ""}
-              />
-              <FormField
-                label="Renovación"
-                name="renewalDate"
-                type="date"
-                defaultValue={policy.renewalDate ?? ""}
-              />
-              <Button type="submit" disabled={busy}>
-                {busy ? "Guardando…" : "Guardar datos"}
-              </Button>
-              {saved && <p role="status">Datos administrativos guardados.</p>}
-            </form>
           </Card>
           <Card>
             <h2>Versiones del documento original</h2>

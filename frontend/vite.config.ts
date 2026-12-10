@@ -21,11 +21,11 @@ export default defineConfig(({ mode }) => {
       // Solo loopback (no expone el servidor a la red). Abrir con http://localhost:5173;
       // El proxy mantiene IPv4 explícito hacia el backend.
       host: "localhost",
-      port: manual ? 5174 : 5173,
+      port: 5173,
       strictPort: true,
       proxy: {
         "/api": {
-          target: manual ? "http://127.0.0.1:3001" : "http://127.0.0.1:3000",
+          target: "http://127.0.0.1:3001",
           changeOrigin: false,
         },
       },

@@ -205,6 +205,29 @@ async function create(ctx, body, file) {
     });
   } catch (error) {
     await documents.removePreparedFile(prepared.key).catch(() => {});
+    if (error.code === 'DUPLICATE_POLICY_DOCUMENT' && error.detalles?.documentId) {
+      const existingVersion = await PolicyVersion.findOne({
+        where: { documentId: error.detalles.documentId },
+        attributes: ['id', 'policyId'],
+        include: [
+          {
+            association: PolicyVersion.associations.policy,
+            where: ownerScope(ctx, 'ownerUserId'),
+            attributes: ['id'],
+          },
+        ],
+      });
+      if (existingVersion)
+        throw new AppError(
+          409,
+          'DUPLICATE_POLICY_DOCUMENT',
+          'Este documento ya está asociado a una póliza de su cuenta',
+          {
+            policyId: existingVersion.policyId,
+            versionId: existingVersion.id,
+          },
+        );
+    }
     throw error;
   }
 }

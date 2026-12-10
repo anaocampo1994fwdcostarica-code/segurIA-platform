@@ -109,6 +109,7 @@ describe('document service', () => {
     await expect(service.createPolicyDocument(ctx(), 'medical', prepared, {})).rejects.toMatchObject({
       status: 409,
       code: 'DUPLICATE_POLICY_DOCUMENT',
+      detalles: { documentId: 'already-associated' },
     });
     expect(Document.create).not.toHaveBeenCalled();
   });

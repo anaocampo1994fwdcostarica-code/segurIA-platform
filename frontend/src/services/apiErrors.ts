@@ -89,6 +89,8 @@ export function describeApiError(error: unknown, fallback: string): string {
  */
 export function describeUploadError(error: unknown, fallback: string): string {
   if (error instanceof ApiError && error.kind === "http") {
+    if (error.code === "DUPLICATE_POLICY_DOCUMENT")
+      return "Este PDF ya está asociado a una póliza. Abrimos el análisis de ese documento.";
     if (error.status === 413 || error.code === "FILE_TOO_LARGE")
       return "El PDF supera el tamaño máximo de 15 MB. Elija un archivo más liviano.";
     if (error.status === 503 && error.code === "DOCUMENT_STORAGE_UNAVAILABLE")
