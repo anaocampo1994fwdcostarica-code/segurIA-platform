@@ -4,7 +4,7 @@
 > aplicar las migraciones. No editar a mano. Sustituye al DER preliminar de `08-arquitectura.md` y
 > al diccionario parcial de `21-contratos-agentes-y-datos-ia.md`.
 
-Esquema `public`: 49 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
+Esquema `public`: 51 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
 sin acceso para el rol de la aplicación.
 
 ## 1. Clasificación, propiedad y conservación
@@ -34,6 +34,7 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `chat_messages` | Inteligencia artificial | Personal (puede incluir salud) | Titular (`AccessContext`; recurso ajeno → 404) | Contenido cifrado | Se borra |
 | `claim_expedient_versions` | Trámites y finanzas | `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Clave compuesta con propietario y hash SHA-256 | Se borra |
 | `claim_receipts` | Trámites y finanzas | Financiera | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con propietario y moneda | Se borra |
+| `claim_requirement_evidence` | Trámites y finanzas | `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con titular y documento original | Se borra |
 | `claim_requirements` | Trámites y finanzas | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
 | `claim_tracking_documents` | Trámites y finanzas | `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Clave compuesta con propietario | Se borra |
 | `claim_tracking_steps` | Trámites y finanzas | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
@@ -55,6 +56,7 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `password_reset_tokens` | Identidad, roles y consentimiento | Secreto derivado | Sistema | Solo hash | Se borra |
 | `personal_expenses` | Trámites y finanzas | Financiera | Titular (`AccessContext`; recurso ajeno → 404) | Montos decimales exactos | Se borra |
 | `policies` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Número cifrado y HMAC | Se borra |
+| `policy_contract_documents` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con titular; hash SHA-256 del original | Se borra |
 | `policy_versions` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Documento con SHA-256 | Se borra |
 | `privacy_requests` | Privacidad y auditoría | Personal | Titular; `platform_admin` lista y gestiona metadatos | Sin texto libre | Se conserva |
 | `product_terms_versions` | Documentos y pólizas | Institucional | Organización (gestor de la propia) | Control de acceso de la aplicación | Se conserva |
@@ -213,6 +215,10 @@ erDiagram
   organizations |o--o{ policies : "insurer_organization_id"
   users ||--o{ policies : "owner_user_id"
   insurance_products |o--o{ policies : "insurance_product_id, insurer_organization_id"
+  documents ||--o{ policy_contract_documents : "document_id, owner_user_id"
+  policy_versions |o--o| policy_contract_documents : "legacy_version_id"
+  policy_contract_documents |o--o{ policy_contract_documents : "modifies_document_id"
+  policies ||--o{ policy_contract_documents : "policy_id, owner_user_id"
   documents ||--o{ policy_versions : "document_id"
   policies ||--o{ policy_versions : "policy_id"
   documents ||--o{ product_terms_versions : "document_id"
@@ -290,6 +296,27 @@ erDiagram
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
   }
+  policy_contract_documents {
+    uuid id PK
+    uuid policy_id FK
+    uuid owner_user_id FK
+    uuid document_id FK
+    uuid legacy_version_id FK
+    character_varying document_type
+    character_varying version_label
+    date issued_on
+    date effective_from
+    date effective_to
+    timestamp_with_time_zone incorporated_at
+    character_varying source_type
+    character_varying extraction_status
+    character_varying confirmation_status
+    uuid modifies_document_id FK
+    character_varying relation_note
+    jsonb affected_clause_ids
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
   policy_versions {
     uuid id PK
     uuid policy_id FK
@@ -321,6 +348,9 @@ erDiagram
   claim_trackings ||--o{ claim_receipts : "claim_tracking_id"
   claim_trackings ||--o{ claim_receipts : "claim_tracking_id, recorded_by_user_id, currency"
   claim_trackings ||--o{ claim_receipts : "claim_tracking_id, recorded_by_user_id"
+  claim_trackings ||--o{ claim_requirement_evidence : "claim_tracking_id, user_id"
+  documents ||--o{ claim_requirement_evidence : "document_id, user_id"
+  claim_requirements ||--o{ claim_requirement_evidence : "requirement_id, claim_tracking_id"
   claim_trackings ||--o{ claim_requirements : "claim_tracking_id"
   extracted_clauses |o--o{ claim_requirements : "source_clause_id"
   users ||--o{ claim_tracking_documents : "attached_by_user_id"
@@ -352,6 +382,19 @@ erDiagram
     date received_on
     character_varying reference
     uuid recorded_by_user_id FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  claim_requirement_evidence {
+    uuid id PK
+    uuid claim_tracking_id FK
+    uuid requirement_id FK
+    uuid document_id FK
+    uuid user_id FK
+    character_varying review_status
+    character_varying evidence_note
+    timestamp_with_time_zone reviewed_at
+    timestamp_with_time_zone retired_at
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
   }
@@ -1616,6 +1659,40 @@ Restricciones:
 - `claim_receipts_claim_idx`: `claim_receipts USING btree (claim_tracking_id, received_on, created_at)`
 - `claim_receipts_pkey`: `UNIQUE claim_receipts USING btree (id)`
 
+### claim_requirement_evidence
+
+Vínculos explícitos entre requisito y documento con estado de revisión.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| claim_tracking_id | uuid | no |  | FK → claim_trackings (compuesta); FK → claim_requirements (compuesta) |
+| requirement_id | uuid | no |  | FK → claim_requirements (compuesta); UNIQUE (compuesta) |
+| document_id | uuid | no |  | FK → documents (compuesta); UNIQUE (compuesta) |
+| user_id | uuid | no |  | FK → claim_trackings (compuesta); FK → documents (compuesta) |
+| review_status | character varying(32) | no | 'associated'::character varying |  |
+| evidence_note | character varying(1000) | sí |  |  |
+| reviewed_at | timestamp with time zone | sí |  |  |
+| retired_at | timestamp with time zone | sí |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `claim_requirement_evidence_review_ck`: `CHECK (((((review_status)::text = ANY ((ARRAY['associated'::character varying, 'pending_review'::character varying, 'retired'::character varying])::text[])) AND (reviewed_at IS NULL)) OR (((review_status)::text = ANY ((ARRAY['insufficient'::character varying, 'inconsistent'::character varying, 'sufficient_orientative'::character varying, 'not_applicable'::character varying])::text[])) AND (reviewed_at IS NOT NULL) AND (evidence_note IS NOT NULL))))`
+- `claim_requirement_evidence_review_status_check`: `CHECK (((review_status)::text = ANY ((ARRAY['associated'::character varying, 'pending_review'::character varying, 'insufficient'::character varying, 'inconsistent'::character varying, 'sufficient_orientative'::character varying, 'retired'::character varying, 'not_applicable'::character varying])::text[])))`
+- `claim_requirement_evidence_claim_owner_fk`: `FOREIGN KEY (claim_tracking_id, user_id) REFERENCES claim_trackings(id, user_id) ON DELETE RESTRICT`
+- `claim_requirement_evidence_document_owner_fk`: `FOREIGN KEY (document_id, user_id) REFERENCES documents(id, owner_user_id) ON DELETE RESTRICT`
+- `claim_requirement_evidence_requirement_fk`: `FOREIGN KEY (requirement_id, claim_tracking_id) REFERENCES claim_requirements(id, claim_tracking_id) ON DELETE RESTRICT`
+- `claim_requirement_evidence_pkey`: `PRIMARY KEY (id)`
+- `claim_requirement_evidence_pair_uk`: `UNIQUE (requirement_id, document_id)`
+
+Índices:
+
+- `claim_requirement_evidence_claim_idx`: `claim_requirement_evidence USING btree (claim_tracking_id, requirement_id)`
+- `claim_requirement_evidence_pair_uk`: `UNIQUE claim_requirement_evidence USING btree (requirement_id, document_id)`
+- `claim_requirement_evidence_pkey`: `UNIQUE claim_requirement_evidence USING btree (id)`
+
 ### claim_requirements
 
 Requisitos de un trámite.
@@ -1642,6 +1719,7 @@ Restricciones:
 Índices:
 
 - `claim_requirements_claim_idx`: `claim_requirements USING btree (claim_tracking_id, is_fulfilled)`
+- `claim_requirements_id_claim_uk`: `UNIQUE claim_requirements USING btree (id, claim_tracking_id)`
 - `claim_requirements_pkey`: `UNIQUE claim_requirements USING btree (id)`
 
 ### claim_tracking_documents
@@ -1672,6 +1750,7 @@ Restricciones:
 
 Índices:
 
+- `claim_tracking_documents_claim_document_uk`: `UNIQUE claim_tracking_documents USING btree (claim_tracking_id, document_id)`
 - `claim_tracking_documents_claim_idx`: `claim_tracking_documents USING btree (claim_tracking_id, created_at)`
 - `claim_tracking_documents_pair_uk`: `UNIQUE claim_tracking_documents USING btree (claim_tracking_id, document_id)`
 - `claim_tracking_documents_pkey`: `UNIQUE claim_tracking_documents USING btree (id)`
@@ -1828,6 +1907,7 @@ Restricciones:
 
 Índices:
 
+- `documents_id_owner_contract_uk`: `UNIQUE documents USING btree (id, owner_user_id)`
 - `documents_id_owner_phase56_uk`: `UNIQUE documents USING btree (id, owner_user_id)`
 - `documents_org_category_idx`: `documents USING btree (organization_id, category, created_at)`
 - `documents_owner_category_idx`: `documents USING btree (owner_user_id, category, created_at)`
@@ -2330,6 +2410,7 @@ Restricciones:
 
 Índices:
 
+- `policies_id_owner_contract_uk`: `UNIQUE policies USING btree (id, owner_user_id)`
 - `policies_id_owner_phase56_uk`: `UNIQUE policies USING btree (id, owner_user_id)`
 - `policies_owner_insurer_number_uk`: `UNIQUE policies USING btree (owner_user_id, insurer_organization_id, policy_number_hash) WHERE (insurer_organization_id IS NOT NULL)`
 - `policies_owner_type_idx`: `policies USING btree (owner_user_id, policy_type, created_at)`
@@ -2339,6 +2420,53 @@ Restricciones:
 Disparadores:
 
 - `policies_open_account` → `reject_closed_account()`
+
+### policy_contract_documents
+
+Índice de documentos contractuales de una póliza; tipos y fechas declarados o confirmados por separado.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| policy_id | uuid | no |  | FK → policies (compuesta); UNIQUE (compuesta) |
+| owner_user_id | uuid | no |  | FK → documents (compuesta); FK → policies (compuesta) |
+| document_id | uuid | no |  | FK → documents (compuesta); UNIQUE (compuesta) |
+| legacy_version_id | uuid | sí |  | FK → policy_versions; UNIQUE |
+| document_type | character varying(40) | no |  |  |
+| version_label | character varying(80) | sí |  |  |
+| issued_on | date | sí |  |  |
+| effective_from | date | sí |  |  |
+| effective_to | date | sí |  |  |
+| incorporated_at | timestamp with time zone | no | now() |  |
+| source_type | character varying(24) | no |  |  |
+| extraction_status | character varying(24) | no | 'pending'::character varying |  |
+| confirmation_status | character varying(24) | no | 'unconfirmed'::character varying |  |
+| modifies_document_id | uuid | sí |  | FK → policy_contract_documents |
+| relation_note | character varying(1000) | sí |  |  |
+| affected_clause_ids | jsonb | no | '[]'::jsonb |  |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `policy_contract_documents_confirmation_status_check`: `CHECK (((confirmation_status)::text = ANY ((ARRAY['unconfirmed'::character varying, 'confirmed'::character varying, 'superseded'::character varying, 'rejected'::character varying])::text[])))`
+- `policy_contract_documents_dates_ck`: `CHECK (((effective_to IS NULL) OR (effective_from IS NULL) OR (effective_to >= effective_from)))`
+- `policy_contract_documents_document_type_check`: `CHECK (((document_type)::text = ANY ((ARRAY['unclassified'::character varying, 'general_conditions'::character varying, 'particular_conditions'::character varying, 'individual_certificate'::character varying, 'contracted_benefits'::character varying, 'policy_schedule'::character varying, 'addendum'::character varying, 'endorsement'::character varying, 'renewal'::character varying, 'annex'::character varying, 'supplement'::character varying])::text[])))`
+- `policy_contract_documents_source_type_check`: `CHECK (((source_type)::text = ANY ((ARRAY['legacy_version'::character varying, 'holder_upload'::character varying, 'holder_library'::character varying])::text[])))`
+- `policy_contract_documents_document_owner_fk`: `FOREIGN KEY (document_id, owner_user_id) REFERENCES documents(id, owner_user_id) ON DELETE RESTRICT`
+- `policy_contract_documents_legacy_version_id_fkey`: `FOREIGN KEY (legacy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
+- `policy_contract_documents_modifies_document_id_fkey`: `FOREIGN KEY (modifies_document_id) REFERENCES policy_contract_documents(id) ON DELETE RESTRICT`
+- `policy_contract_documents_policy_owner_fk`: `FOREIGN KEY (policy_id, owner_user_id) REFERENCES policies(id, owner_user_id) ON DELETE CASCADE`
+- `policy_contract_documents_pkey`: `PRIMARY KEY (id)`
+- `policy_contract_documents_legacy_uk`: `UNIQUE (legacy_version_id)`
+- `policy_contract_documents_pair_uk`: `UNIQUE (policy_id, document_id)`
+
+Índices:
+
+- `policy_contract_documents_effective_idx`: `policy_contract_documents USING btree (policy_id, effective_from, effective_to)`
+- `policy_contract_documents_legacy_uk`: `UNIQUE policy_contract_documents USING btree (legacy_version_id)`
+- `policy_contract_documents_pair_uk`: `UNIQUE policy_contract_documents USING btree (policy_id, document_id)`
+- `policy_contract_documents_pkey`: `UNIQUE policy_contract_documents USING btree (id)`
 
 ### policy_versions
 

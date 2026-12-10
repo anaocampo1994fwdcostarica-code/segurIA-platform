@@ -81,6 +81,7 @@ app.use(
       req.method === 'POST' &&
       (req.path === '/api/policies' ||
         /^\/api\/policies\/[0-9a-f-]{36}\/versions$/i.test(req.path) ||
+        /^\/api\/policies\/[0-9a-f-]{36}\/contract-documents$/i.test(req.path) ||
         /^\/api\/organizations\/current\/insurance-products\/[0-9a-f-]{36}\/terms$/i.test(req.path) ||
         req.path === '/api/documents' ||
         /^\/api\/claims\/[0-9a-f-]{36}\/expedient\/files$/i.test(req.path)),

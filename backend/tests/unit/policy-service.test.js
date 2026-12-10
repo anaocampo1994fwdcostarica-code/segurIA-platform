@@ -23,6 +23,13 @@ jest.mock('../../src/database/models', () => {
       create: jest.fn(),
       update: jest.fn(),
     },
+    PolicyContractDocument: {
+      associations: { document: { name: 'document' } },
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     ProductTermsVersion: {
       associations: { document: documentAssociation, product: productAssociation },
       findAll: jest.fn(),
@@ -47,7 +54,7 @@ jest.mock('../../src/modules/organizations/organization.service', () => ({
 }));
 
 const { UniqueConstraintError } = require('sequelize');
-const { InsuranceProduct, Policy, PolicyVersion, ProductTermsVersion } = require('../../src/database/models');
+const { InsuranceProduct, Policy, PolicyVersion, PolicyContractDocument, ProductTermsVersion } = require('../../src/database/models');
 const documents = require('../../src/modules/document-management/document.service');
 const organizations = require('../../src/modules/organizations/organization.service');
 const service = require('../../src/modules/insurance-policies/policy.service');
@@ -107,6 +114,9 @@ beforeEach(() => {
   PolicyVersion.findOne.mockResolvedValue({ id: versionId, policyId, document: { id: document.id } });
   PolicyVersion.create.mockResolvedValue({ id: versionId, versionNumber: 1, status: 'pending_review' });
   PolicyVersion.update.mockResolvedValue([1]);
+  PolicyContractDocument.findAll.mockResolvedValue([]);
+  PolicyContractDocument.create.mockResolvedValue({ id: 'contract-document-synthetic' });
+  PolicyContractDocument.update.mockResolvedValue([1]);
   InsuranceProduct.findAll.mockResolvedValue([]);
   InsuranceProduct.findOne.mockResolvedValue({ id: productId });
   InsuranceProduct.create.mockImplementation(async (data) => ({ id: productId, ...data }));

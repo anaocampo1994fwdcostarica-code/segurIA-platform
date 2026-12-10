@@ -6,7 +6,8 @@ const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
 const AppError = require('../../shared/errors/AppError');
 const service = require('./policy.service');
-const { parseVersion } = require('./policy.schema');
+const contractDocuments = require('./contract-document.service');
+const { contractDocument, parseVersion } = require('./policy.schema');
 const { MAX_BYTES } = require('../document-management/document-storage.service');
 const jobs = require('../insurance-intelligence/agent-events.service');
 
@@ -58,6 +59,20 @@ router.post(
 router.get(
   '/:policyId',
   handle(async (req, res) => res.json({ policy: await service.get(req.accessContext, id(req.params.policyId)) })),
+);
+router.get(
+  '/:policyId/contract-documents',
+  handle(async (req, res) => res.json({ documents: await contractDocuments.list(req.accessContext, id(req.params.policyId)) })),
+);
+router.post(
+  '/:policyId/contract-documents',
+  parseUpload,
+  handle(async (req, res) => {
+    const parsed = contractDocument.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'INVALID_CONTRACT_DOCUMENT', 'Revise el tipo y las fechas del documento');
+    const document = await contractDocuments.add(req.accessContext, id(req.params.policyId), parsed.data, req.file);
+    return res.status(201).json({ document });
+  }),
 );
 router.post(
   '/:policyId/versions',

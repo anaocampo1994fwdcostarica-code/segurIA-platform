@@ -1,5 +1,5 @@
 const { Op, UniqueConstraintError } = require('sequelize');
-const { sequelize, InsuranceProduct, Policy, PolicyVersion, ProductTermsVersion } = require('../../database/models');
+const { sequelize, InsuranceProduct, Policy, PolicyVersion, PolicyContractDocument, ProductTermsVersion } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { encryptPolicyNumber, decryptPolicyNumber } = require('../../shared/crypto/policy-number-crypto');
@@ -7,6 +7,7 @@ const documents = require('../document-management/document.service');
 const catalogs = require('../catalogs/catalog.service');
 const agentOutbox = require('../insurance-intelligence/agent-outbox.service');
 const organizations = require('../organizations/organization.service');
+const contractDocuments = require('./contract-document.service');
 const { parseCreate } = require('./policy.schema');
 const { parseCreateProduct, parseUpdateProduct } = require('./product.schema');
 
@@ -103,6 +104,7 @@ async function get(ctx, policyId) {
       status: version.status,
       document: metadata(version.document),
     })),
+    contractDocuments: await contractDocuments.list(ctx, policyId),
   };
 }
 
@@ -153,6 +155,13 @@ async function create(ctx, body, file) {
         },
         { transaction },
       );
+      await PolicyContractDocument.create({
+        policyId: policy.id, ownerUserId: ctx.userId, documentId: document.id,
+        legacyVersionId: version.id, documentType: 'unclassified',
+        effectiveFrom: version.effectiveFrom, sourceType: 'legacy_version',
+        extractionStatus: prepared.pdf.status === 'succeeded' ? 'extracted' : prepared.pdf.status,
+        confirmationStatus: 'unconfirmed',
+      }, { transaction });
       // ADR 0034: el evento viaja en la misma transacción que el alta (bandeja de salida).
       await agentOutbox.recordEvent(
         ctx,
@@ -197,6 +206,13 @@ async function addVersion(ctx, policyId, effectiveFrom, file) {
         },
         { transaction },
       );
+      await PolicyContractDocument.create({
+        policyId, ownerUserId: ctx.userId, documentId: document.id,
+        legacyVersionId: version.id, documentType: 'unclassified',
+        effectiveFrom, sourceType: 'legacy_version',
+        extractionStatus: prepared.pdf.status === 'succeeded' ? 'extracted' : prepared.pdf.status,
+        confirmationStatus: 'unconfirmed',
+      }, { transaction });
       await agentOutbox.recordEvent(ctx, 'policy_version_added', { policyId, versionId: version.id }, { transaction });
       return {
         id: version.id,
@@ -231,6 +247,12 @@ async function confirmVersion(ctx, policyId, versionId) {
       throw new AppError(409, 'DOCUMENT_NEEDS_REVIEW', 'El PDF necesita revisión antes de confirmar esta versión');
     await PolicyVersion.update({ status: 'superseded' }, { where: { policyId, status: 'active' }, transaction });
     await version.update({ status: 'active' }, { transaction });
+    await PolicyContractDocument.update({ confirmationStatus: 'superseded' }, {
+      where: { policyId, ownerUserId: ctx.userId, confirmationStatus: 'confirmed', legacyVersionId: { [Op.ne]: null } }, transaction,
+    });
+    await PolicyContractDocument.update({ confirmationStatus: 'confirmed' }, {
+      where: { policyId, ownerUserId: ctx.userId, legacyVersionId: version.id }, transaction,
+    });
     await agentOutbox.recordEvent(
       ctx,
       'analysis_confirmed',
@@ -543,6 +565,7 @@ module.exports = {
 /** RF-17: borra pólizas, versiones y cláusulas extraídas (cascada). */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    'DELETE FROM policy_contract_documents WHERE owner_user_id = :userId',
     'DELETE FROM policy_versions WHERE policy_id IN (SELECT id FROM policies WHERE owner_user_id = :userId)',
     'DELETE FROM policies WHERE owner_user_id = :userId',
   ]) {

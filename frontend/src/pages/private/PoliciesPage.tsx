@@ -313,6 +313,28 @@ export function PolicyDetailPage() {
       setBusy(false);
     }
   }
+  async function submitContractDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const file = (formElement.elements.namedItem("file") as HTMLInputElement | null)?.files?.[0];
+    if (!file?.size) { setError("Seleccione un PDF contractual."); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      await authorized((token) => insurance.addContractDocument(policyId, {
+        documentType: String(form.get("documentType") ?? ""),
+        effectiveFrom: String(form.get("effectiveFrom") ?? "") || undefined,
+        effectiveTo: String(form.get("effectiveTo") ?? "") || undefined,
+      }, file, token), { safeToRepeat: false });
+      formElement.reset();
+      await policyResource.reload();
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(describeUploadError(error, "No pudimos agregar el documento contractual."));
+    } finally { setBusy(false); }
+  }
   return (
     <div className="insurance-page">
       <Link to="/asegurado/polizas">← Mis pólizas</Link>
@@ -411,6 +433,39 @@ export function PolicyDetailPage() {
                 </li>
               ))}
             </ol>
+          </Card>
+          <Card>
+            <h2>Expediente contractual</h2>
+            <p>Los documentos originales se conservan. La clasificación y las fechas declaradas requieren confirmación; un PDF general no acredita beneficios contratados.</p>
+            <ul className="insurance-list">
+              {(policy.contractDocuments ?? []).map((entry) => (
+                <li key={entry.id}>
+                  <strong>{entry.documentType === "unclassified" ? "Documento anterior sin clasificar" : entry.documentType.replaceAll("_", " ")}</strong>
+                  <p>{entry.document.filename} · {entry.confirmationStatus === "confirmed" ? "Confirmado" : "Sin confirmar"}</p>
+                  <p>Vigencia declarada: {entry.effectiveFrom ?? "No consta"} – {entry.effectiveTo ?? "No consta"}</p>
+                  <p>SHA-256: <code>{entry.document.sha256}</code></p>
+                </li>
+              ))}
+            </ul>
+            <form className="insurance-form" onSubmit={(event) => void submitContractDocument(event)}>
+              <label htmlFor="contract-document-type">Tipo de documento</label>
+              <select id="contract-document-type" name="documentType" required>
+                <option value="general_conditions">Condiciones generales</option>
+                <option value="particular_conditions">Condiciones particulares</option>
+                <option value="individual_certificate">Certificado individual</option>
+                <option value="contracted_benefits">Tabla de beneficios contratados</option>
+                <option value="policy_schedule">Carátula de póliza</option>
+                <option value="addendum">Adenda</option>
+                <option value="endorsement">Endoso</option>
+                <option value="renewal">Renovación</option>
+                <option value="annex">Anexo</option>
+                <option value="supplement">Documento complementario</option>
+              </select>
+              <FormField label="Vigencia inicial declarada" name="effectiveFrom" type="date" />
+              <FormField label="Vigencia final declarada" name="effectiveTo" type="date" />
+              <PdfFilePicker name="file" />
+              <Button type="submit" disabled={busy}>Agregar documento contractual</Button>
+            </form>
           </Card>
           <Card>
             <h2>Agregar una nueva versión</h2>

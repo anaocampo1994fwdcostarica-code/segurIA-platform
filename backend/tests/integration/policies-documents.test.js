@@ -190,6 +190,60 @@ test('titular carga póliza/versiones PDF, confirma, consulta y solo él descarg
   ).toBe(404);
 });
 
+test('expediente contractual conserva el PDF heredado y agrega documentos tipados sin inferir contratación', async () => {
+  const created = await request(app).post('/api/policies')
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('policyType', 'medical').field('policyNumber', 'SINT-CONTRACT-001')
+    .attach('file', createSyntheticPdf('Original sin tipo verificable'), { filename: 'original.pdf', contentType: 'application/pdf' });
+  expect(created.status).toBe(201);
+  const policyId = created.body.policy.id;
+  const base = `/api/policies/${policyId}/contract-documents`;
+  const before = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
+  expect(before.status).toBe(200);
+  expect(before.body.documents).toEqual([expect.objectContaining({
+    documentType: 'unclassified', sourceType: 'legacy_version',
+  })]);
+  const added = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+    .field('documentType', 'individual_certificate').field('effectiveFrom', '2026-01-01')
+    .attach('file', createSyntheticPdf('Certificado individual plan sintetico'), {
+      filename: 'certificate.pdf', contentType: 'application/pdf',
+    });
+  expect(added.status).toBe(201);
+  expect(added.body.document).toMatchObject({
+    documentType: 'individual_certificate', confirmationStatus: 'unconfirmed', sourceType: 'holder_upload',
+  });
+  const after = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
+  expect(after.body.documents).toHaveLength(2);
+  const library = await request(app).post('/api/documents').set('Authorization', `Bearer ${tokens.a}`)
+    .field('category', 'personal_private')
+    .attach('file', createSyntheticPdf('Anexo sintetico propio'), { filename: 'annex.pdf', contentType: 'application/pdf' });
+  expect(library.status).toBe(201);
+  const reuse = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ documentType: 'annex', documentId: library.body.document.id });
+  expect(reuse.status).toBe(201);
+  expect(reuse.body.document.sourceType).toBe('holder_library');
+  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ documentType: 'annex', documentId: library.body.document.id })).status).toBe(409);
+  const foreignLibrary = await request(app).post('/api/documents').set('Authorization', `Bearer ${tokens.b}`)
+    .field('category', 'personal_private')
+    .attach('file', createSyntheticPdf('Anexo ajeno'), { filename: 'other-annex.pdf', contentType: 'application/pdf' });
+  expect(foreignLibrary.status).toBe(201);
+  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ documentType: 'annex', documentId: foreignLibrary.body.document.id })).status).toBe(404);
+  expect((await request(app).get(base).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
+  expect((await request(app).get(base).set('Authorization', `Bearer ${tokens.manager}`)).status).toBe(403);
+  expect((await request(app).get(base).set('Authorization', `Bearer ${tokens.admin}`)).status).toBe(403);
+  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.b}`)
+    .field('documentType', 'addendum').attach('file', createSyntheticPdf('Ajeno'), {
+      filename: 'other.pdf', contentType: 'application/pdf',
+    })).status).toBe(404);
+  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+    .field('documentType', 'addendum').field('effectiveFrom', '2027-01-01')
+    .field('effectiveTo', '2026-01-01').attach('file', createSyntheticPdf('Fecha invalida'), {
+      filename: 'invalid.pdf', contentType: 'application/pdf',
+    })).status).toBe(400);
+});
+
 test('valida el PDF y evita asociaciones directas con documentos de otro titular', async () => {
   const invalid = await request(app)
     .post('/api/policies')

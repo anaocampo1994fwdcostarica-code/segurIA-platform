@@ -183,6 +183,31 @@ function renderDetail() {
   );
 }
 
+test("muestra el expediente contractual sin confirmar beneficios y permite agregar un PDF tipado", async () => {
+  jest.mocked(insurance.getPolicy).mockResolvedValue({ policy: {
+    ...detail,
+    contractDocuments: [{
+      id: "contract-1", documentId: "doc-old", documentType: "unclassified",
+      effectiveFrom: "2026-01-01", effectiveTo: null, confirmationStatus: "unconfirmed",
+      sourceType: "legacy_version", document: { id: "doc-old", filename: "original.pdf", sha256: "a".repeat(64), status: "ready" },
+    }],
+  } });
+  jest.mocked(insurance.addContractDocument).mockResolvedValue({ document: {
+    id: "contract-2", documentId: "doc-new", documentType: "individual_certificate",
+    effectiveFrom: "2026-01-01", effectiveTo: null, confirmationStatus: "unconfirmed",
+    sourceType: "holder_upload", document: { id: "doc-new", filename: "certificate.pdf", sha256: "b".repeat(64), status: "ready" },
+  } });
+  renderDetail();
+  expect(await screen.findByText("Documento anterior sin clasificar")).toBeInTheDocument();
+  const file = new File(["%PDF-sintetico"], "certificate.pdf", { type: "application/pdf" });
+  await userEvent.setup().upload(screen.getByLabelText("Documento PDF"), file);
+  await userEvent.setup().selectOptions(screen.getByLabelText("Tipo de documento"), "individual_certificate");
+  fireEvent.click(screen.getByRole("button", { name: "Agregar documento contractual" }));
+  await waitFor(() => expect(insurance.addContractDocument).toHaveBeenCalledWith(
+    policy.id, expect.objectContaining({ documentType: "individual_certificate" }), file, "synthetic-access-token",
+  ));
+});
+
 test("muestra pólizas solo desde el servicio autenticado", async () => {
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [policy] });
   renderPage(<PoliciesPage />);

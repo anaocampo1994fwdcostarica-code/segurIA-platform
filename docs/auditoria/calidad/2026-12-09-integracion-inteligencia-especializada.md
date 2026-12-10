@@ -27,3 +27,17 @@ El estado `associated` solo acredita la asociación declarada. No prueba autenti
 Migración `20261220000001-claim-requirement-evidence.js` aplicada únicamente a `seguria_test` tras la guarda de identidad. `seguria_dev`, `seguria_manual` y entornos remotos permanecen sin migrar. Se utilizaron solo datos sintéticos y `AI_REAL_EXECUTION=off`; no se llamó a proveedores reales.
 
 Pruebas focales: `agent-handlers`, `api-exposure`, `claims-finance`, `openapi`, `claim-expedient`, `insights-routes`, pantallas de trámites y expediente; lint backend/frontend y build frontend. La suite completa se ejecuta antes del checkpoint. La calidad semántica con proveedor real sigue pendiente de autorización independiente.
+
+## Fase 2B — Expediente contractual multidocumento
+
+Se añadió `policy_contract_documents` con tipo documental, vínculo a póliza, titular y original, hash accesible por el documento, fechas declaradas, fuente, estado de extracción, estado de confirmación, relación con documento modificado y cláusulas afectadas. La migración conserva las versiones históricas como `unclassified`: no atribuye condiciones generales ni beneficios contratados por inferencia. Las altas futuras de versiones antiguas se reflejan también en el expediente nuevo.
+
+El asegurado puede cargar un PDF contractual o reutilizar un PDF propio de su biblioteca. El backend verifica propiedad, tipo PDF, fechas y ausencia de duplicidad. Los gestores y administradores no obtienen acceso a este expediente privado. La interfaz muestra estado y SHA-256, y permite incorporar un PDF tipado sin confirmarlo automáticamente. El contrato OpenAPI recoge las rutas.
+
+| Capacidad | Agente | Ramo | Perfil | Tipo | Inicial | Final | Evidencia |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Varios documentos por póliza | PolicyReader | Todos | Asegurado | Ampliación profesional | Ausente | Implementado sin validación integral | Modelo, migraciones, API, interfaz y prueba HTTP sintética |
+| Migración conservadora de versiones previas | PolicyReader | Todos | Asegurado | Ampliación profesional | Ausente | Cumplido y comprobado | Backfill sin clasificación supuesta y prueba HTTP |
+| Interpretación conjunta de documentos | PolicyReader | Todos | Asegurado | Ampliación profesional | Ausente | Ausente | Pendiente de la fase de resolución e integración del agente |
+
+Las migraciones `20261220000002` y `20261220000003` se aplicaron únicamente a `seguria_test`. La segunda conserva el orden de supresión autorizada al eliminar pólizas o versiones y sus referencias contractuales. No se ha migrado `seguria_dev`, `seguria_manual` ni ningún entorno remoto.

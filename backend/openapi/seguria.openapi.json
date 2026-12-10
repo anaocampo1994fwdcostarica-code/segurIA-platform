@@ -1410,6 +1410,42 @@
         }
       }
     },
+    "/api/policies/{policyId}/contract-documents": {
+      "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "get": {
+        "summary": "Lista documentos contractuales propios, incluidos los PDF heredados sin clasificar",
+        "operationId": "listPolicyContractDocuments",
+        "security": [{ "bearerAuth": [] }],
+        "responses": { "200": { "description": "Expediente contractual" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena o inexistente" } }
+      },
+      "post": {
+        "summary": "Agrega un documento contractual propio sin confirmar automáticamente su vigencia o contenido",
+        "operationId": "addPolicyContractDocument",
+        "security": [{ "bearerAuth": [] }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": { "schema": {
+              "type": "object", "required": ["documentType", "file"],
+              "properties": {
+                "documentType": { "type": "string", "enum": ["general_conditions","particular_conditions","individual_certificate","contracted_benefits","policy_schedule","addendum","endorsement","renewal","annex","supplement"] },
+                "effectiveFrom": { "type": "string", "format": "date" },
+                "effectiveTo": { "type": "string", "format": "date" },
+                "file": { "type": "string", "format": "binary" }
+              }
+            } },
+            "application/json": { "schema": {
+              "type": "object", "required": ["documentType", "documentId"],
+              "properties": {
+                "documentType": { "type": "string" }, "documentId": { "type": "string", "format": "uuid" },
+                "effectiveFrom": { "type": "string", "format": "date" }, "effectiveTo": { "type": "string", "format": "date" }
+              }
+            } }
+          }
+        },
+        "responses": { "201": { "description": "Documento incorporado sin confirmar" }, "400": { "description": "Tipo, fechas o PDF no válidos" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza o documento ajeno" } }
+      }
+    },
     "/api/policies/{policyId}/versions": {
       "post": {
         "summary": "Carga una versión original adicional",

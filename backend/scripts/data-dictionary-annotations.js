@@ -126,6 +126,7 @@ const TABLES = Object.freeze({
     'Documento con SHA-256',
     ERASE,
   ),
+  policy_contract_documents: t('documents', 'Índice de documentos contractuales de una póliza; tipos y fechas declarados o confirmados por separado.', '`individual_policy` o `personal_private`', OWNER, 'Claves compuestas con titular; hash SHA-256 del original', ERASE),
   extracted_clauses: t(
     'documents',
     'Cláusulas extraídas: vigentes, pendientes de confirmar y sustituidas (histórico por reanálisis).',
@@ -137,6 +138,7 @@ const TABLES = Object.freeze({
   claim_trackings: t('claims', 'Seguimiento manual de trámites externos.', 'Personal y financiera', OWNER, NONE, ERASE),
   claim_tracking_steps: t('claims', 'Historial de estados de un trámite.', 'Personal', OWNER, NONE, ERASE),
   claim_requirements: t('claims', 'Requisitos de un trámite.', 'Personal', OWNER, NONE, ERASE),
+  claim_requirement_evidence: t('claims', 'Vínculos explícitos entre requisito y documento con estado de revisión.', '`personal_private`', OWNER, 'Claves compuestas con titular y documento original', ERASE),
   claim_receipts: t(
     'claims',
     'Abonos registrados.',

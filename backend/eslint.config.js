@@ -50,6 +50,7 @@ module.exports = [
             ProductTermsVersion: 'insurance-policies',
             Policy: 'insurance-policies',
             PolicyVersion: 'insurance-policies',
+            PolicyContractDocument: 'insurance-policies',
             ExtractedClause: 'insurance-policies',
             ClaimTracking: 'claims-tracking',
             ClaimTrackingStep: 'claims-tracking',

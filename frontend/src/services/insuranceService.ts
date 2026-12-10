@@ -37,6 +37,17 @@ export interface PolicyDetail extends PolicySummary {
   paymentFrequency: string | null;
   notes: string | null;
   versions: PolicyVersion[];
+  contractDocuments?: ContractDocument[];
+}
+export interface ContractDocument {
+  id: string;
+  documentId: string;
+  documentType: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+  confirmationStatus: string;
+  sourceType: string;
+  document: { id: string; filename: string; sha256: string; status: string };
 }
 export interface PolicyInput {
   policyType: PolicyType;
@@ -111,6 +122,21 @@ export function addPolicyVersion(
     `/api/policies/${encodeURIComponent(id)}/versions`,
     form,
     token,
+  );
+}
+export function addContractDocument(
+  policyId: string,
+  input: { documentType: string; effectiveFrom?: string; effectiveTo?: string },
+  file: File,
+  token: string,
+) {
+  const form = new FormData();
+  form.append('documentType', input.documentType);
+  if (input.effectiveFrom) form.append('effectiveFrom', input.effectiveFrom);
+  if (input.effectiveTo) form.append('effectiveTo', input.effectiveTo);
+  form.append('file', file);
+  return apiUpload<{ document: ContractDocument }>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-documents`, form, token,
   );
 }
 export const confirmPolicyVersion = (

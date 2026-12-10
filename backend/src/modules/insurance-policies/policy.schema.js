@@ -1,5 +1,10 @@
 const { z } = require('zod');
 const TYPES = ['medical', 'auto', 'life', 'travel', 'home'];
+const CONTRACT_DOCUMENT_TYPES = [
+  'general_conditions', 'particular_conditions', 'individual_certificate',
+  'contracted_benefits', 'policy_schedule', 'addendum', 'endorsement',
+  'renewal', 'annex', 'supplement',
+];
 const isCalendarDate = (value) => {
   const parsed = new Date(`${value}T00:00:00Z`);
   return (
@@ -38,4 +43,14 @@ function parseVersion(body) {
   const effectiveFrom = z.string().safeParse(body?.effectiveFrom);
   return effectiveFrom.success && isCalendarDate(effectiveFrom.data) ? effectiveFrom.data : null;
 }
-module.exports = { TYPES, parseCreate, parseVersion };
+const contractDocument = z.object({
+  documentType: z.enum(CONTRACT_DOCUMENT_TYPES),
+  documentId: z.string().uuid().optional(),
+  versionLabel: z.string().trim().max(80).optional(),
+  issuedOn: date,
+  effectiveFrom: date,
+  effectiveTo: date,
+  modifiesDocumentId: z.string().uuid().optional(),
+  relationNote: z.string().trim().max(1000).optional(),
+}).strict().refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo);
+module.exports = { TYPES, CONTRACT_DOCUMENT_TYPES, contractDocument, parseCreate, parseVersion };
