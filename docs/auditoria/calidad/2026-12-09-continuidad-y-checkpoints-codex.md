@@ -52,8 +52,9 @@ No hay evidencia todavía de esta revisión visual ni de navegación real con Ge
 
 ## Estado del repositorio y pendientes
 
-- `Ana` conserva cuatro commits locales sobre `origin/Ana` al cerrar este informe; no se hizo push, merge ni cambio de rama.
+- `Ana` conserva los commits locales sobre `origin/Ana`; no se hizo push, merge ni cambio de rama.
 - Los únicos archivos no versionados esperados son las ocho skills privadas y las cinco imágenes excluidas, que permanecen preservadas.
+- En la comprobación final, `claude.exe` seguía abierto. Su CPU no cambió en una muestra de cinco segundos y dos lecturas de `git status` coincidieron; no se detectaron modificaciones concurrentes y el proceso no se detuvo.
 - El único bloqueo técnico pendiente de estas tareas es la migración de `seguria_manual`: antes se requiere clasificar de forma verificable la cuenta no reconocida y los documentos existentes como sintéticos, o decidir una política que permita operar esa base. No se debe forzar la migración con la evidencia actual.
 - La suite completa no se repitió después de los cambios focalizados; sí se ejecutaron las pruebas relacionadas descritas arriba.
 - No se ejecutaron migraciones remotas, tareas de infraestructura, seeders en manual/dev ni flujos de IA real.
