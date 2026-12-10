@@ -6,7 +6,7 @@ Fecha: 2026-12-10 · Rama local `Ana`, sin push · Autor: Claude Code
 
 La carga falla porque **el backend que atiende el navegador (puerto 3001) ejecuta código anterior al de la pantalla**. No es el tamaño, el tiempo de espera ni el PDF.
 
-**La pantalla del usuario todavía no está arreglada.** Faltan dos pasos sobre el entorno manual que requieren autorización (ver «Pendiente de su autorización»).
+La responsable autorizó actualizar el entorno manual y se hizo (ver «Entorno manual actualizado»). Falta confirmar la carga desde su navegador.
 
 ## Endpoint real
 
@@ -74,11 +74,24 @@ El análisis se probó **solo con el simulador**.
 - `policy-reader.v6` con el modelo real.
 - La pantalla nueva en tamaño móvil.
 
-## Pendiente de su autorización
+## Entorno manual actualizado (con autorización, 10/12)
 
-Desde `backend/`:
+1. Control de gasto: `AI_REAL_EXECUTION` no figura en `.env.manual` (el valor por defecto es `off`) y `LLM_PROVIDER=simulated`. El proceso se arrancó además con `AI_REAL_EXECUTION=off`. No se editó el archivo.
+2. Respaldo cifrado `20261210234603-protegido`: 18 de 18 entradas descifradas con suma correcta (volcado de la base y 17 PDF).
+3. Única migración pendiente: `20261222000001`; solo permite nulos, no borra datos. Aplicada; 0 pendientes.
+4. Backend del 3001 detenido sin `-Force` y arrancado con `npm run manual:watch`. `health` y `ready` responden 200, también a través del 5173.
 
-1. `npm run db:manual:migrate:status` y, con respaldo previo, `npm run db:manual:migrate`.
-2. Detener el proceso del 3001 y arrancarlo con `npm run manual:watch`.
+Diagnóstico temporal: el proceso carga `%LOCALAPPDATA%\SegurIA\tools\request-log.js`, que anota método, ruta, estado, duración y código de error de las escrituras en `%LOCALAPPDATA%\SegurIA\logs\manual-3001-watch.log`. Desaparece al reiniciar el backend sin `NODE_OPTIONS`.
 
-**Riesgo de consumo:** según el último registro, `.env.manual` tenía DeepSeek activo (no se leyó el archivo). La pantalla lanza el análisis tras la carga si hay consentimiento, y el arranque recupera trabajos pendientes. Conviene confirmar `AI_REAL_EXECUTION=off` antes de reiniciar.
+## Por qué `ec532ba` retiró la activación automática
+
+Fue intencional. El encargo «Implementación del análisis inteligente de pólizas», entregado a Codex ese día, pide en su paso 2 que «el usuario inicia expresamente el análisis» y que no haya llamadas automáticas a la IA al entrar a la página o seleccionar un archivo. El informe del cambio lo declara: la carga ya no inicia eventos automáticos. No se revirtió.
+
+Lo que quedó sin hacer:
+
+- El ADR 0034 no se actualizó y sigue diciendo que «póliza incorporada» activa agentes.
+- Las pruebas que esperan los eventos siguen en rojo.
+- Al agregar una **versión** nueva ya no se lanza ninguna lectura: hay que pulsar «Analizar póliza».
+- El encargo no pide literalmente retirar los eventos del backend; es la forma en que se cumplió.
+
+Recomendación: registrar una enmienda al ADR 0034 y actualizar las pruebas. Restaurar los eventos exigiría quitar la llamada que hoy hace la pantalla, para no ejecutar la lectura dos veces.
