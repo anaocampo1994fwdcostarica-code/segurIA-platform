@@ -676,6 +676,8 @@ erDiagram
     character_varying quoted_fragment
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    character_varying source_type
+    uuid source_id
   }
   ai_interactions {
     uuid id PK
@@ -1235,10 +1237,13 @@ Citas verificadas de una respuesta.
 | quoted_fragment | character varying(500) | no |  |  |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| source_type | character varying(24) | sí |  |  |
+| source_id | uuid | sí |  |  |
 
 Restricciones:
 
-- `ai_citations_source_ck`: `CHECK ((num_nonnulls(extracted_clause_id, knowledge_article_id) = 1))`
+- `ai_citations_source_ck`: `CHECK ((((source_id IS NULL) AND (source_type IS NULL) AND (num_nonnulls(extracted_clause_id, knowledge_article_id) = 1)) OR ((source_id IS NOT NULL) AND (source_type IS NOT NULL) AND ((extracted_clause_id IS NULL) OR (((source_type)::text = 'clause'::text) AND (extracted_clause_id = source_id))) AND ((knowledge_article_id IS NULL) OR (((source_type)::text = 'knowledge'::text) AND (knowledge_article_id = source_id))))))`
+- `ai_citations_source_type_ck`: `CHECK (((source_type IS NULL) OR ((source_type)::text = ANY ((ARRAY['clause'::character varying, 'knowledge'::character varying, 'benefit'::character varying, 'contract_clause'::character varying])::text[]))))`
 - `ai_citations_ai_interaction_id_fkey`: `FOREIGN KEY (ai_interaction_id) REFERENCES ai_interactions(id) ON DELETE CASCADE`
 - `ai_citations_extracted_clause_id_fkey`: `FOREIGN KEY (extracted_clause_id) REFERENCES extracted_clauses(id) ON DELETE CASCADE`
 - `ai_citations_knowledge_article_id_fkey`: `FOREIGN KEY (knowledge_article_id) REFERENCES knowledge_articles(id) ON DELETE RESTRICT`

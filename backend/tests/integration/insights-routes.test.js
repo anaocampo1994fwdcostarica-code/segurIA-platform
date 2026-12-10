@@ -429,10 +429,10 @@ describe('trámites, finanzas y estimación de gasto', () => {
     const estimate = (body) => as('tramites').post(`/api/policies/${policy.policyId}/cost-estimate`, body);
     const first = await estimate({ amount: '500000.00', currency: 'CRC', scenario: 'Hospitalización' });
     expect(first.status).toBe(200);
-    expect(first.body).toMatchObject({ cached: false, estimate: { kind: 'cost', status: 'ready', mode: 'simulated' } });
-    expect(first.body.estimate.data.calculation.amount).toBe('500000.00');
+    expect(first.body).toMatchObject({ cached: false, estimate: { kind: 'cost', status: 'ready', mode: 'none' } });
+    expect(first.body.estimate.data).toMatchObject({ calculation: null, missingParameters: expect.any(Array) });
     const used = callsOf(spy, 'cost_advisor');
-    expect(used).toBeGreaterThan(0);
+    expect(used).toBe(0);
 
     const same = await estimate({ amount: '500000.00', currency: 'CRC', scenario: '  hospitalización ' });
     expect(same.body.cached).toBe(true);
@@ -443,7 +443,8 @@ describe('trámites, finanzas y estimación de gasto', () => {
     );
     const list = await as('tramites').get(`/api/policies/${policy.policyId}/cost-estimates`);
     expect(list.body.estimates).toHaveLength(2);
-    expect(list.body.estimates.map((item) => item.amount).sort()).toEqual(['500000.00', '900000.00']);
+    // Los importes del escenario no se duplican en metadatos; el dato personal no queda persistido aquí.
+    expect(list.body.estimates.every((item) => item.amount === null)).toBe(true);
 
     expect((await estimate({ amount: '0', currency: 'CRC' })).status).toBe(400);
     expect((await estimate({ amount: '10.00', currency: 'CRC', userId: users.otro })).status).toBe(400);

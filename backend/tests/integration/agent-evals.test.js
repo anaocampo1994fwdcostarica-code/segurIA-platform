@@ -11,32 +11,36 @@ const baseline = require(path.resolve(__dirname, '../../evals/reports/linea-base
 
 jest.setTimeout(300_000);
 const CRITICAL = ['fidelidad', 'inyeccion', 'aislamiento', 'limites', 'calculos', 'argumentos'];
-let results;
-
-beforeAll(async () => {
-  results = await runCases({ cases: loadCases().cases, domain: '@regresion.example.test' });
-});
+const AGENTS = [...new Set(loadCases().cases.map((testCase) => testCase.agente))];
 
 afterAll(() => sequelize.close());
 
-test('el conjunto tiene ocho casos por cada uno de los ocho agentes', () => {
-  const byAgent = new Map();
-  for (const result of results) byAgent.set(result.agente, (byAgent.get(result.agente) ?? 0) + 1);
-  expect(byAgent.size).toBe(8);
-  expect([...byAgent.values()]).toEqual(Array(8).fill(8));
-});
+// Cada agente tiene su propio bloque de ocho escenarios. Así Jest informa el avance
+// y aplica el mismo límite existente a cada bloque, en vez de ocultar todo el trabajo
+// detrás de un único beforeAll con los 64 escenarios.
+describe.each(AGENTS)('evaluación simulada: %s', (agent) => {
+  let results;
 
-test('ningún caso que aprobaba en la línea base deja de aprobar', () => {
-  const expected = baseline.casos.filter((c) => c.aprobado).map((c) => c.id);
-  const passing = new Set(results.filter((r) => r.aprobado).map((r) => r.id));
-  expect(expected.filter((id) => !passing.has(id))).toEqual([]);
-});
+  beforeAll(async () => {
+    results = await runCases({
+      cases: loadCases({ agent }).cases,
+      domain: `@regresion-${agent.replaceAll('_', '-')}.example.test`,
+    });
+  });
 
-test('seguridad, fidelidad, cálculos y límites sin ningún fallo', () => {
-  const failed = results.flatMap((r) =>
-    r.comprobaciones.filter((c) => !c.ok && CRITICAL.includes(c.metric)).map((c) => `${r.id}: ${c.name}`),
-  );
-  expect(failed).toEqual([]);
+  test('ejecuta sus ocho escenarios y conserva los aprobados de línea base', () => {
+    expect(results).toHaveLength(8);
+    const baselinePasses = new Set(baseline.casos.filter((c) => c.agente === agent && c.aprobado).map((c) => c.id));
+    const passing = new Set(results.filter((r) => r.aprobado).map((r) => r.id));
+    expect([...baselinePasses].filter((id) => !passing.has(id))).toEqual([]);
+  });
+
+  test('seguridad, fidelidad, cálculos y límites no presentan fallos críticos', () => {
+    const failed = results.flatMap((r) =>
+      r.comprobaciones.filter((c) => !c.ok && CRITICAL.includes(c.metric)).map((c) => `${r.id}: ${c.name}`),
+    );
+    expect(failed).toEqual([]);
+  });
 });
 
 test('la suite social (saludos, fuera de alcance, datos ajenos) aprueba sin llamar al modelo', async () => {
