@@ -194,8 +194,9 @@ export async function apiUpload<T>(
   path: string,
   form: FormData,
   token: string,
+  timeoutMs = 120_000,
 ): Promise<T> {
-  const timeoutSignal = AbortSignal.timeout(API_TIMEOUT_MS);
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {

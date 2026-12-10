@@ -83,26 +83,44 @@ export function describeApiError(error: unknown, fallback: string): string {
   return fallback;
 }
 
+const UPLOAD_MESSAGES: Record<string, string> = {
+  DUPLICATE_POLICY_DOCUMENT:
+    "Este PDF ya está asociado a una póliza de su cuenta. Ábrala desde «Consultar análisis anteriores».",
+  FILE_TOO_LARGE:
+    "El PDF supera el tamaño máximo de 15 MB. Elija un archivo más liviano.",
+  INVALID_UPLOAD:
+    "No recibimos un PDF válido. Seleccione un archivo PDF de hasta 15 MB.",
+  INVALID_PDF_UPLOAD:
+    "No recibimos un PDF válido. Seleccione un archivo PDF de hasta 15 MB.",
+  INVALID_DOCUMENT: "Seleccione un archivo PDF válido.",
+  INVALID_PDF_SIGNATURE:
+    "El archivo no parece ser un PDF real. Verifique que no esté dañado ni sea otro tipo de archivo con extensión .pdf.",
+  INVALID_PDF_CONTENT:
+    "No pudimos leer el contenido del PDF. Puede estar dañado, protegido con contraseña o incompleto; pruebe con otra copia.",
+  PDF_LIMIT_EXCEEDED:
+    "El PDF supera los límites de lectura (200 páginas o demasiado texto). Divida el documento.",
+  // El PDF no es la causa: los datos que envió la pantalla no coinciden con lo que espera el servidor.
+  INVALID_POLICY:
+    "El servidor no aceptó los datos de la carga; el problema no es su PDF. Es posible que el servicio esté desactualizado: avise a soporte.",
+  DOCUMENT_STORAGE_UNAVAILABLE:
+    "No pudimos guardar el documento en el almacenamiento privado. Inténtelo de nuevo; si persiste, contacte a soporte.",
+};
+
 /**
  * Mensajes para la carga de PDF. Distingue por código de error del backend (nunca se muestra
- * el texto del servidor) y recurre a describeApiError para red, tiempo límite y demás casos.
+ * el texto del servidor). El texto de reserva queda solo para errores desconocidos.
  */
 export function describeUploadError(error: unknown, fallback: string): string {
-  if (error instanceof ApiError && error.kind === "http") {
-    if (error.code === "DUPLICATE_POLICY_DOCUMENT")
-      return "Este PDF ya está asociado a una póliza. Abrimos el análisis de ese documento.";
-    if (error.status === 413 || error.code === "FILE_TOO_LARGE")
-      return "El PDF supera el tamaño máximo de 15 MB. Elija un archivo más liviano.";
-    if (error.status === 503 && error.code === "DOCUMENT_STORAGE_UNAVAILABLE")
-      return "No pudimos guardar el documento en el almacenamiento privado. Inténtelo de nuevo; si persiste, contacte a soporte.";
-    if (error.code === "INVALID_PDF_UPLOAD" || error.code === "INVALID_UPLOAD")
-      return "No recibimos un PDF válido. Seleccione un archivo PDF de hasta 15 MB.";
-    if (error.code === "INVALID_PDF_SIGNATURE")
-      return "El archivo no parece ser un PDF real. Verifique que no esté dañado ni sea otro tipo de archivo con extensión .pdf.";
-    if (error.code === "INVALID_PDF_CONTENT")
-      return "No pudimos leer el contenido del PDF. Puede estar dañado, protegido con contraseña o incompleto; pruebe con otra copia.";
+  if (!(error instanceof ApiError)) return fallback;
+  if (error.kind === "timeout")
+    return "La carga tardó más de 2 minutos. Compruebe su conexión e inténtelo de nuevo.";
+  if (error.kind === "aborted") return "La carga fue cancelada.";
+  if (error.kind === "http") {
+    if (error.code && Object.hasOwn(UPLOAD_MESSAGES, error.code))
+      return UPLOAD_MESSAGES[error.code] as string;
+    if (error.status === 413) return UPLOAD_MESSAGES.FILE_TOO_LARGE as string;
     if (error.status === 401)
-      return "Su sesión expiró. Inicie sesión de nuevo e intente guardar el documento.";
+      return "Su sesión venció. Vuelva a intentarlo; si se le pide, inicie sesión de nuevo.";
     if (error.status && error.status >= 500 && error.status !== 503)
       return "El servidor tuvo un problema al procesar el documento. Inténtelo de nuevo en unos minutos.";
   }

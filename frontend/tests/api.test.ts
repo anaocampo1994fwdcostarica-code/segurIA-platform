@@ -173,7 +173,11 @@ describe("describeUploadError", () => {
     [http(400, "INVALID_PDF_SIGNATURE"), /no parece ser un PDF/],
     [http(400, "INVALID_PDF_CONTENT"), /contenido del PDF/],
     [new ApiError("network", "x"), /Revise su conexión/],
-    [new ApiError("timeout", "x"), /tardó demasiado/],
+    [new ApiError("timeout", "x"), /más de 2 minutos/],
+    [http(409, "DUPLICATE_POLICY_DOCUMENT"), /ya está asociado/],
+    [http(400, "PDF_LIMIT_EXCEEDED"), /límites de lectura/],
+    [http(400, "INVALID_POLICY"), /no es su PDF/],
+    [http(401, "UNAUTHORIZED"), /sesión venció/],
     [http(503), /no está disponible temporalmente/],
     [http(500), /problema al procesar/],
   ])("traduce el error %#", (error, text) => {
@@ -181,6 +185,16 @@ describe("describeUploadError", () => {
     expect(message).toMatch(text);
     expect(message).not.toMatch(/texto crudo/);
   });
+});
+
+test("el texto de reserva queda solo para errores desconocidos", () => {
+  expect(
+    describeUploadError(
+      new ApiError("http", "x", { status: 418, code: "DESCONOCIDO" }),
+      "fallback",
+    ),
+  ).toBe("fallback");
+  expect(describeUploadError(new Error("x"), "fallback")).toBe("fallback");
 });
 
 describe("apiUpload", () => {
