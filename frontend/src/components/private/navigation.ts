@@ -27,9 +27,7 @@ const home = (to: string): NavItem => ({
 });
 
 /** Módulos fijos junto a la cuenta: siempre visibles aunque la lista se desplace. */
-export const PINNED: Readonly<Partial<Record<UserRole, readonly NavItem[]>>> = {
-  insured: [item("/asegurado/privacidad", "Privacidad", "privacy")],
-};
+export const PINNED: Readonly<Partial<Record<UserRole, readonly NavItem[]>>> = {};
 
 export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
   insured: [
@@ -41,47 +39,95 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
       title: "Mis seguros",
       items: [
         item("/asegurado/polizas", "Mis pólizas", "policy"),
-        item("/asegurado/documentos", "Mis documentos", "folder"),
+        item("/asegurado/beneficios", "Mis beneficios", "product"),
+        item("/asegurado/estimar-costos", "Estimar costos", "finance"),
+      ],
+    },
+    {
+      title: "Mis trámites",
+      items: [
+        item("/asegurado/preanalisis", "Preanálisis", "document"),
         item("/asegurado/reembolsos", "Reembolsos", "refund"),
-        item("/asegurado/finanzas", "Finanzas", "finance"),
+        item("/asegurado/documentos", "Mis documentos", "folder"),
+      ],
+    },
+    {
+      title: "Servicios",
+      items: [
+        item("/asegurado/proveedores", "Red de atención", "providers"),
+        item("/asegurado/finanzas", "Mis finanzas", "finance"),
+        item("/asegurado/asistencia", "Asistencias", "assistance"),
       ],
     },
     {
       title: "Orientación",
       items: [
-        item("/asegurado/asistencia", "Asistencia", "assistance"),
-        item("/asegurado/proveedores", "Proveedores", "providers"),
-        item("/asegurado/copilot", "Asistente IA", "copilot"),
-        item("/asegurado/conocimiento", "Conocimiento", "knowledge"),
+        item("/asegurado/copilot", "SeguroChat", "copilot"),
+        item("/asegurado/conocimiento", "Centro de ayuda", "knowledge"),
       ],
+    },
+    {
+      title: "Cuenta",
+      items: [
+        item("/mi-cuenta", "Mi cuenta", "account"),
+        item("/asegurado/privacidad", "Privacidad", "privacy"),
+      ],
+    },
+    {
+      title: "Avisos",
+      items: [item("/asegurado/notificaciones", "Notificaciones", "bell")],
     },
   ],
   insurer_manager: [
     { title: "General", items: [home("/aseguradora")] },
     {
-      title: "Gestión institucional",
+      title: "Gestión de seguros",
       items: [
-        item("/aseguradora/productos", "Productos", "product"),
-        item("/aseguradora/proveedores", "Proveedores", "providers"),
-        item("/aseguradora/documentos", "Documentos", "document"),
+        item("/aseguradora/productos", "Productos y planes", "product"),
+        item("/aseguradora/documentos", "Condiciones contractuales", "document"),
       ],
     },
     {
-      title: "Contenido",
+      title: "Servicios",
       items: [
-        item("/aseguradora/conocimiento", "Conocimiento", "knowledge"),
-        item("/aseguradora/catalogos", "Catálogos", "folder"),
+        item("/aseguradora/proveedores", "Proveedores", "providers"),
+        item("/aseguradora/catalogos", "Catálogos de servicios", "folder"),
+      ],
+    },
+    {
+      title: "Información",
+      items: [
+        item("/aseguradora/conocimiento", "Base de conocimiento", "knowledge"),
+        item("/aseguradora#reportes", "Reportes", "finance"),
+      ],
+    },
+    {
+      title: "Cuenta",
+      items: [
+        item("/mi-cuenta", "Mi cuenta", "account"),
       ],
     },
   ],
   platform_admin: [
     { title: "General", items: [home("/admin")] },
     {
-      title: "Contenido",
+      title: "Gestión institucional",
+      items: [item("/admin#organizaciones", "Aseguradoras y usuarios", "users")],
+    },
+    {
+      title: "Supervisión",
       items: [
-        item("/admin/conocimiento", "Conocimiento", "knowledge"),
+        item("/admin#motor-ia", "Motor de inteligencia artificial", "copilot"),
+        item("/admin#auditoria", "Auditoría", "privacy"),
+      ],
+    },
+    {
+      title: "Información",
+      items: [
+        item("/admin/conocimiento", "Base de conocimiento", "knowledge"),
         item("/admin/catalogos", "Catálogos", "folder"),
       ],
     },
+    { title: "Cuenta", items: [item("/mi-cuenta", "Mi cuenta", "account")] },
   ],
 };

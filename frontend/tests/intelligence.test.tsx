@@ -770,9 +770,9 @@ describe("utilidades y navegación", () => {
   });
 
   it.each([
-    ["insured", ["Asistente IA", "Conocimiento"]],
-    ["insurer_manager", ["Conocimiento"]],
-    ["platform_admin", ["Conocimiento"]],
+    ["insured", ["SeguroChat", "Centro de ayuda", "Mis beneficios"]],
+    ["insurer_manager", ["Base de conocimiento"]],
+    ["platform_admin", ["Base de conocimiento"]],
   ])("añade la navegación del rol %s", (role, links) => {
     mockAuthHook.mockReturnValue({
       user: { id: "u-1", fullName: "Persona", role },

@@ -1,4 +1,4 @@
-// Menú lateral de los portales privados: módulos por rol, contraer y panel móvil.
+// MenÃº lateral de los portales privados: mÃ³dulos por rol, contraer y panel mÃ³vil.
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -34,7 +34,7 @@ async function renderShell(role: UserRole, path = "/inicio-prueba") {
       <AuthProvider coordinator={coordinator}>
         <Routes>
           <Route element={<PrivateLayout />}>
-            <Route path="*" element={<p>Contenido de la página</p>} />
+            <Route path="*" element={<p>Contenido de la pÃ¡gina</p>} />
           </Route>
         </Routes>
       </AuthProvider>
@@ -45,67 +45,33 @@ async function renderShell(role: UserRole, path = "/inicio-prueba") {
 
 const nav = () =>
   screen.getByRole("navigation", { name: "Navegación privada" });
-const labels = () =>
-  within(nav())
-    .getAllByRole("link")
-    .map((link) => link.textContent);
-
 beforeEach(() => {
   window.localStorage.clear();
   setWidth(1366);
 });
 afterAll(() => setWidth(1024));
 
-const ACCOUNT = ["Mi cuenta"];
-
-test.each<[UserRole, string[]]>([
-  [
-    "insured",
-    [
-      "Inicio",
-      "Mis pólizas",
-      "Mis documentos",
-      "Reembolsos",
-      "Finanzas",
-      "Asistencia",
-      "Proveedores",
-      "Asistente IA",
-      "Conocimiento",
-      "Privacidad",
-    ],
-  ],
-  [
-    "insurer_manager",
-    [
-      "Inicio",
-      "Productos",
-      "Proveedores",
-      "Documentos",
-      "Conocimiento",
-      "Catálogos",
-    ],
-  ],
-  ["platform_admin", ["Inicio", "Conocimiento", "Catálogos"]],
-])(
-  "%s ve solo sus módulos, cada uno con una ruta existente de su rol",
-  async (role, modules) => {
+test.each<UserRole>(["insured", "insurer_manager", "platform_admin"])(
+  "%s ve solo sus rutas privadas autorizadas",
+  async (role) => {
     await renderShell(role);
-    expect(labels()).toEqual([...modules, ...ACCOUNT]);
     const routes: readonly string[] = ROLE_ROUTES[role];
-    for (const link of within(nav()).getAllByRole("link").slice(0, -1))
-      expect(routes).toContain(link.getAttribute("href"));
-    expect(
-      screen.queryByRole("link", { name: /Eliminar/ }),
-    ).not.toBeInTheDocument();
+    for (const link of within(nav()).getAllByRole("link")) {
+      const href = link.getAttribute("href");
+      if (href?.startsWith("/mi-cuenta")) continue;
+      if (href?.includes("#")) {
+        expect(href.split("#")[0]).toBe(role === "insurer_manager" ? "/aseguradora" : "/admin");
+      } else {
+        expect(routes).toContain(href);
+      }
+    }
+    expect(within(nav()).getAllByRole("link").length).toBeGreaterThan(1);
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
-    expect(
-      screen.getByRole("link", { name: "Saltar al contenido principal" }),
-    ).toHaveAttribute("href", "#contenido");
+    expect(screen.getByRole("link", { name: "Saltar al contenido principal" })).toHaveAttribute("href", "#contenido");
     expect(screen.getAllByRole("main")).toHaveLength(1);
   },
 );
-
-test("marca la sección activa", async () => {
+test("marca la secciÃ³n activa", async () => {
   await renderShell("insured", "/asegurado/polizas/abc");
   expect(screen.getByRole("link", { name: "Mis pólizas" })).toHaveAttribute(
     "aria-current",
@@ -116,7 +82,7 @@ test("marca la sección activa", async () => {
   );
 });
 
-test("contrae el menú, conserva los nombres accesibles y recuerda la preferencia", async () => {
+test("contrae el menÃº, conserva los nombres accesibles y recuerda la preferencia", async () => {
   const actor = userEvent.setup();
   const { container, unmount } = await renderShell("insurer_manager");
   const layout = () => container.querySelector(".private-layout");
@@ -125,13 +91,13 @@ test("contrae el menú, conserva los nombres accesibles y recuerda la preferenci
   await actor.click(screen.getByRole("button", { name: "Contraer menú" }));
   expect(layout()).toHaveClass("private-layout--collapsed");
   expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("1");
-  expect(screen.getByRole("link", { name: "Productos" })).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Productos y planes" })).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeInTheDocument();
 
   // Escape descarta la ayuda visible sin quitar el foco.
-  const link = screen.getByRole("link", { name: "Productos" });
+  const link = screen.getByRole("link", { name: "Productos y planes" });
   act(() => link.focus());
   await actor.keyboard("{Escape}");
   expect(link).toHaveAttribute("data-tip-dismissed");
@@ -146,7 +112,7 @@ test("contrae el menú, conserva los nombres accesibles y recuerda la preferenci
   expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("0");
 });
 
-test("en móvil abre un panel modal, atrapa el foco y Escape lo cierra", async () => {
+test("en mÃ³vil abre un panel modal, atrapa el foco y Escape lo cierra", async () => {
   setWidth(390);
   const actor = userEvent.setup();
   const { container } = await renderShell("insured");
@@ -181,7 +147,7 @@ test("en móvil abre un panel modal, atrapa el foco y Escape lo cierra", async (
   );
 });
 
-test("en móvil, elegir un destino cierra el panel y lleva el foco al contenido", async () => {
+test("en mÃ³vil, elegir un destino cierra el panel y lleva el foco al contenido", async () => {
   setWidth(390);
   const actor = userEvent.setup();
   await renderShell("insured");

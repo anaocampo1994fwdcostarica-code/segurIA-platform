@@ -91,6 +91,10 @@ export default function Sidebar({
 }) {
   const groupId = useId();
   const modal = drawer && open;
+  const groupedItems = NAVIGATION[role].flatMap((group) => group.items);
+  const accountLinks = ACCOUNT_LINKS.filter(
+    (account) => !groupedItems.some((item) => item.to === account.to),
+  );
   return (
     <div
       id={id}
@@ -129,7 +133,7 @@ export default function Sidebar({
               <ul aria-labelledby={`${groupId}-${index}`}>
                 {group.items.map((item) => (
                   <SidebarLink
-                    key={item.to}
+                    key={`${item.to}:${item.label}`}
                     item={item}
                     onNavigate={onNavigate}
                   />
@@ -139,8 +143,8 @@ export default function Sidebar({
           ))}
         </div>
         <ul className="private-sidebar__account" aria-label="Cuenta">
-          {[...(PINNED[role] ?? []), ...ACCOUNT_LINKS].map((item) => (
-            <SidebarLink key={item.to} item={item} onNavigate={onNavigate} />
+          {[...(PINNED[role] ?? []), ...accountLinks].map((item) => (
+            <SidebarLink key={`${item.to}:${item.label}`} item={item} onNavigate={onNavigate} />
           ))}
         </ul>
       </nav>

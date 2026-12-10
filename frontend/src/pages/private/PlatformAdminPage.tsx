@@ -215,7 +215,7 @@ export default function PlatformAdminPage() {
           </Link>
         </Card>
       </div>
-      <Card>
+      <Card id="organizaciones">
         <div className="phase-heading-row">
           <h2>Organizaciones</h2>
           <span>{data.organizations.length} registros</span>
@@ -378,11 +378,11 @@ export default function PlatformAdminPage() {
           <p>No hay solicitudes de privacidad pendientes.</p>
         )}
       </Card>
-      <AiEngineOverview />
+      <div id="motor-ia"><AiEngineOverview /></div>
       <Integrations />
       <IntegrationEvents />
       <AutomationRuns />
-      <AuditLog />
+      <div id="auditoria"><AuditLog /></div>
       <nav className="dashboard-links" aria-label="Administración">
         <Link to="/admin/conocimiento">Fuentes globales</Link>
       </nav>

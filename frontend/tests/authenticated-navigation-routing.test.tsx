@@ -28,13 +28,13 @@ const roles: Array<{
     role: "insurer_manager",
     email: "gestor.a@example.test",
     heading: /SegurIA Business/,
-    module: "Productos",
+    module: "Productos y planes",
   },
   {
     role: "platform_admin",
     email: "admin.plataforma@example.test",
     heading: /Administración (de la plataforma|del sistema)/,
-    module: "Conocimiento",
+    module: "Base de conocimiento",
   },
 ];
 

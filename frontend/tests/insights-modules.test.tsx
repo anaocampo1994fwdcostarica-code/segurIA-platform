@@ -376,7 +376,12 @@ describe("navegación sin «Agentes IA»", () => {
       group.items.map((item) => item.label),
     );
     expect(labels).not.toContain("Agentes IA");
-    expect(labels).toContain("Asistente IA");
+    expect(labels).toContain("SeguroChat");
+    expect(labels).toContain("Mis beneficios");
+    expect(labels).toContain("Estimar costos");
+    expect(labels).toContain("Preanálisis");
     expect(ROLE_ROUTES.insured).not.toContain("/asegurado/agentes");
+    expect(ROLE_ROUTES.insured).toContain("/asegurado/beneficios");
+    expect(ROLE_ROUTES.insured).toContain("/asegurado/estimar-costos");
   });
 });

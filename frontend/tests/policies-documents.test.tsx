@@ -214,11 +214,11 @@ test("consulta beneficios por fecha y distingue oferta de contratación document
     sources: { status: "resolved_sources", conflicts: [], uncertain: [] },
     benefits: [{ benefitKey: "suma_asegurada", status: "contracted_documented",
       contracted: { id: "b1", benefitKey: "suma_asegurada", name: "Suma asegurada", selectionState: "contracted",
-        plan: "100 millones", limitAmount: "100000000.00", sourceContractDocumentId: "certificate",
+        plan: "100 millones", limitAmount: "100000000.00", currency: "CRC", sourceContractDocumentId: "certificate",
         sourcePage: 1, sourceQuote: "Certificado plan 100000000" },
       offered: ["100", "250", "500"].map((plan) => ({
         id: plan, benefitKey: "suma_asegurada", name: "Suma asegurada", selectionState: "offered",
-        plan, limitAmount: null, sourceContractDocumentId: "general", sourcePage: 1,
+        plan, limitAmount: null, currency: "CRC", sourceContractDocumentId: "general", sourcePage: 1,
         sourceQuote: "Planes ofrecidos",
       })),
     }],

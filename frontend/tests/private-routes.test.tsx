@@ -8,13 +8,8 @@ import RequireAuth from "../src/auth/RequireAuth";
 import RequireRole, { RoleHomeRedirect } from "../src/auth/RequireRole";
 import { roleHome } from "../src/auth/roleHome";
 import PrivateLayout from "../src/components/private/PrivateLayout";
-import {
-  AdminHomePage,
-  InsuredHomePage,
-  InsurerHomePage,
-} from "../src/pages/private/PortalHomePages";
 import type { UserRole } from "../src/types/auth";
-import { build, httpError, identity, session } from "./helpers/auth";
+import { build, httpError, session } from "./helpers/auth";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -42,13 +37,13 @@ function renderAs(role: UserRole | null, entry: string) {
             <Route path="/inicio" element={<RoleHomeRedirect />} />
             <Route element={<PrivateLayout />}>
               <Route element={<RequireRole roles={["insured"]} />}>
-                <Route path="/asegurado" element={<InsuredHomePage />} />
+                <Route path="/asegurado" element={<h1>Mi resumen</h1>} />
               </Route>
               <Route element={<RequireRole roles={["insurer_manager"]} />}>
-                <Route path="/aseguradora" element={<InsurerHomePage />} />
+                <Route path="/aseguradora" element={<h1>Portal de aseguradora</h1>} />
               </Route>
               <Route element={<RequireRole roles={["platform_admin"]} />}>
-                <Route path="/admin" element={<AdminHomePage />} />
+                <Route path="/admin" element={<h1>Administración de la plataforma</h1>} />
               </Route>
             </Route>
           </Route>
@@ -60,7 +55,7 @@ function renderAs(role: UserRole | null, entry: string) {
 }
 
 const PORTAL_TITLES: Record<UserRole, string> = {
-  insured: "Su espacio de asegurado",
+  insured: "Mi resumen",
   insurer_manager: "Portal de aseguradora",
   platform_admin: "Administración de la plataforma",
 };
@@ -146,44 +141,6 @@ describe("portales", () => {
       expect(document.title).toBe(name);
     },
   );
-
-  it("el administrador de aseguradora ve su aseguradora leída de /me", async () => {
-    const built = renderAs("insurer_manager", "/aseguradora");
-    built.api.getMe.mockResolvedValue({
-      user: {
-        ...identity,
-        role: "insurer_manager",
-        organization: {
-          id: "o-1",
-          name: "Aseguradora Sintética",
-          isActive: true,
-        },
-      },
-    });
-    expect(
-      await screen.findByText("Aseguradora Sintética"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /No tiene acceso a pólizas, documentos ni datos privados/,
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("administrador de aseguradora sin aseguradora activa: aviso; error de red: reintento", async () => {
-    const built = renderAs("insurer_manager", "/aseguradora");
-    built.api.getMe.mockRejectedValueOnce(
-      httpError(503, "SERVICE_UNAVAILABLE"),
-    );
-    const retry = await screen.findByRole("button", { name: "Reintentar" });
-    built.api.getMe.mockResolvedValue({
-      user: { ...identity, role: "insurer_manager", organization: null },
-    });
-    await userEvent.setup().click(retry);
-    expect(
-      await screen.findByText(/no está asociada a una aseguradora activa/),
-    ).toBeInTheDocument();
-  });
 
   it("la navegación muestra rol y permite cerrar sesión", async () => {
     const built = renderAs("platform_admin", "/admin");

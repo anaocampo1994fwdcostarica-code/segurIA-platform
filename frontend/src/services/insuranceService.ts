@@ -56,6 +56,7 @@ export interface ContractBenefit {
   selectionState: string;
   plan: string | null;
   limitAmount: string | null;
+  currency: string | null;
   sourceContractDocumentId: string;
   sourcePage: number;
   sourceQuote: string;
