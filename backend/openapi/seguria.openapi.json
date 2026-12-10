@@ -1502,6 +1502,44 @@
         "responses": { "200": { "description": "Beneficios con estado de evidencia, sin decisión oficial" }, "400": { "description": "Fecha inválida" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
       }
     },
+    "/api/policies/{policyId}/contract-clauses": {
+      "get": {
+        "summary": "Lista cláusulas con cita literal verificada de documentos contractuales propios",
+        "operationId": "listPolicyContractClauses",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "Cláusulas y evidencias" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
+      },
+      "post": {
+        "summary": "Registra una cláusula solo si su cita y página coinciden con el texto extraíble del PDF propio",
+        "operationId": "addPolicyContractClause",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": {
+          "type": "object", "required": ["sourceContractDocumentId", "clauseKey", "clauseType", "title", "sourcePage", "sourceQuote"],
+          "properties": {
+            "sourceContractDocumentId": { "type": "string", "format": "uuid" },
+            "clauseKey": { "type": "string" }, "clauseType": { "type": "string", "enum": ["coverage", "exclusion", "exception", "requirement", "waiting_period", "territorial_restriction", "special_condition", "network_condition", "definition", "procedure", "limit", "sublimit"] },
+            "title": { "type": "string" }, "sectionRef": { "type": "string" },
+            "sourcePage": { "type": "integer", "minimum": 1 }, "sourceQuote": { "type": "string" },
+            "effectiveFrom": { "type": "string", "format": "date" }, "effectiveTo": { "type": "string", "format": "date" }
+          }
+        } } } },
+        "responses": { "201": { "description": "Cláusula con evidencia literal" }, "400": { "description": "Cita no verificable" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza o documento ajeno" }, "409": { "description": "Cláusula duplicada" } }
+      }
+    },
+    "/api/policies/{policyId}/contract-clauses/resolution": {
+      "get": {
+        "summary": "Resuelve cláusulas contractuales por fecha y conserva conflictos",
+        "operationId": "resolvePolicyContractClauses",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "asOf", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
+        ],
+        "responses": { "200": { "description": "Cláusulas aplicables, sustituidas y conflictos" }, "400": { "description": "Fecha inválida" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
+      }
+    },
     "/api/policies/{policyId}/contract-resolution": {
       "get": {
         "summary": "Resuelve fuentes contractuales por fecha y declara conflictos sin decidir cobertura",

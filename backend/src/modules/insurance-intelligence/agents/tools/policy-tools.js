@@ -5,6 +5,11 @@ const { defineTool } = require('../tool-registry');
 const sources = require('../sources');
 const { keywords, redact } = require('../../text-safety');
 const benefits = require('../../../insurance-policies/benefit.service');
+const CONTRACT_CLAUSE_TYPES = [
+  'coverage', 'exclusion', 'exception', 'requirement', 'waiting_period', 'territorial_restriction',
+  'special_condition', 'network_condition', 'definition', 'procedure', 'limit', 'sublimit',
+];
+const SEARCHABLE_CLAUSE_TYPES = [...new Set([...CLAUSE_TYPES, ...CONTRACT_CLAUSE_TYPES])];
 
 const POLICY_AGENTS = [
   'seguro_chat',
@@ -65,18 +70,35 @@ defineTool({
   available: hasVersion,
   maxChars: 9_000,
   // El resultado depende de las palabras clave y los tipos, no de la redacción exacta.
-  signature: ({ consulta, tipos }) => ({ palabras: [...keywords(consulta)], tipos }),
+  signature: ({ consulta, tipos, fecha }) => ({ palabras: [...keywords(consulta)], tipos, fecha }),
   input: z.strictObject({
     consulta: query,
-    tipos: z.array(z.enum(CLAUSE_TYPES)).min(1).max(CLAUSE_TYPES.length).optional(),
+    tipos: z.array(z.enum(SEARCHABLE_CLAUSE_TYPES)).min(1).max(SEARCHABLE_CLAUSE_TYPES.length).optional(),
+    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   }),
   output: found,
-  async run({ consulta, tipos }, run) {
+  async run({ consulta, tipos, fecha }, run) {
     // El agente solo alcanza sus propios tipos de cláusula, pida lo que pida el modelo.
     const allowed = run.agent.clauseTypes;
     const types = allowed ? (tipos ?? allowed).filter((type) => allowed.includes(type)) : tipos;
-    if (types && types.length === 0) return show(run, []);
-    return show(run, await sources.searchClauses(run.ctx, run.scope.version, { types, query: consulta }));
+    const contractAllowed = run.agent.contractClauseTypes;
+    const contractTypes = contractAllowed
+      ? (tipos ?? contractAllowed).filter((type) => contractAllowed.includes(type))
+      : tipos;
+    if (types?.length === 0 && (!fecha || contractTypes?.length === 0)) return show(run, []);
+    const legacy = types?.length === 0 ? []
+      : await sources.searchClauses(run.ctx, run.scope.version, { types, query: consulta });
+    if (!fecha) return show(run, legacy);
+    if (!run.shared.userText.includes(fecha))
+      return show(run, legacy, 'La fecha debe aparecer en su consulta; solicítela antes de consultar cláusulas contractuales.');
+    const resolved = await sources.searchContractClauses(run.ctx, run.scope.version, {
+      types: contractTypes, query: consulta, asOf: fecha,
+    });
+    const items = [...legacy, ...resolved.items];
+    const notice = resolved.status !== 'resolved_sources'
+      ? 'Las fuentes contractuales tienen conflicto o evidencia insuficiente para esa fecha; no concluya una condición y solicite aclaración.'
+      : undefined;
+    return show(run, items, notice);
   },
 });
 

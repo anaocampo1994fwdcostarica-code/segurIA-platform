@@ -25,6 +25,7 @@ const modelDefinitions = [
   require('../modules/insurance-policies/policy-version.model'),
   require('../modules/insurance-policies/policy-contract-document.model'),
   require('../modules/insurance-policies/policy-benefit.model'),
+  require('../modules/insurance-policies/policy-contract-clause.model'),
   require('../modules/insurance-policies/extracted-clause.model'),
   require('../modules/claims-tracking/claim-tracking.model'),
   require('../modules/claims-tracking/claim-receipt.model'),

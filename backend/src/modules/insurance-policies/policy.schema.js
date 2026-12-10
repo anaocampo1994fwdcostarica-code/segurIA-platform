@@ -53,6 +53,7 @@ const contractDocument = z.object({
   modifiesDocumentId: z.string().uuid().optional(),
   relationNote: z.string().trim().max(1000).optional(),
   affectedBenefitKeys: z.array(z.string().regex(/^[a-z0-9_]{2,100}$/)).max(50).optional(),
+  affectedClauseIds: z.array(z.string().uuid()).max(50).optional(),
 }).strict()
   .refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo)
   .refine((value) => !value.modifiesDocumentId || Boolean(value.relationNote));
@@ -81,4 +82,17 @@ const benefit = z.object({
   sourcePage: z.number().int().min(1).max(200),
   sourceQuote: z.string().trim().min(8).max(1000),
 }).strict().refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo);
-module.exports = { TYPES, CONTRACT_DOCUMENT_TYPES, contractDocument, confirmContractDocument, benefit, parseCreate, parseVersion };
+const contractClause = z.object({
+  sourceContractDocumentId: z.string().uuid(),
+  clauseKey: z.string().regex(/^[a-z0-9_]{2,100}$/),
+  clauseType: z.enum(['coverage', 'exclusion', 'exception', 'requirement', 'waiting_period',
+    'territorial_restriction', 'special_condition', 'network_condition', 'definition',
+    'procedure', 'limit', 'sublimit']),
+  title: z.string().trim().min(2).max(200),
+  sectionRef: z.string().trim().max(120).optional(),
+  sourcePage: z.number().int().min(1).max(200),
+  sourceQuote: z.string().trim().min(8).max(1000),
+  effectiveFrom: date,
+  effectiveTo: date,
+}).strict().refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo);
+module.exports = { TYPES, CONTRACT_DOCUMENT_TYPES, contractDocument, confirmContractDocument, benefit, contractClause, parseCreate, parseVersion };

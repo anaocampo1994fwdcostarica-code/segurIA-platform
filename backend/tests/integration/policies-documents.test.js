@@ -12,6 +12,9 @@ const {
   Organization,
   OrganizationMembership,
   Policy,
+  PolicyBenefit,
+  PolicyContractClause,
+  PolicyContractDocument,
   PolicyVersion,
   ProductTermsVersion,
   User,
@@ -41,6 +44,9 @@ async function clear() {
     const policies = await Policy.findAll({ where: { ownerUserId: userIds }, attributes: ['id'], transaction });
     const policyIds = policies.map((row) => row.id);
     await AgentMemory.destroy({ where: { policyId: policyIds }, transaction });
+    await PolicyContractClause.destroy({ where: { policyId: policyIds }, transaction });
+    await PolicyBenefit.destroy({ where: { policyId: policyIds }, transaction });
+    await PolicyContractDocument.destroy({ where: { policyId: policyIds }, transaction });
     await PolicyVersion.destroy({ where: { policyId: policyIds }, transaction });
     await Policy.destroy({ where: { id: policyIds }, transaction });
     const orgs = await Organization.findAll({
@@ -255,6 +261,27 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   expect((await request(app).post(`${base}/${general.body.document.id}/confirm`)
     .set('Authorization', `Bearer ${tokens.a}`)
     .send({ pageNumber: 1, quote: 'Planes 100000000 250000000 500000000 colones' })).status).toBe(200);
+  const clauseUrl = `/api/policies/${policyId}/contract-clauses`;
+  const clauseInput = {
+    sourceContractDocumentId: general.body.document.id,
+    clauseKey: 'hospitalizacion_red', clauseType: 'network_condition',
+    title: 'Condición de red hospitalaria', sourcePage: 1,
+    sourceQuote: 'Planes 100000000 250000000 500000000 colones',
+  };
+  expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ ...clauseInput, sourceQuote: 'Texto inventado' })).status).toBe(400);
+  const recordedClause = await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput);
+  expect(recordedClause.status).toBe(201);
+  expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput)).status).toBe(409);
+  const clauseResolution = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(clauseResolution.status).toBe(200);
+  expect(clauseResolution.body.clauses).toEqual([expect.objectContaining({
+    clauseKey: 'hospitalizacion_red', status: 'documented',
+    effective: [expect.objectContaining({ sourcePage: 1, sourceQuote: clauseInput.sourceQuote })],
+  })]);
+  expect((await request(app).get(clauseUrl).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
+  expect((await request(app).get(clauseUrl).set('Authorization', `Bearer ${tokens.manager}`)).status).toBe(403);
   for (const amount of ['100000000.00', '250000000.00', '500000000.00']) {
     const option = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
       .send({ sourceContractDocumentId: general.body.document.id, benefitKey: 'suma_asegurada',

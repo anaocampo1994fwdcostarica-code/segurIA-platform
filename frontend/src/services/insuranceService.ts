@@ -69,6 +69,27 @@ export interface BenefitResolution {
     offered: ContractBenefit[];
   }>;
 }
+export interface ContractClause {
+  id: string;
+  sourceContractDocumentId: string;
+  clauseKey: string;
+  clauseType: string;
+  title: string;
+  sectionRef: string | null;
+  sourcePage: number;
+  sourceQuote: string;
+  effectiveFrom: string | null;
+  effectiveTo: string | null;
+}
+export interface ContractClauseResolution {
+  sources: { status: string; conflicts: Array<{ documentIds: string[]; reason: string }> };
+  clauses: Array<{
+    clauseKey: string;
+    status: string;
+    effective: ContractClause[];
+    overridden: ContractClause[];
+  }>;
+}
 export interface PolicyInput {
   policyType: PolicyType;
   policyNumber: string;
@@ -176,6 +197,21 @@ export const addPolicyBenefit = (
 export const resolvePolicyBenefits = (policyId: string, asOf: string, token: string) =>
   apiRequest<BenefitResolution>(
     `/api/policies/${encodeURIComponent(policyId)}/benefits/resolution?asOf=${encodeURIComponent(asOf)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+export const addPolicyContractClause = (policyId: string, input: Record<string, unknown>, token: string) =>
+  apiRequest<{ clause: ContractClause }>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-clauses`,
+    { method: 'POST', body: input, headers: { Authorization: `Bearer ${token}` } },
+  );
+export const resolvePolicyContractClauses = (policyId: string, asOf: string, token: string) =>
+  apiRequest<ContractClauseResolution>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-clauses/resolution?asOf=${encodeURIComponent(asOf)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+export const listPolicyContractClauses = (policyId: string, token: string) =>
+  apiRequest<{ clauses: ContractClause[] }>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-clauses`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
 export const confirmPolicyVersion = (

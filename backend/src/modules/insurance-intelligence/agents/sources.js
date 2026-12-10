@@ -1,6 +1,7 @@
 // Memoria semántica: fuentes vivas y autorizadas (cláusulas confirmadas y Knowledge publicado),
 // recuperadas con PostgreSQL. Sin embeddings. Conservan procedencia, versión y vigencia.
 const clauses = require('../../insurance-policies/clause.service');
+const contractClauses = require('../../insurance-policies/contract-clause.service');
 const benefits = require('../../insurance-policies/benefit.service');
 const knowledge = require('../../knowledge/knowledge.service');
 const { keywords, redact } = require('../text-safety');
@@ -48,6 +49,27 @@ async function searchClauses(ctx, version, { types, query = '', limit = 8 } = {}
     .map((c) => fromClause(c, version));
 }
 
+async function searchContractClauses(ctx, version, { types, query = '', limit = 8, asOf }) {
+  if (!asOf) return { status: 'insufficient_evidence', items: [] };
+  const resolved = await contractClauses.resolveForDate(ctx, version.policyId, asOf);
+  if (resolved.sources.status !== 'resolved_sources')
+    return { status: resolved.sources.status, items: [] };
+  const wanted = keywords(query);
+  const items = resolved.clauses
+    .filter((entry) => entry.status === 'documented')
+    .flatMap((entry) => entry.effective)
+    .filter((item) => !types || types.includes(item.clauseType))
+    .sort((a, b) => score(wanted, b.sourceQuote) - score(wanted, a.sourceQuote))
+    .slice(0, limit)
+    .map((item) => ({
+      type: 'contract_clause', id: item.id, kind: item.clauseType, title: item.title,
+      text: redact(item.sourceQuote, version).slice(0, SHOWN_CHARS),
+      pageNumber: item.sourcePage, sectionRef: item.sectionRef,
+      sourceUrl: null, verifiedAt: null,
+    }));
+  return { status: 'resolved_sources', items };
+}
+
 async function searchKnowledge(ctx, version, { query = '', limit = 4 } = {}) {
   const wanted = keywords(query);
   const articles = await knowledge.listForContext(ctx, version);
@@ -91,4 +113,4 @@ async function liveSources(ctx, version, { clauseIds = [], articleIds = [], bene
 /** Lo que identifica el contenido de las fuentes para invalidar recuerdos. */
 const signature = (items) => items.map((item) => [item.id, item.text]);
 
-module.exports = { confirmedClauses, liveSources, searchClauses, searchKnowledge, signature };
+module.exports = { confirmedClauses, liveSources, searchClauses, searchContractClauses, searchKnowledge, signature };

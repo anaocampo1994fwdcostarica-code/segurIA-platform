@@ -4,7 +4,7 @@
 > aplicar las migraciones. No editar a mano. Sustituye al DER preliminar de `08-arquitectura.md` y
 > al diccionario parcial de `21-contratos-agentes-y-datos-ia.md`.
 
-Esquema `public`: 52 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
+Esquema `public`: 53 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
 sin acceso para el rol de la aplicación.
 
 ## 1. Clasificación, propiedad y conservación
@@ -57,6 +57,7 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `personal_expenses` | Trámites y finanzas | Financiera | Titular (`AccessContext`; recurso ajeno → 404) | Montos decimales exactos | Se borra |
 | `policies` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Número cifrado y HMAC | Se borra |
 | `policy_benefits` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Cita verificada por página; claves compuestas con titular | Se borra |
+| `policy_contract_clauses` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Cita verificada por página; clave compuesta con titular | Se borra |
 | `policy_contract_documents` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con titular; hash SHA-256 del original | Se borra |
 | `policy_versions` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Documento con SHA-256 | Se borra |
 | `privacy_requests` | Privacidad y auditoría | Personal | Titular; `platform_admin` lista y gestiona metadatos | Sin texto libre | Se conserva |
@@ -218,6 +219,8 @@ erDiagram
   insurance_products |o--o{ policies : "insurance_product_id, insurer_organization_id"
   users ||--o{ policy_benefits : "recorded_by_user_id"
   policy_contract_documents ||--o{ policy_benefits : "source_contract_document_id, policy_id, owner_user_id"
+  users ||--o{ policy_contract_clauses : "recorded_by_user_id"
+  policy_contract_documents ||--o{ policy_contract_clauses : "source_contract_document_id, policy_id, owner_user_id"
   users |o--o{ policy_contract_documents : "confirmed_by_user_id"
   documents ||--o{ policy_contract_documents : "document_id, owner_user_id"
   policy_versions |o--o| policy_contract_documents : "legacy_version_id"
@@ -322,6 +325,24 @@ erDiagram
     date effective_to
     integer source_page
     character_varying source_quote
+    character_varying evidence_status
+    uuid recorded_by_user_id FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  policy_contract_clauses {
+    uuid id PK
+    uuid policy_id FK
+    uuid owner_user_id FK
+    uuid source_contract_document_id FK
+    character_varying clause_key
+    character_varying clause_type
+    character_varying title
+    character_varying section_ref
+    integer source_page
+    character_varying source_quote
+    date effective_from
+    date effective_to
     character_varying evidence_status
     uuid recorded_by_user_id FK
     timestamp_with_time_zone created_at
@@ -2505,6 +2526,45 @@ Restricciones:
 - `policy_benefits_pkey`: `UNIQUE policy_benefits USING btree (id)`
 - `policy_benefits_policy_key_idx`: `policy_benefits USING btree (policy_id, benefit_key)`
 - `policy_benefits_source_key_plan_uk`: `UNIQUE policy_benefits USING btree (source_contract_document_id, benefit_key, plan)`
+
+### policy_contract_clauses
+
+Cláusulas contractuales tipadas con cita literal, documento, página y vigencia.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| policy_id | uuid | no |  | FK → policy_contract_documents (compuesta) |
+| owner_user_id | uuid | no |  | FK → policy_contract_documents (compuesta) |
+| source_contract_document_id | uuid | no |  | FK → policy_contract_documents (compuesta); UNIQUE (compuesta) |
+| clause_key | character varying(100) | no |  | UNIQUE (compuesta) |
+| clause_type | character varying(32) | no |  |  |
+| title | character varying(200) | no |  |  |
+| section_ref | character varying(120) | sí |  |  |
+| source_page | integer | no |  | UNIQUE (compuesta) |
+| source_quote | character varying(1000) | no |  | UNIQUE (compuesta) |
+| effective_from | date | sí |  |  |
+| effective_to | date | sí |  |  |
+| evidence_status | character varying(24) | no | 'literal_verified'::character varying |  |
+| recorded_by_user_id | uuid | no |  | FK → users |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `policy_contract_clauses_clause_type_check`: `CHECK (((clause_type)::text = ANY ((ARRAY['coverage'::character varying, 'exclusion'::character varying, 'exception'::character varying, 'requirement'::character varying, 'waiting_period'::character varying, 'territorial_restriction'::character varying, 'special_condition'::character varying, 'network_condition'::character varying, 'definition'::character varying, 'procedure'::character varying, 'limit'::character varying, 'sublimit'::character varying])::text[])))`
+- `policy_contract_clauses_dates_ck`: `CHECK (((effective_to IS NULL) OR (effective_from IS NULL) OR (effective_to >= effective_from)))`
+- `policy_contract_clauses_source_page_check`: `CHECK ((source_page > 0))`
+- `policy_contract_clauses_recorded_by_user_id_fkey`: `FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE RESTRICT`
+- `policy_contract_clauses_source_owner_fk`: `FOREIGN KEY (source_contract_document_id, policy_id, owner_user_id) REFERENCES policy_contract_documents(id, policy_id, owner_user_id) ON DELETE RESTRICT`
+- `policy_contract_clauses_pkey`: `PRIMARY KEY (id)`
+- `policy_contract_clauses_unique_source_quote_uk`: `UNIQUE (source_contract_document_id, clause_key, source_page, source_quote)`
+
+Índices:
+
+- `policy_contract_clauses_pkey`: `UNIQUE policy_contract_clauses USING btree (id)`
+- `policy_contract_clauses_policy_key_idx`: `policy_contract_clauses USING btree (policy_id, clause_key)`
+- `policy_contract_clauses_unique_source_quote_uk`: `UNIQUE policy_contract_clauses USING btree (source_contract_document_id, clause_key, source_page, source_quote)`
 
 ### policy_contract_documents
 

@@ -39,6 +39,7 @@ const AGENTS = Object.freeze({
     instructions: 'No confirmes cobertura contractual definitiva. Los beneficios documentados solo se consultan con la fecha que indique el titular.',
     tools: ['consultar_poliza', 'consultar_beneficios_contratados', 'buscar_clausulas', 'consultar_conocimiento', 'consultar_memoria'],
     clauseTypes: ['coverage', 'limit', 'deductible', 'copay', 'waiting_period'],
+    contractClauseTypes: ['coverage', 'limit', 'sublimit', 'deductible', 'copay', 'waiting_period', 'requirement', 'network_condition', 'special_condition'],
     finalSchema: OUTPUT_SCHEMAS.coverage_ai,
   }),
   exclusion_ai: define('exclusion_ai', {
@@ -48,6 +49,7 @@ const AGENTS = Object.freeze({
       'No decidas si una exclusión aplica al caso ni conviertas respuestas anteriores en hechos. Consulte beneficios documentados solo con una fecha escrita por el titular; no infiera que el beneficio aplica a la exclusión. Si ninguna cláusula confirmada trata el tema concreto de la consulta, abstente; la palabra «exclusión» por sí sola no establece relación.',
     tools: ['consultar_poliza', 'consultar_beneficios_contratados', 'buscar_clausulas', 'consultar_memoria'],
     clauseTypes: ['exclusion', 'limit', 'waiting_period'],
+    contractClauseTypes: ['exclusion', 'exception', 'limit', 'sublimit', 'waiting_period', 'territorial_restriction', 'special_condition'],
     finalSchema: OUTPUT_SCHEMAS.exclusion_ai,
   }),
   claim_assistant: define('claim_assistant', {
@@ -64,15 +66,17 @@ const AGENTS = Object.freeze({
       'consultar_memoria',
     ],
     clauseTypes: ['requirement', 'waiting_period'],
+    contractClauseTypes: ['requirement', 'waiting_period', 'procedure', 'network_condition', 'special_condition'],
     finalSchema: OUTPUT_SCHEMAS.claim_assistant,
   }),
   cost_advisor: define('cost_advisor', {
     version: 'cost-advisor.v5',
     objective: 'Estimar un escenario de gasto y explicarlo con las condiciones de la póliza.',
     instructions:
-      'Identifica los datos que necesitas. La única autoridad numérica es calcular_estimacion: no hagas aritmética. Si falta un dato que no está en la póliza, pide aclaración. Si solicitan garantizar o confirmar un pago de la aseguradora, abstente y no calcules; solo se permiten estimaciones orientativas.',
+      'Identifica los datos que necesitas. Para cláusulas contractuales, consulta_parametros requiere una fecha ISO indicada explícitamente por el titular. La única autoridad numérica es calcular_estimacion: no hagas aritmética. Si falta un dato que no está en la póliza, pide aclaración. Si solicitan garantizar o confirmar un pago de la aseguradora, abstente y no calcules; solo se permiten estimaciones orientativas.',
     tools: ['consultar_poliza', 'consultar_parametros', 'calcular_estimacion', 'consultar_memoria'],
     clauseTypes: ['deductible', 'copay', 'limit', 'coverage'],
+    contractClauseTypes: ['deductible', 'copay', 'limit', 'sublimit', 'coverage', 'special_condition'],
     finalSchema: OUTPUT_SCHEMAS.cost_advisor,
     finalDescription: 'Explica el cálculo ya realizado, sin añadir cifras, citando las cláusulas consultadas.',
   }),
@@ -80,9 +84,10 @@ const AGENTS = Object.freeze({
     version: 'document-check.v4',
     objective: 'Explicar qué pide cada requisito documental y qué falta según la comprobación determinista.',
     instructions:
-      'La comprobación determinista es la autoridad sobre faltantes. No apruebes ni declares válidos documentos, no inventes requisitos.',
+      'La comprobación determinista es la autoridad sobre faltantes. Para requisitos contractuales, proporciona una fecha ISO indicada explícitamente por el titular. No apruebes ni declares válidos documentos, no inventes requisitos.',
     tools: ['consultar_requisitos', 'consultar_documentos_asociados', 'verificar_faltantes', 'consultar_memoria'],
     clauseTypes: ['requirement'],
+    contractClauseTypes: ['requirement', 'procedure'],
     finalSchema: OUTPUT_SCHEMAS.document_check,
     finalDescription: 'Entrega una nota citada por cada requisito que convenga explicar.',
   }),

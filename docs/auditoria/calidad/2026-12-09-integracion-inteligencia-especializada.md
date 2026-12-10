@@ -74,3 +74,18 @@ Los cambios de expediente contractual y beneficios invalidan ahora, dentro de la
 - Suite unitaria completa: 108 suites y 1487/1489 pruebas aprobadas. Fallaron 2 comprobaciones de sincronización del borrador local de cláusulas sin seguimiento: rutas `contract-clauses` no clasificadas en `api-exposure.test.js` y tablas del diccionario faltantes en `demo-supabase-sql.test.js`. No son regresiones de esta unidad; requieren integrar la migración, matriz de rutas y verificación remota/local de esquema del trabajo pendiente.
 - Lint global bloqueado por referencias al modelo `PolicyContractClause` no declarado en `backend/eslint.config.js` en dos servicios del borrador local sin seguimiento. El lint focal de los archivos de esta unidad sí pasa.
 - No se declara cerrada la Fase 2D ni la Fase 2.
+
+### Continuidad de 2C/2D — cláusulas tipadas y fuentes fechadas (2026-12-10)
+
+Se integró `policy_contract_clauses`: el titular registra citas literales verificadas contra la página extraíble del PDF propio, con tipo, clave y vigencia. La resolución por fecha conserva el estado de conflicto y solo expone cláusulas documentadas con fuente resuelta. La interfaz permite registrar, volver a listar y consultar las cláusulas por fecha; OpenAPI, diccionario, borrado de datos propios y verificación estática de esquema quedan sincronizados.
+
+CoverageAI, ExclusionAI, ClaimAssistant, CostAdvisor y DocumentCheck consultan cláusulas contractuales mediante listas de tipos permitidos por agente. Las herramientas de costos y requisitos exigen que la fecha ISO también aparezca en la consulta del titular. CostAdvisor pasa únicamente citas de deducible/copago/límites a la validación determinista; no convierte el texto en cifras numéricas certificadas. DocumentCheck usa los requisitos contractuales resueltos al comprobar faltantes y no incorpora cláusulas si la fuente tiene conflicto. El texto de cláusulas sigue siendo evidencia orientativa, no decisión de cobertura ni aceptación documental.
+
+| Capacidad | Agente | Ramo | Perfil | Estado | Evidencia |
+| --- | --- | --- | --- | --- | --- |
+| Registro y resolución por fecha de cláusulas contractuales | PolicyReader | Todos | Asegurado | Implementado con evidencia literal y fuente privada | API, PDF sintético, control de propiedad, conflicto y fechas |
+| Consulta de coberturas, exclusiones y red | SeguroChat, CoverageAI, ExclusionAI, ClaimAssistant | Todos | Asegurado | Integración inicial; sin validación integral de los cinco ramos | Allowlist por agente, fecha explícita, cita y página |
+| Parámetros para estimación | CostAdvisor | Todos | Asegurado | Integración inicial; aritmética permanece determinista | Fecha requerida, cita contractual y pruebas focales |
+| Requisitos para faltantes | DocumentCheck | Todos | Asegurado | Integración inicial; sin revisión semántica ni decisión de aseguradora | Fecha requerida, estado de conflicto y pruebas focales |
+
+Verificación: migraciones de `seguria_test` hasta `20261220000008-policy-contract-clauses.js`; suite unitaria backend 112/112 suites y 1499/1499 pruebas; pruebas focales de integración `policies-documents` 5/5; interfaz contractual/documentos 12/12; lint backend/frontend, TypeScript y build frontend aprobados. El build conserva el aviso existente de chunk JS superior a 500 kB. No se ejecutó OCR ni proveedor real, no se migraron bases fuera de `seguria_test` y no se contactó un servicio remoto. La revisión cruzada por ramo y perfil, la validación de los ocho agentes y el resto de Fase 2 permanecen pendientes.

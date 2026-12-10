@@ -1,4 +1,4 @@
-const { sequelize, Policy, PolicyContractDocument } = require('../../database/models');
+const { sequelize, Policy, PolicyContractDocument, PolicyContractClause } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const documents = require('../document-management/document.service');
@@ -66,7 +66,16 @@ async function add(ctx, policyId, input, file) {
           where: { id: input.modifiesDocumentId, policyId, ownerUserId: ctx.userId }, transaction,
         });
         if (!parent) throw missing();
+        if (input.affectedClauseIds?.length) {
+          const count = await PolicyContractClause.count({ where: {
+            id: input.affectedClauseIds, sourceContractDocumentId: parent.id,
+            policyId, ownerUserId: ctx.userId,
+          }, transaction });
+          if (count !== new Set(input.affectedClauseIds).size) throw missing();
+        }
       }
+      if (!input.modifiesDocumentId && input.affectedClauseIds?.length)
+        throw new AppError(400, 'MODIFIED_DOCUMENT_REQUIRED', 'Indique el documento modificado');
       const contractDocument = await PolicyContractDocument.create({
         policyId, ownerUserId: ctx.userId, documentId: doc.id,
         documentType: input.documentType, versionLabel: input.versionLabel ?? null,
@@ -79,6 +88,7 @@ async function add(ctx, policyId, input, file) {
         modifiesDocumentId: input.modifiesDocumentId ?? null,
         relationNote: input.relationNote ?? null,
         affectedBenefitKeys: input.affectedBenefitKeys ?? [],
+        affectedClauseIds: input.affectedClauseIds ?? [],
       }, { transaction });
       await agentMemory.invalidateForPolicy(ctx, policyId, transaction);
       return contractDocument;

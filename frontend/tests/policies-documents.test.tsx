@@ -138,6 +138,7 @@ beforeEach(() => {
     .mockResolvedValue({ products: [] });
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
   jest.mocked(insurance.getPolicy).mockResolvedValue({ policy: detail });
+  jest.mocked(insurance.listPolicyContractClauses).mockResolvedValue({ clauses: [] });
   jest.mocked(insurance.listDocuments).mockResolvedValue({ documents: [] });
   jest.mocked(insurance.createPolicy).mockResolvedValue({
     policy: { id: policy.id, status: "pending_review" },

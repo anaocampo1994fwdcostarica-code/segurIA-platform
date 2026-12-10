@@ -231,7 +231,7 @@ test('argumentos que no son JSON: error estructurado al modelo y el mensaje reen
   const result = await run();
   expect(result.kind).toBe('final');
   const error = JSON.parse(wire[1].messages.at(-1).content);
-  expect(error).toMatchObject({ codigo: 'INVALID_ARGUMENTS', parametros: ['consulta', 'tipos'] });
+  expect(error).toMatchObject({ codigo: 'INVALID_ARGUMENTS', parametros: ['consulta', 'tipos', 'fecha'] });
   expect(error.error).toContain('JSON válido');
   // Lo que se reenvía del mensaje assistant nunca es JSON inválido.
   expect(protocolViolations(wire[1].messages)).toEqual([]);

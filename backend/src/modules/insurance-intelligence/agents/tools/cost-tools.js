@@ -19,7 +19,7 @@ defineTool({
   agents: ['cost_advisor'],
   maxChars: 12_000,
   available: (run) => Boolean(run.scope.version),
-  input: z.strictObject({}),
+  input: z.strictObject({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
   output: z.object({
     parametros: z.array(
       z.object({
@@ -45,6 +45,19 @@ defineTool({
       moneda: byId.get(item.id).currency,
       texto: item.text,
     }));
+    const fecha = args.fecha;
+    if (fecha && run.shared.userText.includes(fecha)) {
+      const resolved = await sources.searchContractClauses(run.ctx, run.scope.version, {
+        types: ['deductible', 'copay', 'limit', 'sublimit', 'coverage', 'special_condition'],
+        query: 'deducible copago límite cobertura', asOf: fecha, limit: 12,
+      });
+      if (resolved.status === 'resolved_sources') {
+        parametros.push(...run.state.evidence.add(resolved.items).map((item) => ({
+          ref: item.ref, tipo: item.kind, monto: null, moneda: null, texto: item.text,
+        })));
+        run.state.facts.contractAsOf = fecha;
+      }
+    }
     run.state.facts.parameters = parametros;
     return { parametros };
   },

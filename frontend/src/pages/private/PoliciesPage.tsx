@@ -1,4 +1,4 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, FormField } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
@@ -257,6 +257,16 @@ export function PolicyDetailPage() {
   const [saved, setSaved] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
   const [benefitResolution, setBenefitResolution] = useState<insurance.BenefitResolution | null>(null);
+  const [contractClauses, setContractClauses] = useState<insurance.ContractClause[]>([]);
+  const [clauseResolution, setClauseResolution] = useState<insurance.ContractClauseResolution | null>(null);
+  useEffect(() => {
+    if (!policyId) return;
+    let active = true;
+    void authorized((token) => insurance.listPolicyContractClauses(policyId, token))
+      .then((response) => { if (active) setContractClauses(response.clauses); })
+      .catch(() => { if (active) setContractClauses([]); });
+    return () => { active = false; };
+  }, [authorized, policyId]);
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -379,6 +389,39 @@ export function PolicyDetailPage() {
       setBenefitResolution(await authorized((token) => insurance.resolvePolicyBenefits(policyId, asOf, token)));
     } catch (error) {
       if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo resolver el contrato para esa fecha.'));
+    } finally { setBusy(false); }
+  }
+  async function submitContractClause(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setBusy(true); setError(null);
+    try {
+      const response = await authorized((token) => insurance.addPolicyContractClause(policyId, {
+        sourceContractDocumentId: String(form.get('sourceContractDocumentId') ?? ''),
+        clauseKey: String(form.get('clauseKey') ?? ''), clauseType: String(form.get('clauseType') ?? ''),
+        title: String(form.get('title') ?? ''),
+        ...(form.get('sectionRef') && { sectionRef: String(form.get('sectionRef')) }),
+        sourcePage: Number(form.get('sourcePage')), sourceQuote: String(form.get('sourceQuote') ?? ''),
+        ...(form.get('effectiveFrom') && { effectiveFrom: String(form.get('effectiveFrom')) }),
+        ...(form.get('effectiveTo') && { effectiveTo: String(form.get('effectiveTo')) }),
+      }, token), { safeToRepeat: false });
+      setContractClauses((current) => [...current, response.clause]);
+      setClauseResolution(null);
+      formElement.reset();
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo verificar la cita de la cláusula.'));
+    } finally { setBusy(false); }
+  }
+  async function showContractClauses(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const asOf = String(new FormData(event.currentTarget).get('clauseAsOf') ?? '');
+    setBusy(true); setError(null);
+    try {
+      setClauseResolution(await authorized((token) => insurance.resolvePolicyContractClauses(policyId, asOf, token)));
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo resolver la evidencia contractual.'));
     } finally { setBusy(false); }
   }
   return (
@@ -519,6 +562,47 @@ export function PolicyDetailPage() {
               <PdfFilePicker name="file" />
               <Button type="submit" disabled={busy}>Agregar documento contractual</Button>
             </form>
+          </Card>
+          <Card>
+            <h2>Cláusulas contractuales verificables</h2>
+            <p>Registre citas literales de texto extraíble. Las cláusulas solo se consultan por fecha cuando las fuentes contractuales no tienen conflictos; esto no determina cobertura oficial.</p>
+            {contractClauses.length > 0 && <ul className="insurance-list">
+              {contractClauses.map((clause) => <li key={clause.id}>
+                <strong>{clause.title}</strong> · {clause.clauseType.replaceAll('_', ' ')} · página {clause.sourcePage}
+                <p>{clause.sourceQuote}</p>
+              </li>)}
+            </ul>}
+            <form className="insurance-form" onSubmit={(event) => void submitContractClause(event)}>
+              <label htmlFor="clause-source">Documento fuente</label>
+              <select id="clause-source" name="sourceContractDocumentId" required>
+                <option value="">Seleccione un PDF</option>
+                {(policy.contractDocuments ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.document.filename}</option>)}
+              </select>
+              <FormField label="Clave de cláusula" name="clauseKey" required />
+              <label htmlFor="clause-type">Tipo de cláusula</label>
+              <select id="clause-type" name="clauseType" required>
+                {['coverage','exclusion','exception','requirement','waiting_period','territorial_restriction','special_condition','network_condition','definition','procedure','limit','sublimit'].map((type) =>
+                  <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}
+              </select>
+              <FormField label="Título" name="title" required />
+              <FormField label="Sección o cláusula" name="sectionRef" />
+              <FormField label="Página" name="sourcePage" type="number" min="1" required />
+              <FormField label="Cita literal" name="sourceQuote" required />
+              <FormField label="Vigencia inicial de la cláusula" name="effectiveFrom" type="date" />
+              <FormField label="Vigencia final de la cláusula" name="effectiveTo" type="date" />
+              <Button type="submit" disabled={busy}>Registrar cláusula verificable</Button>
+            </form>
+            <form onSubmit={(event) => void showContractClauses(event)}>
+              <FormField label="Fecha del incidente o servicio para resolver cláusulas" name="clauseAsOf" type="date" required />
+              <Button type="submit" disabled={busy}>Consultar cláusulas para la fecha</Button>
+            </form>
+            {clauseResolution && <div>
+              <p>Estado de fuentes: {clauseResolution.sources.status}. No es una decisión oficial de cobertura.</p>
+              {clauseResolution.clauses.map((entry) => <p key={entry.clauseKey}>
+                {entry.clauseKey}: {entry.status === 'documented' ? entry.effective.map((clause) => `${clause.title} (p. ${clause.sourcePage})`).join(', ')
+                  : entry.status === 'conflict' ? 'Fuentes en conflicto' : 'Evidencia insuficiente'}.
+              </p>)}
+            </div>}
           </Card>
           <Card>
             <h2>Beneficios y opciones documentadas</h2>
