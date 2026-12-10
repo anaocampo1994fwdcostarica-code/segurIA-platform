@@ -13,6 +13,8 @@ const memories = require('./memory-policies');
 /** Sin fuentes candidatas no hay nada que el agente pueda consultar: no se llama al modelo. */
 async function hasSources(ctx, agent, version, question) {
   if ((await sources.confirmedClauses(ctx, version, agent.clauseTypes)).length > 0) return true;
+  if (agent.tools.includes('consultar_beneficios_contratados')
+    && (await require('../../insurance-policies/benefit.service').list(ctx, version.policyId)).length > 0) return true;
   if (!agent.tools.includes('consultar_conocimiento')) return false;
   return (await sources.searchKnowledge(ctx, version, { query: question })).length > 0;
 }
@@ -20,6 +22,8 @@ async function hasSources(ctx, agent, version, question) {
 /** Guarda solo lo que superó la validación de citas, nunca afirmaciones del usuario. */
 async function rememberAnswer(ctx, agentId, scope, question, points, runId) {
   const citations = points.flatMap((point) => point.citations);
+  // La memoria actual revalida cláusulas y Knowledge, pero no la vigencia de beneficios.
+  if (citations.some((citation) => citation.type === 'benefit')) return;
   const ids = (type) => [...new Set(citations.filter((c) => c.type === type).map((c) => c.id))];
   const content = {
     topics: [...keywords(question)].slice(0, 8),

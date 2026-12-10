@@ -3,7 +3,8 @@ const { z } = require('zod');
 const { CLAUSE_TYPES } = require('../../../insurance-policies/clause.service');
 const { defineTool } = require('../tool-registry');
 const sources = require('../sources');
-const { keywords } = require('../../text-safety');
+const { keywords, redact } = require('../../text-safety');
+const benefits = require('../../../insurance-policies/benefit.service');
 
 const POLICY_AGENTS = [
   'seguro_chat',
@@ -90,5 +91,37 @@ defineTool({
   output: found,
   async run({ consulta }, run) {
     return show(run, await sources.searchKnowledge(run.ctx, run.scope.version, { query: consulta }));
+  },
+});
+
+defineTool({
+  name: 'consultar_beneficios_contratados',
+  label: 'Beneficios contractuales consultados por fecha',
+  description: 'Consulta evidencia manual verificable de beneficios de esta póliza para una fecha ISO indicada por el titular. Distingue oferta de contratación y devuelve citas; no decide cobertura oficial.',
+  agents: ['seguro_chat', 'coverage_ai', 'claim_assistant'],
+  available: hasVersion,
+  input: z.strictObject({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
+  output: z.object({ estadoFuentes: z.string(), beneficios: z.array(z.object({
+    nombre: z.string(), estado: z.string(), limite: z.string().nullable(), moneda: z.string().nullable(),
+    ref: z.string().nullable(), cita: z.string().nullable(), pagina: z.number().nullable(),
+  })), aviso: z.string().optional() }),
+  async run({ fecha }, run) {
+    // La fecha de la herramienta no puede proceder de una suposición del modelo.
+    if (!run.shared.userText.includes(fecha))
+      return { estadoFuentes: 'fecha_no_confirmada', beneficios: [], aviso: 'Pida al titular la fecha en formato AAAA-MM-DD.' };
+    const resolved = await benefits.resolveForDate(run.ctx, run.scope.version.policyId, fecha);
+    const rows = resolved.benefits.slice(0, 20).map((entry) => {
+      const benefit = entry.status === 'contracted_documented' ? entry.contracted : null;
+      const [evidence] = benefit ? run.state.evidence.add([{
+        type: 'benefit', id: benefit.id, kind: 'beneficio_contractual', title: benefit.name,
+        text: redact(benefit.sourceQuote, run.scope.version).slice(0, 600), pageNumber: benefit.sourcePage, sectionRef: null,
+        sourceUrl: null, verifiedAt: benefit.createdAt ?? null,
+      }]) : [];
+      return { nombre: benefit?.name ?? entry.benefitKey, estado: entry.status,
+        limite: benefit?.limitAmount ?? null, moneda: benefit?.currency ?? null,
+        ref: evidence?.ref ?? null, cita: evidence?.text ?? null, pagina: evidence?.pageNumber ?? null };
+    });
+    return { estadoFuentes: resolved.sources.status, beneficios: rows,
+      aviso: 'Las opciones ofrecidas no acreditan contratación. La aseguradora decide la cobertura oficial.' };
   },
 });

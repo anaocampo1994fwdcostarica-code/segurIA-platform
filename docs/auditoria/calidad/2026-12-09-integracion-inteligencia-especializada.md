@@ -57,3 +57,9 @@ La prueba sintética incluye condiciones generales con opciones de 100, 250 y 50
 | Extracción automática de cláusulas tipadas | PolicyReader | Todos | Asegurado | Ampliación profesional | Ausente | Pendiente de integración del agente |
 
 Las migraciones `20261220000004` a `20261220000007` se aplicaron solo a `seguria_test`. `seguria_dev`, `seguria_manual` y entornos remotos permanecen sin migrar. Pruebas focales de backend e interfaz, lint de ambos proyectos y compilación frontend pasaron con ejecución real de IA desactivada. La validación integral de las fases posteriores sigue pendiente.
+
+## Fase 2D — Integración inicial de beneficios con agentes
+
+CoverageAI, ClaimAssistant y SeguroChat disponen de una herramienta de solo lectura para consultar beneficios contratados por fecha. La fecha debe constar explícitamente en la consulta del titular; una fecha inventada por el modelo no dispara la búsqueda. El servicio reutiliza la resolución contractual, conserva el control de propiedad y entrega una cita verificable solo cuando el beneficio está documentado como contratado. Las ofertas sin constancia de contratación no generan citas de cobertura.
+
+Las respuestas con citas de beneficios no se guardan todavía en memoria episódica: la política de memoria actual solo revalida cláusulas y Knowledge, y podría reutilizar un resultado para otra fecha. La interacción y sus citas sí quedan registradas por el motor. La consulta funciona en modo simulado sin activar proveedores reales. Quedan pendientes la revalidación temporal de la memoria, la especialización restante de los ocho agentes y la validación cruzada de los cinco ramos.
