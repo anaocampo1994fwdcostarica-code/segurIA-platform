@@ -1,14 +1,14 @@
 import { Link } from "react-router-dom";
-import type { InsuredDashboard } from "../../services/dashboardService";
 import { Card } from "../design-system";
 import { typeLabel } from "./notificationLabels";
 import { formatDateTime } from "../../utils/format";
+import type { AppNotification } from "../../services/notificationService";
 
 /** Resumen del panel: solo las notificaciones sin leer que entrega el backend. */
 export default function UnreadNotifications({
   notifications,
 }: {
-  notifications: InsuredDashboard["notifications"];
+  notifications: { available: boolean; items: AppNotification[]; reason: string };
 }) {
   return (
     <Card aria-labelledby="unread-title">

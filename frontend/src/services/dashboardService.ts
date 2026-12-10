@@ -1,6 +1,5 @@
 import { apiRequest } from "./api";
 import type { FinanceSummary } from "./financeService";
-import type { AppNotification } from "./notificationService";
 
 export interface InsuredDashboard {
   generatedAt: string;
@@ -8,12 +7,21 @@ export interface InsuredDashboard {
     total: number;
     active: number;
     pendingAnalysis: number;
+    missingRenewalDate: number;
     upcomingRenewals: Array<{
       id: string;
       policyType: string;
       insurerName: string | null;
       renewalDate: string;
+      daysRemaining: number;
+      status: string;
     }>;
+  };
+  /** Legacy shape retained for the standalone summary component; the dashboard no longer renders it. */
+  notifications: {
+    available: boolean;
+    items: import("./notificationService").AppNotification[];
+    reason: string;
   };
   documents: { total: number };
   claims: {
@@ -26,13 +34,35 @@ export interface InsuredDashboard {
       nextDeadline: string;
       currency: string;
     }>;
+    pendingRequirements: Array<{
+      claimId: string;
+      claimTitle: string;
+      claimStatus: string;
+      requirementId: string;
+      title: string;
+    }>;
+    activeFollowUps: Array<{
+      id: string;
+      title: string;
+      status: string;
+      nextDeadline: string | null;
+    }>;
+    informationRequired: Array<{
+      id: string;
+      title: string;
+      status: string;
+      nextDeadline: string | null;
+    }>;
+    receiptsToConfirm: Array<{
+      id: string;
+      title: string;
+      status: string;
+      amountApproved: string | null;
+      amountReceived: string;
+      currency: string;
+    }>;
   };
   finance: FinanceSummary;
-  notifications: {
-    available: boolean;
-    items: AppNotification[];
-    reason: string;
-  };
   quickLinks: Array<{ label: string; href: string }>;
   ai: { automaticRequests: false };
 }

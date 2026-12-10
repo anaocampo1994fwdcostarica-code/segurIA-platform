@@ -9,7 +9,7 @@ export default function PortalHero({
   lead,
   children,
 }: {
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   lead: string;
   /** Datos de contexto: organización, fecha de actualización, avisos. */
@@ -18,7 +18,7 @@ export default function PortalHero({
   const name = useOptionalAuth()?.user?.fullName;
   return (
     <header className="portal-hero">
-      <p className="portal-hero__eyebrow">{eyebrow}</p>
+      {eyebrow && <p className="portal-hero__eyebrow">{eyebrow}</p>}
       {name && (
         <p className="portal-hero__greeting">Le damos la bienvenida, {name}</p>
       )}

@@ -198,3 +198,133 @@ html[data-a11y-contrast="high"] .portal-hero__eyebrow {
 html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   border-color: var(--color-border);
 }
+
+/* Tablero de la persona asegurada */
+.insured-dashboard {
+  gap: clamp(1.25rem, 2.5vw, 2rem);
+}
+.insured-dashboard__stats {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.insured-dashboard__operations > .ds-card {
+  align-content: start;
+}
+.insured-dashboard__operations .phase-muted,
+.insured-dashboard__finance-heading .phase-muted {
+  max-width: 52rem;
+  margin-bottom: var(--space-3);
+}
+.insured-dashboard__item > div {
+  display: grid;
+  gap: 0.35rem;
+}
+.insured-dashboard__item > a {
+  flex: none;
+  font-weight: 700;
+}
+.insured-dashboard__actions {
+  display: grid;
+  gap: var(--space-3);
+}
+.insured-dashboard__action {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.insured-dashboard__action h3,
+.insured-dashboard__action p {
+  margin-block: 0 var(--space-1);
+}
+.insured-dashboard__action-list {
+  display: grid;
+  gap: var(--space-1);
+  padding-left: 1.25rem;
+}
+.insured-dashboard__action-list li {
+  display: grid;
+  gap: 0.2rem;
+}
+.insured-dashboard__action-list span {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.insured-dashboard__finance-heading {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.insured-dashboard__finance-heading > label {
+  display: grid;
+  gap: 0.35rem;
+  min-width: 12rem;
+  font-weight: 600;
+}
+.insured-dashboard__finance-heading select {
+  min-height: 2.75rem;
+  padding-inline: 0.75rem;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.insured-dashboard__finance-currency {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-block: var(--space-3);
+}
+.insured-dashboard__currency-title {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.insured-dashboard__finance-card {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.insured-dashboard__finance-card h3,
+.insured-dashboard__finance-card p {
+  margin: 0;
+}
+.insured-dashboard__finance-card > strong {
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: clamp(1.3rem, 2vw, 1.75rem);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.insured-dashboard__finance-card > p {
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+.insured-dashboard__finance-action {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+@media (max-width: 850px) {
+  .insured-dashboard__stats,
+  .insured-dashboard__finance-currency {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .insured-dashboard__stats,
+  .insured-dashboard__finance-currency {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .insured-dashboard__currency-title {
+    grid-column: auto;
+  }
+  .insured-dashboard__item {
+    align-items: flex-start !important;
+    flex-direction: column;
+  }
+}

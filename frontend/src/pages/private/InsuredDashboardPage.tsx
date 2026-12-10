@@ -1,42 +1,142 @@
-import { useCallback } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { claimStatusLabel } from "../../components/claims/claimLabels";
 import EmptyState from "../../components/dashboard/EmptyState";
 import ModuleTiles from "../../components/dashboard/ModuleTiles";
 import PortalHero from "../../components/dashboard/PortalHero";
 import StatCard from "../../components/dashboard/StatCard";
 import { Alert, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
-import UnreadNotifications from "../../components/notifications/UnreadNotifications";
-import type { IconName } from "../../components/private/Icon";
+import { claimStatusLabel } from "../../components/claims/claimLabels";
+import FinanceInsights from "../../components/insights/FinanceInsights";
+import Icon, { type IconName } from "../../components/private/Icon";
 import { useResource } from "../../hooks/useResource";
+import { listClaims } from "../../services/claimsService";
 import { getInsuredDashboard } from "../../services/dashboardService";
-import { formatDate, formatDateTime, formatMoney } from "../../utils/format";
+import * as finance from "../../services/financeService";
+import { formatDate, formatMoney, localIsoDate } from "../../utils/format";
 
 const policyNames: Record<string, string> = {
-  medical: "Médico",
-  auto: "Automóvil",
-  life: "Vida",
-  travel: "Viaje",
-  home: "Hogar",
+  medical: "Seguro médico",
+  auto: "Seguro de automóvil",
+  life: "Seguro de vida",
+  travel: "Seguro de viaje",
+  home: "Seguro de hogar",
 };
-
-// Icono de cada acceso rápido que entrega el backend.
 const linkIcons: Record<string, IconName> = {
   "/asegurado/polizas": "policy",
+  "/asegurado/beneficios": "product",
+  "/asegurado/estimar-costos": "finance",
+  "/asegurado/preanalisis": "document",
   "/asegurado/reembolsos": "refund",
   "/asegurado/finanzas": "finance",
   "/asegurado/copilot": "copilot",
   "/asegurado/asistencia": "assistance",
 };
+type Period = "month" | "year" | "all";
+const toMinor = (amount: string | null | undefined) => {
+  if (!amount || !/^\d+(?:\.\d{1,2})?$/.test(amount)) return 0;
+  const [whole, fraction = ""] = amount.split(".");
+  return Number(whole) * 100 + Number(fraction.padEnd(2, "0"));
+};
+const fromMinor = (amount: number) =>
+  `${Math.floor(amount / 100)}.${String(amount % 100).padStart(2, "0")}`;
+
+function periodRange(period: Period, today: string) {
+  if (period === "all") return { from: "", to: "" };
+  if (period === "year")
+    return { from: `${today.slice(0, 4)}-01-01`, to: today };
+  return { from: `${today.slice(0, 7)}-01`, to: today };
+}
 
 export default function InsuredDashboardPage() {
+  const [period, setPeriod] = useState<Period>("month");
+  const [today] = useState(localIsoDate);
+  const range = useMemo(() => periodRange(period, today), [period, today]);
   const load = useCallback((token: string) => getInsuredDashboard(token), []);
+  const loadFinance = useCallback(
+    (token: string) => finance.getFinanceSummary(token, range),
+    [range],
+  );
+  const loadExpenses = useCallback(
+    (token: string) => finance.listExpenses(token, range),
+    [range],
+  );
+  const loadClaims = useCallback((token: string) => listClaims(token), []);
   const resource = useResource(load, "No pudimos cargar su resumen.");
+  const financeResource = useResource(
+    loadFinance,
+    "No pudimos cargar sus finanzas.",
+  );
+  const expensesResource = useResource(
+    loadExpenses,
+    "No pudimos revisar los gastos asociados.",
+  );
+  const claimsResource = useResource(
+    loadClaims,
+    "No pudimos consultar sus trámites.",
+  );
   const dashboard = resource.data?.dashboard;
+  const summary = financeResource.data?.summary;
+  const expenses = expensesResource.data?.expenses;
+  const claims = claimsResource.data?.claims;
+  const linkedExpenses = useMemo(() => {
+    if (
+      !expenses ||
+      !claims ||
+      period !== "all" ||
+      expenses.length >= 200 ||
+      claims.length >= 200
+    )
+      return null;
+    const claimById = new Map(claims.map((claim) => [claim.id, claim]));
+    const byClaim = new Map<
+      string,
+      { currency: string; expenses: number; received: number }
+    >();
+    for (const expense of expenses) {
+      if (!expense.claimTrackingId) return null;
+      const claim = claimById.get(expense.claimTrackingId);
+      if (!claim || claim.currency !== expense.currency) return null;
+      const current = byClaim.get(claim.id) ?? {
+        currency: claim.currency,
+        expenses: 0,
+        received: toMinor(claim.amountReceived),
+      };
+      current.expenses += toMinor(expense.amount);
+      byClaim.set(claim.id, current);
+    }
+    const totals = new Map<string, number>();
+    for (const row of byClaim.values())
+      totals.set(
+        row.currency,
+        (totals.get(row.currency) ?? 0) +
+          Math.max(0, row.expenses - row.received),
+      );
+    return totals;
+  }, [expenses, claims, period]);
+
+  const periodClaims = (claims ?? []).filter(
+    (claim) =>
+      (!range.from || claim.eventDate >= range.from) &&
+      (!range.to || claim.eventDate <= range.to),
+  );
+  const paidOrWaiting = (currency: string) =>
+    periodClaims.filter(
+      (claim) =>
+        claim.currency === currency &&
+        [
+          "submitted",
+          "in_review",
+          "information_required",
+          "approved",
+          "partially_approved",
+        ].includes(claim.status),
+    );
+  const preauthSupported = false;
+
   if (!dashboard)
     return (
-      <div className="phase-page">
+      <div className="phase-page dashboard-page">
         <h1>Mi resumen</h1>
         <LoadState
           error={resource.error}
@@ -45,19 +145,19 @@ export default function InsuredDashboardPage() {
         />
       </div>
     );
+
   return (
-    <div className="phase-page dashboard-page">
+    <div className="phase-page dashboard-page insured-dashboard">
       <PortalHero
-        eyebrow="Información personal"
         title="Mi resumen"
-        lead="Un vistazo a sus pólizas y seguimientos. Los datos vienen de sus módulos autorizados."
-      >
-        <span className="portal-hero__chip">
-          Actualizado {formatDateTime(dashboard.generatedAt)}
-        </span>
-      </PortalHero>
+        lead="Consulte sus pólizas, beneficios, trámites y gastos en un solo lugar."
+      />
       {resource.error && <Alert tone="error">{resource.error}</Alert>}
-      <section className="stat-grid" aria-label="Indicadores personales">
+
+      <section
+        className="stat-grid insured-dashboard__stats"
+        aria-label="Resumen de sus productos y trámites"
+      >
         <StatCard
           icon="policy"
           label="Pólizas activas"
@@ -68,126 +168,369 @@ export default function InsuredDashboardPage() {
         />
         <StatCard
           icon="folder"
-          label="Documentos"
+          label="Mis documentos"
           value={dashboard.documents.total}
-          hint="en su espacio privado"
+          hint="Documentos guardados en su espacio privado."
           to="/asegurado/documentos"
           linkLabel="Ver mis documentos"
         />
         <StatCard
           icon="refund"
-          label="Reembolsos e indemnizaciones"
+          label="Mis reembolsos"
           value={dashboard.claims.total}
-          hint="seguimientos personales"
+          hint="Seguimientos personales; no necesariamente presentados ante la aseguradora."
           to="/asegurado/reembolsos"
-          linkLabel="Ver seguimientos"
+          linkLabel="Ver mis reembolsos"
         />
         <StatCard
           icon="document"
-          label="Por revisar"
+          label="Análisis de pólizas por revisar"
           value={dashboard.policies.pendingAnalysis}
-          hint="análisis de pólizas"
+          hint="Pólizas cuyo análisis necesita que usted revise la información."
+          to="/asegurado/polizas"
+          linkLabel="Revisar mis pólizas"
         />
       </section>
-      <UnreadNotifications notifications={dashboard.notifications} />
-      <div className="dashboard-columns">
+
+      <div className="dashboard-columns insured-dashboard__operations">
         <Card>
-          <h2>Próximos vencimientos</h2>
-          {dashboard.policies.upcomingRenewals.length ? (
-            <ul className="dashboard-list">
-              {dashboard.policies.upcomingRenewals.map((item) => (
-                <li key={item.id}>
-                  <strong>
-                    {policyNames[item.policyType] ?? item.policyType}
-                  </strong>
-                  <span>
-                    {item.insurerName ?? "Aseguradora no indicada"} ·{" "}
-                    {item.renewalDate && formatDate(item.renewalDate)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
+          <h2>Vencimiento de pólizas</h2>
+          <p className="phase-muted">
+            Consulte cuándo vencen sus seguros para anticipar su renovación y
+            evitar quedarse sin cobertura.
+          </p>
+          {dashboard.policies.total === 0 ? (
             <EmptyState
               icon="policy"
-              message="No hay vencimientos próximos registrados."
+              message="Aún no tiene pólizas registradas."
             />
-          )}
-        </Card>
-        <Card>
-          <h2>Seguimientos próximos</h2>
-          {dashboard.claims.upcomingDeadlines.length ? (
+          ) : dashboard.policies.upcomingRenewals.length ? (
             <ul className="dashboard-list">
-              {dashboard.claims.upcomingDeadlines.map((item) => (
-                <li key={item.id}>
-                  <strong>{item.title}</strong>
-                  <span>
-                    {claimStatusLabel(item.status)} ·{" "}
-                    {item.nextDeadline && formatDate(item.nextDeadline)}
-                  </span>
+              {dashboard.policies.upcomingRenewals.map((item) => (
+                <li className="insured-dashboard__item" key={item.id}>
+                  <div>
+                    <strong>{policyNames[item.policyType] ?? "Póliza"}</strong>
+                    <span>{item.insurerName ?? "Aseguradora no indicada"}</span>
+                    <span>
+                      <b>Fecha de vencimiento:</b>{" "}
+                      {formatDate(item.renewalDate)}
+                    </span>
+                    <span>
+                      {item.daysRemaining === 0
+                        ? "Vence hoy"
+                        : `${item.daysRemaining} días restantes`}{" "}
+                      · Vigente
+                    </span>
+                  </div>
+                  <Link to={`/asegurado/polizas/${item.id}`}>
+                    Consultar póliza
+                  </Link>
                 </li>
               ))}
             </ul>
+          ) : dashboard.policies.missingRenewalDate > 0 ? (
+            <p role="status">
+              No hay pólizas activas con vencimiento próximo registrado.{" "}
+              {dashboard.policies.missingRenewalDate} póliza(s) activa(s) no
+              tienen fecha de vencimiento disponible.
+            </p>
           ) : (
-            <EmptyState
-              icon="refund"
-              message="No hay fechas límite próximas registradas."
-            />
+            <p role="status">
+              No hay pólizas activas que venzan en los próximos 30 días.
+            </p>
           )}
         </Card>
+
+        <Card>
+          <h2>Trámites y gestiones pendientes</h2>
+          <p className="phase-muted">
+            Consulte las acciones que debe realizar para continuar con sus
+            solicitudes y trámites de seguros.
+          </p>
+          <div className="insured-dashboard__actions">
+            <ActionGroup
+              title="Presentar documentación pendiente"
+              description="Complete los documentos requeridos para sus trámites."
+              items={(dashboard.claims.pendingRequirements ?? []).map(
+                (item) => ({
+                  id: item.requirementId,
+                  title: `${item.claimTitle}: ${item.title}`,
+                  status: claimStatusLabel(item.claimStatus),
+                }),
+              )}
+            />
+            <ActionGroup
+              title="Consultar el estado de un reembolso"
+              description="Revise el avance de sus solicitudes y seguimientos registrados."
+              items={(dashboard.claims.activeFollowUps ?? []).map((item) => ({
+                id: item.id,
+                title: item.title,
+                status: claimStatusLabel(item.status),
+                date: item.nextDeadline,
+              }))}
+            />
+            <section className="insured-dashboard__action">
+              <h3>Dar seguimiento a una preautorización</h3>
+              <p>Consulte las gestiones previas a un procedimiento médico.</p>
+              {preauthSupported ? (
+                <Link to="/asegurado/reembolsos">Consultar gestiones</Link>
+              ) : (
+                <p className="phase-muted">
+                  Esta gestión aún no cuenta con seguimiento en el sistema.
+                </p>
+              )}
+            </section>
+            <ActionGroup
+              title="Revisar solicitudes de información adicional"
+              description="Consulte si necesita aportar información complementaria."
+              items={(dashboard.claims.informationRequired ?? []).map(
+                (item) => ({
+                  id: item.id,
+                  title: item.title,
+                  status: claimStatusLabel(item.status),
+                  date: item.nextDeadline,
+                }),
+              )}
+            />
+            <ActionGroup
+              title="Confirmar si recibió un reembolso"
+              description="Registre la recepción del dinero correspondiente a sus reembolsos."
+              items={(dashboard.claims.receiptsToConfirm ?? []).map((item) => ({
+                id: item.id,
+                title: item.title,
+                status: `${claimStatusLabel(item.status)} · ${formatMoney(item.amountApproved ?? "0", item.currency)} aprobados; ${formatMoney(item.amountReceived, item.currency)} recibidos`,
+              }))}
+            />
+          </div>
+          <p className="phase-muted">
+            En cada trámite puede consultar la orientación disponible y los
+            requisitos guardados.
+          </p>
+        </Card>
       </div>
+
       <Card>
-        <div className="phase-heading-row">
+        <div className="phase-heading-row insured-dashboard__finance-heading">
           <div>
-            <h2>Resumen financiero</h2>
+            <h2>Mi resumen financiero</h2>
             <p className="phase-muted">
-              Cifras calculadas en Finanzas; CRC y USD se conservan separados.
+              Conozca cuánto ha gastado en servicios médicos, cuánto dinero ha
+              recuperado y cuánto ha asumido personalmente.
             </p>
           </div>
-          <Link to="/asegurado/finanzas">Ver detalle</Link>
+          <label>
+            Período{" "}
+            <select
+              value={period}
+              onChange={(event) => setPeriod(event.target.value as Period)}
+            >
+              <option value="month">Este mes</option>
+              <option value="year">Este año</option>
+              <option value="all">Todo el historial</option>
+            </select>
+          </label>
         </div>
-        {dashboard.finance.currencies.length ? (
-          <div className="dashboard-metrics">
-            {dashboard.finance.currencies.map((currency) => (
-              <section className="dashboard-currency" key={currency.currency}>
-                <h3>{currency.currency}</h3>
-                <p>
-                  Gastos registrados{" "}
-                  <strong>
-                    {formatMoney(currency.expenses, currency.currency)}
-                  </strong>
-                </p>
-                <p>
-                  Reembolsos recibidos{" "}
-                  <strong>
-                    {formatMoney(
-                      currency.reimbursementsReceived,
-                      currency.currency,
+        {financeResource.error ? (
+          <LoadState
+            error={financeResource.error}
+            label="Cargando sus finanzas"
+            onRetry={() => void financeResource.reload()}
+          />
+        ) : !summary ? (
+          <p role="status">Cargando sus movimientos financieros…</p>
+        ) : summary.currencies.length ? (
+          <div className="insured-dashboard__finance-grid">
+            {summary.currencies.map((item) => {
+              const claimsInCurrency = paidOrWaiting(item.currency);
+              const requested = claimsInCurrency
+                .filter((claim) =>
+                  ["submitted", "in_review", "information_required"].includes(
+                    claim.status,
+                  ),
+                )
+                .reduce(
+                  (sum, claim) => sum + toMinor(claim.amountRequested),
+                  0,
+                );
+              const approvedUnpaid = claimsInCurrency
+                .filter((claim) =>
+                  ["approved", "partially_approved"].includes(claim.status),
+                )
+                .reduce(
+                  (sum, claim) =>
+                    sum +
+                    Math.max(
+                      0,
+                      toMinor(claim.amountApproved) -
+                        toMinor(claim.amountReceived),
+                    ),
+                  0,
+                );
+              const personallyPaid = linkedExpenses?.get(item.currency);
+              return (
+                <div
+                  className="insured-dashboard__finance-currency"
+                  key={item.currency}
+                >
+                  <h3 className="insured-dashboard__currency-title">
+                    {item.currency}
+                  </h3>
+                  <section className="insured-dashboard__finance-card">
+                    <span className="icon-badge">
+                      <Icon name="finance" />
+                    </span>
+                    <h3>Gastos registrados</h3>
+                    <strong>{formatMoney(item.expenses, item.currency)}</strong>
+                    <p>
+                      Total de gastos registrados durante el período
+                      seleccionado.
+                    </p>
+                  </section>
+                  <section className="insured-dashboard__finance-card">
+                    <span className="icon-badge">
+                      <Icon name="refund" />
+                    </span>
+                    <h3>Reembolsos recibidos</h3>
+                    <strong>
+                      {formatMoney(item.reimbursementsReceived, item.currency)}
+                    </strong>
+                    <p>Dinero que usted confirmó haber recibido.</p>
+                  </section>
+                  <section className="insured-dashboard__finance-card">
+                    <span className="icon-badge">
+                      <Icon name="finance" />
+                    </span>
+                    <h3>Reembolsos pendientes</h3>
+                    <strong>
+                      {formatMoney(
+                        fromMinor(requested + approvedUnpaid),
+                        item.currency,
+                      )}
+                    </strong>
+                    <p>
+                      Solicitados:{" "}
+                      {formatMoney(fromMinor(requested), item.currency)} ·
+                      Aprobados pendientes de pago:{" "}
+                      {formatMoney(fromMinor(approvedUnpaid), item.currency)}.
+                      Los montos solicitados no garantizan un pago.
+                    </p>
+                  </section>
+                  <section className="insured-dashboard__finance-card">
+                    <span className="icon-badge">
+                      <Icon name="finance" />
+                    </span>
+                    <h3>Gastos asumidos personalmente</h3>
+                    {personallyPaid === undefined || !expenses?.length ? (
+                      <p role="status">
+                        No disponible: faltan gastos asociados a sus trámites
+                        para relacionarlos con los reembolsos.
+                      </p>
+                    ) : (
+                      <>
+                        <strong>
+                          {formatMoney(
+                            fromMinor(personallyPaid),
+                            item.currency,
+                          )}
+                        </strong>
+                        <p>
+                          Solo gastos vinculados a trámites y reembolsos
+                          recibidos asociados.
+                        </p>
+                      </>
                     )}
-                  </strong>
-                </p>
-              </section>
-            ))}
+                  </section>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <EmptyState
             icon="finance"
-            message="Aún no hay movimientos para resumir."
+            message="No hay movimientos financieros en el período seleccionado."
           />
         )}
+        {summary?.currencies.length ? (
+          <div className="insured-dashboard__finance-action">
+            <Link
+              className="ds-button ds-button--secondary"
+              to="/asegurado/finanzas"
+            >
+              Consultar mis finanzas
+            </Link>
+          </div>
+        ) : null}
       </Card>
-      <h2 className="dashboard-section">Accesos rápidos</h2>
-      <ModuleTiles
-        label="Módulos disponibles"
-        tiles={dashboard.quickLinks.map((item) => ({
-          to: item.href,
-          label: item.label,
-          icon: linkIcons[item.href] ?? "document",
-        }))}
-      />
-      <p className="phase-muted">
-        El panel no hace consultas automáticas a inteligencia artificial.
-      </p>
+      <Card>
+        <h2>Observaciones financieras</h2>
+        <p className="phase-muted">
+          Consulte observaciones guardadas sobre sus movimientos. Puede
+          solicitar una nueva explicación cuando lo necesite.
+        </p>
+        <FinanceInsights
+          filters={{ from: range.from || undefined, to: range.to || undefined }}
+        />
+      </Card>
+
+      <section aria-labelledby="insured-quick-links-title">
+        <h2 className="dashboard-section" id="insured-quick-links-title">
+          Accesos rápidos
+        </h2>
+        <p className="phase-muted">
+          Acceda directamente a las principales funcionalidades de sus seguros.
+        </p>
+        <ModuleTiles
+          label="Accesos rápidos"
+          tiles={dashboard.quickLinks.map((item) => ({
+            to: item.href,
+            label: item.label,
+            icon: linkIcons[item.href] ?? "document",
+          }))}
+        />
+      </section>
     </div>
+  );
+}
+
+function ActionGroup({
+  title,
+  description,
+  items,
+}: {
+  title: string;
+  description: string;
+  items: Array<{
+    id: string;
+    title: string;
+    status: string;
+    date?: string | null;
+  }>;
+}) {
+  return (
+    <section className="insured-dashboard__action">
+      <h3>{title}</h3>
+      <p>{description}</p>
+      <p>
+        <strong>{items.length}</strong>{" "}
+        {items.length === 1 ? "gestión pendiente" : "gestiones pendientes"}
+      </p>
+      {items.length ? (
+        <ul className="insured-dashboard__action-list">
+          {items.map((item) => (
+            <li key={item.id}>
+              <Link to="/asegurado/reembolsos">{item.title}</Link>
+              <span>
+                {item.status}
+                {item.date
+                  ? ` · Fecha de seguimiento: ${formatDate(item.date)}`
+                  : ""}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="phase-muted">No hay gestiones pendientes registradas.</p>
+      )}
+    </section>
   );
 }

@@ -74,10 +74,6 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
         item("/asegurado/privacidad", "Privacidad", "privacy"),
       ],
     },
-    {
-      title: "Avisos",
-      items: [item("/asegurado/notificaciones", "Notificaciones", "bell")],
-    },
   ],
   insurer_manager: [
     { title: "General", items: [home("/aseguradora")] },
