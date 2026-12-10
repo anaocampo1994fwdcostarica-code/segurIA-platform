@@ -127,6 +127,7 @@ const TABLES = Object.freeze({
     ERASE,
   ),
   policy_contract_documents: t('documents', 'Índice de documentos contractuales de una póliza; tipos y fechas declarados o confirmados por separado.', '`individual_policy` o `personal_private`', OWNER, 'Claves compuestas con titular; hash SHA-256 del original', ERASE),
+  policy_benefits: t('documents', 'Opciones y beneficios tipados con cita literal, fuente y estado de contratación.', '`individual_policy` o `personal_private`', OWNER, 'Cita verificada por página; claves compuestas con titular', ERASE),
   extracted_clauses: t(
     'documents',
     'Cláusulas extraídas: vigentes, pendientes de confirmar y sustituidas (histórico por reanálisis).',

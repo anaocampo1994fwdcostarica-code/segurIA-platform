@@ -256,6 +256,7 @@ export function PolicyDetailPage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [benefitResolution, setBenefitResolution] = useState<insurance.BenefitResolution | null>(null);
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -333,6 +334,51 @@ export function PolicyDetailPage() {
     } catch (error) {
       if (!(error instanceof StaleSessionError))
         setError(describeUploadError(error, "No pudimos agregar el documento contractual."));
+    } finally { setBusy(false); }
+  }
+  async function confirmContractSource(event: FormEvent<HTMLFormElement>, documentId: string) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    setBusy(true); setError(null);
+    try {
+      await authorized((token) => insurance.confirmContractDocument(policyId, documentId,
+        Number(form.get('pageNumber')), String(form.get('quote') ?? ''), token), { safeToRepeat: false });
+      await policyResource.reload();
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo verificar la cita del PDF.'));
+    } finally { setBusy(false); }
+  }
+  async function submitBenefit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setBusy(true); setError(null);
+    try {
+      await authorized((token) => insurance.addPolicyBenefit(policyId, {
+        sourceContractDocumentId: String(form.get('sourceContractDocumentId') ?? ''),
+        benefitKey: String(form.get('benefitKey') ?? ''), name: String(form.get('name') ?? ''),
+        selectionState: String(form.get('selectionState') ?? ''), plan: String(form.get('plan') ?? ''),
+        ...(form.get('limitAmount') && { limitAmount: String(form.get('limitAmount')) }),
+        ...(form.get('currency') && { currency: String(form.get('currency')) }),
+        sourcePage: Number(form.get('sourcePage')),
+        sourceQuote: String(form.get('sourceQuote') ?? ''),
+      }, token), { safeToRepeat: false });
+      formElement.reset();
+      setBenefitResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo verificar la evidencia del beneficio.'));
+    } finally { setBusy(false); }
+  }
+  async function showBenefits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const asOf = String(new FormData(event.currentTarget).get('asOf') ?? '');
+    setBusy(true); setError(null);
+    try {
+      setBenefitResolution(await authorized((token) => insurance.resolvePolicyBenefits(policyId, asOf, token)));
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo resolver el contrato para esa fecha.'));
     } finally { setBusy(false); }
   }
   return (
@@ -444,6 +490,13 @@ export function PolicyDetailPage() {
                   <p>{entry.document.filename} · {entry.confirmationStatus === "confirmed" ? "Confirmado" : "Sin confirmar"}</p>
                   <p>Vigencia declarada: {entry.effectiveFrom ?? "No consta"} – {entry.effectiveTo ?? "No consta"}</p>
                   <p>SHA-256: <code>{entry.document.sha256}</code></p>
+                  {entry.documentType !== 'unclassified' && entry.confirmationStatus !== 'confirmed' && (
+                    <form onSubmit={(event) => void confirmContractSource(event, entry.id)}>
+                      <FormField label={`Página de evidencia de ${entry.document.filename}`} name="pageNumber" type="number" min="1" required />
+                      <FormField label={`Cita literal de ${entry.document.filename}`} name="quote" required />
+                      <Button type="submit" disabled={busy}>Confirmar revisión del titular</Button>
+                    </form>
+                  )}
                 </li>
               ))}
             </ul>
@@ -466,6 +519,51 @@ export function PolicyDetailPage() {
               <PdfFilePicker name="file" />
               <Button type="submit" disabled={busy}>Agregar documento contractual</Button>
             </form>
+          </Card>
+          <Card>
+            <h2>Beneficios y opciones documentadas</h2>
+            <p>Registre solo cifras que aparezcan literalmente en el PDF. Una opción general no se muestra como beneficio contratado.</p>
+            <form className="insurance-form" onSubmit={(event) => void submitBenefit(event)}>
+              <label htmlFor="benefit-source">Documento fuente</label>
+              <select id="benefit-source" name="sourceContractDocumentId" required>
+                <option value="">Seleccione un PDF</option>
+                {(policy.contractDocuments ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.document.filename}</option>)}
+              </select>
+              <FormField label="Clave del beneficio" name="benefitKey" required />
+              <FormField label="Nombre del beneficio" name="name" required />
+              <label htmlFor="benefit-state">Estado según la fuente</label>
+              <select id="benefit-state" name="selectionState" required>
+                <option value="offered">Opción ofrecida</option>
+                <option value="selected">Opción seleccionada</option>
+                <option value="contracted">Beneficio contratado según documento individual</option>
+                <option value="not_contracted">No contratado según documento</option>
+                <option value="unknown">No consta</option>
+              </select>
+              <FormField label="Plan" name="plan" />
+              <FormField label="Límite literal" name="limitAmount" type="number" min="0" step="0.01" />
+              <label htmlFor="benefit-currency">Moneda</label>
+              <select id="benefit-currency" name="currency"><option value="">No consta</option><option value="CRC">CRC</option><option value="USD">USD</option></select>
+              <FormField label="Página del beneficio" name="sourcePage" type="number" min="1" required />
+              <FormField label="Cita literal del beneficio" name="sourceQuote" required />
+              <Button type="submit" disabled={busy}>Registrar evidencia de beneficio</Button>
+            </form>
+            <form onSubmit={(event) => void showBenefits(event)}>
+              <FormField label="Fecha del incidente o servicio" name="asOf" type="date" required />
+              <Button type="submit" disabled={busy}>Consultar beneficios para la fecha</Button>
+            </form>
+            {benefitResolution && (
+              <div>
+                <p>Estado de fuentes: {benefitResolution.sources.status}. La cobertura oficial no se determina aquí.</p>
+                {benefitResolution.benefits.map((entry) => (
+                  <p key={entry.benefitKey}>
+                    {entry.benefitKey}: {entry.status === 'contracted_documented'
+                      ? `Contratado según documento: ${entry.contracted?.limitAmount ?? 'sin límite indicado'}`
+                      : entry.status === 'conflict' ? 'Fuentes en conflicto' : 'Contratación no acreditada'}.
+                    Opciones ofrecidas: {entry.offered.length}.
+                  </p>
+                ))}
+              </div>
+            )}
           </Card>
           <Card>
             <h2>Agregar una nueva versión</h2>

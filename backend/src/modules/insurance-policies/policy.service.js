@@ -565,6 +565,7 @@ module.exports = {
 /** RF-17: borra pólizas, versiones y cláusulas extraídas (cascada). */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    'DELETE FROM policy_benefits WHERE owner_user_id = :userId',
     'DELETE FROM policy_contract_documents WHERE owner_user_id = :userId',
     'DELETE FROM policy_versions WHERE policy_id IN (SELECT id FROM policies WHERE owner_user_id = :userId)',
     'DELETE FROM policies WHERE owner_user_id = :userId',

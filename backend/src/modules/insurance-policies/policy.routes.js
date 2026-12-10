@@ -7,7 +7,9 @@ const { attachAccessContext } = require('../../shared/access/access-context');
 const AppError = require('../../shared/errors/AppError');
 const service = require('./policy.service');
 const contractDocuments = require('./contract-document.service');
-const { contractDocument, parseVersion } = require('./policy.schema');
+const contractResolution = require('./contract-resolution.service');
+const benefits = require('./benefit.service');
+const { benefit, contractDocument, confirmContractDocument, parseVersion } = require('./policy.schema');
 const { MAX_BYTES } = require('../document-management/document-storage.service');
 const jobs = require('../insurance-intelligence/agent-events.service');
 
@@ -64,6 +66,30 @@ router.get(
   '/:policyId/contract-documents',
   handle(async (req, res) => res.json({ documents: await contractDocuments.list(req.accessContext, id(req.params.policyId)) })),
 );
+router.get(
+  '/:policyId/contract-resolution',
+  handle(async (req, res) => res.json({ resolution: await contractResolution.resolve(
+    req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''),
+  ) })),
+);
+router.get(
+  '/:policyId/benefits',
+  handle(async (req, res) => res.json({ benefits: await benefits.list(req.accessContext, id(req.params.policyId)) })),
+);
+router.get(
+  '/:policyId/benefits/resolution',
+  handle(async (req, res) => res.json(await benefits.resolveForDate(
+    req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''),
+  ))),
+);
+router.post(
+  '/:policyId/benefits',
+  handle(async (req, res) => {
+    const parsed = benefit.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'INVALID_BENEFIT', 'Revise el beneficio y su cita');
+    return res.status(201).json({ benefit: await benefits.add(req.accessContext, id(req.params.policyId), parsed.data) });
+  }),
+);
 router.post(
   '/:policyId/contract-documents',
   parseUpload,
@@ -72,6 +98,16 @@ router.post(
     if (!parsed.success) throw new AppError(400, 'INVALID_CONTRACT_DOCUMENT', 'Revise el tipo y las fechas del documento');
     const document = await contractDocuments.add(req.accessContext, id(req.params.policyId), parsed.data, req.file);
     return res.status(201).json({ document });
+  }),
+);
+router.post(
+  '/:policyId/contract-documents/:contractDocumentId/confirm',
+  handle(async (req, res) => {
+    const parsed = confirmContractDocument.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'INVALID_CONFIRMATION', 'Indique página y cita literal');
+    return res.json({ document: await contractDocuments.confirm(
+      req.accessContext, id(req.params.policyId), id(req.params.contractDocumentId), parsed.data,
+    ) });
   }),
 );
 router.post(

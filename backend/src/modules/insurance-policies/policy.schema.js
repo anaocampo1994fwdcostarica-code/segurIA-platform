@@ -52,5 +52,33 @@ const contractDocument = z.object({
   effectiveTo: date,
   modifiesDocumentId: z.string().uuid().optional(),
   relationNote: z.string().trim().max(1000).optional(),
+  affectedBenefitKeys: z.array(z.string().regex(/^[a-z0-9_]{2,100}$/)).max(50).optional(),
+}).strict()
+  .refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo)
+  .refine((value) => !value.modifiesDocumentId || Boolean(value.relationNote));
+const confirmContractDocument = z.object({
+  pageNumber: z.number().int().min(1).max(200),
+  quote: z.string().trim().min(8).max(1000),
+}).strict();
+const optionalAmount = z.string().regex(/^(?:0|[1-9]\d{0,13})(?:\.\d{1,2})?$/).optional();
+const benefit = z.object({
+  sourceContractDocumentId: z.string().uuid(),
+  benefitKey: z.string().trim().regex(/^[a-z0-9_]{2,100}$/),
+  name: z.string().trim().min(2).max(200),
+  service: z.string().trim().max(160).optional(),
+  plan: z.string().trim().max(100).optional(),
+  selectionState: z.enum(['offered', 'selected', 'contracted', 'not_contracted', 'unknown']),
+  limitAmount: optionalAmount,
+  sublimitAmount: optionalAmount,
+  currency: z.enum(['CRC', 'USD']).optional(),
+  unit: z.string().trim().max(40).optional(),
+  frequency: z.string().trim().max(80).optional(),
+  deductibleAmount: optionalAmount,
+  copayAmount: optionalAmount,
+  coinsurancePercent: z.string().regex(/^(?:100(?:\.00?)?|\d{1,2}(?:\.\d{1,2})?)$/).optional(),
+  effectiveFrom: date,
+  effectiveTo: date,
+  sourcePage: z.number().int().min(1).max(200),
+  sourceQuote: z.string().trim().min(8).max(1000),
 }).strict().refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo);
-module.exports = { TYPES, CONTRACT_DOCUMENT_TYPES, contractDocument, parseCreate, parseVersion };
+module.exports = { TYPES, CONTRACT_DOCUMENT_TYPES, contractDocument, confirmContractDocument, benefit, parseCreate, parseVersion };

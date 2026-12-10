@@ -17,9 +17,14 @@ module.exports = (sequelize) => {
     sourceType: { type: DataTypes.STRING(24), allowNull: false },
     extractionStatus: { type: DataTypes.STRING(24), allowNull: false },
     confirmationStatus: { type: DataTypes.STRING(24), allowNull: false },
+    confirmationPage: { type: DataTypes.INTEGER, allowNull: true },
+    confirmationQuote: { type: DataTypes.STRING(1000), allowNull: true },
+    confirmedByUserId: { type: DataTypes.UUID, allowNull: true },
+    confirmedAt: { type: DataTypes.DATE, allowNull: true },
     modifiesDocumentId: { type: DataTypes.UUID, allowNull: true },
     relationNote: { type: DataTypes.STRING(1000), allowNull: true },
     affectedClauseIds: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+    affectedBenefitKeys: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
   }, { sequelize, modelName: 'PolicyContractDocument', tableName: 'policy_contract_documents', underscored: true });
   PolicyContractDocument.associate = (models) => {
     PolicyContractDocument.belongsTo(models.Policy, { foreignKey: 'policyId', as: 'policy' });

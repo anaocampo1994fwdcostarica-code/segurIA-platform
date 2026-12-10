@@ -49,6 +49,26 @@ export interface ContractDocument {
   sourceType: string;
   document: { id: string; filename: string; sha256: string; status: string };
 }
+export interface ContractBenefit {
+  id: string;
+  benefitKey: string;
+  name: string;
+  selectionState: string;
+  plan: string | null;
+  limitAmount: string | null;
+  sourceContractDocumentId: string;
+  sourcePage: number;
+  sourceQuote: string;
+}
+export interface BenefitResolution {
+  sources: { status: string; conflicts: Array<{ documentIds: string[]; reason: string }>; uncertain: Array<{ id: string; reason: string }> };
+  benefits: Array<{
+    benefitKey: string;
+    status: string;
+    contracted: ContractBenefit | null;
+    offered: ContractBenefit[];
+  }>;
+}
 export interface PolicyInput {
   policyType: PolicyType;
   policyNumber: string;
@@ -139,6 +159,25 @@ export function addContractDocument(
     `/api/policies/${encodeURIComponent(policyId)}/contract-documents`, form, token,
   );
 }
+export const confirmContractDocument = (
+  policyId: string, documentId: string, pageNumber: number, quote: string, token: string,
+) => apiRequest<{ document: ContractDocument }>(
+  `/api/policies/${encodeURIComponent(policyId)}/contract-documents/${encodeURIComponent(documentId)}/confirm`,
+  { method: 'POST', body: { pageNumber, quote }, headers: { Authorization: `Bearer ${token}` } },
+);
+export const addPolicyBenefit = (
+  policyId: string,
+  input: Record<string, unknown>,
+  token: string,
+) => apiRequest<{ benefit: ContractBenefit }>(
+  `/api/policies/${encodeURIComponent(policyId)}/benefits`,
+  { method: 'POST', body: input, headers: { Authorization: `Bearer ${token}` } },
+);
+export const resolvePolicyBenefits = (policyId: string, asOf: string, token: string) =>
+  apiRequest<BenefitResolution>(
+    `/api/policies/${encodeURIComponent(policyId)}/benefits/resolution?asOf=${encodeURIComponent(asOf)}`,
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
 export const confirmPolicyVersion = (
   policyId: string,
   versionId: string,

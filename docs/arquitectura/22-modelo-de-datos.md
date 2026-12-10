@@ -4,7 +4,7 @@
 > aplicar las migraciones. No editar a mano. Sustituye al DER preliminar de `08-arquitectura.md` y
 > al diccionario parcial de `21-contratos-agentes-y-datos-ia.md`.
 
-Esquema `public`: 51 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
+Esquema `public`: 52 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
 sin acceso para el rol de la aplicación.
 
 ## 1. Clasificación, propiedad y conservación
@@ -56,6 +56,7 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `password_reset_tokens` | Identidad, roles y consentimiento | Secreto derivado | Sistema | Solo hash | Se borra |
 | `personal_expenses` | Trámites y finanzas | Financiera | Titular (`AccessContext`; recurso ajeno → 404) | Montos decimales exactos | Se borra |
 | `policies` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Número cifrado y HMAC | Se borra |
+| `policy_benefits` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Cita verificada por página; claves compuestas con titular | Se borra |
 | `policy_contract_documents` | Documentos y pólizas | `individual_policy` o `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con titular; hash SHA-256 del original | Se borra |
 | `policy_versions` | Documentos y pólizas | `individual_policy` | Titular (`AccessContext`; recurso ajeno → 404) | Documento con SHA-256 | Se borra |
 | `privacy_requests` | Privacidad y auditoría | Personal | Titular; `platform_admin` lista y gestiona metadatos | Sin texto libre | Se conserva |
@@ -215,6 +216,9 @@ erDiagram
   organizations |o--o{ policies : "insurer_organization_id"
   users ||--o{ policies : "owner_user_id"
   insurance_products |o--o{ policies : "insurance_product_id, insurer_organization_id"
+  users ||--o{ policy_benefits : "recorded_by_user_id"
+  policy_contract_documents ||--o{ policy_benefits : "source_contract_document_id, policy_id, owner_user_id"
+  users |o--o{ policy_contract_documents : "confirmed_by_user_id"
   documents ||--o{ policy_contract_documents : "document_id, owner_user_id"
   policy_versions |o--o| policy_contract_documents : "legacy_version_id"
   policy_contract_documents |o--o{ policy_contract_documents : "modifies_document_id"
@@ -296,6 +300,33 @@ erDiagram
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
   }
+  policy_benefits {
+    uuid id PK
+    uuid policy_id FK
+    uuid owner_user_id FK
+    uuid source_contract_document_id FK
+    character_varying benefit_key
+    character_varying name
+    character_varying service
+    character_varying plan
+    character_varying selection_state
+    numeric limit_amount
+    numeric sublimit_amount
+    character currency
+    character_varying unit
+    character_varying frequency
+    numeric deductible_amount
+    numeric copay_amount
+    numeric coinsurance_percent
+    date effective_from
+    date effective_to
+    integer source_page
+    character_varying source_quote
+    character_varying evidence_status
+    uuid recorded_by_user_id FK
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
   policy_contract_documents {
     uuid id PK
     uuid policy_id FK
@@ -316,6 +347,11 @@ erDiagram
     jsonb affected_clause_ids
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    integer confirmation_page
+    character_varying confirmation_quote
+    uuid confirmed_by_user_id FK
+    timestamp_with_time_zone confirmed_at
+    jsonb affected_benefit_keys
   }
   policy_versions {
     uuid id PK
@@ -2421,6 +2457,55 @@ Disparadores:
 
 - `policies_open_account` → `reject_closed_account()`
 
+### policy_benefits
+
+Opciones y beneficios tipados con cita literal, fuente y estado de contratación.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| policy_id | uuid | no |  | FK → policy_contract_documents (compuesta) |
+| owner_user_id | uuid | no |  | FK → policy_contract_documents (compuesta) |
+| source_contract_document_id | uuid | no |  | FK → policy_contract_documents (compuesta); UNIQUE (compuesta) |
+| benefit_key | character varying(100) | no |  | UNIQUE (compuesta) |
+| name | character varying(200) | no |  |  |
+| service | character varying(160) | sí |  |  |
+| plan | character varying(100) | sí |  | UNIQUE (compuesta) |
+| selection_state | character varying(24) | no |  |  |
+| limit_amount | numeric(16,2) | sí |  |  |
+| sublimit_amount | numeric(16,2) | sí |  |  |
+| currency | character(3) | sí |  |  |
+| unit | character varying(40) | sí |  |  |
+| frequency | character varying(80) | sí |  |  |
+| deductible_amount | numeric(16,2) | sí |  |  |
+| copay_amount | numeric(16,2) | sí |  |  |
+| coinsurance_percent | numeric(5,2) | sí |  |  |
+| effective_from | date | sí |  |  |
+| effective_to | date | sí |  |  |
+| source_page | integer | no |  |  |
+| source_quote | character varying(1000) | no |  |  |
+| evidence_status | character varying(24) | no | 'literal_verified'::character varying |  |
+| recorded_by_user_id | uuid | no |  | FK → users |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `policy_benefits_amounts_ck`: `CHECK ((((limit_amount IS NULL) OR (limit_amount >= (0)::numeric)) AND ((sublimit_amount IS NULL) OR (sublimit_amount >= (0)::numeric)) AND ((deductible_amount IS NULL) OR (deductible_amount >= (0)::numeric)) AND ((copay_amount IS NULL) OR (copay_amount >= (0)::numeric)) AND ((coinsurance_percent IS NULL) OR ((coinsurance_percent >= (0)::numeric) AND (coinsurance_percent <= (100)::numeric)))))`
+- `policy_benefits_dates_ck`: `CHECK (((effective_to IS NULL) OR (effective_from IS NULL) OR (effective_to >= effective_from)))`
+- `policy_benefits_selection_state_check`: `CHECK (((selection_state)::text = ANY ((ARRAY['offered'::character varying, 'selected'::character varying, 'contracted'::character varying, 'not_contracted'::character varying, 'unknown'::character varying])::text[])))`
+- `policy_benefits_source_page_check`: `CHECK ((source_page > 0))`
+- `policy_benefits_recorded_by_user_id_fkey`: `FOREIGN KEY (recorded_by_user_id) REFERENCES users(id) ON DELETE RESTRICT`
+- `policy_benefits_source_owner_fk`: `FOREIGN KEY (source_contract_document_id, policy_id, owner_user_id) REFERENCES policy_contract_documents(id, policy_id, owner_user_id) ON DELETE CASCADE`
+- `policy_benefits_pkey`: `PRIMARY KEY (id)`
+- `policy_benefits_source_key_plan_uk`: `UNIQUE (source_contract_document_id, benefit_key, plan)`
+
+Índices:
+
+- `policy_benefits_pkey`: `UNIQUE policy_benefits USING btree (id)`
+- `policy_benefits_policy_key_idx`: `policy_benefits USING btree (policy_id, benefit_key)`
+- `policy_benefits_source_key_plan_uk`: `UNIQUE policy_benefits USING btree (source_contract_document_id, benefit_key, plan)`
+
 ### policy_contract_documents
 
 Índice de documentos contractuales de una póliza; tipos y fechas declarados o confirmados por separado.
@@ -2446,13 +2531,21 @@ Disparadores:
 | affected_clause_ids | jsonb | no | '[]'::jsonb |  |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| confirmation_page | integer | sí |  |  |
+| confirmation_quote | character varying(1000) | sí |  |  |
+| confirmed_by_user_id | uuid | sí |  | FK → users |
+| confirmed_at | timestamp with time zone | sí |  |  |
+| affected_benefit_keys | jsonb | no | '[]'::jsonb |  |
 
 Restricciones:
 
+- `policy_contract_affected_benefits_ck`: `CHECK ((jsonb_typeof(affected_benefit_keys) = 'array'::text))`
+- `policy_contract_confirmation_ck`: `CHECK ((((confirmed_by_user_id IS NULL) AND (confirmed_at IS NULL) AND (confirmation_page IS NULL) AND (confirmation_quote IS NULL)) OR ((confirmed_by_user_id IS NOT NULL) AND (confirmed_at IS NOT NULL) AND (confirmation_page > 0) AND (confirmation_quote IS NOT NULL))))`
 - `policy_contract_documents_confirmation_status_check`: `CHECK (((confirmation_status)::text = ANY ((ARRAY['unconfirmed'::character varying, 'confirmed'::character varying, 'superseded'::character varying, 'rejected'::character varying])::text[])))`
 - `policy_contract_documents_dates_ck`: `CHECK (((effective_to IS NULL) OR (effective_from IS NULL) OR (effective_to >= effective_from)))`
 - `policy_contract_documents_document_type_check`: `CHECK (((document_type)::text = ANY ((ARRAY['unclassified'::character varying, 'general_conditions'::character varying, 'particular_conditions'::character varying, 'individual_certificate'::character varying, 'contracted_benefits'::character varying, 'policy_schedule'::character varying, 'addendum'::character varying, 'endorsement'::character varying, 'renewal'::character varying, 'annex'::character varying, 'supplement'::character varying])::text[])))`
 - `policy_contract_documents_source_type_check`: `CHECK (((source_type)::text = ANY ((ARRAY['legacy_version'::character varying, 'holder_upload'::character varying, 'holder_library'::character varying])::text[])))`
+- `policy_contract_documents_confirmed_by_user_id_fkey`: `FOREIGN KEY (confirmed_by_user_id) REFERENCES users(id) ON DELETE RESTRICT`
 - `policy_contract_documents_document_owner_fk`: `FOREIGN KEY (document_id, owner_user_id) REFERENCES documents(id, owner_user_id) ON DELETE RESTRICT`
 - `policy_contract_documents_legacy_version_id_fkey`: `FOREIGN KEY (legacy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
 - `policy_contract_documents_modifies_document_id_fkey`: `FOREIGN KEY (modifies_document_id) REFERENCES policy_contract_documents(id) ON DELETE RESTRICT`
@@ -2464,6 +2557,7 @@ Restricciones:
 Índices:
 
 - `policy_contract_documents_effective_idx`: `policy_contract_documents USING btree (policy_id, effective_from, effective_to)`
+- `policy_contract_documents_id_policy_owner_uk`: `UNIQUE policy_contract_documents USING btree (id, policy_id, owner_user_id)`
 - `policy_contract_documents_legacy_uk`: `UNIQUE policy_contract_documents USING btree (legacy_version_id)`
 - `policy_contract_documents_pair_uk`: `UNIQUE policy_contract_documents USING btree (policy_id, document_id)`
 - `policy_contract_documents_pkey`: `UNIQUE policy_contract_documents USING btree (id)`

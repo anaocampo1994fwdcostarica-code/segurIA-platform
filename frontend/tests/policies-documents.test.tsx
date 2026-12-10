@@ -208,6 +208,30 @@ test("muestra el expediente contractual sin confirmar beneficios y permite agreg
   ));
 });
 
+test("consulta beneficios por fecha y distingue oferta de contratación documentada", async () => {
+  jest.mocked(insurance.resolvePolicyBenefits).mockResolvedValue({
+    sources: { status: "resolved_sources", conflicts: [], uncertain: [] },
+    benefits: [{ benefitKey: "suma_asegurada", status: "contracted_documented",
+      contracted: { id: "b1", benefitKey: "suma_asegurada", name: "Suma asegurada", selectionState: "contracted",
+        plan: "100 millones", limitAmount: "100000000.00", sourceContractDocumentId: "certificate",
+        sourcePage: 1, sourceQuote: "Certificado plan 100000000" },
+      offered: ["100", "250", "500"].map((plan) => ({
+        id: plan, benefitKey: "suma_asegurada", name: "Suma asegurada", selectionState: "offered",
+        plan, limitAmount: null, sourceContractDocumentId: "general", sourcePage: 1,
+        sourceQuote: "Planes ofrecidos",
+      })),
+    }],
+  });
+  renderDetail();
+  await screen.findByRole("heading", { name: "Beneficios y opciones documentadas" });
+  fireEvent.change(screen.getByLabelText("Fecha del incidente o servicio"), { target: { value: "01/06/2026" } });
+  fireEvent.submit(screen.getByRole("button", { name: "Consultar beneficios para la fecha" }).closest("form")!);
+  await waitFor(() => expect(insurance.resolvePolicyBenefits).toHaveBeenCalledWith(policy.id, "2026-06-01", "synthetic-access-token"));
+  expect(await screen.findByText(/Estado de fuentes: resolved_sources/)).toBeInTheDocument();
+  expect(screen.getByText(/Contratado según documento: 100000000.00/)).toBeInTheDocument();
+  expect(screen.getByText(/Opciones ofrecidas: 3/)).toBeInTheDocument();
+});
+
 test("muestra pólizas solo desde el servicio autenticado", async () => {
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [policy] });
   renderPage(<PoliciesPage />);

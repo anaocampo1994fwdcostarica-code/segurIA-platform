@@ -348,6 +348,13 @@ async function download(ctx, documentId) {
   return { buffer, filename: row.originalFilename, mimeType: row.mimeType };
 }
 
+/** Lectura local de texto de un PDF propio para validar citas manuales, sin enviar datos a IA. */
+async function extractOwnDocumentPages(ctx, documentId) {
+  const { buffer, mimeType } = await download(ctx, documentId);
+  if (mimeType !== 'application/pdf') throw new AppError(400, 'PDF_REQUIRED', 'Se requiere un PDF');
+  return storage.readPages(buffer);
+}
+
 const STALE_PROCESSING_MS = 5 * 60 * 1000;
 const MAX_ATTEMPTS = 3;
 const inProgress = () => new AppError(409, 'PROCESSING_IN_PROGRESS', 'El documento ya se está procesando');
@@ -533,6 +540,7 @@ module.exports = {
   createPolicyDocument,
   createInstitutionalDocument,
   download,
+  extractOwnDocumentPages,
   list,
   preparePdf,
   readOwnPolicyDocument,

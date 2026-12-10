@@ -41,3 +41,19 @@ El asegurado puede cargar un PDF contractual o reutilizar un PDF propio de su bi
 | Interpretación conjunta de documentos | PolicyReader | Todos | Asegurado | Ampliación profesional | Ausente | Ausente | Pendiente de la fase de resolución e integración del agente |
 
 Las migraciones `20261220000002` y `20261220000003` se aplicaron únicamente a `seguria_test`. La segunda conserva el orden de supresión autorizada al eliminar pólizas o versiones y sus referencias contractuales. No se ha migrado `seguria_dev`, `seguria_manual` ni ningún entorno remoto.
+
+## Fase 2C — Vigencia y beneficios documentados
+
+Se incorporó un resolvedor determinista por fecha. Separa documentos aplicables, futuros y vencidos; registra conflictos e incertidumbre; una renovación futura no altera un incidente anterior. Las adendas y endosos afectan únicamente los beneficios indicados expresamente, sin imponer una jerarquía legal universal. El resultado es orientativo y conserva las fuentes en conflicto.
+
+La tabla `policy_benefits` distingue opciones ofrecidas, seleccionadas, contratadas, no contratadas y sin constancia. Cada registro manual exige documento contractual propio, página y cita literal verificable contra el texto extraíble. Las cifras declaradas deben constar en la página. La confirmación de fuente es una declaración del titular sustentada en cita, no una certificación de la aseguradora. Un PDF sin texto extraíble requiere otra evidencia verificable.
+
+La prueba sintética incluye condiciones generales con opciones de 100, 250 y 500 millones y un certificado individual que acredita 100 millones. La resolución presenta 100 millones como contratado según el documento y conserva las otras tres cifras como oferta; rechaza una cifra inexistente. También prueba propiedad, conflicto de fuentes y alcance parcial de adendas. Esto no valida una decisión oficial de cobertura ni la calidad de un proveedor de IA.
+
+| Capacidad | Agente | Ramo | Perfil | Tipo | Estado | Evidencia |
+| --- | --- | --- | --- | --- | --- | --- |
+| Vigencia documental por fecha y conflicto explícito | PolicyReader | Todos | Asegurado | Ampliación profesional | Implementado sin validación integral | Servicio puro, API y pruebas unitarias/HTTP |
+| Oferta frente a contratación documentada | PolicyReader | Todos | Asegurado | Ampliación profesional | Cumplido y comprobado para carga manual verificable | Modelo, API, interfaz y caso sintético de tres planes |
+| Extracción automática de cláusulas tipadas | PolicyReader | Todos | Asegurado | Ampliación profesional | Ausente | Pendiente de integración del agente |
+
+Las migraciones `20261220000004` a `20261220000007` se aplicaron solo a `seguria_test`. `seguria_dev`, `seguria_manual` y entornos remotos permanecen sin migrar. Pruebas focales de backend e interfaz, lint de ambos proyectos y compilación frontend pasaron con ejecución real de IA desactivada. La validación integral de las fases posteriores sigue pendiente.

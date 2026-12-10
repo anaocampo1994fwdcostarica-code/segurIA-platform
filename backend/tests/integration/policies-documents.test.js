@@ -193,7 +193,7 @@ test('titular carga póliza/versiones PDF, confirma, consulta y solo él descarg
 test('expediente contractual conserva el PDF heredado y agrega documentos tipados sin inferir contratación', async () => {
   const created = await request(app).post('/api/policies')
     .set('Authorization', `Bearer ${tokens.a}`)
-    .field('policyType', 'medical').field('policyNumber', 'SINT-CONTRACT-001')
+    .field('policyType', 'medical').field('policyNumber', 'SINT-CONTRACT-001').field('startDate', '2026-01-01')
     .attach('file', createSyntheticPdf('Original sin tipo verificable'), { filename: 'original.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   const policyId = created.body.policy.id;
@@ -205,15 +205,77 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   })]);
   const added = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
     .field('documentType', 'individual_certificate').field('effectiveFrom', '2026-01-01')
-    .attach('file', createSyntheticPdf('Certificado individual plan sintetico'), {
+    .attach('file', createSyntheticPdf('Certificado plan 100000000 colones'), {
       filename: 'certificate.pdf', contentType: 'application/pdf',
     });
   expect(added.status).toBe(201);
   expect(added.body.document).toMatchObject({
     documentType: 'individual_certificate', confirmationStatus: 'unconfirmed', sourceType: 'holder_upload',
   });
+  const initialResolution = await request(app)
+    .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(initialResolution.body.resolution.status).toBe('insufficient_evidence');
+  expect(initialResolution.body.resolution.uncertain).toHaveLength(2);
+  const confirmUrl = `${base}/${added.body.document.id}/confirm`;
+  expect((await request(app).post(confirmUrl).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ pageNumber: 1, quote: 'Texto inventado' })).status).toBe(400);
+  expect((await request(app).post(confirmUrl).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ pageNumber: 1, quote: 'Certificado plan 100000000 colones' })).status).toBe(200);
+  expect((await request(app).post(`/api/policies/${policyId}/versions/${created.body.policy.versionId}/confirm`)
+    .set('Authorization', `Bearer ${tokens.a}`).send({})).status).toBe(200);
+  const benefitUrl = `/api/policies/${policyId}/benefits`;
+  expect((await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'suma_asegurada',
+      name: 'Suma asegurada', selectionState: 'contracted', plan: '100 millones',
+      limitAmount: '500000000.00', currency: 'CRC', sourcePage: 1,
+      sourceQuote: 'Certificado plan 100000000 colones' })).status).toBe(400);
+  const benefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'suma_asegurada',
+      name: 'Suma asegurada', selectionState: 'contracted', plan: '100 millones',
+      limitAmount: '100000000.00', currency: 'CRC', sourcePage: 1,
+      sourceQuote: 'Certificado plan 100000000 colones' });
+  expect(benefit.status).toBe(201);
+  const general = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+    .field('documentType', 'general_conditions').field('effectiveFrom', '2026-01-01')
+    .attach('file', createSyntheticPdf('Planes 100000000 250000000 500000000 colones'), {
+      filename: 'general.pdf', contentType: 'application/pdf',
+    });
+  expect(general.status).toBe(201);
+  expect((await request(app).post(`${base}/${general.body.document.id}/confirm`)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .send({ pageNumber: 1, quote: 'Planes 100000000 250000000 500000000 colones' })).status).toBe(200);
+  for (const amount of ['100000000.00', '250000000.00', '500000000.00']) {
+    const option = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
+      .send({ sourceContractDocumentId: general.body.document.id, benefitKey: 'suma_asegurada',
+        name: 'Suma asegurada', selectionState: 'offered', plan: amount,
+        limitAmount: amount, currency: 'CRC', sourcePage: 1,
+        sourceQuote: 'Planes 100000000 250000000 500000000 colones' });
+    expect(option.status).toBe(201);
+  }
+  const benefitResolution = await request(app)
+    .get(`${benefitUrl}/resolution?asOf=2026-06-01`).set('Authorization', `Bearer ${tokens.a}`);
+  expect(benefitResolution.status).toBe(200);
+  expect(benefitResolution.body.benefits[0]).toMatchObject({
+    status: 'contracted_documented', contracted: { limitAmount: '100000000.00' },
+  });
+  expect(benefitResolution.body.benefits[0].offered).toHaveLength(3);
   const after = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
-  expect(after.body.documents).toHaveLength(2);
+  expect(after.body.documents).toHaveLength(3);
+  const resolution = await request(app)
+    .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(resolution.status).toBe(200);
+  expect(resolution.body.resolution).toMatchObject({
+    status: 'resolved_sources', coverageDetermination: 'not_determined',
+  });
+  expect(resolution.body.resolution.uncertain).toHaveLength(0);
+  expect((await request(app)
+    .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-02-30`)
+    .set('Authorization', `Bearer ${tokens.a}`)).status).toBe(400);
+  expect((await request(app)
+    .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
   const library = await request(app).post('/api/documents').set('Authorization', `Bearer ${tokens.a}`)
     .field('category', 'personal_private')
     .attach('file', createSyntheticPdf('Anexo sintetico propio'), { filename: 'annex.pdf', contentType: 'application/pdf' });

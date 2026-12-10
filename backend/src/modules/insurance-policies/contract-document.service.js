@@ -11,8 +11,11 @@ const serialize = (row) => ({
   effectiveFrom: row.effectiveFrom, effectiveTo: row.effectiveTo,
   incorporatedAt: row.incorporatedAt, sourceType: row.sourceType,
   extractionStatus: row.extractionStatus, confirmationStatus: row.confirmationStatus,
+  confirmationPage: row.confirmationPage, confirmationQuote: row.confirmationQuote,
+  confirmedAt: row.confirmedAt,
   modifiesDocumentId: row.modifiesDocumentId, relationNote: row.relationNote,
   affectedClauseIds: row.affectedClauseIds, createdAt: row.createdAt,
+  affectedBenefitKeys: row.affectedBenefitKeys,
   document: row.document ? {
     id: row.document.id, filename: row.document.originalFilename,
     mimeType: row.document.mimeType, sha256: row.document.sha256,
@@ -74,6 +77,7 @@ async function add(ctx, policyId, input, file) {
         confirmationStatus: 'unconfirmed',
         modifiesDocumentId: input.modifiesDocumentId ?? null,
         relationNote: input.relationNote ?? null,
+        affectedBenefitKeys: input.affectedBenefitKeys ?? [],
       }, { transaction });
     });
     return serialize(row);
@@ -83,4 +87,24 @@ async function add(ctx, policyId, input, file) {
   }
 }
 
-module.exports = { add, list };
+async function confirm(ctx, policyId, contractDocumentId, input) {
+  await assertPolicy(ctx, policyId);
+  const row = await PolicyContractDocument.findOne({
+    where: { id: contractDocumentId, policyId, ownerUserId: ctx.userId },
+  });
+  if (!row) throw missing();
+  if (row.documentType === 'unclassified')
+    throw new AppError(409, 'DOCUMENT_TYPE_REQUIRED', 'Clasifique el documento antes de confirmarlo');
+  const extracted = await documents.extractOwnDocumentPages(ctx, row.documentId);
+  const page = extracted.pages.find((item) => item.pageNumber === input.pageNumber);
+  const normalize = (value) => String(value).replace(/\s+/g, ' ').trim();
+  if (!page?.text || !normalize(page.text).includes(normalize(input.quote)))
+    throw new AppError(400, 'QUOTE_NOT_VERIFIED', 'La cita no coincide con la página');
+  await row.update({
+    confirmationStatus: 'confirmed', confirmationPage: input.pageNumber,
+    confirmationQuote: input.quote, confirmedByUserId: ctx.userId, confirmedAt: new Date(),
+  });
+  return serialize(row);
+}
+
+module.exports = { add, confirm, list };
