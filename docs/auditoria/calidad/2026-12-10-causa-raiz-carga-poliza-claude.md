@@ -1,0 +1,84 @@
+# «No pudimos guardar el documento» en Analizar mi póliza: causa raíz
+
+Fecha: 2026-12-10 · Rama local `Ana`, sin push · Autor: Claude Code
+
+## Resultado
+
+La carga falla porque **el backend que atiende el navegador (puerto 3001) ejecuta código anterior al de la pantalla**. No es el tamaño, el tiempo de espera ni el PDF.
+
+**La pantalla del usuario todavía no está arreglada.** Faltan dos pasos sobre el entorno manual que requieren autorización (ver «Pendiente de su autorización»).
+
+## Endpoint real
+
+`/asegurado/polizas` → `AppRoutes.tsx` → `PoliciesPage.tsx` → `insuranceService.createPolicy` → `apiUpload` → **`POST /api/policies`** (proxy de Vite → `127.0.0.1:3001`).
+
+`DocumentsPage.tsx` contiene un texto parecido, pero no interviene en esta pantalla.
+
+## Evidencia
+
+Reproducción en Chrome, por el proxy de Vite, contra `seguria_test`, con una cuenta sintética y un PDF válido de 39 páginas, 14 279 852 bytes (13,62 MiB). Campos enviados: `policyType=medical` y `file`. `Content-Length` 14 280 147, con `Authorization: Bearer` y sin cabecera CSRF (la ruta no la usa).
+
+| Escenario | Respuesta | Duración | Mensaje en pantalla |
+|---|---|---|---|
+| Código de las 13:25 (`0ffb981`) | 400 `INVALID_POLICY` | 193–270 ms | **El reportado**, idéntico |
+| Código actual, base sin la migración `20261222000001` | 500 `INTERNAL_ERROR` (PostgreSQL `23502`) | 1,0 s | Problema del servidor |
+| Código actual, base migrada | **201** | 0,2–0,7 s | Pasa al análisis |
+
+## Causa raíz
+
+1. El proceso del 3001 arrancó el 10/12 a las 13:25:42 con `node src/config/start-manual.js`, sin `--watch`.
+2. A las 15:47 el commit `ec532ba` hizo opcional `policyNumber` y la pantalla dejó de enviarlo.
+3. El proceso antiguo aún lo exige: responde 400 `INVALID_POLICY`, sin errores por campo, y la pantalla mostraba el texto genérico.
+
+Segundo obstáculo, que aparecería al reiniciar: `ec532ba` incluye la migración `20261222000001`. Sin ella, la carga responde 500.
+
+**Alcance de la prueba:** la petición fallida del propio proceso 3001 no se capturó (habría requerido iniciar sesión contra `seguria_manual`). La atribución se apoya en la hora de arranque, la fecha de los archivos y la reproducción exacta con ese código. No se comprobó qué migraciones tiene `seguria_manual`.
+
+### Eslabones descartados
+
+Con la misma petición y el código actual se obtuvo 201: proxy de Vite (tamaño y tiempo), CORS/origen, autenticación, `multer` (`fileSize`, `fields`, `parts`), `express.json` (no interviene en multipart), `preparePdf` con 39 páginas y almacenamiento en disco local. No se probó Supabase (el 3001 manual no es el entorno de demo).
+
+## Cambios
+
+- Mensajes por código de error; el genérico queda para errores desconocidos. `INVALID_POLICY` aclara que el PDF no es la causa.
+- Análisis: bloque «Datos clave de su póliza» (beneficios, coaseguro, copago si existe, deducible, límites, exclusiones), cada dato con su página. Sin dato: «No encontrado en el documento», o «en las páginas leídas» si la lectura no fue completa. No se muestra un saldo disponible: el documento solo da topes.
+- Lector: reconoce el coaseguro (prompt `policy-reader.v6`). No guarda como monto el tope de un coaseguro y el estimador automático no calcula si hay coaseguro: pide el dato.
+- Pruebas: PDF únicos para evitar el 409, textos actualizados y regresión de PDF grande repetido (`POST /api/policies`: 201 y después 409 con la póliza a abrir).
+- Diccionario de datos regenerado y conteo de páginas sin uso retirado del selector de PDF.
+
+## Verificación
+
+| Comprobación | Resultado |
+|---|---|
+| Navegador: subida, 39 de 39 páginas, datos con página | Correcto |
+| Navegador: PDF repetido / PDF dañado | Abre el análisis existente / mensaje propio |
+| Frontend (Jest, tipos, lint, build) | 630/630, correcto |
+| Backend unitarias | 1570 de 1572 (2 fallos anteriores) |
+| Backend integración | 241 de 291 (50 fallos anteriores, 6 suites) |
+| Cobertura unitaria | 86,19 % sentencias, 76,29 % ramas |
+
+El análisis se probó **solo con el simulador**.
+
+## Fallos que siguen abiertos (anteriores a este trabajo)
+
+- **Los agentes ya no se activan al subir una póliza o una versión.** `ec532ba` retiró los eventos `policy_created` y `policy_version_added`, lo que contradice el ADR 0034. Explica casi todos los fallos de `agent-outbox-reliability`, `agent-real-consumption`, `ai-engine-admin`, `insights-routes` y la unitaria `business-routes`. Hay que decidir si fue intencional.
+- La lectura segmentada (`643a38f`) cambió la secuencia de herramientas (`agents-memory`) y el caso de evaluación `PR-04` (`agent-evals`).
+- `PATCH /api/policies/:policyId/metadata` no está clasificada en la matriz de exposición (unitaria `api-exposure`).
+- Formato Prettier pendiente en `policy-reader-segments.js`, `InsuredDashboardPage.tsx` y `UnreadNotifications.tsx`: la CI puede rechazarlos.
+- Los 2 fallos de Knowledge reportados antes **no se reprodujeron**: `intelligence.test.js` pasa completo.
+
+## Sin verificar
+
+- La carga en el entorno manual real y con el archivo `Poliza_ASSA_menos_de_15MB.pdf`.
+- La lectura de un documento real: el simulador solo reconoce líneas con encabezados de prueba. Requiere DeepSeek y autorización; además, las reglas del proyecto exigen datos sintéticos.
+- `policy-reader.v6` con el modelo real.
+- La pantalla nueva en tamaño móvil.
+
+## Pendiente de su autorización
+
+Desde `backend/`:
+
+1. `npm run db:manual:migrate:status` y, con respaldo previo, `npm run db:manual:migrate`.
+2. Detener el proceso del 3001 y arrancarlo con `npm run manual:watch`.
+
+**Riesgo de consumo:** según el último registro, `.env.manual` tenía DeepSeek activo (no se leyó el archivo). La pantalla lanza el análisis tras la carga si hay consentimiento, y el arranque recupera trabajos pendientes. Conviene confirmar `AI_REAL_EXECUTION=off` antes de reiniciar.
