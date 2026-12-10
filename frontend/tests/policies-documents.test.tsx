@@ -324,29 +324,35 @@ test("muestra pólizas solo desde el servicio autenticado", async () => {
   expect(insurance.listPolicies).toHaveBeenCalledWith("synthetic-access-token");
 });
 
-test("envía registro y PDF sintéticos mediante el flujo protegido", async () => {
+test("carga una p\u00f3liza sint\u00e9tica sin pedir datos que debe extraer el an\u00e1lisis", async () => {
   const user = userEvent.setup();
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
   jest
     .mocked(insurance.createPolicy)
-    .mockResolvedValue({ policy: { id: policy.id, status: "pending_review" } });
+    .mockResolvedValue({
+      policy: {
+        id: policy.id,
+        versionId: "version-new",
+        status: "pending_review",
+      },
+    });
   renderPage(<PoliciesPage />);
-  await screen.findByText("Aún no hay pólizas registradas.");
-  await user.selectOptions(screen.getByLabelText("Tipo de seguro"), "auto");
-  await user.type(screen.getByLabelText("Número de póliza"), "SINT-123456");
-  const fileInput = screen.getByLabelText("PDF original") as HTMLInputElement;
+  await screen.findByText("A\u00fan no hay p\u00f3lizas registradas.");
+  expect(
+    screen.getByRole("heading", { name: "Analizar mi p\u00f3liza" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("N\u00famero de p\u00f3liza")).toBeNull();
+  const fileInput = screen.getByLabelText(
+    "Documento PDF de la p\u00f3liza",
+  ) as HTMLInputElement;
   await user.upload(
     fileInput,
     new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
   );
-  expect(fileInput.files).toHaveLength(1);
   fireEvent.submit(fileInput.closest("form")!);
   await waitFor(() =>
     expect(insurance.createPolicy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        policyType: "auto",
-        policyNumber: "SINT-123456",
-      }),
+      { policyType: "medical" },
       expect.any(File),
       "synthetic-access-token",
     ),
@@ -389,54 +395,24 @@ test("muestra los errores de carga y de registro, y valida la ausencia de PDF", 
   expect(screen.queryByText("Aún no hay pólizas registradas.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   await screen.findByText("Aún no hay pólizas registradas.");
-  fireEvent.submit(screen.getByText("Guardar póliza").closest("form")!);
+  fireEvent.submit(screen.getByText("Analizar p\u00f3liza").closest("form")!);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Seleccione el PDF original",
+    "Seleccione el PDF original de su p\u00f3liza.",
   );
 
   jest
     .mocked(insurance.createPolicy)
     .mockRejectedValueOnce(new Error("synthetic failure"));
-  const input = screen.getByLabelText("PDF original") as HTMLInputElement;
+  const input = screen.getByLabelText(
+    "Documento PDF de la p\u00f3liza",
+  ) as HTMLInputElement;
   await userEvent.upload(
     input,
     new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
   );
   fireEvent.submit(input.closest("form")!);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "No pudimos registrar la póliza.",
-  );
-});
-
-test("selecciona un producto compatible con el tipo de póliza y envía su organización", async () => {
-  const user = userEvent.setup();
-  jest.mocked(insurance.listInsuranceProducts).mockResolvedValue({
-    products: [product],
-  });
-  renderPage(<PoliciesPage />);
-  await screen.findByText("Aún no hay pólizas registradas.");
-  await user.selectOptions(screen.getByLabelText("Tipo de seguro"), "auto");
-  await user.selectOptions(
-    screen.getByLabelText("Producto asegurador (opcional)"),
-    product.id,
-  );
-  await user.type(screen.getByLabelText("Número de póliza"), "SYNTH-90");
-  const input = screen.getByLabelText("PDF original") as HTMLInputElement;
-  await user.upload(
-    input,
-    new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
-  );
-  fireEvent.submit(input.closest("form")!);
-  await waitFor(() =>
-    expect(insurance.createPolicy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        policyType: "auto",
-        insuranceProductId: product.id,
-        insurerOrganizationId: product.organizationId,
-      }),
-      expect.any(File),
-      "synthetic-access-token",
-    ),
+    "No pudimos guardar el documento. Revise el PDF e intente nuevamente.",
   );
 });
 

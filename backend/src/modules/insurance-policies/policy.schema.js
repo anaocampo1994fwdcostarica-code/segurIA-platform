@@ -22,7 +22,7 @@ const date = z.string().refine(isCalendarDate).optional().or(z.literal(''));
 const fields = z
   .object({
     policyType: z.enum(TYPES),
-    policyNumber: z.string().trim().min(3).max(100),
+    policyNumber: z.string().trim().min(3).max(100).optional(),
     insurerOrganizationId: z.string().uuid().optional().or(z.literal('')),
     insuranceProductId: z.string().uuid().optional().or(z.literal('')),
     startDate: date,
@@ -50,6 +50,22 @@ function parseVersion(body) {
   const effectiveFrom = z.string().safeParse(body?.effectiveFrom);
   return effectiveFrom.success && isCalendarDate(effectiveFrom.data) ? effectiveFrom.data : null;
 }
+const policyMetadata = z
+  .object({
+    policyNumber: z.string().trim().min(3).max(100).optional(),
+    startDate: date,
+    endDate: date,
+    renewalDate: date,
+    premiumAmount: z
+      .string()
+      .regex(/^\d{1,10}(\.\d{1,2})?$/)
+      .optional(),
+    currency: z.enum(['CRC', 'USD']).optional(),
+    paymentFrequency: z.enum(['monthly', 'quarterly', 'semiannual', 'annual', 'single']).optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0)
+  .refine((value) => !value.startDate || !value.endDate || value.startDate <= value.endDate);
 const contractDocument = z
   .object({
     documentType: z.enum(CONTRACT_DOCUMENT_TYPES),
@@ -146,4 +162,5 @@ module.exports = {
   contractClause,
   parseCreate,
   parseVersion,
+  policyMetadata,
 };

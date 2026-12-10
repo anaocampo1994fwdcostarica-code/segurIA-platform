@@ -104,6 +104,15 @@ describe('document service', () => {
     );
   });
 
+  test('rejects a duplicate policy PDF for the same insured', async () => {
+    Document.findOne.mockResolvedValueOnce({ id: 'already-associated' });
+    await expect(service.createPolicyDocument(ctx(), 'medical', prepared, {})).rejects.toMatchObject({
+      status: 409,
+      code: 'DUPLICATE_POLICY_DOCUMENT',
+    });
+    expect(Document.create).not.toHaveBeenCalled();
+  });
+
   test('stores institutional documents only for an active organization', async () => {
     const result = await service.upload(ctx('insurer_manager', userId, orgId), { category: 'institutional', file });
     expect(result.classification).toBe('institutional_document');

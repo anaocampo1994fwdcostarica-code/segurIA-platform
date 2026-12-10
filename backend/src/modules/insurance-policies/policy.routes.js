@@ -11,7 +11,14 @@ const contractResolution = require('./contract-resolution.service');
 const benefits = require('./benefit.service');
 const contractClauses = require('./contract-clause.service');
 const contractPolicyReader = require('../insurance-intelligence/contract-policy-reader.service');
-const { benefit, contractClause, contractDocument, confirmContractDocument, parseVersion } = require('./policy.schema');
+const {
+  benefit,
+  contractClause,
+  contractDocument,
+  confirmContractDocument,
+  parseVersion,
+  policyMetadata,
+} = require('./policy.schema');
 const { MAX_BYTES } = require('../document-management/document-storage.service');
 const jobs = require('../insurance-intelligence/agent-events.service');
 
@@ -55,14 +62,23 @@ router.post(
   parseUpload,
   handle(async (req, res) => {
     const policy = await service.create(req.accessContext, req.body, req.file);
-    // Tras confirmar la transacción; un fallo de IA nunca revierte ni retrasa el alta.
-    await jobs.emitSafely(req.accessContext, 'policy_created', { policyId: policy.id, versionId: policy.versionId });
     res.status(201).json({ policy });
   }),
 );
 router.get(
   '/:policyId',
   handle(async (req, res) => res.json({ policy: await service.get(req.accessContext, id(req.params.policyId)) })),
+);
+router.patch(
+  '/:policyId/metadata',
+  handle(async (req, res) => {
+    const parsed = policyMetadata.safeParse(req.body);
+    if (!parsed.success)
+      throw new AppError(400, 'INVALID_POLICY_METADATA', 'Revise los datos administrativos de la póliza');
+    return res.json({
+      policy: await service.updateMetadata(req.accessContext, id(req.params.policyId), parsed.data),
+    });
+  }),
 );
 router.get(
   '/:policyId/contract-documents',
@@ -185,7 +201,6 @@ router.post(
     const effectiveFrom = parseVersion(req.body);
     const policyId = id(req.params.policyId);
     const version = await service.addVersion(req.accessContext, policyId, effectiveFrom, req.file);
-    await jobs.emitSafely(req.accessContext, 'policy_version_added', { policyId, versionId: version.id });
     res.status(201).json({ version });
   }),
 );

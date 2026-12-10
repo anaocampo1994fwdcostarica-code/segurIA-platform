@@ -60,7 +60,9 @@ export default function AssistantPolicyBar({
           {versions.map((version) => (
             <option key={version.id} value={version.id}>
               Versión {version.versionNumber} · desde{" "}
-              {formatDate(version.effectiveFrom)}
+              {version.effectiveFrom
+                ? formatDate(version.effectiveFrom)
+                : "Sin fecha confirmada"}
             </option>
           ))}
         </select>

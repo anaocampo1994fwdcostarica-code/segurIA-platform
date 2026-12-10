@@ -7,7 +7,7 @@ module.exports = (sequelize) => {
       policyId: { type: DataTypes.UUID, allowNull: false },
       versionNumber: { type: DataTypes.INTEGER, allowNull: false },
       documentId: { type: DataTypes.UUID, allowNull: false },
-      effectiveFrom: { type: DataTypes.DATEONLY, allowNull: false },
+      effectiveFrom: { type: DataTypes.DATEONLY, allowNull: true },
       status: { type: DataTypes.STRING(20), allowNull: false },
     },
     { sequelize, modelName: 'PolicyVersion', tableName: 'policy_versions', underscored: true },

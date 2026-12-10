@@ -12,7 +12,7 @@ export interface PolicyDocument {
 export interface PolicyVersion {
   id: string;
   versionNumber: number;
-  effectiveFrom: string;
+  effectiveFrom: string | null;
   status: string;
   document: PolicyDocument;
 }
@@ -29,7 +29,7 @@ export interface PolicySummary {
   createdAt: string;
 }
 export interface PolicyDetail extends PolicySummary {
-  policyNumber: string;
+  policyNumber: string | null;
   insurerOrganizationId: string | null;
   insuranceProductId: string | null;
   premiumAmount: string | null;
@@ -113,7 +113,7 @@ export interface ContractClauseResolution {
 }
 export interface PolicyInput {
   policyType: PolicyType;
-  policyNumber: string;
+  policyNumber?: string;
   insurerOrganizationId?: string;
   insuranceProductId?: string;
   startDate?: string;
@@ -165,12 +165,28 @@ export function createPolicy(input: PolicyInput, file: File, token: string) {
     if (value !== undefined && value !== "") form.append(key, value);
   });
   form.append("file", file);
-  return apiUpload<{ policy: { id: string; status: string } }>(
-    "/api/policies",
-    form,
-    token,
-  );
+  return apiUpload<{
+    policy: { id: string; versionId: string; status: string };
+  }>("/api/policies", form, token);
 }
+export const updatePolicyMetadata = (
+  id: string,
+  input: {
+    policyNumber?: string;
+    startDate?: string;
+    endDate?: string;
+    renewalDate?: string;
+  },
+  token: string,
+) =>
+  apiRequest<{ policy: PolicyDetail }>(
+    `/api/policies/${encodeURIComponent(id)}/metadata`,
+    {
+      method: "PATCH",
+      body: input,
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
 export function addPolicyVersion(
   id: string,
   effectiveFrom: string,

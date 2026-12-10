@@ -270,6 +270,17 @@ async function preparePdf(file) {
 }
 
 async function createPolicyDocument(ctx, category, prepared, transaction) {
+  const duplicate = await Document.findOne({
+    where: {
+      ownerUserId: ctx.userId,
+      classification: 'individual_policy',
+      sha256: prepared.sha256,
+    },
+    attributes: ['id'],
+    transaction,
+  });
+  if (duplicate)
+    throw new AppError(409, 'DUPLICATE_POLICY_DOCUMENT', 'Este documento ya está asociado a una póliza de su cuenta');
   const document = await Document.create(
     {
       classification: 'individual_policy',

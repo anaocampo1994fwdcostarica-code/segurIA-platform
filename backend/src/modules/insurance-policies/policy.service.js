@@ -56,11 +56,11 @@ async function serializeList(policy, version) {
   const insurer = policy.insurerOrganizationId
     ? await organizations.getOrganization(policy.insurerOrganizationId)
     : null;
-  const number = decryptPolicyNumber(policy.policyNumberEncrypted);
+  const number = policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null;
   return {
     id: policy.id,
     policyType: policy.policyType,
-    policyNumberMasked: `••••${number.replace(/\D/g, '').slice(-4)}`,
+    policyNumberMasked: number ? `••••${number.replace(/\D/g, '').slice(-4)}` : 'Sin confirmar',
     startDate: policy.startDate,
     endDate: policy.endDate,
     renewalDate: policy.renewalDate,
@@ -97,7 +97,7 @@ async function get(ctx, policyId) {
   const summary = await serializeList(policy, policy.versions?.[0]);
   return {
     ...summary,
-    policyNumber: decryptPolicyNumber(policy.policyNumberEncrypted),
+    policyNumber: policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null,
     insurerOrganizationId: policy.insurerOrganizationId,
     insuranceProductId: policy.insuranceProductId,
     premiumAmount: policy.premiumAmount,
@@ -115,6 +115,26 @@ async function get(ctx, policyId) {
   };
 }
 
+async function updateMetadata(ctx, policyId, data) {
+  const policy = await Policy.findOne({ where: { id: policyId, ...ownerScope(ctx, 'ownerUserId') } });
+  if (!policy) throw missing();
+  const updates = { ...data };
+  if (Object.hasOwn(data, 'policyNumber')) {
+    const encrypted = encryptPolicyNumber(data.policyNumber);
+    updates.policyNumberEncrypted = encrypted.encrypted;
+    updates.policyNumberHash = encrypted.hash;
+    delete updates.policyNumber;
+  }
+  try {
+    await policy.update(updates);
+  } catch (error) {
+    if (error instanceof UniqueConstraintError)
+      throw new AppError(409, 'POLICY_NUMBER_EXISTS', 'Ya existe una póliza con ese número en su cuenta');
+    throw error;
+  }
+  return get(ctx, policyId);
+}
+
 async function exportOwn(ctx) {
   const rows = await Policy.findAll({
     where: ownerScope(ctx, 'ownerUserId'),
@@ -128,7 +148,7 @@ async function create(ctx, body, file) {
   const parsed = parseCreate(body);
   if (!parsed.success || !file) throw new AppError(400, 'INVALID_POLICY', 'Revise los datos y adjunte un PDF válido');
   const data = parsed.data;
-  const encrypted = encryptPolicyNumber(data.policyNumber);
+  const encrypted = data.policyNumber ? encryptPolicyNumber(data.policyNumber) : null;
   const prepared = await documents.preparePdf(file);
   try {
     return await sequelize.transaction(async (transaction) => {
@@ -140,8 +160,8 @@ async function create(ctx, body, file) {
           insurerOrganizationId: data.insurerOrganizationId || null,
           insuranceProductId: data.insuranceProductId || null,
           policyType: data.policyType,
-          policyNumberEncrypted: encrypted.encrypted,
-          policyNumberHash: encrypted.hash,
+          policyNumberEncrypted: encrypted?.encrypted ?? null,
+          policyNumberHash: encrypted?.hash ?? null,
           startDate: data.startDate || null,
           endDate: data.endDate || null,
           renewalDate: data.renewalDate || null,
@@ -157,7 +177,7 @@ async function create(ctx, body, file) {
           policyId: policy.id,
           versionNumber: 1,
           documentId: document.id,
-          effectiveFrom: data.startDate || new Date().toISOString().slice(0, 10),
+          effectiveFrom: data.startDate || null,
           status: 'pending_review',
         },
         { transaction },
@@ -174,13 +194,6 @@ async function create(ctx, body, file) {
           extractionStatus: prepared.pdf.status === 'succeeded' ? 'extracted' : prepared.pdf.status,
           confirmationStatus: 'unconfirmed',
         },
-        { transaction },
-      );
-      // ADR 0034: el evento viaja en la misma transacción que el alta (bandeja de salida).
-      await agentOutbox.recordEvent(
-        ctx,
-        'policy_created',
-        { policyId: policy.id, versionId: version.id },
         { transaction },
       );
       return {
@@ -234,7 +247,6 @@ async function addVersion(ctx, policyId, effectiveFrom, file) {
         },
         { transaction },
       );
-      await agentOutbox.recordEvent(ctx, 'policy_version_added', { policyId, versionId: version.id }, { transaction });
       return {
         id: version.id,
         versionNumber: version.versionNumber,
@@ -330,7 +342,7 @@ async function getOwnVersion(ctx, policyId, versionId) {
     versionNumber: version.versionNumber,
     documentId: version.document.id,
     // Solo para redactarlo del texto antes de enviarlo; nunca se expone.
-    policyNumber: decryptPolicyNumber(policy.policyNumberEncrypted),
+    policyNumber: policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null,
   };
 }
 
@@ -584,6 +596,7 @@ module.exports = {
   create,
   createProduct,
   updateProduct,
+  updateMetadata,
   get,
   exportOwn,
   getOwnVersion,
