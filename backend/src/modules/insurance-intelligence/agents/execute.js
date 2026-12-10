@@ -23,13 +23,17 @@ async function hasSources(ctx, agent, version, question) {
 async function rememberAnswer(ctx, agentId, scope, question, points, runId) {
   const citations = points.flatMap((point) => point.citations);
   // La memoria actual revalida cláusulas y Knowledge, pero no la vigencia de beneficios.
-  if (citations.some((citation) => citation.type === 'benefit')) return;
   const ids = (type) => [...new Set(citations.filter((c) => c.type === type).map((c) => c.id))];
+  const benefitIds = ids('benefit');
+  const contractAsOf = benefitIds.length ? scope.contractAsOf : undefined;
+  if (benefitIds.length && !contractAsOf) return;
   const content = {
     topics: [...keywords(question)].slice(0, 8),
     statements: points.slice(0, 3).map((point) => point.statement.slice(0, 300)),
     clauseIds: ids('clause'),
     articleIds: ids('knowledge'),
+    benefitIds,
+    ...(contractAsOf && { contractAsOf }),
   };
   await memories.remember(agentId, { ctx, scope, input: {} }, content, runId);
 }
@@ -69,7 +73,10 @@ async function execute(ctx, agentId, { scope, question, sections, userHistory = 
   const { status, result, clarification } = shaped;
   const citations = result.points.flatMap((point) => point.citations);
   const row = await interactions.record(ctx, { ...trace, status, result, citations });
-  if (status === 'answered') await rememberAnswer(ctx, agentId, scope, objective, result.points, outcome.run.id);
+  if (status === 'answered') {
+    const memoryScope = { ...scope, contractAsOf: outcome?.run.state.facts.contractAsOf };
+    await rememberAnswer(ctx, agentId, memoryScope, objective, result.points, outcome.run.id);
+  }
 
   return {
     interactionId: row.id,

@@ -1,6 +1,7 @@
 // Memoria semántica: fuentes vivas y autorizadas (cláusulas confirmadas y Knowledge publicado),
 // recuperadas con PostgreSQL. Sin embeddings. Conservan procedencia, versión y vigencia.
 const clauses = require('../../insurance-policies/clause.service');
+const benefits = require('../../insurance-policies/benefit.service');
 const knowledge = require('../../knowledge/knowledge.service');
 const { keywords, redact } = require('../text-safety');
 
@@ -60,14 +61,29 @@ async function searchKnowledge(ctx, version, { query = '', limit = 4 } = {}) {
  * Fuentes actuales de unas referencias. Devuelve null si alguna ya no existe, no está
  * confirmada, cambió de visibilidad o pertenece a otra versión.
  */
-async function liveSources(ctx, version, { clauseIds = [], articleIds = [] }) {
-  if (clauseIds.length + articleIds.length === 0) return null;
-  const rows = new Map((await confirmedClauses(ctx, version)).map((c) => [c.id, c]));
+async function liveSources(ctx, version, { clauseIds = [], articleIds = [], benefitIds = [], contractAsOf }) {
+  if (clauseIds.length + articleIds.length + benefitIds.length === 0) return null;
+  if (benefitIds.length && !contractAsOf) return null;
+  const rows = new Map((clauseIds.length ? await confirmedClauses(ctx, version) : []).map((c) => [c.id, c]));
   const articles = articleIds.length ? await knowledge.listForContext(ctx, version) : [];
   const byArticle = new Map(articles.map((a) => [a.id, a]));
+  const resolved = benefitIds.length
+    ? await benefits.resolveForDate(ctx, version.policyId, contractAsOf)
+    : null;
+  const byBenefit = new Map((resolved?.benefits ?? [])
+    .filter((entry) => entry.status === 'contracted_documented' && entry.contracted)
+    .map((entry) => [entry.contracted.id, entry.contracted]));
   const items = [
     ...[...clauseIds].sort().map((id) => rows.has(id) && fromClause(rows.get(id), version)),
     ...[...articleIds].sort().map((id) => byArticle.has(id) && fromArticle(byArticle.get(id), version)),
+    ...[...benefitIds].sort().map((id) => {
+      const benefit = byBenefit.get(id);
+      return benefit && {
+        type: 'benefit', id, kind: 'beneficio_contractual', title: benefit.name,
+        text: redact(benefit.sourceQuote, version).slice(0, SHOWN_CHARS),
+        pageNumber: benefit.sourcePage, sectionRef: null, sourceUrl: null, verifiedAt: null,
+      };
+    }),
   ];
   return items.every(Boolean) ? items : null;
 }

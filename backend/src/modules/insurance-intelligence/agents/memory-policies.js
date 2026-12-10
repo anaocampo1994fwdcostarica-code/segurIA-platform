@@ -14,7 +14,10 @@ const allOfTypes = async (env, types) =>
   sources.signature(await sources.searchClauses(env.ctx, env.scope.version, { types, limit: 40 }));
 
 const POLICIES = Object.freeze({
-  default: { source: citedSources },
+  default: {
+    matches: (env, content) => !content.contractAsOf || env.shared?.userText?.includes(content.contractAsOf),
+    source: citedSources,
+  },
   // Parámetros contractuales vigentes: se verifican de nuevo antes de reutilizar un escenario.
   cost_advisor: { source: (env) => allOfTypes(env, ['deductible', 'copay', 'limit', 'coverage']) },
   document_check: {

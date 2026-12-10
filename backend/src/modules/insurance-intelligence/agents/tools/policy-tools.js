@@ -111,6 +111,8 @@ defineTool({
     if (!run.shared.userText.includes(fecha))
       return { estadoFuentes: 'fecha_no_confirmada', beneficios: [], aviso: 'Pida al titular la fecha en formato AAAA-MM-DD.' };
     const resolved = await benefits.resolveForDate(run.ctx, run.scope.version.policyId, fecha);
+    run.state.facts ??= {};
+    run.state.facts.contractAsOf = fecha;
     const rows = resolved.benefits.slice(0, 20).map((entry) => {
       const benefit = entry.status === 'contracted_documented' ? entry.contracted : null;
       const [evidence] = benefit ? run.state.evidence.add([{

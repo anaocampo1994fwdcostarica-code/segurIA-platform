@@ -33,6 +33,7 @@ test('cita solo el beneficio contratado y no convierte ofertas en cobertura', as
   const result = await tool.run({ fecha: '2026-06-01' }, run);
   expect(result.beneficios[0]).toMatchObject({ estado: 'contracted_documented', limite: '100000000.00', ref: 'C1' });
   expect(result.beneficios[1]).toMatchObject({ estado: 'contract_not_established', limite: null, ref: null });
+  expect(run.state.facts.contractAsOf).toBe('2026-06-01');
   expect(run.state.evidence.all()).toHaveLength(1);
   expect(benefits.resolveForDate).toHaveBeenCalledWith(run.ctx, 'policy', '2026-06-01');
 });
