@@ -112,6 +112,11 @@ function scenarioFrom({ userText, state }, parameters) {
     plain(/deducible\D{0,15}?(\d[\d.]*)/i.exec(userText)?.[1]) ??
     previous?.deductible ??
     (clause('deductible')?.monto ?? undefined)?.toString();
+  const limit =
+    previous?.limit ??
+    (clause('limit')?.monto ?? undefined)?.toString() ??
+    plain(/(?:l[ií]mite|tope)\D{0,15}?(\d[\d.]*)/i.exec(userText)?.[1]) ??
+    null;
   const percent =
     /copago\D{0,15}?(\d{1,3})\s*(?:%|por ciento)/i.exec(userText)?.[1] ??
     previous?.copayPercent ??
@@ -122,6 +127,7 @@ function scenarioFrom({ userText, state }, parameters) {
     amount: plain(AMOUNT.exec(userText)?.[1] ?? /(?:CRC|USD)\s?(\d[\d.]*\d)/.exec(userText)?.[1]),
     deductible,
     copayPercent: Number(percent),
+    limit,
   };
 }
 

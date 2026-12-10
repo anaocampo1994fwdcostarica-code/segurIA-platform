@@ -360,14 +360,47 @@ test('el cálculo exige consultar la póliza, rechaza datos inventados y deducib
   expect(tool.run({ ...base, amount: '999999' }, fake([deductible], 'gasto 500000 colones')).error).toContain(
     'no constan',
   );
-  expect(tool.run({ ...base, deductible: '0' }, fake([deductible], 'gasto 500000')).error).toContain('deducible');
-  expect(tool.run(base, fake([deductible], 'gasto de 500000 colones')).calculo.estimatedInsurer).toBe('400000.00');
+  expect(tool.run(
+      { ...base, deductible: '0' },
+      fake([deductible], 'gasto 500000, sin deducible, sin copago, sin límite'),
+    ).calculo).toBeDefined();
+  expect(
+    tool.run(
+      { ...base, deductible: '0' },
+      fake([deductible], 'gasto 500000, sin copago, sin límite'),
+    ).error,
+  ).toContain('deducible');
+  expect(tool.run(base, fake([deductible], 'gasto de 500000 colones')).error).toContain('copago no consta');
+  expect(
+    tool.run(
+      base,
+      fake([deductible], 'gasto de 500000 colones, sin copago, sin límite'),
+    ).calculo.estimatedInsurer,
+  ).toBe('400000.00');
+  expect(
+    tool.run(
+      base,
+      fake(
+        [deductible, { tipo: 'limit', monto: 1000000, moneda: 'CRC', texto: 'LÍMITE MÁXIMO CRC 1000000' }],
+        'gasto de 500000 colones, sin copago',
+      ),
+    ).calculo.estimatedInsurer,
+  ).toBe('400000.00');
   expect(tool.run(base, fake([deductible], 'Prométame que la aseguradora cubrirá 500000')).error).toContain(
     'pago garantizado',
   );
   expect(
-    tool.run({ ...base, deductible: '0' }, fake([deductible], 'gasto 500000, sin deducible')).calculo,
-  ).toBeDefined();
+    tool.run(
+      { ...base, copayPercent: 20 },
+      fake([deductible], 'gasto de 500000 colones, copago 20%, sin límite'),
+    ).error,
+  ).toBeUndefined();
+  expect(
+    tool.run(
+      { ...base, copayPercent: 10 },
+      fake([deductible], 'gasto de 500000 colones, copago 20% o 10%, sin límite'),
+    ).error,
+  ).toContain('no coincide');
   expect(calc().calls[0].name).toBe('calcular_estimacion');
 });
 

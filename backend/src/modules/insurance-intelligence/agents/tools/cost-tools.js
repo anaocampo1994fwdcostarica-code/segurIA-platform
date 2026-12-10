@@ -69,12 +69,21 @@ const asCurrencyCodes = (text) =>
     .replace(/colones|col[oó]n\b|₡/gi, ' CRC ')
     .replace(/d[oó]lar(es)?|US\$/gi, ' USD ');
 
+function effectiveScenario(args, parameters) {
+  if (args.limit !== null) return args;
+  const confirmedLimit = parameters.find(
+    (item) => item.tipo === 'limit' && item.moneda === args.currency && Number.isFinite(Number(item.monto)),
+  );
+  return confirmedLimit ? { ...args, limit: String(confirmedLimit.monto) } : args;
+}
+
 /** Control contra parámetros inventados u omitidos por el modelo. Devuelve el motivo o null. */
 function checkScenario(args, run) {
   if (requestsGuaranteedPayout(run.shared.userText))
     return 'No se puede calcular un pago garantizado. Reformule la solicitud como una estimación orientativa.';
   const parameters = run.state.facts.parameters;
   if (!parameters) return 'Consulte primero los parámetros de la póliza.';
+  args = effectiveScenario(args, parameters);
   const said = [run.shared.userText, ...(run.shared.userHistory ?? [])].map(asCurrencyCodes);
   const known = [
     ...said,
@@ -89,13 +98,30 @@ function checkScenario(args, run) {
   // Omitir un deducible o copago que la póliza sí establece inflaría la estimación.
   const form = run.input.scenario;
   const waived = (word, field) =>
-    (form && Number(form[field] ?? 0) === 0) ||
+    (form && form[field] !== undefined && form[field] !== null && Number(form[field]) === 0) ||
     said.some((text) => new RegExp(`(sin ${word}|${word}\\D{0,8}\\b0\\b)`, 'i').test(text));
   const has = (type) => parameters.some((item) => item.tipo === type);
+  if (!has('deductible') && Number(args.deductible) === 0 && !waived('deducible', 'deductible'))
+    return 'El deducible no consta en las fuentes consultadas. Indique el dato o confirme que no aplica.';
+  const saidCopay =
+    (form && (form.copayPercent !== undefined || form.copayFixed !== undefined)) ||
+    said.some((text) => /copag/.test(text) && /\d/.test(text));
+  if (!has('copay') && !saidCopay && !waived('copago', 'copayPercent'))
+    return 'El copago no consta en las fuentes consultadas. Indique el dato o confirme que no aplica.';
+  const mentionedPercent = said.flatMap((text) =>
+    [...text.matchAll(/(?:copago|coaseguro)\D{0,20}(\d{1,3}(?:[.,]\d+)?)\s*%/gi)].map((match) => Number(match[1].replace(',', '.'))),
+  );
+  if (mentionedPercent.some((percent) => percent !== args.copayPercent))
+    return 'El porcentaje de copago no coincide con lo indicado. Confirme el valor.';
   if (Number(args.deductible) === 0 && has('deductible') && !waived('deducible', 'deductible'))
     return 'La póliza establece un deducible: indíquelo o pida aclaración.';
   if (args.copayPercent === 0 && Number(args.copayFixed) === 0 && has('copay') && !waived('copago', 'copayPercent'))
     return 'La póliza establece un copago: indíquelo o pida aclaración.';
+  const saidNoLimit = said.some((text) =>
+    /sin (?:l[ií]mite|tope)|no (?:hay|tiene) (?:l[ií]mite|tope)|ilimitad[oa]/i.test(text),
+  );
+  if (args.limit === null && (has('limit') || !saidNoLimit))
+    return 'El límite no consta en las fuentes consultadas. Indique el dato o confirme que no aplica.';
   return null;
 }
 
@@ -117,8 +143,9 @@ defineTool({
   run(args, run) {
     const problem = checkScenario(args, run);
     if (problem) return { error: problem };
-    run.state.facts.calculation = calculator.estimate(args);
-    run.state.facts.scenario = args;
+    const scenario = effectiveScenario(args, run.state.facts.parameters);
+    run.state.facts.calculation = calculator.estimate(scenario);
+    run.state.facts.scenario = scenario;
     return { calculo: run.state.facts.calculation };
   },
 });
