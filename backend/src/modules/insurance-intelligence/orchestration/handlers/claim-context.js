@@ -10,17 +10,15 @@ async function loadClaim(ctx, claimId) {
   return { claim, reference, versionId: reference.activeVersionId };
 }
 
-/**
- * Qué documentos respaldan qué requisitos. Un requisito cuenta como entregado cuando el titular lo
- * marcó cumplido y hay documentos asociados al trámite; se reparten por orden. Es una suposición
- * deliberadamente conservadora: sin documentos asociados el requisito queda como faltante.
- */
+/** Solo vínculos explícitos y activos; los adjuntos históricos quedan sin verificar. */
 function claimItems(claim) {
-  const docs = claim.documents ?? [];
-  if (docs.length === 0) return [];
-  return (claim.requirements ?? [])
-    .filter((item) => item.fulfilled && item.sourceClauseId)
-    .map((item, index) => ({ requirementClauseId: item.sourceClauseId, documentId: docs[index % docs.length].id }));
+  const requirements = new Map((claim.requirements ?? []).map((item) => [item.id, item]));
+  const attached = new Set((claim.documents ?? []).map((item) => item.id));
+  return (claim.requirementEvidence ?? [])
+    .filter((item) => ['associated', 'pending_review', 'sufficient_orientative'].includes(item.reviewStatus)
+      && attached.has(item.documentId))
+    .map((item) => ({ requirementClauseId: requirements.get(item.requirementId)?.sourceClauseId, documentId: item.documentId }))
+    .filter((item) => item.requirementClauseId);
 }
 
 const lastStep = (claim) => {
@@ -31,7 +29,10 @@ const lastStep = (claim) => {
 const requirementsMaterial = (claim) =>
   (claim.requirements ?? []).map((item) => [item.id, Boolean(item.fulfilled)]).sort();
 
-const documentsMaterial = (claim) =>
-  (claim.documents ?? []).map((doc) => [doc.id, doc.category, dateKey(doc.createdAt)]).sort();
+const documentsMaterial = (claim) => ({
+  documents: (claim.documents ?? []).map((doc) => [doc.id, doc.category, dateKey(doc.createdAt)]).sort(),
+  evidence: (claim.requirementEvidence ?? [])
+    .map((item) => [item.requirementId, item.documentId, item.reviewStatus, dateKey(item.reviewedAt)]).sort(),
+});
 
 module.exports = { claimItems, documentsMaterial, lastStep, loadClaim, requirementsMaterial };

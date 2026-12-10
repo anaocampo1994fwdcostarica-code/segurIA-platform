@@ -131,6 +131,7 @@ async function clear() {
     const claims = await models.ClaimTracking.findAll({ where: { userId: userIds }, attributes: ['id'], transaction });
     const claimIds = claims.map((row) => row.id);
     await models.ClaimExpedientVersion.destroy({ where: { claimTrackingId: claimIds }, transaction });
+    await models.ClaimRequirementEvidence.destroy({ where: { claimTrackingId: claimIds }, transaction });
     await models.ClaimTrackingDocument.destroy({ where: { claimTrackingId: claimIds }, transaction });
     await models.ClaimRequirement.destroy({ where: { claimTrackingId: claimIds }, transaction });
     await models.ClaimTrackingStep.destroy({ where: { claimTrackingId: claimIds }, transaction });
@@ -299,6 +300,49 @@ describe('expediente multiformato (HTTP)', () => {
       expect(response.headers['cache-control']).toBe('no-store');
       expect(sha(response.body)).toBe(sha(original));
     }
+  });
+
+  test('vínculos requisito-documento: propiedad, duplicidad, varios archivos, retiro y persistencia', async () => {
+    const requirement = await models.ClaimRequirement.create({
+      claimTrackingId: claimId, title: 'Factura sintética', description: 'Requisito sintético',
+    });
+    const url = (claim, document) => `/api/claims/${claim}/requirements/${requirement.id}/documents/${document}`;
+    const put = (who, claim, document, reviewStatus = 'associated') =>
+      bearer(who, request(app).put(url(claim, document))).send({ reviewStatus });
+
+    expect((await put('other', claimId, docIds[0])).status).toBe(404);
+    expect((await put('manager', claimId, docIds[0])).status).toBe(403);
+    expect((await put('admin', claimId, docIds[0])).status).toBe(403);
+    expect((await put('owner', secondClaimId, docIds[0])).status).toBe(404);
+    expect((await put('owner', claimId, randomUUID())).status).toBe(404);
+    expect((await put('owner', claimId, docIds[0], 'sufficient_orientative')).status).toBe(400);
+
+    expect((await put('owner', claimId, docIds[0])).status).toBe(200);
+    expect((await put('owner', claimId, docIds[0])).status).toBe(200);
+    expect((await put('owner', claimId, docIds[1])).status).toBe(200);
+    expect(await models.ClaimRequirementEvidence.count({ where: { requirementId: requirement.id } })).toBe(2);
+    const loaded = await get('owner', `/api/claims/${claimId}`);
+    expect(loaded.body.claim.requirementEvidence).toEqual(expect.arrayContaining([
+      expect.objectContaining({ requirementId: requirement.id, documentId: docIds[0], reviewStatus: 'associated' }),
+      expect.objectContaining({ requirementId: requirement.id, documentId: docIds[1], reviewStatus: 'associated' }),
+    ]));
+
+    expect((await put('owner', claimId, docIds[0], 'retired')).status).toBe(200);
+    const after = await get('owner', `/api/claims/${claimId}`);
+    expect(after.body.claim.requirementEvidence.find((item) => item.documentId === docIds[0]).reviewStatus).toBe('retired');
+    expect((await download('owner', docIds[0])).status).toBe(200);
+
+    const secondRequirement = await models.ClaimRequirement.create({
+      claimTrackingId: secondClaimId, title: 'Comprobante sintético', description: 'Requisito sintético',
+    });
+    expect((await post('owner', `/api/claims/${secondClaimId}/documents`, { documentId: docIds[0] })).status).toBe(200);
+    expect((await bearer('owner', request(app).put(
+      `/api/claims/${secondClaimId}/requirements/${secondRequirement.id}/documents/${docIds[0]}`,
+    )).send({ reviewStatus: 'associated' })).status).toBe(200);
+    expect((await bearer('owner', request(app).delete(`${base(secondClaimId)}/documents/${docIds[0]}`))).status).toBe(200);
+    const retired = await models.ClaimRequirementEvidence.findOne({ where: { requirementId: secondRequirement.id } });
+    expect(retired.reviewStatus).toBe('retired');
+    expect((await download('owner', docIds[0])).status).toBe(200);
   });
 
   test('rechaza cargas inválidas sin dejar filas ni archivos huérfanos', async () => {

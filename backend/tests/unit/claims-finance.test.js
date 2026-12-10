@@ -121,6 +121,7 @@ describe('validación de seguimiento personal y movimientos financieros', () => 
   });
 
   test('lista seguimientos propios con estados de plazo e historial serializados', async () => {
+    jest.spyOn(models.ClaimRequirementEvidence, 'findAll').mockResolvedValue([]);
     const date = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
     const base = {
       id: 'claim-1',

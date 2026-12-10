@@ -64,6 +64,7 @@ const claim = (overrides = {}) => ({
     { id: 'r2', sourceClauseId: 'k2', title: 'Informe médico', fulfilled: false },
   ],
   documents: [{ id: 'd1', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') }],
+  requirementEvidence: [{ requirementId: 'r1', documentId: 'd1', reviewStatus: 'associated' }],
   history: [{ toStatus: 'in_review', occurredAt: new Date('2026-12-02T00:00:00Z') }],
   ...overrides,
 });
@@ -81,6 +82,31 @@ beforeEach(() => {
 
 describe('DocumentCheck', () => {
   const handler = handlers.document_check;
+
+  test('no asigna documentos históricos por orden ni por casilla marcada', async () => {
+    mockClaims.get.mockResolvedValue(claim({ requirementEvidence: [] }));
+    mockSources.searchClauses.mockResolvedValue([requirement('k1', 1)]);
+    const plan = await handler.plan(ctx, { claimId: 'c' });
+    expect(plan.context.items).toEqual([]);
+    expect(plan.context.lists.missing).toHaveLength(1);
+  });
+
+  test('un requisito admite varios documentos vinculados explícitamente', async () => {
+    mockClaims.get.mockResolvedValue(claim({
+      documents: [
+        { id: 'd1', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') },
+        { id: 'd2', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') },
+      ],
+      requirementEvidence: [
+        { requirementId: 'r1', documentId: 'd1', reviewStatus: 'associated' },
+        { requirementId: 'r1', documentId: 'd2', reviewStatus: 'associated' },
+      ],
+    }));
+    mockSources.searchClauses.mockResolvedValue([requirement('k1', 1)]);
+    const plan = await handler.plan(ctx, { claimId: 'c' });
+    expect(plan.context.items).toHaveLength(2);
+    expect(plan.context.lists.provided[0].documents).toHaveLength(2);
+  });
 
   test('sin requisitos confirmados se omite (NO_REQUIREMENTS) y no se llama al modelo', async () => {
     const plan = await handler.plan(ctx, { claimId: 'c' });

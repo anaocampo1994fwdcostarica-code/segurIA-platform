@@ -87,6 +87,7 @@ describe('contrato OpenAPI inicial', () => {
       '/api/claims/{claimId}/insights/refresh',
       '/api/claims/{claimId}/receipts',
       '/api/claims/{claimId}/requirements/{requirementId}',
+      '/api/claims/{claimId}/requirements/{requirementId}/documents/{documentId}',
       '/api/dashboard',
       '/api/documents',
       '/api/documents/insights',

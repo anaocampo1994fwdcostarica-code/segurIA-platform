@@ -57,6 +57,9 @@ const updateClaim = z
     message: 'La fecha de seguimiento no puede preceder al evento',
   });
 const requirement = z.object({ fulfilled: z.boolean() });
+const requirementEvidence = z.object({
+  reviewStatus: z.enum(['associated', 'retired']).optional(),
+}).strict();
 const attachDocument = z.object({ documentId: UUID, documentTypeItemId: UUID.optional() });
 const expedientDocumentUpdate = z
   .object({
@@ -127,5 +130,6 @@ module.exports = {
   listFilter,
   parse,
   requirement,
+  requirementEvidence,
   updateClaim,
 };

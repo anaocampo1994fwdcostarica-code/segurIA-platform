@@ -2,6 +2,7 @@ const { Op } = require('sequelize');
 const {
   sequelize,
   ClaimRequirement,
+  ClaimRequirementEvidence,
   ClaimReceipt,
   ClaimTracking,
   ClaimTrackingDocument,
@@ -145,7 +146,18 @@ async function list(ctx, filter = {}) {
     where[Op.or] = [{ title: { [Op.iLike]: q } }, { externalReference: { [Op.iLike]: q } }];
   }
   const rows = await ClaimTracking.findAll({ where, include: includes(), order: [['updatedAt', 'DESC']], limit: 200 });
-  return rows.map(serialize);
+  const output = rows.map(serialize);
+  if (output.length) {
+    const evidence = await ClaimRequirementEvidence.findAll({
+      where: { claimTrackingId: output.map((item) => item.id), userId: ctx.userId },
+      attributes: ['id', 'claimTrackingId', 'requirementId', 'documentId', 'reviewStatus', 'evidenceNote', 'reviewedAt', 'retiredAt', 'createdAt'],
+    });
+    for (const claim of output) claim.requirementEvidence = evidence.filter((row) => row.claimTrackingId === claim.id)
+      .map((row) => ({ id: row.id, requirementId: row.requirementId, documentId: row.documentId,
+        reviewStatus: row.reviewStatus, evidenceNote: row.evidenceNote, reviewedAt: row.reviewedAt,
+        retiredAt: row.retiredAt, createdAt: row.createdAt }));
+  }
+  return output;
 }
 async function findLatestForPolicy(ctx, policyId) {
   const row = await ClaimTracking.findOne({
@@ -156,7 +168,54 @@ async function findLatestForPolicy(ctx, policyId) {
   return row ? row.id : null;
 }
 async function get(ctx, id) {
-  return serialize(await findOwn(ctx, id, { detail: true }));
+  const claim = serialize(await findOwn(ctx, id, { detail: true }));
+  claim.requirementEvidence = await listRequirementEvidence(ctx, id);
+  return claim;
+}
+
+async function listRequirementEvidence(ctx, claimId) {
+  await findOwn(ctx, claimId);
+  const rows = await ClaimRequirementEvidence.findAll({
+    where: { claimTrackingId: claimId, userId: ctx.userId },
+    order: [['createdAt', 'ASC'], ['id', 'ASC']],
+  });
+  return rows.map((row) => ({
+    id: row.id, requirementId: row.requirementId, documentId: row.documentId,
+    reviewStatus: row.reviewStatus, evidenceNote: row.evidenceNote,
+    reviewedAt: row.reviewedAt, retiredAt: row.retiredAt, createdAt: row.createdAt,
+  }));
+}
+
+async function setRequirementEvidence(ctx, claimId, requirementId, documentId, input) {
+  await sequelize.transaction(async (transaction) => {
+    const claim = await ClaimTracking.findOne({
+      where: { id: claimId, ...ownerScope(ctx) }, lock: transaction.LOCK.UPDATE, transaction,
+    });
+    if (!claim) throw notFound();
+    const [requirement, attachment] = await Promise.all([
+      ClaimRequirement.findOne({ where: { id: requirementId, claimTrackingId: claimId }, transaction }),
+      ClaimTrackingDocument.findOne({ where: { claimTrackingId: claimId, documentId }, transaction }),
+    ]);
+    if (!requirement || !attachment) throw notFound();
+    const existing = await ClaimRequirementEvidence.findOne({
+      where: { requirementId, documentId, claimTrackingId: claimId, userId: ctx.userId }, transaction,
+    });
+    const status = input.reviewStatus ?? 'associated';
+    if (!['associated', 'retired'].includes(status))
+      throw new AppError(400, 'INVALID_REVIEW_STATUS', 'Este estado requiere una revision autorizada');
+    if (status === 'retired' && !existing) throw notFound();
+    const values = {
+      claimTrackingId: claimId, requirementId, documentId, userId: ctx.userId,
+      reviewStatus: status, evidenceNote: null, reviewedAt: null,
+      retiredAt: status === 'retired' ? new Date() : null,
+    };
+    if (existing) await existing.update(values, { transaction });
+    else await ClaimRequirementEvidence.create(values, { transaction });
+    await agentOutbox.recordEvent(ctx, 'claim_document_attached', { claimId }, {
+      transaction, detail: { requirementId, documentId, reviewStatus: status },
+    });
+  });
+  return get(ctx, claimId);
 }
 async function appendStep(row, ctx, fromStatus, toStatus, note, transaction) {
   await ClaimTrackingStep.create(
@@ -523,6 +582,10 @@ async function unlinkExpedientDocument(ctx, claimId, documentId) {
       transaction,
     });
     if (!row) throw notFound();
+    await ClaimRequirementEvidence.update(
+      { reviewStatus: 'retired', evidenceNote: null, reviewedAt: null, retiredAt: new Date() },
+      { where: { claimTrackingId: claim.id, documentId, userId: ctx.userId }, transaction },
+    );
     await row.destroy({ transaction });
     await ClaimTrackingStep.create(
       {
@@ -777,6 +840,8 @@ module.exports = {
   addReceipt,
   aggregateReceipts,
   attachDocument,
+  listRequirementEvidence,
+  setRequirementEvidence,
   generateExpedient,
   listExpedient,
   prepareExpedient,
@@ -796,6 +861,7 @@ module.exports = {
 /** RF-17: borra los trámites del titular en orden de dependencias. */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    'DELETE FROM claim_requirement_evidence WHERE user_id = :userId',
     'DELETE FROM claim_expedient_versions WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
     'DELETE FROM claim_tracking_documents WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
     'DELETE FROM claim_receipts WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',

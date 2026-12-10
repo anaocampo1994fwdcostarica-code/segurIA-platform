@@ -214,6 +214,24 @@ beforeEach(() => {
   jest.mocked(insights.getFinanceInsights).mockResolvedValue(financeReply());
 });
 
+test("asocia un archivo al requisito sin ejecutar IA al abrir el trámite", async () => {
+  const withEvidence: claims.ClaimTracking = {
+    ...claim,
+    requirements: [{ id: "requirement-1", sourceClauseId: "clause-1", title: "Factura", description: "Factura sintética", fulfilled: false, fulfilledAt: null }],
+    documents: [{ id: "document-1", category: "personal_private", filename: "factura.pdf", sizeBytes: 100, sha256: "synthetic", createdAt: "2026-12-01T00:00:00Z" }],
+    requirementEvidence: [],
+  };
+  jest.mocked(claims.listClaims).mockResolvedValue({ claims: [withEvidence] });
+  jest.mocked(claims.linkRequirementDocument).mockReturnValue(jest.fn().mockResolvedValue({ claim: withEvidence }));
+  renderClaims();
+  await openClaim();
+  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByLabelText("Asociar documento del expediente"), { target: { value: "document-1" } });
+  await waitFor(() => expect(claims.linkRequirementDocument).toHaveBeenCalledWith(
+    "claim-synthetic", "requirement-1", "document-1",
+  ));
+});
+
 test("sube un PDF sintético al expediente sin solicitar IA", async () => {
   renderClaims();
   await openClaim();

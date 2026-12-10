@@ -38,6 +38,16 @@ export interface ClaimTracking {
   currency: "CRC" | "USD";
   externalReference: string | null;
   requirements: ClaimRequirement[];
+  requirementEvidence?: Array<{
+    id: string;
+    requirementId: string;
+    documentId: string;
+    reviewStatus: string;
+    evidenceNote: string | null;
+    reviewedAt: string | null;
+    retiredAt: string | null;
+    createdAt: string;
+  }>;
   documents: Array<{
     id: string;
     category: string;
@@ -160,6 +170,13 @@ export const fulfillRequirement =
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(claimId)}/requirements/${encodeURIComponent(requirementId)}`,
       { method: "PATCH", body: { fulfilled }, headers: auth(token) },
+    );
+export const linkRequirementDocument =
+  (claimId: string, requirementId: string, documentId: string, reviewStatus: 'associated' | 'retired' = 'associated') =>
+  (token: string) =>
+    apiRequest<{ claim: ClaimTracking }>(
+      `/api/claims/${encodeURIComponent(claimId)}/requirements/${encodeURIComponent(requirementId)}/documents/${encodeURIComponent(documentId)}`,
+      { method: 'PUT', body: { reviewStatus }, headers: auth(token) },
     );
 export const attachClaimDocument =
   (claimId: string, documentId: string, documentTypeItemId?: string) =>

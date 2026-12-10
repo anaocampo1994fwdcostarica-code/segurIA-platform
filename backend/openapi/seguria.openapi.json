@@ -5218,6 +5218,32 @@
         }
       }
     },
+    "/api/claims/{claimId}/requirements/{requirementId}/documents/{documentId}": {
+      "put": {
+        "summary": "Asocia o retira un documento del requisito propio sin eliminar el original",
+        "operationId": "setClaimRequirementEvidence",
+        "description": "El titular solo puede declarar asociado o retirado. Asociado no equivale a revisión ni aceptación oficial. Los documentos históricos no se vinculan automáticamente.",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "claimId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "requirementId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
+          { "name": "documentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": {
+            "type": "object", "additionalProperties": false,
+            "properties": { "reviewStatus": { "type": "string", "enum": ["associated", "retired"] } }
+          } } }
+        },
+        "responses": {
+          "200": { "description": "Trámite con vínculos actualizados" },
+          "400": { "description": "Estado de revisión no autorizado" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Trámite, requisito o documento ajeno o inexistente" }
+        }
+      }
+    },
     "/api/claims/{claimId}/documents": {
       "post": {
         "summary": "Asocia un documento privado propio al seguimiento",

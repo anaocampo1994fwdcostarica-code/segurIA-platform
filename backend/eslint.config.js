@@ -54,6 +54,7 @@ module.exports = [
             ClaimTracking: 'claims-tracking',
             ClaimTrackingStep: 'claims-tracking',
             ClaimRequirement: 'claims-tracking',
+            ClaimRequirementEvidence: 'claims-tracking',
             ClaimReceipt: 'claims-tracking',
             ClaimTrackingDocument: 'claims-tracking',
             ClaimExpedientVersion: 'claims-tracking',

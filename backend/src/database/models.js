@@ -28,6 +28,7 @@ const modelDefinitions = [
   require('../modules/claims-tracking/claim-receipt.model'),
   require('../modules/claims-tracking/claim-tracking-step.model'),
   require('../modules/claims-tracking/claim-requirement.model'),
+  require('../modules/claims-tracking/claim-requirement-evidence.model'),
   require('../modules/claims-tracking/claim-tracking-document.model'),
   require('../modules/claims-tracking/claim-expedient-version.model'),
   require('../modules/insurance-finance/personal-expense.model'),

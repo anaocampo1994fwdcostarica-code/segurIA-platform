@@ -158,6 +158,18 @@ router.patch(
     return res.json({ claim });
   }),
 );
+router.put(
+  '/:claimId/requirements/:requirementId/documents/:documentId',
+  handle(async (ctx, req, res) => {
+    const claimId = id(req.params.claimId);
+    const claim = await service.setRequirementEvidence(
+      ctx, claimId, id(req.params.requirementId), id(req.params.documentId),
+      parse(schema.requirementEvidence, req.body),
+    );
+    await jobs.emitSafely(ctx, 'claim_document_attached', { claimId });
+    return res.json({ claim });
+  }),
+);
 router.post(
   '/:claimId/documents',
   handle(async (ctx, req, res) => {
