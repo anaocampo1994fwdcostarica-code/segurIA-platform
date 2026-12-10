@@ -121,28 +121,29 @@ function resolveClauses(clauses, sources, asOf) {
     && applicable.has(item.sourceContractDocumentId)
     && (!item.effectiveFrom || item.effectiveFrom <= asOf)
     && (!item.effectiveTo || item.effectiveTo >= asOf));
+  const overriddenIds = new Set();
+  for (const amendment of candidates) {
+    const source = applicable.get(amendment.sourceContractDocumentId);
+    if (!source?.modifiesDocumentId || !source.affectedClauseIds?.length) continue;
+    for (const original of candidates) {
+      if (original.sourceContractDocumentId === source.modifiesDocumentId
+        && source.affectedClauseIds.includes(original.id)) overriddenIds.add(original.id);
+    }
+  }
   const byKey = new Map();
   for (const item of candidates) {
     if (!byKey.has(item.clauseKey)) byKey.set(item.clauseKey, []);
     byKey.get(item.clauseKey).push(item);
   }
   return [...byKey].map(([clauseKey, records]) => {
-    const overridden = new Set();
-    for (const item of records) {
-      const modifier = applicable.get(item.sourceContractDocumentId);
-      if (!modifier?.modifiesDocumentId) continue;
-      for (const original of records) {
-        if (original.sourceContractDocumentId === modifier.modifiesDocumentId
-          && modifier.affectedClauseIds.includes(original.id)) overridden.add(original.id);
-      }
-    }
-    const effective = records.filter((item) => !overridden.has(item.id));
+    const overridden = records.filter((item) => overriddenIds.has(item.id));
+    const effective = records.filter((item) => !overriddenIds.has(item.id));
     const distinct = new Set(effective.map((item) => normalize(item.sourceQuote)));
     return { clauseKey,
       status: sources.status === 'conflict' || distinct.size > 1 ? 'conflict'
         : sources.status !== 'resolved_sources' ? 'insufficient_evidence'
-          : effective.length ? 'documented' : 'insufficient_evidence',
-      effective, overridden: records.filter((item) => overridden.has(item.id)),
+          : effective.length ? 'documented' : 'superseded',
+      effective, overridden,
     };
   });
 }

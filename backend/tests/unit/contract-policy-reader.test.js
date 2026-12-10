@@ -65,6 +65,24 @@ test('las propuestas pendientes no se incluyen en la resolución contractual', (
   expect(resolved[0].effective.map((item) => item.id)).toEqual(['verified']);
 });
 
+test('una adenda que identifica una exclusión derogada la retira aunque la nueva cláusula use otra clave', () => {
+  const original = { ...output.clauses[0], id: 'excluded-clause', clauseKey: 'exclusion_preexistence',
+    clauseType: 'exclusion', sourceContractDocumentId: 'base', evidenceStatus: 'literal_verified' };
+  const replacement = { ...output.clauses[0], id: 'exception-clause', clauseKey: 'exception_preexistence',
+    clauseType: 'exception', sourceContractDocumentId: 'amendment', evidenceStatus: 'literal_verified' };
+  const resolved = clauses.resolveClauses([original, replacement], {
+    status: 'resolved_sources', applicable: [
+      { id: 'base', affectedClauseIds: [] },
+      { id: 'amendment', modifiesDocumentId: 'base', affectedClauseIds: ['excluded-clause'] },
+    ],
+  }, '2026-06-01');
+
+  expect(resolved.find((entry) => entry.clauseKey === 'exclusion_preexistence')).toMatchObject({
+    status: 'superseded', effective: [], overridden: [expect.objectContaining({ id: 'excluded-clause' })],
+  });
+  expect(resolved.find((entry) => entry.clauseKey === 'exception_preexistence').status).toBe('documented');
+});
+
 test('claves de cláusula son estables ante tildes y mayúsculas', () => {
   expect(service.clauseKey({ clauseType: 'coverage', title: 'Atención Médica' }))
     .toBe(service.clauseKey({ clauseType: 'coverage', title: 'ATENCION MEDICA' }));
