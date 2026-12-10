@@ -38,7 +38,7 @@ test('PolicyReader persiste propuestas solo para citas literales y las deja pend
   const result = await service.analyze(ctx, 'policy', source.id);
   expect(interactions.assertCanRun).toHaveBeenCalledWith(ctx);
   expect(runtime.runAgent).toHaveBeenCalledWith(expect.objectContaining({
-    agentId: 'policy_reader', scope: { version: expect.objectContaining({ documentType: 'individual_certificate' }) },
+    agentId: 'policy_reader', scope: { version: expect.objectContaining({ documentType: 'individual_certificate', versionId: null }) },
   }));
   expect(clauses.recordPolicyReaderProposals).toHaveBeenCalledWith(
     ctx, 'policy', source.id, 'e4a73869-29dc-4e6a-9d96-c9c43b610eef',

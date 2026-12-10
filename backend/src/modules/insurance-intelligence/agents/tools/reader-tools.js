@@ -27,6 +27,8 @@ defineTool({
   description:
     'Resumen del último análisis de ESTA misma versión, si existe. Sirve para saber qué se identificó; las citas se toman siempre de las páginas.',
   agents: ['policy_reader'],
+  // Una lectura contractual no pertenece a ninguna versión: no hay análisis anterior que recuperar.
+  available: (run) => Boolean(run.scope.version?.versionId),
   input: z.strictObject({}),
   output: z.object({ existe: z.boolean(), fecha: z.string().optional(), resumen: z.array(z.string()) }),
   async run(args, run) {

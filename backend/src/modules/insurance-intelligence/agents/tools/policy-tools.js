@@ -67,7 +67,8 @@ defineTool({
   description:
     'Busca cláusulas CONFIRMADAS de la póliza (máx. 8) y devuelve su texto literal con una referencia (C1, C2…) para citar. Una búsqueda suele bastar: repetir la misma consulta devuelve el mismo resultado. Solo vuelva a buscar con otro tema o tipos distintos.',
   agents: POLICY_AGENTS,
-  available: hasVersion,
+  // PolicyReader sobre documentos contractuales no tiene versión: no debe leer cláusulas de ninguna.
+  available: (run) => hasVersion(run) && (run.agent?.id !== 'policy_reader' || Boolean(run.scope.version.versionId)),
   maxChars: 9_000,
   // El resultado depende de las palabras clave y los tipos, no de la redacción exacta.
   signature: ({ consulta, tipos, fecha }) => ({ palabras: [...keywords(consulta)], tipos, fecha }),

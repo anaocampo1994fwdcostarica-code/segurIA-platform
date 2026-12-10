@@ -76,6 +76,8 @@ async function recordFailure(ctx, trace, error, latencyMs) {
 }
 
 async function findLatestResult(ctx, agent, policyVersionId) {
+  // Sin versión, el filtro `IS NULL` traería análisis contractuales de otras pólizas del titular.
+  if (!policyVersionId) return null;
   const row = await AiInteraction.findOne({
     where: { ...ownerScope(ctx), agent, policyVersionId, resultEncrypted: { [Op.ne]: null } },
     order: [['createdAt', 'DESC']],

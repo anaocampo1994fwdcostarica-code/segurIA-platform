@@ -19,6 +19,16 @@ const clauseKey = (item) => {
   return `${item.clauseType}_${slug || 'sin_titulo'}`.slice(0, 100);
 };
 
+// Un documento contractual no es una versión de la póliza: la ejecución se atribuye a la póliza y
+// versionId queda nulo, porque agent_runs y ai_interactions lo exigen como versión real o nada.
+const contractScope = (policy) => ({
+  policyId: policy.id,
+  policyType: policy.policyType,
+  policyNumber: policy.policyNumber,
+  versionId: null,
+  versionNumber: 1,
+});
+
 async function analyze(ctx, policyId, contractDocumentId) {
   await interactions.assertCanRun(ctx);
   const [policy, sources] = await Promise.all([
@@ -33,14 +43,7 @@ async function analyze(ctx, policyId, contractDocumentId) {
   if (extracted.characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (no se usa OCR)');
 
-  const version = {
-    policyId: policy.id,
-    policyType: policy.policyType,
-    policyNumber: policy.policyNumber,
-    versionId: source.id,
-    versionNumber: 1,
-    documentType: source.documentType,
-  };
+  const version = { ...contractScope(policy), documentType: source.documentType };
   const pages = extracted.pages.map((page) => ({ pageNumber: page.pageNumber, text: redact(page.text, version) }));
   const outcome = await runtime.runAgent({
     agentId: 'policy_reader', ctx, scope: { version }, input: { pages, characterCount: extracted.characterCount },
@@ -109,10 +112,7 @@ async function analyzeExpedient(ctx, policyId) {
     const firstPage = pages.length + 1;
     for (const page of extracted.pages) {
       const virtualPage = pages.length + 1;
-      pages.push({ pageNumber: virtualPage, text: redact(page.text, {
-        policyId: policy.id, policyType: policy.policyType, policyNumber: policy.policyNumber,
-        versionId: source.id, versionNumber: 1, documentType: source.documentType,
-      }) });
+      pages.push({ pageNumber: virtualPage, text: redact(page.text, contractScope(policy)) });
       pageMap.set(virtualPage, { source, pageNumber: page.pageNumber, rawText: page.text });
     }
     characterCount += extracted.characterCount;
@@ -121,11 +121,7 @@ async function analyzeExpedient(ctx, policyId) {
       firstVirtualPage: firstPage, lastVirtualPage: pages.length });
   }
 
-  const version = {
-    policyId: policy.id, policyType: policy.policyType, policyNumber: policy.policyNumber,
-    versionId: policy.versions[0]?.id ?? eligible[0].id,
-    versionNumber: policy.versions[0]?.versionNumber ?? 1,
-  };
+  const version = contractScope(policy);
   const outcome = await runtime.runAgent({
     agentId: 'policy_reader', ctx, scope: { version }, input: { pages, characterCount },
     sections: { fuentes_del_expediente: JSON.stringify(sourceRanges) },

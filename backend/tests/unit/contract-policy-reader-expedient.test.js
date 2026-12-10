@@ -42,6 +42,8 @@ test('one execution compares confirmed documents and retains each literal citati
 
   const result = await service.analyzeExpedient(ctx, 'policy');
   expect(runtime.runAgent).toHaveBeenCalledTimes(1);
+  // Aunque la póliza tenga versiones, el expediente contractual no se atribuye a ninguna.
+  expect(runtime.runAgent.mock.calls[0][0].scope.version).toMatchObject({ policyId: 'policy', versionId: null });
   expect(JSON.parse(runtime.runAgent.mock.calls[0][0].sections.fuentes_del_expediente)).toEqual(expect.arrayContaining([
     expect.objectContaining({ documentType: 'individual_certificate', firstVirtualPage: 1, lastVirtualPage: 1 }),
     expect.objectContaining({ documentType: 'endorsement', firstVirtualPage: 2, lastVirtualPage: 2 }),
