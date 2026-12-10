@@ -203,11 +203,58 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
 .insured-dashboard {
   gap: clamp(1.25rem, 2.5vw, 2rem);
 }
+.insured-dashboard > .portal-hero {
+  gap: 0.25rem;
+  padding: 0.9rem 1rem;
+}
+.insured-dashboard > .portal-hero::after {
+  display: none;
+}
+.insured-dashboard > .portal-hero .portal-hero__eyebrow {
+  font-size: 0.625rem;
+  letter-spacing: 0;
+}
+.insured-dashboard > .portal-hero h1 {
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.insured-dashboard > .portal-hero .portal-hero__lead {
+  font-size: 0.875rem;
+}
 .insured-dashboard__stats {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
+.insured-dashboard__stats .stat-card--compact {
+  gap: 0.35rem;
+  padding: 0.75rem;
+}
+.insured-dashboard__stats .stat-card--compact .icon-badge,
+.insured-dashboard__policy-name .icon-badge,
+.insured-dashboard__action > .icon-badge {
+  width: 1.8rem;
+  height: 1.8rem;
+  border-radius: 0.45rem;
+}
+.insured-dashboard__stats .stat-card--compact .stat-card__label {
+  color: var(--color-heading);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.insured-dashboard__stats .stat-card--compact .stat-card__value {
+  font-size: 1.375rem;
+}
+.insured-dashboard__stats .stat-card--compact .stat-card__hint {
+  font-size: 0.75rem;
+}
+.insured-dashboard__stats .stat-card--compact .stat-card__link {
+  display: none;
+}
 .insured-dashboard__operations > .ds-card {
   align-content: start;
+}
+.insured-dashboard__operations {
+  grid-template-columns: minmax(0, 1fr);
 }
 .insured-dashboard__operations .phase-muted,
 .insured-dashboard__finance-heading .phase-muted {
@@ -218,6 +265,17 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   display: grid;
   gap: 0.35rem;
 }
+.insured-dashboard__item {
+  align-items: flex-start;
+  padding: 0.9rem;
+  border: 1px solid var(--color-border-soft) !important;
+  border-radius: var(--radius);
+}
+.insured-dashboard__policy-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .insured-dashboard__item > a {
   flex: none;
   font-weight: 700;
@@ -227,15 +285,34 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   gap: var(--space-3);
 }
 .insured-dashboard__action {
+  display: grid;
+  grid-template-columns: 1.8rem minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.65rem;
   min-width: 0;
-  padding: var(--space-3);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius);
-  background: var(--color-surface);
+  padding: 0.9rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--color-border-soft);
+  border-radius: 0;
+  background: transparent;
 }
-.insured-dashboard__action h3,
-.insured-dashboard__action p {
+.insured-dashboard__action-content {
+  min-width: 0;
+}
+.insured-dashboard__action-content h3,
+.insured-dashboard__action-content > p {
   margin-block: 0 var(--space-1);
+}
+.insured-dashboard__action-content h3 {
+  font-size: 0.875rem;
+}
+.insured-dashboard__action-content > p {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+.insured-dashboard__action > .ui-icon:last-child {
+  margin-top: 0.3rem;
+  color: var(--color-accent-text);
 }
 .insured-dashboard__action-list {
   display: grid;
@@ -304,9 +381,28 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   color: var(--color-text-muted);
   font-size: 0.9rem;
 }
-.insured-dashboard__finance-action {
+.insured-dashboard__finance-footer {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+.insured-dashboard__insights {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.insured-dashboard__insights summary {
+  color: var(--color-heading);
+  font-weight: 600;
+  cursor: pointer;
+}
+.insured-dashboard__insights[open] > p {
   margin-top: var(--space-3);
 }
 @media (max-width: 850px) {
@@ -326,5 +422,10 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   .insured-dashboard__item {
     align-items: flex-start !important;
     flex-direction: column;
+  }
+}
+@media (max-width: 380px) {
+  .insured-dashboard__stats {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

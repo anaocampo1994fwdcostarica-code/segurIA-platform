@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useOptionalAuth } from "../../auth/useAuth";
 import EmptyState from "../../components/dashboard/EmptyState";
 import ModuleTiles from "../../components/dashboard/ModuleTiles";
 import PortalHero from "../../components/dashboard/PortalHero";
@@ -49,7 +50,8 @@ function periodRange(period: Period, today: string) {
 }
 
 export default function InsuredDashboardPage() {
-  const [period, setPeriod] = useState<Period>("month");
+  const user = useOptionalAuth()?.user;
+  const [period, setPeriod] = useState<Period>("year");
   const [today] = useState(localIsoDate);
   const range = useMemo(() => periodRange(period, today), [period, today]);
   const load = useCallback((token: string) => getInsuredDashboard(token), []);
@@ -149,8 +151,10 @@ export default function InsuredDashboardPage() {
   return (
     <div className="phase-page dashboard-page insured-dashboard">
       <PortalHero
-        title="Mi resumen"
+        eyebrow="Portal del asegurado"
+        title={user?.fullName ? `Bienvenida, ${user.fullName}` : "Mi resumen"}
         lead="Consulte sus pólizas, beneficios, trámites y gastos en un solo lugar."
+        showGreeting={false}
       />
       {resource.error && <Alert tone="error">{resource.error}</Alert>}
 
@@ -162,33 +166,37 @@ export default function InsuredDashboardPage() {
           icon="policy"
           label="Pólizas activas"
           value={dashboard.policies.active}
-          hint={`de ${dashboard.policies.total} registradas`}
+          hint={`De ${dashboard.policies.total} pólizas registradas`}
           to="/asegurado/polizas"
           linkLabel="Ver mis pólizas"
+          compact
         />
         <StatCard
           icon="folder"
           label="Mis documentos"
           value={dashboard.documents.total}
-          hint="Documentos guardados en su espacio privado."
+          hint="Documentos guardados"
           to="/asegurado/documentos"
           linkLabel="Ver mis documentos"
+          compact
         />
         <StatCard
           icon="refund"
           label="Mis reembolsos"
           value={dashboard.claims.total}
-          hint="Seguimientos personales; no necesariamente presentados ante la aseguradora."
+          hint="Trámites registrados"
           to="/asegurado/reembolsos"
           linkLabel="Ver mis reembolsos"
+          compact
         />
         <StatCard
           icon="document"
-          label="Análisis de pólizas por revisar"
+          label="Pólizas por revisar"
           value={dashboard.policies.pendingAnalysis}
-          hint="Pólizas cuyo análisis necesita que usted revise la información."
+          hint="Análisis pendientes de revisión"
           to="/asegurado/polizas"
           linkLabel="Revisar mis pólizas"
+          compact
         />
       </section>
 
@@ -209,7 +217,10 @@ export default function InsuredDashboardPage() {
               {dashboard.policies.upcomingRenewals.map((item) => (
                 <li className="insured-dashboard__item" key={item.id}>
                   <div>
-                    <strong>{policyNames[item.policyType] ?? "Póliza"}</strong>
+                    <strong className="insured-dashboard__policy-name">
+                      <span className="icon-badge"><Icon name="policy" /></span>
+                      {policyNames[item.policyType] ?? "Póliza"}
+                    </strong>
                     <span>{item.insurerName ?? "Aseguradora no indicada"}</span>
                     <span>
                       <b>Fecha de vencimiento:</b>{" "}
@@ -249,6 +260,7 @@ export default function InsuredDashboardPage() {
           </p>
           <div className="insured-dashboard__actions">
             <ActionGroup
+              icon="document"
               title="Presentar documentación pendiente"
               description="Complete los documentos requeridos para sus trámites."
               items={(dashboard.claims.pendingRequirements ?? []).map(
@@ -260,6 +272,7 @@ export default function InsuredDashboardPage() {
               )}
             />
             <ActionGroup
+              icon="refund"
               title="Consultar el estado de un reembolso"
               description="Revise el avance de sus solicitudes y seguimientos registrados."
               items={(dashboard.claims.activeFollowUps ?? []).map((item) => ({
@@ -270,8 +283,10 @@ export default function InsuredDashboardPage() {
               }))}
             />
             <section className="insured-dashboard__action">
-              <h3>Dar seguimiento a una preautorización</h3>
-              <p>Consulte las gestiones previas a un procedimiento médico.</p>
+              <span className="icon-badge"><Icon name="document" /></span>
+              <div className="insured-dashboard__action-content">
+                <h3>Dar seguimiento a una preautorización</h3>
+                <p>Consulte las gestiones previas a un procedimiento médico.</p>
               {preauthSupported ? (
                 <Link to="/asegurado/reembolsos">Consultar gestiones</Link>
               ) : (
@@ -279,8 +294,11 @@ export default function InsuredDashboardPage() {
                   Esta gestión aún no cuenta con seguimiento en el sistema.
                 </p>
               )}
+              </div>
+              <Icon name="arrow" />
             </section>
             <ActionGroup
+              icon="document"
               title="Revisar solicitudes de información adicional"
               description="Consulte si necesita aportar información complementaria."
               items={(dashboard.claims.informationRequired ?? []).map(
@@ -293,6 +311,7 @@ export default function InsuredDashboardPage() {
               )}
             />
             <ActionGroup
+              icon="refund"
               title="Confirmar si recibió un reembolso"
               description="Registre la recepción del dinero correspondiente a sus reembolsos."
               items={(dashboard.claims.receiptsToConfirm ?? []).map((item) => ({
@@ -451,7 +470,12 @@ export default function InsuredDashboardPage() {
           />
         )}
         {summary?.currencies.length ? (
-          <div className="insured-dashboard__finance-action">
+          <div className="insured-dashboard__finance-footer">
+            <span>
+              Moneda: {summary.currencies.map((item) => item.currency === "CRC"
+                ? "colones costarricenses (CRC)"
+                : item.currency).join(" · ")}
+            </span>
             <Link
               className="ds-button ds-button--secondary"
               to="/asegurado/finanzas"
@@ -461,17 +485,6 @@ export default function InsuredDashboardPage() {
           </div>
         ) : null}
       </Card>
-      <Card>
-        <h2>Observaciones financieras</h2>
-        <p className="phase-muted">
-          Consulte observaciones guardadas sobre sus movimientos. Puede
-          solicitar una nueva explicación cuando lo necesite.
-        </p>
-        <FinanceInsights
-          filters={{ from: range.from || undefined, to: range.to || undefined }}
-        />
-      </Card>
-
       <section aria-labelledby="insured-quick-links-title">
         <h2 className="dashboard-section" id="insured-quick-links-title">
           Accesos rápidos
@@ -488,15 +501,28 @@ export default function InsuredDashboardPage() {
           }))}
         />
       </section>
+
+      <details className="insured-dashboard__insights">
+        <summary>Observaciones financieras guardadas</summary>
+        <p className="phase-muted">
+          Consulte observaciones guardadas sobre sus movimientos. Puede
+          solicitar una nueva explicación cuando lo necesite.
+        </p>
+        <FinanceInsights
+          filters={{ from: range.from || undefined, to: range.to || undefined }}
+        />
+      </details>
     </div>
   );
 }
 
 function ActionGroup({
+  icon,
   title,
   description,
   items,
 }: {
+  icon: IconName;
   title: string;
   description: string;
   items: Array<{
@@ -508,12 +534,10 @@ function ActionGroup({
 }) {
   return (
     <section className="insured-dashboard__action">
+      <span className="icon-badge"><Icon name={icon} /></span>
+      <div className="insured-dashboard__action-content">
       <h3>{title}</h3>
       <p>{description}</p>
-      <p>
-        <strong>{items.length}</strong>{" "}
-        {items.length === 1 ? "gestión pendiente" : "gestiones pendientes"}
-      </p>
       {items.length ? (
         <ul className="insured-dashboard__action-list">
           {items.map((item) => (
@@ -528,9 +552,9 @@ function ActionGroup({
             </li>
           ))}
         </ul>
-      ) : (
-        <p className="phase-muted">No hay gestiones pendientes registradas.</p>
-      )}
+      ) : null}
+      </div>
+      <Icon name="arrow" />
     </section>
   );
 }

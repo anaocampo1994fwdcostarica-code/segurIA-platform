@@ -261,8 +261,11 @@ test("M01 muestra cifras autorizadas y mantiene CRC y USD separados", async () =
   });
   renderWithRole("insured", <InsuredDashboardPage />);
   expect(
-    await screen.findByRole("heading", { name: "Mi resumen" }),
+    await screen.findByRole("heading", {
+      name: "Bienvenida, Persona Sintética",
+    }),
   ).toBeInTheDocument();
+  expect(screen.getByText("Portal del asegurado")).toBeInTheDocument();
   expect(
     await screen.findByText(/₡123\s456\s789\s012\s345,67/),
   ).toBeInTheDocument();

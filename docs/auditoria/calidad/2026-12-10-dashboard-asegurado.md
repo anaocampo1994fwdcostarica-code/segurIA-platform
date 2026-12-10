@@ -16,6 +16,7 @@ Se actualizó el resumen del asegurado para mostrar datos accionables de póliza
 - La lista de pendientes reúne requisitos documentales, seguimientos de reclamos, solicitudes de información y montos aprobados que todavía no constan como recibidos. El preanálisis se identifica como no disponible cuando no hay un trámite que mostrar.
 - El resumen financiero permite consultar el mes, el año o el historial completo. Separa gastos registrados, recibos reales, montos solicitados pendientes y montos aprobados aún no recibidos, agrupados por moneda. El gasto personal neto solo se estima con recibos y gastos asociados al mismo reclamo y moneda, usando precisión de unidades menores; si la relación no se puede demostrar, se muestra como no disponible.
 - Se integran las perspectivas financieras guardadas; su consulta es de solo lectura y una generación nueva requiere acción explícita del usuario.
+- La presentación se ajustó a la referencia visual: saludo personalizado, tarjetas compactas en cuatro bloques, vencimientos y trámites apilados, resumen financiero con “Este año” por defecto y accesos rápidos inmediatamente después. Las observaciones se pueden expandir al final.
 - Se retiró el panel duplicado de notificaciones de esta página. La campana y el servicio de notificaciones siguen disponibles.
 - Se corrigieron los accesos rápidos del asegurado a pólizas, beneficios, estimador de costos, preanálisis, reembolsos, finanzas, SeguroChat y asistencias.
 
@@ -31,7 +32,7 @@ Las consultas de reclamos y documentos usan los límites existentes de los servi
 
 - Backend: `npm test -- --runInBand tests/unit/assistance-dashboard-business.test.js` — 12 pruebas aprobadas.
 - Frontend: `npm test -- --runInBand tests/phase-7-8-dashboards.test.tsx tests/private-shell.test.tsx tests/notification-bell.test.tsx --silent` — 3 suites, 21 pruebas aprobadas.
-- Frontend: `npm run typecheck`, `npm run lint` y `npm run build` aprobados durante esta implementación. El build conserva el aviso existente de que el paquete JavaScript principal supera 500 KB.
+- Frontend: `npm run typecheck` y `npm run lint` aprobados en la implementación y tras los últimos ajustes visuales; `npm run build` aprobado previamente. El build conserva el aviso existente de que el paquete JavaScript principal supera 500 KB.
 - `git diff --check` sin errores.
 - No se realizó una verificación visual automatizada en navegador ni una comprobación autenticada con el usuario de prueba.
 

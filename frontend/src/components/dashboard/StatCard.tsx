@@ -10,6 +10,7 @@ export default function StatCard({
   hint,
   to,
   linkLabel,
+  compact = false,
 }: {
   icon: IconName;
   label: string;
@@ -17,9 +18,10 @@ export default function StatCard({
   hint: string;
   to?: string;
   linkLabel?: string;
+  compact?: boolean;
 }) {
   return (
-    <Card className="stat-card">
+    <Card className={`stat-card${compact ? " stat-card--compact" : ""}`}>
       <span className="icon-badge">
         <Icon name={icon} />
       </span>

@@ -7,11 +7,13 @@ export default function PortalHero({
   eyebrow,
   title,
   lead,
+  showGreeting = true,
   children,
 }: {
   eyebrow?: string;
   title: string;
   lead: string;
+  showGreeting?: boolean;
   /** Datos de contexto: organización, fecha de actualización, avisos. */
   children?: ReactNode;
 }) {
@@ -19,7 +21,7 @@ export default function PortalHero({
   return (
     <header className="portal-hero">
       {eyebrow && <p className="portal-hero__eyebrow">{eyebrow}</p>}
-      {name && (
+      {showGreeting && name && (
         <p className="portal-hero__greeting">Le damos la bienvenida, {name}</p>
       )}
       <h1>{title}</h1>
