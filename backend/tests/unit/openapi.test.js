@@ -132,6 +132,7 @@ describe('contrato OpenAPI inicial', () => {
       '/api/policies/{policyId}/contract-clauses/resolution',
       '/api/policies/{policyId}/contract-clauses/{contractClauseId}/confirm',
       '/api/policies/{policyId}/contract-documents',
+      '/api/policies/{policyId}/contract-documents/analyze',
       '/api/policies/{policyId}/contract-documents/{contractDocumentId}/analyze',
       '/api/policies/{policyId}/contract-documents/{contractDocumentId}/confirm',
       '/api/policies/{policyId}/contract-resolution',

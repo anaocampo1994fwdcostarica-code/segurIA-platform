@@ -86,9 +86,11 @@ export interface ContractClause {
 }
 export interface ContractPolicyReaderResult {
   status: string;
-  sourceDocumentId: string;
+  sourceDocumentId?: string;
   runId: string;
   mode: string;
+  sourceCount?: number;
+  excludedDocuments?: number;
   summary: Array<{ statement: string; pages: number[] }>;
   clauses: ContractClause[];
 }
@@ -228,6 +230,11 @@ export const listPolicyContractClauses = (policyId: string, token: string) =>
 export const analyzePolicyContractDocument = (policyId: string, documentId: string, token: string) =>
   apiRequest<ContractPolicyReaderResult>(
     `/api/policies/${encodeURIComponent(policyId)}/contract-documents/${encodeURIComponent(documentId)}/analyze`,
+    { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
+  );
+export const analyzePolicyContractExpedient = (policyId: string, token: string) =>
+  apiRequest<ContractPolicyReaderResult & { sourceCount: number; excludedDocuments?: number }>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-documents/analyze`,
     { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
   );
 export const confirmPolicyReaderClause = (policyId: string, clauseId: string, token: string) =>

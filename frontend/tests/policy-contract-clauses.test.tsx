@@ -73,6 +73,19 @@ test("muestra propuestas de PolicyReader y exige confirmarlas antes de usarlas",
   expect(await screen.findByText("Cita verificada")).toBeInTheDocument();
 });
 
+test("ejecuta una lectura coordinada del expediente con consentimiento explícito de la persona", async () => {
+  jest.mocked(insurance.analyzePolicyContractExpedient).mockResolvedValue({
+    status: "needs_review", runId: "run-expedient", mode: "simulated", sourceCount: 1, summary: [], clauses: [],
+  });
+  render(<MemoryRouter initialEntries={[`/asegurado/polizas/${policy.id}`]}>
+    <Routes><Route path="/asegurado/polizas/:policyId" element={<PolicyDetailPage />} /></Routes>
+  </MemoryRouter>);
+  await screen.findByRole("heading", { name: "Cláusulas contractuales verificables" });
+  fireEvent.click(screen.getByRole("button", { name: "Analizar expediente confirmado" }));
+  await waitFor(() => expect(insurance.analyzePolicyContractExpedient).toHaveBeenCalledWith(policy.id, "synthetic-token"));
+  expect(await screen.findByText("No se obtuvo evidencia suficiente del expediente. No se usó OCR.")).toBeInTheDocument();
+});
+
 test("registra citas contractuales verificables y consulta cláusulas por fecha", async () => {
   render(<MemoryRouter initialEntries={[`/asegurado/polizas/${policy.id}`]}>
     <Routes><Route path="/asegurado/polizas/:policyId" element={<PolicyDetailPage />} /></Routes>

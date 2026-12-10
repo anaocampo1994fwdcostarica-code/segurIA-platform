@@ -378,6 +378,24 @@ export function PolicyDetailPage() {
       if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo analizar el texto de este documento.'));
     } finally { setBusy(false); }
   }
+  async function analyzeContractExpedient() {
+    if (busy) return;
+    setBusy(true); setError(null); setContractAnalysisNotice(null);
+    try {
+      const result = await authorized((token) => insurance.analyzePolicyContractExpedient(policyId, token), { safeToRepeat: false });
+      setContractClauses((current) => {
+        const byId = new Map(current.map((clause) => [clause.id, clause]));
+        result.clauses.forEach((clause) => byId.set(clause.id, clause));
+        return [...byId.values()];
+      });
+      setContractAnalysisNotice(result.clauses.length
+        ? `Lectura conjunta ${result.mode} de ${result.sourceCount} documento(s); ${result.clauses.length} propuesta(s) pendientes de revisión humana.`
+        : 'No se obtuvo evidencia suficiente del expediente. No se usó OCR.');
+      setClauseResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError)) setError(describeApiError(error, 'No se pudo analizar el expediente contractual.'));
+    } finally { setBusy(false); }
+  }
   async function confirmReaderClause(clauseId: string) {
     if (busy) return;
     setBusy(true); setError(null);
@@ -599,8 +617,9 @@ export function PolicyDetailPage() {
           </Card>
           <Card>
             <h2>Cláusulas contractuales verificables</h2>
-            <p>PolicyReader puede proponer citas desde el texto extraíble de cada documento. Revise cada propuesta y confírmela antes de usarla. Sin OCR; esto no determina cobertura oficial.</p>
+            <p>PolicyReader compara en una ejecución los documentos tipados y confirmados, dentro del límite de lectura. Revise cada propuesta y confírmela antes de usarla. Sin OCR; esto no determina cobertura oficial.</p>
             {contractAnalysisNotice && <Alert tone="success">{contractAnalysisNotice}</Alert>}
+            <Button type="button" onClick={() => void analyzeContractExpedient()} disabled={busy}>Analizar expediente confirmado</Button>
             {contractClauses.length > 0 && <ul className="insurance-list">
               {contractClauses.map((clause) => <li key={clause.id}>
                 <strong>{clause.title}</strong> · {clause.clauseType.replaceAll('_', ' ')} · página {clause.sourcePage}

@@ -59,6 +59,29 @@ async function recordPolicyReaderProposals(ctx, policyId, sourceContractDocument
   });
 }
 
+async function recordPolicyReaderProposalBatch(ctx, policyId, runId, batches) {
+  const sources = await contractDocuments.list(ctx, policyId);
+  const sourceIds = new Set(sources.map((item) => item.id));
+  if (batches.some((batch) => !sourceIds.has(batch.sourceContractDocumentId))) throw missing();
+  const proposals = batches.flatMap((batch) => batch.proposals.map((proposal) => ({
+    ...proposal, policyId, ownerUserId: ctx.userId,
+    sourceContractDocumentId: batch.sourceContractDocumentId,
+    evidenceStatus: 'needs_review', sourceType: 'policy_reader', analysisRunId: runId,
+    recordedByUserId: ctx.userId,
+  })));
+  if (!proposals.length) return [];
+  return sequelize.transaction(async (transaction) => {
+    await PolicyContractClause.bulkCreate(proposals, { transaction, ignoreDuplicates: true });
+    const rows = await PolicyContractClause.findAll({
+      where: { policyId, ownerUserId: ctx.userId,
+        [Op.or]: proposals.map(({ sourceContractDocumentId, clauseKey, sourcePage, sourceQuote }) =>
+          ({ sourceContractDocumentId, clauseKey, sourcePage, sourceQuote })) },
+      order: [['sourcePage', 'ASC'], ['clauseKey', 'ASC']], transaction,
+    });
+    return rows.map((row) => row.toJSON());
+  });
+}
+
 async function confirmPolicyReaderCandidate(ctx, policyId, contractClauseId) {
   const available = await contractDocuments.list(ctx, policyId);
   const row = await PolicyContractClause.findOne({
@@ -129,4 +152,5 @@ async function resolveForDate(ctx, policyId, asOf) {
   return { sources, clauses: resolveClauses(await list(ctx, policyId), sources, asOf) };
 }
 
-module.exports = { add, confirmPolicyReaderCandidate, list, recordPolicyReaderProposals, resolveClauses, resolveForDate };
+module.exports = { add, confirmPolicyReaderCandidate, list, recordPolicyReaderProposals,
+  recordPolicyReaderProposalBatch, resolveClauses, resolveForDate };

@@ -1552,6 +1552,15 @@
         "responses": { "200": { "description": "Cláusula confirmada tras cotejo de página" }, "404": { "description": "Póliza o cláusula ajena" }, "409": { "description": "La cita no coincide o ya se confirmó" } }
       }
     },
+    "/api/policies/{policyId}/contract-documents/analyze": {
+      "post": {
+        "summary": "Analiza conjuntamente los documentos contractuales propios confirmados con PolicyReader, dentro de los lÃ­mites de texto y sin OCR",
+        "operationId": "analyzePolicyContractExpedient",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+        "responses": { "200": { "description": "Propuestas citadas pendientes de revisiÃ³n humana" }, "403": { "description": "Procesamiento IA no autorizado" }, "404": { "description": "PÃ³liza ajena o inexistente" }, "409": { "description": "No hay fuentes contractuales confirmadas" }, "422": { "description": "Documento sin texto extraÃ­ble o expediente fuera de lÃ­mites" }, "503": { "description": "IA deshabilitada" } }
+      }
+    },
     "/api/policies/{policyId}/contract-documents/{contractDocumentId}/analyze": {
       "post": {
         "summary": "Solicita análisis explícito del texto extraíble del documento mediante PolicyReader, sin OCR",

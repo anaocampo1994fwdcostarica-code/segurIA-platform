@@ -97,6 +97,12 @@ router.post(
   }),
 );
 router.post(
+  '/:policyId/contract-documents/analyze',
+  handle(async (req, res) => res.json(await contractPolicyReader.analyzeExpedient(
+    req.accessContext, id(req.params.policyId),
+  ))),
+);
+router.post(
   '/:policyId/contract-documents/:contractDocumentId/analyze',
   handle(async (req, res) => res.json(await contractPolicyReader.analyze(
     req.accessContext, id(req.params.policyId), id(req.params.contractDocumentId),

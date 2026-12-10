@@ -300,6 +300,21 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
     .set('Authorization', `Bearer ${tokens.a}`).send({});
   expect(confirmedProposal.status).toBe(200);
   expect(confirmedProposal.body.clause.evidenceStatus).toBe('literal_verified');
+  const certificate = (await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`))
+    .body.documents.find((item) => item.documentType === 'individual_certificate');
+  runAgent.mockResolvedValueOnce({ kind: 'final', output: { summary: [], clauses: [
+    { clauseType: 'coverage', title: 'Beneficio del certificado', sectionRef: null, pageNumber: 1,
+      quote: 'Certificado plan 100000000 colones', amount: null, currency: null },
+    { clauseType: 'limit', title: 'Límite de condiciones', sectionRef: null, pageNumber: 2,
+      quote: 'Planes 100000000 250000000 500000000 colones', amount: null, currency: null },
+  ] }, run: { id: 'ce0a1f66-2b72-4cc2-8d6f-a67f8024e842', mode: 'simulated',
+    state: { facts: { pagesRead: new Set([1, 2]) } } } });
+  const joint = await request(app).post(`${base}/analyze`).set('Authorization', `Bearer ${tokens.a}`).send({});
+  expect(joint.status).toBe(200);
+  expect(joint.body).toMatchObject({ sourceCount: 2, status: 'needs_review', clauses: [
+    expect.objectContaining({ sourceContractDocumentId: certificate.id, sourcePage: 1, evidenceStatus: 'needs_review' }),
+    expect.objectContaining({ sourceContractDocumentId: general.body.document.id, sourcePage: 1, evidenceStatus: 'needs_review' }),
+  ] });
   const afterClauseConfirmation = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
     .set('Authorization', `Bearer ${tokens.a}`);
   expect(afterClauseConfirmation.body.clauses).toHaveLength(2);
