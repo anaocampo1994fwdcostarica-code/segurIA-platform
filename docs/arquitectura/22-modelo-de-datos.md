@@ -2449,8 +2449,8 @@ Pólizas registradas por el asegurado.
 | insurer_organization_id | uuid | sí |  | FK → organizations; FK → insurance_products (compuesta) |
 | insurance_product_id | uuid | sí |  | FK → insurance_products (compuesta) |
 | policy_type | character varying(20) | no |  |  |
-| policy_number_encrypted | text | no |  |  |
-| policy_number_hash | character varying(64) | no |  |  |
+| policy_number_encrypted | text | sí |  |  |
+| policy_number_hash | character varying(64) | sí |  |  |
 | start_date | date | sí |  |  |
 | end_date | date | sí |  |  |
 | renewal_date | date | sí |  |  |
@@ -2645,7 +2645,7 @@ Versiones inmutables de cada póliza.
 | policy_id | uuid | no |  | FK → policies; UNIQUE (compuesta) |
 | version_number | integer | no |  | UNIQUE (compuesta) |
 | document_id | uuid | no |  | FK → documents |
-| effective_from | date | no |  |  |
+| effective_from | date | sí |  |  |
 | status | character varying(20) | no | 'pending_review'::character varying |  |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
