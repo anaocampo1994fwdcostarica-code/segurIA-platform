@@ -25,6 +25,15 @@ import {
 import { getBusinessDashboard } from "../src/services/businessService";
 import { getInsuredDashboard } from "../src/services/dashboardService";
 import {
+  getFinanceSummary,
+  listExpenses,
+} from "../src/services/financeService";
+import { listClaims } from "../src/services/claimsService";
+import {
+  getFinanceInsights,
+  requestFinanceInsights,
+} from "../src/services/insightsService";
+import {
   assignUserAccess,
   createOrganization,
   findUser,
@@ -41,6 +50,15 @@ jest.mock("../src/config", () => ({
 }));
 jest.mock("../src/services/dashboardService", () => ({
   getInsuredDashboard: jest.fn(),
+}));
+jest.mock("../src/services/financeService", () => ({
+  getFinanceSummary: jest.fn(),
+  listExpenses: jest.fn(),
+}));
+jest.mock("../src/services/claimsService", () => ({ listClaims: jest.fn() }));
+jest.mock("../src/services/insightsService", () => ({
+  getFinanceInsights: jest.fn(),
+  requestFinanceInsights: jest.fn(),
 }));
 jest.mock("../src/services/assistanceService", () => ({
   getAssistance: jest.fn(),
@@ -94,6 +112,11 @@ jest.mock("../src/services/platformService", () => ({
 }));
 
 const dashboardMock = jest.mocked(getInsuredDashboard);
+const financeSummaryMock = jest.mocked(getFinanceSummary);
+const expensesMock = jest.mocked(listExpenses);
+const claimsMock = jest.mocked(listClaims);
+const financeInsightsMock = jest.mocked(getFinanceInsights);
+const requestFinanceInsightsMock = jest.mocked(requestFinanceInsights);
 const assistanceMock = jest.mocked(getAssistance);
 const providersMock = jest.mocked(getProviders);
 const managedProvidersMock = jest.mocked(listManagedProviders);
@@ -138,9 +161,69 @@ function renderWithRole(
   );
 }
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.clearAllMocks();
+  financeSummaryMock.mockResolvedValue({
+    summary: {
+      from: null,
+      to: null,
+      policyId: null,
+      currencies: [],
+      monthly: [],
+      methodology: "",
+    },
+  });
+  expensesMock.mockResolvedValue({ expenses: [] });
+  claimsMock.mockResolvedValue({ claims: [] });
+  financeInsightsMock.mockResolvedValue({
+    filters: {},
+    insights: {
+      kind: "financial",
+      status: "not_started",
+      reason: "NO_DATA",
+      stale: false,
+      generatedAt: null,
+      mode: "none",
+      canRequest: false,
+      data: null,
+    },
+  });
+});
 
 test("M01 muestra cifras autorizadas y mantiene CRC y USD separados", async () => {
+  financeSummaryMock.mockResolvedValue({
+    summary: {
+      from: null,
+      to: null,
+      policyId: null,
+      monthly: [],
+      methodology: "",
+      currencies: [
+        {
+          currency: "CRC",
+          expenses: "123456789012345.67",
+          premiums: "0.00",
+          deductible: "0.00",
+          copay: "0.00",
+          outOfPocket: "0.00",
+          other: "0.00",
+          reimbursementsReceived: "0.00",
+          totalOutflow: "123456789012345.67",
+        },
+        {
+          currency: "USD",
+          expenses: "12.34",
+          premiums: "0.00",
+          deductible: "0.00",
+          copay: "0.00",
+          outOfPocket: "0.00",
+          other: "0.00",
+          reimbursementsReceived: "1.00",
+          totalOutflow: "12.34",
+        },
+      ],
+    },
+  });
   dashboardMock.mockResolvedValue({
     dashboard: {
       generatedAt: "2026-12-07T12:00:00.000Z",
@@ -185,8 +268,9 @@ test("M01 muestra cifras autorizadas y mantiene CRC y USD separados", async () =
   ).toBeInTheDocument();
   expect(screen.getByText(/^USD\s12,34$/)).toBeInTheDocument();
   expect(
-    screen.getByText(/no hace consultas automáticas/i),
-  ).toBeInTheDocument();
+    screen.queryByText(/no hace consultas automáticas/i),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByText(/Notificaciones sin leer/)).not.toBeInTheDocument();
   expect(dashboardMock).toHaveBeenCalledWith("synthetic-token");
 });
 
@@ -204,6 +288,8 @@ test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Fina
             policyType: "auto",
             insurerName: null,
             renewalDate: "2026-12-20",
+            daysRemaining: 13,
+            status: "active",
           },
         ],
       },
@@ -211,6 +297,17 @@ test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Fina
       claims: {
         total: 1,
         byStatus: { in_review: 1 },
+        activeFollowUps: [
+          {
+            id: "c1",
+            title: "Reembolso sintético",
+            status: "in_review",
+            nextDeadline: "2026-12-18",
+          },
+        ],
+        pendingRequirements: [],
+        informationRequired: [],
+        receiptsToConfirm: [],
         upcomingDeadlines: [
           {
             id: "c1",
@@ -235,22 +332,196 @@ test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Fina
     },
   });
   renderWithRole("insured", <InsuredDashboardPage />);
-  expect(await screen.findByText(/Aseguradora no indicada/)).toHaveTextContent(
-    "20",
-  );
+  expect(
+    await screen.findByText(/Aseguradora no indicada/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/13 días restantes/)).toBeInTheDocument();
   expect(screen.getByText("Reembolso sintético")).toBeInTheDocument();
   expect(screen.getByText(/En revisión/)).toBeInTheDocument();
   expect(screen.queryByText(/in_review/)).not.toBeInTheDocument();
   expect(
-    screen.getByText("Aún no hay movimientos para resumir."),
+    screen.getByText(
+      "No hay movimientos financieros en el período seleccionado.",
+    ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Notificaciones:/)).not.toBeInTheDocument();
   expect(
-    screen.getByText("No tiene notificaciones sin leer."),
-  ).toBeInTheDocument();
+    screen.queryByRole("link", { name: "Ver notificaciones" }),
+  ).not.toBeInTheDocument();
+});
+
+test("M01 resume gestiones reales y calcula finanzas por período sin mezclar monedas", async () => {
+  const actor = userEvent.setup();
+  dashboardMock.mockResolvedValue({
+    dashboard: {
+      generatedAt: "2026-12-10T12:00:00.000Z",
+      policies: {
+        total: 1,
+        active: 1,
+        pendingAnalysis: 0,
+        missingRenewalDate: 0,
+        upcomingRenewals: [],
+      },
+      documents: { total: 1 },
+      claims: {
+        total: 1,
+        byStatus: { information_required: 1 },
+        upcomingDeadlines: [],
+        pendingRequirements: [
+          {
+            claimId: "claim-1",
+            claimTitle: "Reembolso médico",
+            claimStatus: "information_required",
+            requirementId: "req-1",
+            title: "Factura",
+          },
+        ],
+        activeFollowUps: [
+          {
+            id: "claim-1",
+            title: "Reembolso médico",
+            status: "information_required",
+            nextDeadline: "2026-12-12",
+          },
+        ],
+        informationRequired: [
+          {
+            id: "claim-1",
+            title: "Reembolso médico",
+            status: "information_required",
+            nextDeadline: "2026-12-12",
+          },
+        ],
+        receiptsToConfirm: [],
+      },
+      finance: {
+        from: null,
+        to: null,
+        policyId: null,
+        currencies: [],
+        monthly: [],
+        methodology: "",
+      },
+      notifications: { available: true, items: [], reason: "" },
+      quickLinks: [
+        ["Mis pólizas", "/asegurado/polizas"],
+        ["Mis beneficios", "/asegurado/beneficios"],
+        ["Estimar costos", "/asegurado/estimar-costos"],
+        ["Preanálisis", "/asegurado/preanalisis"],
+        ["Reembolsos", "/asegurado/reembolsos"],
+        ["Mis finanzas", "/asegurado/finanzas"],
+        ["SeguroChat", "/asegurado/copilot"],
+        ["Asistencias", "/asegurado/asistencia"],
+      ].map(([label, href]) => ({ label, href })),
+      ai: { automaticRequests: false },
+    },
+  });
+  financeSummaryMock.mockResolvedValue({
+    summary: {
+      from: null,
+      to: null,
+      policyId: null,
+      monthly: [],
+      methodology: "",
+      currencies: [
+        {
+          currency: "CRC",
+          expenses: "500.00",
+          premiums: "0.00",
+          deductible: "0.00",
+          copay: "0.00",
+          outOfPocket: "500.00",
+          other: "0.00",
+          reimbursementsReceived: "200.00",
+          totalOutflow: "500.00",
+        },
+      ],
+    },
+  });
+  claimsMock.mockResolvedValue({
+    claims: [
+      {
+        id: "claim-1",
+        currency: "CRC",
+        eventDate: "2026-12-03",
+        status: "approved",
+        amountRequested: "1000.00",
+        amountApproved: "600.00",
+        amountReceived: "200.00",
+      },
+      {
+        id: "claim-2",
+        currency: "CRC",
+        eventDate: "2026-12-04",
+        status: "submitted",
+        amountRequested: "1000.00",
+        amountApproved: null,
+        amountReceived: "0.00",
+      },
+    ] as never,
+  });
+  expensesMock.mockResolvedValue({
+    expenses: [
+      {
+        id: "expense-1",
+        claimTrackingId: "claim-1",
+        amount: "500.00",
+        currency: "CRC",
+        incurredOn: "2026-12-03",
+      },
+    ] as never,
+  });
+
+  renderWithRole("insured", <InsuredDashboardPage />);
   expect(
-    screen.getByRole("link", { name: "Ver notificaciones" }),
-  ).toHaveAttribute("href", "/asegurado/notificaciones");
+    await screen.findByText("Reembolso médico: Factura"),
+  ).toBeInTheDocument();
+  expect(financeInsightsMock).toHaveBeenCalledWith(
+    "synthetic-token",
+    expect.any(Object),
+  );
+  expect(requestFinanceInsightsMock).not.toHaveBeenCalled();
+  expect(screen.getAllByText("Reembolso médico").length).toBeGreaterThan(1);
+  await actor.selectOptions(
+    screen.getByRole("combobox", { name: /Período/ }),
+    "all",
+  );
+  expect(screen.getByText(/1\D*400,00/)).toBeInTheDocument();
+  expect(await screen.findByText(/300,00/)).toBeInTheDocument();
+  expect(
+    screen.getByText("Dar seguimiento a una preautorización").parentElement,
+  ).toHaveTextContent("aún no cuenta con seguimiento");
+  for (const label of [
+    "Mis pólizas",
+    "Mis beneficios",
+    "Estimar costos",
+    "Preanálisis",
+    "Reembolsos",
+    "Mis finanzas",
+    "SeguroChat",
+    "Asistencias",
+  ])
+    expect(screen.getByRole("link", { name: label })).toHaveAttribute(
+      "href",
+      expect.stringMatching(/^\/asegurado\//),
+    );
+  expect(
+    screen.getByRole("link", { name: "Consultar mis finanzas" }),
+  ).toHaveAttribute("href", "/asegurado/finanzas");
+
+  await actor.selectOptions(
+    screen.getByRole("combobox", { name: /Período/ }),
+    "year",
+  );
+  await waitFor(() =>
+    expect(financeSummaryMock).toHaveBeenLastCalledWith(
+      "synthetic-token",
+      expect.objectContaining({
+        from: expect.stringMatching(/^\d{4}-01-01$/),
+        to: expect.any(String),
+      }),
+    ),
+  );
 });
 
 test("M06 comunica 911 y ausencia de información verificada sin inventar proveedores", async () => {
