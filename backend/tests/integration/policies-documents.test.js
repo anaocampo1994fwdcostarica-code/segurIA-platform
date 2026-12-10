@@ -68,6 +68,18 @@ test('carga autenticada de PDF sintético de 13,66 MiB y 39 páginas crea borrad
   expect(saved.equals(pdf)).toBe(true);
   const job = await DocumentProcessingJob.findOne({ where: { documentId: document.id } });
   expect(job.pageCount).toBe(39);
+
+  // Repetir el mismo PDF no crea otra póliza: la pantalla recibe a cuál abrir.
+  const repeated = await request(app)
+    .post('/api/policies')
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('policyType', 'medical')
+    .attach('file', pdf, { filename: 'poliza-sintetica-39.pdf', contentType: 'application/pdf' });
+  expect(repeated.status).toBe(409);
+  expect(repeated.body).toMatchObject({
+    error: 'DUPLICATE_POLICY_DOCUMENT',
+    detalles: { policyId: policy.id, versionId: version.id },
+  });
 });
 
 async function clear() {
