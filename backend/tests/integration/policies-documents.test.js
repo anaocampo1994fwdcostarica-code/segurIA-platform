@@ -27,6 +27,9 @@ const runtime = require('../../src/modules/insurance-intelligence/agents/runtime
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
+const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { PDFDocument } = require('pdf-lib');
+const { randomBytes } = require('node:crypto');
 const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
@@ -38,6 +41,34 @@ let passwordHash;
 let organization;
 let otherOrganization;
 let tokens;
+
+test('carga autenticada de PDF sintético de 13,66 MiB y 39 páginas crea borrador y conserva original', async () => {
+  const pages = Array.from({ length: 39 }, (_, index) => [`PAGINA SINTETICA ${index + 1}`]);
+  pages[38].push('COBERTURA: Beneficio ficticio de la pagina 39.');
+  const original = await PDFDocument.load(createPolicyPdf(pages));
+  const targetBytes = Math.round(13.66 * 1024 * 1024);
+  await original.attach(randomBytes(targetBytes - 50000), 'contenido-sintetico.bin', {
+    mimeType: 'application/octet-stream',
+    description: 'Relleno aleatorio para probar el límite de carga',
+  });
+  const pdf = Buffer.from(await original.save({ useObjectStreams: false }));
+  expect(pdf.length).toBeGreaterThan(13 * 1024 * 1024);
+  expect(pdf.length).toBeLessThan(15 * 1024 * 1024);
+  const response = await request(app)
+    .post('/api/policies')
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('policyType', 'medical')
+    .attach('file', pdf, { filename: 'poliza-sintetica-39.pdf', contentType: 'application/pdf' });
+  expect(response.status).toBe(201);
+  const policy = await Policy.findByPk(response.body.policy.id);
+  expect(policy.policyNumberEncrypted).toBeNull();
+  const version = await PolicyVersion.findByPk(response.body.policy.versionId);
+  const document = await Document.findByPk(version.documentId);
+  const saved = await storage.read(document.storageKey);
+  expect(saved.equals(pdf)).toBe(true);
+  const job = await DocumentProcessingJob.findOne({ where: { documentId: document.id } });
+  expect(job.pageCount).toBe(39);
+});
 
 async function clear() {
   await releaseTestAdmins();
