@@ -10,7 +10,7 @@ function origin(item: Interaction) {
   if (item.mode === "none" || item.promptVersion === "sin-llamada")
     return "Preparado por SegurIA, sin modelo de IA";
   if (item.mode === "simulated") return "Simulado";
-  if (item.status === "provider_error") return "El servicio no respondió";
+  if (item.status === "provider_error") return "No se pudo completar";
   return "Procesado con inteligencia artificial";
 }
 

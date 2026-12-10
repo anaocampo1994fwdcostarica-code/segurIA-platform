@@ -9,6 +9,13 @@ const agentMemory = require('../insurance-intelligence/agent-memory.service');
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const normalize = (value) => String(value).replace(/\s+/g, ' ').trim();
 
+const inTransaction = (write, onWrite) =>
+  sequelize.transaction(async (transaction) => {
+    const rows = await write(transaction);
+    await onWrite?.(transaction, rows);
+    return rows;
+  });
+
 async function add(ctx, policyId, input) {
   const sources = await contractDocuments.list(ctx, policyId);
   const source = sources.find((item) => item.id === input.sourceContractDocumentId);
@@ -36,11 +43,13 @@ async function add(ctx, policyId, input) {
   }
 }
 
-async function recordPolicyReaderProposals(ctx, policyId, sourceContractDocumentId, runId, proposals) {
+// `onWrite(transaction, filas)` escribe en la misma transacción lo que depende de las propuestas
+// (el historial de IA); se llama aunque no haya ninguna propuesta.
+async function recordPolicyReaderProposals(ctx, policyId, sourceContractDocumentId, runId, proposals, { onWrite } = {}) {
   const sources = await contractDocuments.list(ctx, policyId);
   const source = sources.find((item) => item.id === sourceContractDocumentId);
   if (!source) throw missing();
-  return sequelize.transaction(async (transaction) => {
+  const write = async (transaction) => {
     if (proposals.length === 0) return [];
     await PolicyContractClause.bulkCreate(proposals.map((proposal) => ({
       ...proposal, policyId, ownerUserId: ctx.userId, sourceContractDocumentId,
@@ -56,10 +65,11 @@ async function recordPolicyReaderProposals(ctx, policyId, sourceContractDocument
       transaction,
     });
     return rows.map((row) => row.toJSON());
-  });
+  };
+  return inTransaction(write, onWrite);
 }
 
-async function recordPolicyReaderProposalBatch(ctx, policyId, runId, batches) {
+async function recordPolicyReaderProposalBatch(ctx, policyId, runId, batches, { onWrite } = {}) {
   const sources = await contractDocuments.list(ctx, policyId);
   const sourceIds = new Set(sources.map((item) => item.id));
   if (batches.some((batch) => !sourceIds.has(batch.sourceContractDocumentId))) throw missing();
@@ -69,8 +79,8 @@ async function recordPolicyReaderProposalBatch(ctx, policyId, runId, batches) {
     evidenceStatus: 'needs_review', sourceType: 'policy_reader', analysisRunId: runId,
     recordedByUserId: ctx.userId,
   })));
-  if (!proposals.length) return [];
-  return sequelize.transaction(async (transaction) => {
+  const write = async (transaction) => {
+    if (!proposals.length) return [];
     await PolicyContractClause.bulkCreate(proposals, { transaction, ignoreDuplicates: true });
     const rows = await PolicyContractClause.findAll({
       where: { policyId, ownerUserId: ctx.userId,
@@ -79,7 +89,8 @@ async function recordPolicyReaderProposalBatch(ctx, policyId, runId, batches) {
       order: [['sourcePage', 'ASC'], ['clauseKey', 'ASC']], transaction,
     });
     return rows.map((row) => row.toJSON());
-  });
+  };
+  return inTransaction(write, onWrite);
 }
 
 async function confirmPolicyReaderCandidate(ctx, policyId, contractClauseId) {

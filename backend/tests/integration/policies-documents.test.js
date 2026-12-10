@@ -303,7 +303,7 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   };
   const assertAi = jest.spyOn(interactions, 'assertCanRun').mockResolvedValue('generation');
   const runAgent = jest.spyOn(runtime, 'runAgent').mockResolvedValue({ kind: 'final', output: analysisOutput,
-    run: { id: '54a1a65a-3a22-458b-a47a-047f847b5ff6', mode: 'simulated',
+    run: { id: '54a1a65a-3a22-458b-a47a-047f847b5ff6', mode: 'simulated', usage: { input: null, output: null },
       state: { facts: { pagesRead: new Set([1]) } } } });
   const proposed = await request(app).post(`${base}/${general.body.document.id}/analyze`)
     .set('Authorization', `Bearer ${tokens.a}`).send({});
@@ -328,7 +328,7 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
       quote: 'Certificado plan 100000000 colones', amount: null, currency: null },
     { clauseType: 'limit', title: 'Límite de condiciones', sectionRef: null, pageNumber: 2,
       quote: 'Planes 100000000 250000000 500000000 colones', amount: null, currency: null },
-  ] }, run: { id: 'ce0a1f66-2b72-4cc2-8d6f-a67f8024e842', mode: 'simulated',
+  ] }, run: { id: 'ce0a1f66-2b72-4cc2-8d6f-a67f8024e842', mode: 'simulated', usage: { input: null, output: null },
     state: { facts: { pagesRead: new Set([1, 2]) } } } });
   const joint = await request(app).post(`${base}/analyze`).set('Authorization', `Bearer ${tokens.a}`).send({});
   expect(joint.status).toBe(200);

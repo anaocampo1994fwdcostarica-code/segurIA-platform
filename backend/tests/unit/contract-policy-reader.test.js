@@ -26,7 +26,7 @@ function setupAnalysis({ rawPage = 'Atención en red autorizada para hospitaliza
     pages: [{ pageNumber: 1, text: rawPage }], characterCount: rawPage.length,
   });
   jest.spyOn(runtime, 'runAgent').mockResolvedValue({ kind: 'final', output, run: {
-    id: 'e4a73869-29dc-4e6a-9d96-c9c43b610eef', mode: 'simulated', state: { facts: { pagesRead: new Set([1]) } },
+    id: 'e4a73869-29dc-4e6a-9d96-c9c43b610eef', mode: 'simulated', usage: { input: null, output: null }, state: { facts: { pagesRead: new Set([1]) } },
   } });
 }
 
@@ -43,6 +43,7 @@ test('PolicyReader persiste propuestas solo para citas literales y las deja pend
   expect(clauses.recordPolicyReaderProposals).toHaveBeenCalledWith(
     ctx, 'policy', source.id, 'e4a73869-29dc-4e6a-9d96-c9c43b610eef',
     [expect.objectContaining({ evidenceStatus: 'needs_review', sourceType: 'policy_reader', sourceContractDocumentId: source.id })],
+    { onWrite: expect.any(Function) },
   );
   expect(result).toMatchObject({ status: 'needs_review', mode: 'simulated', clauses: [persisted] });
 });
@@ -51,7 +52,7 @@ test('descarta como evidencia cualquier cita que no aparezca literalmente en el 
   setupAnalysis({ rawPage: 'Texto diferente del contenido citado por el modelo.' });
   jest.spyOn(clauses, 'recordPolicyReaderProposals').mockResolvedValue([]);
   const result = await service.analyze(ctx, 'policy', source.id);
-  expect(clauses.recordPolicyReaderProposals).toHaveBeenCalledWith(ctx, 'policy', source.id, expect.any(String), []);
+  expect(clauses.recordPolicyReaderProposals).toHaveBeenCalledWith(ctx, 'policy', source.id, expect.any(String), [], { onWrite: expect.any(Function) });
   expect(result).toMatchObject({ status: 'insufficient_evidence', clauses: [] });
 });
 

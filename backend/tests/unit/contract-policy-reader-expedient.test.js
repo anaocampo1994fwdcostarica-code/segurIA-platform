@@ -34,7 +34,7 @@ test('one execution compares confirmed documents and retains each literal citati
   ] };
   const runId = 'e4a73869-29dc-4e6a-9d96-c9c43b610eef';
   jest.spyOn(runtime, 'runAgent').mockResolvedValue({ kind: 'final', output, run: {
-    id: runId, mode: 'simulated', state: { facts: { pagesRead: new Set([1, 2]) } },
+    id: runId, mode: 'simulated', usage: { input: null, output: null }, state: { facts: { pagesRead: new Set([1, 2]) } },
   } });
   jest.spyOn(clauses, 'recordPolicyReaderProposalBatch').mockImplementation(async (_ctx, _policy, _run, batches) =>
     batches.flatMap(({ sourceContractDocumentId, proposals }) =>
@@ -51,7 +51,7 @@ test('one execution compares confirmed documents and retains each literal citati
   expect(clauses.recordPolicyReaderProposalBatch).toHaveBeenCalledWith(ctx, 'policy', runId, [
     { sourceContractDocumentId: first.id, proposals: [expect.objectContaining({ sourcePage: 1, sourceQuote: output.clauses[0].quote })] },
     { sourceContractDocumentId: second.id, proposals: [expect.objectContaining({ sourcePage: 3, sourceQuote: output.clauses[1].quote })] },
-  ]);
+  ], { onWrite: expect.any(Function) });
   expect(result).toMatchObject({ status: 'needs_review', sourceCount: 2, excludedDocuments: 1,
     clauses: [expect.objectContaining({ sourceContractDocumentId: first.id, evidenceStatus: 'needs_review' }),
       expect.objectContaining({ sourceContractDocumentId: second.id, evidenceStatus: 'needs_review' })] });
