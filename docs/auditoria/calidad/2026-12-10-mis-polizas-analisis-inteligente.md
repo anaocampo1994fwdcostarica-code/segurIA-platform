@@ -47,7 +47,7 @@ La prueba sintética de integración usa el endpoint y runtime real con persiste
 - Frontend: typecheck, lint y build aprobados.
 - Backend: lint aprobado.
 - El build de Vite muestra una advertencia de tamaño de bundles mayores a 500 kB; la compilación finaliza correctamente.
-- Servidor frontend de desarrollo disponible en `http://127.0.0.1:5173/` (HTTP 200). No se realizó una revisión visual con navegador automatizado. La API local no se inició como parte de esta validación.
+- Servidor frontend de desarrollo disponible en `http://127.0.0.1:5173/` (HTTP 200). La API existente respondió HTTP 200 en `/api/health` y `/api/ready`; no se reinició. No se realizó una revisión visual con navegador automatizado.
 
 ## Parcial o pendiente
 
@@ -69,7 +69,7 @@ cd C:\Users\HP8D3\OneDrive\Desktop\segurIA\seguria-platform\frontend
 npm run dev -- --host 127.0.0.1
 ```
 
-Abrir `http://127.0.0.1:5173/`. La API no estaba corriendo al cerrar esta validación; el inicio de sesión y operaciones conectadas al backend requieren levantar el servicio local con su configuración autorizada.
+Abrir `http://127.0.0.1:5173/`. La API local existente en `http://127.0.0.1:3001` respondió en health y ready durante la validación.
 
 ## Git
 
