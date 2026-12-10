@@ -400,7 +400,7 @@ test('documentos sin texto, sin cláusulas, demasiado largos o alterados fallan 
   expect((await as('owner').post(`${base(empty)}/analysis/confirm`, {})).body.error).toBe('ANALYSIS_NOT_READY');
   const prose = await seedPolicy([['Texto sintético sin encabezados reconocibles.']]);
   expect((await as('owner').post(`${base(prose)}/analysis`, {})).body.errorCode).toBe('NO_CITABLE_CLAUSES');
-  const long = await seedPolicy(Array.from({ length: 31 }, () => ['Página sintética']));
+  const long = await seedPolicy(Array.from({ length: 101 }, () => ['Página sintética']));
   expect((await as('owner').post(`${base(long)}/analysis`, {})).body.error).toBe('AI_INPUT_TOO_LARGE');
   const altered = await seedPolicy();
   storage.read.mockResolvedValue(createPolicyPdf([['otro contenido']]));

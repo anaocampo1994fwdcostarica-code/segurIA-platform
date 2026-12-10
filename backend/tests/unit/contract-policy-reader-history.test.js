@@ -15,7 +15,13 @@ const source = {
   documentType: 'individual_certificate',
   confirmationStatus: 'confirmed',
 };
-const run = { id: 'run-1', mode: 'live', model: 'modelo', usage: { input: 10, output: 5 }, state: { facts: {} } };
+const run = {
+  id: 'run-1',
+  mode: 'live',
+  model: 'modelo',
+  usage: { input: 10, output: 5 },
+  state: { facts: { pagesRead: new Set([1]) } },
+};
 const trace = { agent: 'policy_reader', policyId: 'policy', policyVersionId: null };
 const analyses = [
   ['individual', () => service.analyze(ctx, 'policy', source.id)],
@@ -37,8 +43,8 @@ afterEach(() => jest.restoreAllMocks());
 describe.each(analyses)('análisis %s', (_name, execute) => {
   test.each([
     ['abstention', { status: 'insufficient_info' }, 'insufficient_evidence'],
-    ['limit', { status: 'provider_error', errorCode: 'AI_INVALID_RESPONSE' }, 'needs_review'],
-    ['clarification', { status: 'provider_error', errorCode: 'AI_INVALID_RESPONSE' }, 'needs_review'],
+    ['limit', { status: 'provider_error', errorCode: 'AI_INVALID_RESPONSE' }, 'partial'],
+    ['clarification', { status: 'provider_error', errorCode: 'AI_INVALID_RESPONSE' }, 'partial'],
   ])('registra el desenlace %s con el consumo real de la ejecución', async (kind, expected, status) => {
     jest.spyOn(runtime, 'runAgent').mockResolvedValue({ kind, run });
 

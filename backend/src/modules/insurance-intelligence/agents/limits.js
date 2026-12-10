@@ -12,8 +12,9 @@ const AGENT_LIMITS = Object.freeze({
   cost_advisor: { decisions: 4, toolCalls: 4 },
   document_check: { decisions: 4, toolCalls: 4 },
   financial_insights: { decisions: 4, toolCalls: 4 },
-  // Metadatos, análisis previo, hasta dos lecturas, cierre y un margen de corrección.
-  policy_reader: { decisions: 6, toolCalls: 5 },
+  // Cota compartida de hasta cinco segmentos por póliza; el medidor monetario sigue limitando
+  // el análisis completo a sus topes existentes de llamadas, tokens y costo.
+  policy_reader: { decisions: 40, toolCalls: 30 },
 });
 
 // Los topes de consumo del proveedor (llamadas con reintentos, tokens y costo) están en meter.js.

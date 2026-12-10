@@ -61,6 +61,17 @@ export interface Analysis {
   analyzedAt: string | null;
   summary: Array<{ statement: string; pages: number[] }>;
   clauses: Clause[];
+  processing: {
+    totalPages: number;
+    pagesProcessed: number;
+    pagesWithoutText: number;
+    pagesPending: number;
+    pendingPageNumbers: number[];
+    segmentsProcessed: number;
+    totalSegments: number;
+    coverageStatus: "complete" | "partial";
+    coverageReason: string | null;
+  } | null;
 }
 export interface PolicyPage {
   pageNumber: number;

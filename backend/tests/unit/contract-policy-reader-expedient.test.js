@@ -138,8 +138,8 @@ test('requires confirmed typed documents and rejects an oversized expediente bef
 
   jest.spyOn(contractDocuments, 'list').mockResolvedValue([makeSource({})]);
   jest.spyOn(documents, 'extractOwnDocumentPages').mockResolvedValue({
-    pages: Array.from({ length: 31 }, (_, index) => ({ pageNumber: index + 1, text: 'text' })),
-    characterCount: 31,
+    pages: Array.from({ length: 101 }, (_, index) => ({ pageNumber: index + 1, text: 'text' })),
+    characterCount: 101,
   });
   await expect(service.analyzeExpedient(ctx, 'policy')).rejects.toMatchObject({ code: 'AI_INPUT_TOO_LARGE' });
   expect(runtime.runAgent).not.toHaveBeenCalled();

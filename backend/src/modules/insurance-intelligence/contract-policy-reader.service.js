@@ -9,10 +9,8 @@ const runtime = require('./agents/runtime');
 const { getAgent } = require('./agents/definitions');
 const { validateReading } = require('./policy-reader.service');
 const { redact, quoteMatches } = require('./text-safety');
+const { segmentPages } = require('./policy-reader-segments');
 
-const MAX_PAGES = 30;
-const MAX_CHARS = 60_000;
-const MAX_EXPEDIENT_PAGES = 30;
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const clauseKey = (item) => {
   const slug = item.title
@@ -57,12 +55,12 @@ function recordRunFailure(ctx, base, sourceContractDocumentIds, error, latencyMs
 
 // Ejecuta el motor y prepara el rastro para el historial. Cada análisis solicitado deja su propio
 // registro; las fuentes leídas van dentro del resultado cifrado.
-async function execute(ctx, policyId, sourceContractDocumentIds, args) {
+async function execute(ctx, policyId, sourceContractDocumentIds, args, parent = null) {
   const started = Date.now();
   const base = { agent: AGENT, policyId, policyVersionId: null, promptVersion: getAgent(AGENT).version };
   let outcome;
   try {
-    outcome = await runtime.runAgent({ agentId: AGENT, ctx, ...args });
+    outcome = await runtime.runAgent({ agentId: AGENT, ctx, ...args, ...(parent && { parent }) });
   } catch (error) {
     // El registro del fallo nunca sustituye al error original.
     await recordRunFailure(ctx, base, sourceContractDocumentIds, error, Date.now() - started).catch(() => {});
@@ -81,6 +79,107 @@ async function execute(ctx, policyId, sourceContractDocumentIds, args) {
       latencyMs: Date.now() - started,
     },
     result: { runId: run.id, sourceContractDocumentIds },
+  };
+}
+
+async function executeSegments(ctx, policyId, sourceContractDocumentIds, { scope, sections, objective, pages }) {
+  const segments = segmentPages(pages);
+  const runs = [];
+  const latencies = [];
+  const clauses = new Map();
+  const summaries = new Map();
+  let rootRun = null;
+  const processedPages = new Set();
+  let hasFinalOutput = false;
+  for (const segment of segments) {
+    const originals = segment.pages.filter((page) => !page.boundaryContext);
+    const execution = await execute(
+      ctx,
+      policyId,
+      sourceContractDocumentIds,
+      {
+        scope,
+        sections,
+        input: {
+          pages: segment.pages,
+          characterCount: segment.characterCount,
+          documentPageCount: pages.length,
+          segmentNumber: segment.index,
+          segmentCount: segments.length,
+        },
+        objective: `${objective} Analice el segmento ${segment.index} de ${segments.length} del expediente de ${pages.length} páginas virtuales (páginas ${originals[0].pageNumber}–${originals.at(-1).pageNumber}). Lea todas las páginas del segmento; la página marcada como contexto conserva el final de la sección anterior. No infiera información y cite la página original indicada.`,
+      },
+      rootRun,
+    );
+    if (!rootRun) rootRun = execution.run;
+    const readNumbers = new Set(execution.run.state.facts.pagesRead ?? []);
+    const segmentComplete = segment.pages.every((page) => readNumbers.has(page.pageNumber));
+    originals.filter((page) => readNumbers.has(page.pageNumber)).forEach((page) => processedPages.add(page.pageNumber));
+    runs.push(execution.run);
+    latencies.push(execution.trace.latencyMs);
+    if (!segmentComplete || !['final', 'abstention'].includes(execution.outcome.kind)) {
+      const processing = processingStats(pages, processedPages, runs.length, segments.length);
+      return {
+        complete: false,
+        execution: {
+          ...execution,
+          result: { ...execution.result, runIds: runs.map((run) => run.id), processing },
+        },
+        processing,
+      };
+    }
+    if (execution.outcome.kind === 'final') {
+      hasFinalOutput = true;
+      const read = segment.pages.filter((page) => readNumbers.has(page.pageNumber));
+      const validated = validateReading(execution.outcome.output, read);
+      for (const clause of validated.clauses)
+        clauses.set(`${clause.clauseType}:${clause.pageNumber}:${clause.quote}`, clause);
+      for (const item of validated.summary) summaries.set(`${item.statement}:${item.pages.join(',')}`, item);
+    }
+  }
+  const processing = processingStats(pages, processedPages, segments.length, segments.length);
+  const numeric = (key) => {
+    const values = runs.map((run) => run.usage[key]);
+    return values.every(Number.isSafeInteger) ? values.reduce((sum, value) => sum + value, 0) : null;
+  };
+  return {
+    complete: true,
+    execution: {
+      outcome: { kind: hasFinalOutput ? 'final' : 'abstention' },
+      run: rootRun,
+      trace: {
+        agent: AGENT,
+        policyId,
+        policyVersionId: null,
+        promptVersion: getAgent(AGENT).version,
+        isSimulated: runs.every((run) => run.mode === 'simulated'),
+        model: runs.find((run) => run.model)?.model ?? null,
+        inputTokens: numeric('input'),
+        outputTokens: numeric('output'),
+        latencyMs: latencies.reduce((sum, value) => sum + value, 0),
+      },
+      result: { runId: rootRun.id, sourceContractDocumentIds, runIds: runs.map((run) => run.id), processing },
+    },
+    processing,
+    reading: { clauses: [...clauses.values()], summary: [...summaries.values()] },
+  };
+}
+
+function processingStats(pages, processed, segmentsProcessed, totalSegments) {
+  return {
+    totalPages: pages.length,
+    pagesProcessed: processed.size,
+    pagesWithoutText: pages.filter((page) => !page.text.trim()).length,
+    pagesPending: pages.length - processed.size,
+    pendingPageNumbers: pages.filter((page) => !processed.has(page.pageNumber)).map((page) => page.pageNumber),
+    segmentsProcessed,
+    totalSegments,
+    coverageStatus: processed.size === pages.length && pages.every((page) => page.text.trim()) ? 'complete' : 'partial',
+    coverageReason: pages.some((page) => !page.text.trim())
+      ? 'PAGES_WITHOUT_EXTRACTABLE_TEXT'
+      : processed.size < pages.length
+        ? 'PAGES_PENDING'
+        : null,
   };
 }
 
@@ -131,33 +230,50 @@ async function analyze(ctx, policyId, contractDocumentId) {
   const source = sources.find((item) => item.id === contractDocumentId);
   if (!source) throw missing();
   const extracted = await documents.extractOwnDocumentPages(ctx, source.documentId);
-  if (extracted.pages.length > MAX_PAGES || extracted.characterCount > MAX_CHARS)
-    throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El documento supera el límite permitido para la IA');
   if (extracted.characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (no se usa OCR)');
 
   const version = { ...contractScope(policy), documentType: source.documentType };
   const pages = extracted.pages.map((page) => ({ pageNumber: page.pageNumber, text: redact(page.text, version) }));
-  const execution = await execute(ctx, policy.id, [source.id], {
+  const segmented = await executeSegments(ctx, policy.id, [source.id], {
     scope: { version },
-    input: { pages, characterCount: extracted.characterCount },
     objective: `Analice este documento contractual de tipo ${source.documentType}. Identifique cláusulas verificables; no infiera texto que no aparezca en sus páginas.`,
+    pages,
   });
+  const { execution, processing } = segmented;
   const { outcome, run } = execution;
-  if (outcome.kind !== 'final') {
+  if (!segmented.complete) {
     await unfinished(ctx, execution);
     return {
-      status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'needs_review',
+      status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'partial',
       sourceDocumentId: source.id,
       runId: run.id,
       mode: run.mode,
       summary: [],
       clauses: [],
+      processing,
     };
   }
 
-  const readPages = pages.filter((page) => run.state.facts.pagesRead?.has(page.pageNumber));
-  const reading = validateReading(outcome.output, readPages);
+  const { reading } = segmented;
+  if (outcome.kind === 'abstention' && reading.clauses.length === 0) {
+    await persist(ctx, execution, () =>
+      interactions.record(ctx, {
+        ...execution.trace,
+        status: 'insufficient_info',
+        result: { ...execution.result, summary: reading.summary },
+      }),
+    );
+    return {
+      status: 'insufficient_evidence',
+      sourceDocumentId: source.id,
+      runId: run.id,
+      mode: run.mode,
+      summary: reading.summary,
+      clauses: [],
+      processing,
+    };
+  }
   const rawPages = new Map(extracted.pages.map((page) => [page.pageNumber, page.text]));
   const candidates = reading.clauses
     .filter((item) => item.quote.length <= 1000 && quoteMatches(rawPages.get(item.pageNumber) ?? '', item.quote))
@@ -189,6 +305,7 @@ async function analyze(ctx, policyId, contractDocumentId) {
     mode: run.mode,
     summary: reading.summary,
     clauses: persisted,
+    processing,
   };
 }
 
@@ -211,7 +328,6 @@ async function analyzeExpedient(ctx, policyId) {
   const pageMap = new Map();
   const pages = [];
   const sourceRanges = [];
-  let characterCount = 0;
   for (const source of eligible) {
     const extracted = await documents.extractOwnDocumentPages(ctx, source.documentId);
     if (extracted.characterCount === 0)
@@ -220,22 +336,14 @@ async function analyzeExpedient(ctx, policyId) {
         'DOCUMENT_WITHOUT_TEXT',
         'Un documento confirmado no tiene texto extraíble (no se usa OCR)',
       );
-    if (
-      pages.length + extracted.pages.length > MAX_EXPEDIENT_PAGES ||
-      characterCount + extracted.characterCount > MAX_CHARS
-    )
-      throw new AppError(
-        422,
-        'AI_INPUT_TOO_LARGE',
-        'El expediente supera el límite permitido para una ejecución de PolicyReader',
-      );
+    if (pages.length + extracted.pages.length > 200)
+      throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El expediente supera el límite de extracción de 200 páginas');
     const firstPage = pages.length + 1;
     for (const page of extracted.pages) {
       const virtualPage = pages.length + 1;
       pages.push({ pageNumber: virtualPage, text: redact(page.text, contractScope(policy)) });
       pageMap.set(virtualPage, { source, pageNumber: page.pageNumber, rawText: page.text });
     }
-    characterCount += extracted.characterCount;
     sourceRanges.push({
       documentType: source.documentType,
       versionLabel: source.versionLabel,
@@ -247,33 +355,54 @@ async function analyzeExpedient(ctx, policyId) {
   }
 
   const version = contractScope(policy);
-  const execution = await execute(
+  const segmented = await executeSegments(
     ctx,
     policy.id,
     eligible.map((source) => source.id),
     {
       scope: { version },
-      input: { pages, characterCount },
       sections: { fuentes_del_expediente: JSON.stringify(sourceRanges) },
       objective:
         'Analice conjuntamente todas las fuentes contractuales confirmadas. Compare cláusulas entre documentos, identifique coincidencias y contradicciones, pero no infiera precedencia legal. Cada cita debe corresponder a la página virtual correcta; las propuestas quedan pendientes de confirmación humana.',
+      pages,
     },
   );
+  const { execution, processing } = segmented;
   const { outcome, run } = execution;
-  if (outcome.kind !== 'final') {
+  if (!segmented.complete) {
     await unfinished(ctx, execution);
     return {
-      status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'needs_review',
+      status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'partial',
       runId: run.id,
       mode: run.mode,
       sourceCount: eligible.length,
       summary: [],
       clauses: [],
+      processing,
     };
   }
 
-  const readPages = pages.filter((page) => run.state.facts.pagesRead?.has(page.pageNumber));
-  const reading = validateReading(outcome.output, readPages);
+  const { reading } = segmented;
+  if (execution.outcome.kind === 'abstention' && reading.clauses.length === 0) {
+    const history = await persist(ctx, execution, () =>
+      interactions.record(ctx, {
+        ...execution.trace,
+        status: 'insufficient_info',
+        result: { ...execution.result, summary: reading.summary },
+      }),
+    );
+    return {
+      status: 'insufficient_evidence',
+      runId: execution.run.id,
+      mode: execution.run.mode,
+      sourceCount: eligible.length,
+      excludedDocuments: sources.length - eligible.length,
+      summary: reading.summary,
+      clauses: [],
+      processing: segmented.processing,
+      interactionId: history.id ?? null,
+    };
+  }
   const bySource = new Map();
   for (const item of reading.clauses) {
     const mapped = pageMap.get(item.pageNumber);
@@ -313,6 +442,7 @@ async function analyzeExpedient(ctx, policyId) {
     summary: reading.summary,
     clauses,
     excludedDocuments: sources.length - eligible.length,
+    processing,
   };
 }
 

@@ -207,6 +207,30 @@ function reader(input, tools) {
   const { readClauses } = require('./llm-simulator');
   const { state } = input;
   const { can, last, call } = tools;
+  if (input.input?.segmentNumber) {
+    const pages = input.input.pages ?? [];
+    const reads = state.observations.filter((item) => item.tool === 'leer_paginas' && item.ok);
+    const read = reads.flatMap((item) =>
+      item.data.paginas.map((page) => ({
+        pageNumber: page.pagina,
+        text: page.texto,
+      })),
+    );
+    const readNumbers = new Set(read.map((page) => page.pageNumber));
+    if (pages.some((page) => !readNumbers.has(page.pageNumber)))
+      return call('leer_paginas', {
+        desde: Math.min(...pages.map((page) => page.pageNumber)),
+        hasta: Math.max(...pages.map((page) => page.pageNumber)),
+      });
+    const clauses = readClauses(read);
+    return call('finalizar_respuesta', {
+      summary: clauses.slice(0, 6).map((clause, index) => ({
+        statement: clause.quote.slice(0, 400),
+        clauseIndexes: [index],
+      })),
+      clauses,
+    });
+  }
   if (can('consultar_documento')) return call('consultar_documento');
   const meta = last('consultar_documento')?.data;
   if (meta && meta.caracteres <= 30_000 && can('recuperar_analisis_anterior'))

@@ -12,9 +12,7 @@ const memories = require('./agents/memory-policies');
 const agentMemory = require('./agent-memory.service');
 const outbox = require('./orchestration/outbox');
 const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require('./text-safety');
-
-const MAX_PAGES = 30;
-const MAX_CHARS = 60_000;
+const { segmentPages } = require('./policy-reader-segments');
 
 async function getAnalysis(ctx, policyId, versionId) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
@@ -49,6 +47,7 @@ async function getAnalysis(ctx, policyId, versionId) {
     // y es lo único que consultan Copilot y los agentes hasta confirmar el nuevo.
     clauses: pending.length ? pending : current,
     currentClauses: pending.length ? current : [],
+    processing: latest?.result.processing ?? null,
   };
 }
 
@@ -85,9 +84,6 @@ function validateReading(output, pages) {
 
 async function readRedactedPages(ctx, version) {
   const { pages, characterCount } = await documents.extractOwnPolicyPages(ctx, version.documentId);
-  // Los límites se comprueban ANTES de procesar el texto con expresiones regulares.
-  if (pages.length > MAX_PAGES || characterCount > MAX_CHARS)
-    throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El documento supera el límite permitido para la IA');
   return { pages: pages.map((p) => ({ pageNumber: p.pageNumber, text: redact(p.text, version) })), characterCount };
 }
 
@@ -99,9 +95,58 @@ async function runReading(ctx, version, previous, memoryGeneration) {
   const { pages, characterCount } = await readRedactedPages(ctx, version);
   if (characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (posible documento escaneado)');
-
-  const { reading, trace, runId } = await readWithAgent(ctx, version, pages, characterCount);
+  const segments = segmentPages(pages);
+  const runs = [];
+  const clausesByEvidence = new Map();
+  const summariesByText = new Map();
+  const pagesProcessed = new Set();
+  let rootRun = null;
+  const started = Date.now();
+  for (const segment of segments) {
+    const result = await readWithAgent(ctx, version, segment, pages.length, segments.length, rootRun);
+    if (!rootRun) rootRun = result.run;
+    const readPages = new Set(result.run.state.facts.pagesRead ?? []);
+    if (segment.pages.some((page) => !readPages.has(page.pageNumber))) throw incomplete(result.run);
+    segment.pages.filter((page) => !page.boundaryContext).forEach((page) => pagesProcessed.add(page.pageNumber));
+    runs.push(result.run);
+    for (const clause of result.reading.clauses)
+      clausesByEvidence.set(`${clause.clauseType}:${clause.pageNumber}:${clause.quote}`, clause);
+    for (const item of result.reading.summary) summariesByText.set(`${item.statement}:${item.pages.join(',')}`, item);
+  }
+  const reading = { clauses: [...clausesByEvidence.values()], summary: [...summariesByText.values()] };
   const found = reading.clauses.length > 0;
+  const runId = rootRun.id;
+  const sumUsage = (key) => {
+    const values = runs.map((run) => run.usage[key]);
+    return values.every(Number.isSafeInteger) ? values.reduce((sum, value) => sum + value, 0) : null;
+  };
+  const trace = {
+    agent: rootRun.agent.id,
+    policyId: version.policyId,
+    policyVersionId: version.versionId,
+    promptVersion: rootRun.agent.version,
+    isSimulated: runs.every((run) => run.mode === 'simulated'),
+    model: runs.find((run) => run.model)?.model ?? null,
+    inputTokens: sumUsage('input'),
+    outputTokens: sumUsage('output'),
+    latencyMs: Date.now() - started,
+  };
+  const processing = {
+    totalPages: pages.length,
+    pagesProcessed: pagesProcessed.size,
+    pagesWithoutText: pages.filter((page) => page.text.length === 0).length,
+    pagesPending: pages.length - pagesProcessed.size,
+    pendingPageNumbers: pages.filter((page) => !pagesProcessed.has(page.pageNumber)).map((page) => page.pageNumber),
+    segmentsProcessed: segments.length,
+    totalSegments: segments.length,
+    coverageStatus:
+      pagesProcessed.size === pages.length && pages.every((page) => page.text.trim()) ? 'complete' : 'partial',
+    coverageReason: pages.some((page) => !page.text.trim())
+      ? 'PAGES_WITHOUT_EXTRACTABLE_TEXT'
+      : pagesProcessed.size < pages.length
+        ? 'PAGES_PENDING'
+        : null,
+  };
 
   // La llamada externa queda FUERA de la transacción de escritura.
   const interactionId = await sequelize.transaction(async (transaction) => {
@@ -113,7 +158,7 @@ async function runReading(ctx, version, previous, memoryGeneration) {
       {
         ...trace,
         status: found ? 'answered' : 'insufficient_info',
-        ...(found && { result: { summary: reading.summary } }),
+        result: { summary: reading.summary, processing, runIds: runs.map((run) => run.id) },
       },
       transaction,
     );
@@ -141,7 +186,7 @@ async function runReading(ctx, version, previous, memoryGeneration) {
       },
       runId,
     );
-  return { runId, interactionId };
+  return { runId, interactionId, runIds: runs.map((run) => run.id), processing };
 }
 
 const incomplete = (run) =>
@@ -150,7 +195,7 @@ const incomplete = (run) =>
   });
 
 /** El agente decide qué leer; solo se aceptan citas de las páginas que realmente leyó. */
-async function readWithAgent(ctx, version, pages, characterCount) {
+async function readWithAgent(ctx, version, segment, documentPageCount, segmentCount, parent = null) {
   const agent = getAgent('policy_reader');
   const base = { agent: agent.id, policyId: version.policyId, policyVersionId: version.versionId };
   const started = Date.now();
@@ -160,8 +205,15 @@ async function readWithAgent(ctx, version, pages, characterCount) {
       agentId: agent.id,
       ctx,
       scope: { version },
-      input: { pages, characterCount },
-      objective: 'Identifique las cláusulas verificables de esta póliza.',
+      ...(parent && { parent }),
+      input: {
+        pages: segment.pages,
+        characterCount: segment.characterCount,
+        documentPageCount,
+        segmentNumber: segment.index,
+        segmentCount,
+      },
+      objective: `Analice el segmento ${segment.index} de ${segmentCount} del documento completo de ${documentPageCount} páginas (páginas originales ${segment.pages.filter((page) => !page.boundaryContext).at(0).pageNumber}–${segment.pages.filter((page) => !page.boundaryContext).at(-1).pageNumber}). Lea todas las páginas de este segmento. La página marcada como contexto conserva el final del segmento anterior; úsela solo para interpretar cláusulas que continúan. Cite la página original y no infiera información.`,
     });
     if (outcome.kind === 'limit' || outcome.kind === 'clarification') throw incomplete(outcome.run);
   } catch (error) {
@@ -169,10 +221,10 @@ async function readWithAgent(ctx, version, pages, characterCount) {
     throw error;
   }
   const { run } = outcome;
-  const seen = pages.filter((page) => run.state.facts.pagesRead?.has(page.pageNumber));
+  const seen = segment.pages.filter((page) => run.state.facts.pagesRead?.has(page.pageNumber));
   return {
     reading: outcome.kind === 'final' ? validateReading(outcome.output, seen) : { clauses: [], summary: [] },
-    runId: run.id,
+    run,
     trace: {
       ...base,
       promptVersion: agent.version,

@@ -141,6 +141,18 @@ export default function AnalysisView({
             confirma antes de usarlas.
           </p>
         )}
+        {data.processing && (
+          <p className="ds-note" role="status">
+            Páginas procesadas: {data.processing.pagesProcessed} de{" "}
+            {data.processing.totalPages}.
+            {data.processing.pagesPending > 0 &&
+              ` Páginas pendientes: ${data.processing.pagesPending}.`}
+            {data.processing.pagesWithoutText > 0 &&
+              ` Páginas sin texto extraíble: ${data.processing.pagesWithoutText}.`}
+            {data.processing.coverageStatus === "partial" &&
+              " El resultado no cubre todas las páginas y no se presenta como completo."}
+          </p>
+        )}
         {data.status === "failed" && (
           <Alert tone="error">
             {AI_ERROR_MESSAGES[data.errorCode ?? ""] ??
@@ -157,8 +169,8 @@ export default function AnalysisView({
         {analyze.error && <Alert tone="error">{analyze.error}</Alert>}
         {analyze.busy && (
           <p role="status">
-            Analizando el documento. Puede tardar hasta un minuto y medio; no
-            cierre esta página.
+            Leyendo y analizando el documento por segmentos. No se muestra un
+            porcentaje de avance estimado; no cierre esta página.
           </p>
         )}
         <div className="insurance-actions">

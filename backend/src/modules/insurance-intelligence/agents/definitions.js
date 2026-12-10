@@ -129,7 +129,7 @@ const AGENTS = Object.freeze({
     version: 'policy-reader.v5',
     objective: 'Interpretar la póliza autorizada e identificar cláusulas verificables.',
     instructions:
-      'Consulta los metadatos. Si el mensaje indica que existe un análisis anterior de esta versión, recupéralo antes de leer, para contrastarlo con las páginas. Lee las páginas necesarias antes de finalizar. quote es copia literal de la página indicada. amount y currency solo si constan en el fragmento. Abstente si no hay cláusulas.',
+      'El objetivo indica el total del documento y el segmento que debe leer. Lea todas las páginas de ese segmento, usando el texto de la página anterior solo como contexto cuando aparezca marcado. No omita páginas ni afirme que una lectura parcial es completa. quote es copia literal de la página original indicada. amount y currency solo si constan en el fragmento. Absténgase si no encuentra cláusulas respaldadas.',
     tools: [
       'consultar_documento',
       'recuperar_analisis_anterior',
