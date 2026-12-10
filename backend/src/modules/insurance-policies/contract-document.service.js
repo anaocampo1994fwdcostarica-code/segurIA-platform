@@ -2,6 +2,7 @@ const { sequelize, Policy, PolicyContractDocument } = require('../../database/mo
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const documents = require('../document-management/document.service');
+const agentMemory = require('../insurance-intelligence/agent-memory.service');
 
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const serialize = (row) => ({
@@ -66,7 +67,7 @@ async function add(ctx, policyId, input, file) {
         });
         if (!parent) throw missing();
       }
-      return PolicyContractDocument.create({
+      const contractDocument = await PolicyContractDocument.create({
         policyId, ownerUserId: ctx.userId, documentId: doc.id,
         documentType: input.documentType, versionLabel: input.versionLabel ?? null,
         issuedOn: input.issuedOn ?? null, effectiveFrom: input.effectiveFrom ?? null,
@@ -79,6 +80,8 @@ async function add(ctx, policyId, input, file) {
         relationNote: input.relationNote ?? null,
         affectedBenefitKeys: input.affectedBenefitKeys ?? [],
       }, { transaction });
+      await agentMemory.invalidateForPolicy(ctx, policyId, transaction);
+      return contractDocument;
     });
     return serialize(row);
   } catch (error) {
@@ -100,11 +103,22 @@ async function confirm(ctx, policyId, contractDocumentId, input) {
   const normalize = (value) => String(value).replace(/\s+/g, ' ').trim();
   if (!page?.text || !normalize(page.text).includes(normalize(input.quote)))
     throw new AppError(400, 'QUOTE_NOT_VERIFIED', 'La cita no coincide con la página');
-  await row.update({
-    confirmationStatus: 'confirmed', confirmationPage: input.pageNumber,
-    confirmationQuote: input.quote, confirmedByUserId: ctx.userId, confirmedAt: new Date(),
+  const confirmed = await sequelize.transaction(async (transaction) => {
+    const locked = await PolicyContractDocument.findOne({
+      where: { id: contractDocumentId, policyId, ownerUserId: ctx.userId },
+      transaction, lock: transaction.LOCK.UPDATE,
+    });
+    if (!locked) throw missing();
+    if (locked.confirmationStatus === 'confirmed')
+      throw new AppError(409, 'DOCUMENT_ALREADY_CONFIRMED', 'El documento ya fue confirmado');
+    await locked.update({
+      confirmationStatus: 'confirmed', confirmationPage: input.pageNumber,
+      confirmationQuote: input.quote, confirmedByUserId: ctx.userId, confirmedAt: new Date(),
+    }, { transaction });
+    await agentMemory.invalidateForPolicy(ctx, policyId, transaction);
+    return locked;
   });
-  return serialize(row);
+  return serialize(confirmed);
 }
 
 module.exports = { add, confirm, list };

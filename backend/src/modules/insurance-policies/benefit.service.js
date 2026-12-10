@@ -4,6 +4,7 @@ const AppError = require('../../shared/errors/AppError');
 const contractDocuments = require('./contract-document.service');
 const resolution = require('./contract-resolution.service');
 const documents = require('../document-management/document.service');
+const agentMemory = require('../insurance-intelligence/agent-memory.service');
 
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const norm = (value) => String(value).replace(/\s+/g, ' ').trim();
@@ -39,10 +40,14 @@ async function add(ctx, policyId, input) {
     throw new AppError(400, 'CONTRACT_SOURCE_REQUIRED', 'Una oferta general no acredita contratación');
   let row;
   try {
-    row = await sequelize.transaction(async (transaction) => PolicyBenefit.create({
-      ...input, plan: input.plan ?? '', policyId, ownerUserId: ctx.userId, recordedByUserId: ctx.userId,
-      evidenceStatus: 'literal_verified',
-    }, { transaction }));
+    row = await sequelize.transaction(async (transaction) => {
+      const benefit = await PolicyBenefit.create({
+        ...input, plan: input.plan ?? '', policyId, ownerUserId: ctx.userId, recordedByUserId: ctx.userId,
+        evidenceStatus: 'literal_verified',
+      }, { transaction });
+      await agentMemory.invalidateForPolicy(ctx, policyId, transaction);
+      return benefit;
+    });
   } catch (error) {
     if (error instanceof UniqueConstraintError)
       throw new AppError(409, 'BENEFIT_ALREADY_RECORDED', 'Este plan ya está registrado desde esa fuente');

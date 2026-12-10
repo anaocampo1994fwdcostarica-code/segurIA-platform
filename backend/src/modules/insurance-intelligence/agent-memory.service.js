@@ -198,6 +198,16 @@ async function invalidateForVersion(ctx, policyVersionId, transaction) {
   );
 }
 
+/** Una fuente contractual nueva puede cambiar cualquier respuesta de la póliza, incluso otra versión. */
+async function invalidateForPolicy(ctx, policyId, transaction) {
+  await consent.lockOwner(ctx, transaction);
+  await consent.bumpMemoryGeneration(ctx.userId, transaction);
+  await AgentMemory.update(
+    { invalidatedAt: new Date() },
+    { where: { ...ownerScope(ctx), policyId, invalidatedAt: null }, transaction },
+  );
+}
+
 async function forgetConversation(ctx, conversationId, transaction) {
   await consent.lockOwner(ctx, transaction);
   await consent.bumpMemoryGeneration(ctx.userId, transaction);
@@ -237,6 +247,7 @@ module.exports = {
   forgetConversation,
   forgetOwn,
   invalidateForVersion,
+  invalidateForPolicy,
   listOwn,
   recall,
   recordRun,

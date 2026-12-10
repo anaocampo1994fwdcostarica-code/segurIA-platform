@@ -5,6 +5,7 @@ const app = require('../../src/app');
 const security = require('../../src/config/security');
 const {
   sequelize,
+  AgentMemory,
   Document,
   DocumentProcessingJob,
   InsuranceProduct,
@@ -39,6 +40,7 @@ async function clear() {
     const userIds = users.map((row) => row.id);
     const policies = await Policy.findAll({ where: { ownerUserId: userIds }, attributes: ['id'], transaction });
     const policyIds = policies.map((row) => row.id);
+    await AgentMemory.destroy({ where: { policyId: policyIds }, transaction });
     await PolicyVersion.destroy({ where: { policyId: policyIds }, transaction });
     await Policy.destroy({ where: { id: policyIds }, transaction });
     const orgs = await Organization.findAll({
@@ -236,12 +238,20 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
       limitAmount: '100000000.00', currency: 'CRC', sourcePage: 1,
       sourceQuote: 'Certificado plan 100000000 colones' });
   expect(benefit.status).toBe(201);
+  const staleMemory = await AgentMemory.create({
+    userId: (await Policy.findByPk(policyId)).ownerUserId,
+    agent: 'coverage_ai', memoryType: 'episodic', policyId,
+    policyVersionId: created.body.policy.versionId,
+    contentEncrypted: 'synthetic-only', sourceFingerprint: 'f'.repeat(64),
+    expiresAt: new Date(Date.now() + 86_400_000),
+  });
   const general = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
     .field('documentType', 'general_conditions').field('effectiveFrom', '2026-01-01')
     .attach('file', createSyntheticPdf('Planes 100000000 250000000 500000000 colones'), {
       filename: 'general.pdf', contentType: 'application/pdf',
     });
   expect(general.status).toBe(201);
+  expect((await staleMemory.reload()).invalidatedAt).toBeTruthy();
   expect((await request(app).post(`${base}/${general.body.document.id}/confirm`)
     .set('Authorization', `Bearer ${tokens.a}`)
     .send({ pageNumber: 1, quote: 'Planes 100000000 250000000 500000000 colones' })).status).toBe(200);
