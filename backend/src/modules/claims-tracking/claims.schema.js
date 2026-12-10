@@ -57,7 +57,7 @@ const updateClaim = z
     message: 'La fecha de seguimiento no puede preceder al evento',
   });
 const requirement = z.object({ fulfilled: z.boolean() });
-const attachDocument = z.object({ documentId: UUID });
+const attachDocument = z.object({ documentId: UUID, documentTypeItemId: UUID.optional() });
 const expedientDocumentUpdate = z
   .object({
     position: z.number().int().min(0).max(10000).optional(),

@@ -323,9 +323,10 @@ async function setRequirement(ctx, claimId, requirementId, fulfilled) {
     return serialize(await findOwn(ctx, claim.id, { detail: true, transaction }));
   });
 }
-async function attachDocument(ctx, claimId, documentId) {
+async function attachDocument(ctx, claimId, documentId, documentTypeItemId) {
   const claim = await findOwn(ctx, claimId);
   await documents.getOwnDocumentMetadata(ctx, [documentId]);
+  if (documentTypeItemId) await assertDocumentTypes(ctx, claimId, [documentTypeItemId]);
   await sequelize.transaction(async (transaction) => {
     // Sin findOrCreate: Sequelize crea una función temporal y el rol de aplicación no tiene ese
     // permiso (500). El bloqueo del trámite serializa adjuntos simultáneos del mismo documento.
@@ -335,11 +336,22 @@ async function attachDocument(ctx, claimId, documentId) {
       transaction,
     });
     const created = !existing;
-    if (created)
+    if (created) {
+      const last = await ClaimTrackingDocument.max('position', {
+        where: { claimTrackingId: claim.id },
+        transaction,
+      });
       await ClaimTrackingDocument.create(
-        { claimTrackingId: claim.id, documentId, attachedByUserId: ctx.userId },
+        {
+          claimTrackingId: claim.id,
+          documentId,
+          attachedByUserId: ctx.userId,
+          documentTypeItemId: documentTypeItemId ?? null,
+          position: Number.isInteger(last) ? last + 1 : 0,
+        },
         { transaction },
       );
+    }
     if (created)
       await agentOutbox.recordEvent(
         ctx,
@@ -498,6 +510,31 @@ async function updateExpedientDocument(ctx, claimId, documentId, changes) {
     });
     if (!row) throw notFound();
     await row.update(changes, { transaction });
+  });
+  return listExpedient(ctx, claimId);
+}
+
+async function unlinkExpedientDocument(ctx, claimId, documentId) {
+  await sequelize.transaction(async (transaction) => {
+    const { claim } = await expedientRows(ctx, claimId, { transaction, lock: true });
+    const row = await ClaimTrackingDocument.findOne({
+      where: { claimTrackingId: claim.id, documentId },
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    });
+    if (!row) throw notFound();
+    await row.destroy({ transaction });
+    await ClaimTrackingStep.create(
+      {
+        claimTrackingId: claim.id,
+        actorUserId: ctx.userId,
+        fromStatus: claim.status,
+        toStatus: claim.status,
+        note: 'Se desvinculó un documento del expediente; el original se conserva.',
+        occurredAt: new Date(),
+      },
+      { transaction },
+    );
   });
   return listExpedient(ctx, claimId);
 }
@@ -745,6 +782,7 @@ module.exports = {
   prepareExpedient,
   reorderExpedientDocuments,
   updateExpedientDocument,
+  unlinkExpedientDocument,
   uploadExpedientFiles,
   create,
   exportOwn,

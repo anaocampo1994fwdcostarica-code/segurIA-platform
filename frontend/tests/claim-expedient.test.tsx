@@ -162,6 +162,28 @@ beforeEach(() => {
     .mocked(claims.updateClaimExpedientDocument)
     .mockResolvedValue({ expedient: populatedExpedient as never });
   jest
+    .mocked(claims.attachClaimDocument)
+    .mockResolvedValue({ claim: {} as never });
+  jest
+    .mocked(claims.unlinkClaimExpedientDocument)
+    .mockResolvedValue({ expedient: emptyExpedient as never });
+  jest.mocked(insurance.listDocuments).mockResolvedValue({
+    documents: [
+      {
+        id: "saved-pdf",
+        classification: "personal_private",
+        category: "personal_private",
+        filename: "comprobante-guardado.pdf",
+        mimeType: "application/pdf",
+        sizeBytes: 128,
+        sha256: "d".repeat(64),
+        status: "ready",
+        processingStatus: "ready",
+        createdAt: "2026-12-02T00:00:00Z",
+      },
+    ],
+  });
+  jest
     .mocked(claims.reorderClaimExpedientDocuments)
     .mockResolvedValue({ expedient: populatedExpedient as never });
   jest
@@ -233,6 +255,72 @@ test("upload uses the API and retains PDF and PNG originals", async () => {
   );
   expect(
     await screen.findByText(/Los originales se guardaron en el expediente/),
+  ).toBeInTheDocument();
+});
+
+test("allows linking an existing owned document without uploading a duplicate", async () => {
+  renderExpedient();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Buscar documentos guardados" }),
+  );
+  const saved = await screen.findByRole("combobox", {
+    name: "Documento guardado",
+  });
+  await waitFor(() =>
+    expect(saved).toHaveDisplayValue("Seleccione un documento"),
+  );
+  expect(
+    within(saved).getByRole("option", { name: /comprobante-guardado\.pdf/ }),
+  ).toBeInTheDocument();
+  fireEvent.change(saved, { target: { value: "saved-pdf" } });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Previsualizar documento guardado" }),
+  );
+  await waitFor(() =>
+    expect(insurance.downloadDocument).toHaveBeenCalledWith(
+      "saved-pdf",
+      "synthetic-token",
+    ),
+  );
+  expect(
+    await screen.findByRole("dialog", { name: "Vista previa del expediente" }),
+  ).toBeInTheDocument();
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Categoría del documento guardado" }),
+    { target: { value: categoryId } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Vincular al trámite" }));
+  await waitFor(() =>
+    expect(claims.attachClaimDocument).toHaveBeenCalledWith(
+      claimId,
+      "saved-pdf",
+      categoryId,
+    ),
+  );
+  expect(insurance.listDocuments).toHaveBeenCalled();
+  expect(claims.uploadClaimExpedientFiles).not.toHaveBeenCalled();
+});
+
+test("unlinks a document from the claim while preserving the saved original", async () => {
+  renderExpedient(populatedExpedient);
+  await screen.findByText("factura.pdf");
+  fireEvent.click(
+    within(card("factura.pdf")).getByRole("button", {
+      name: "Desvincular (conservar original)",
+    }),
+  );
+  await waitFor(() =>
+    expect(claims.unlinkClaimExpedientDocument).toHaveBeenCalledWith(
+      claimId,
+      "doc-pdf",
+      "synthetic-token",
+    ),
+  );
+  expect(window.confirm).toHaveBeenCalled();
+  expect(
+    await screen.findByText(
+      "El documento se desvinculó del trámite. El original permanece guardado.",
+    ),
   ).toBeInTheDocument();
 });
 

@@ -6,6 +6,7 @@ import LoadState from "../intelligence/LoadState";
 import { listCatalog } from "../../services/catalogService";
 import * as claims from "../../services/claimsService";
 import { downloadDocument } from "../../services/insuranceService";
+import { listDocuments } from "../../services/insuranceService";
 import { ApiError } from "../../services/api";
 import { describeApiError } from "../../services/apiErrors";
 import { formatFileSize, MAX_PDF_BYTES } from "../pdf/pdfFile";
@@ -101,6 +102,12 @@ export default function ClaimExpedient({
   const [previewOpen, setPreviewOpen] = useState(false);
   const [replacementFor, setReplacementFor] =
     useState<claims.ExpedientDocument | null>(null);
+  const [savedDocumentId, setSavedDocumentId] = useState("");
+  const [savedDocumentTypeId, setSavedDocumentTypeId] = useState("");
+  const [savedDocuments, setSavedDocuments] = useState<
+    Awaited<ReturnType<typeof listDocuments>>["documents"]
+  >([]);
+  const [savedDocumentsLoaded, setSavedDocumentsLoaded] = useState(false);
   const [generation, setGeneration] = useState<{
     key: string;
     signature: string;
@@ -210,6 +217,57 @@ export default function ClaimExpedient({
     }
   }
 
+  async function loadSavedDocuments() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await authorized((token) => listDocuments(token));
+      setSavedDocuments(
+        result.documents.filter(
+          (doc) =>
+            ["application/pdf", "image/jpeg", "image/png"].includes(
+              doc.mimeType,
+            ) && ["ready", "needs_review"].includes(doc.status),
+        ),
+      );
+      setSavedDocumentsLoaded(true);
+    } catch (cause) {
+      setError(
+        describeApiError(cause, "No pudimos cargar sus documentos guardados."),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function attachSavedDocument() {
+    if (!savedDocumentId || !savedDocumentTypeId || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await authorized((token) =>
+        claims.attachClaimDocument(
+          claimId,
+          savedDocumentId,
+          savedDocumentTypeId,
+        )(token),
+      );
+      await resource.reload();
+      setSavedDocumentId("");
+      setStatus(
+        "El documento guardado se vinculó al trámite; el original se conserva.",
+      );
+    } catch (cause) {
+      setError(
+        describeApiError(cause, "No pudimos vincular el documento guardado."),
+      );
+      await resource.reload();
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function updateDocument(
     documentId: string,
     changes: {
@@ -244,6 +302,37 @@ export default function ClaimExpedient({
       setStatus("Se actualizó la composición. El original se conserva.");
     } catch (cause) {
       setError(describeApiError(cause, "No pudimos actualizar el documento."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlinkDocument(doc: claims.ExpedientDocument) {
+    if (
+      busy ||
+      !window.confirm(
+        `Desvincular ${doc.filename} de este trámite? El original seguirá en Mis documentos.`,
+      )
+    )
+      return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await authorized((token) =>
+        claims.unlinkClaimExpedientDocument(claimId, doc.id, token),
+      );
+      resource.setData(result);
+      setPageStates((current) => {
+        const next = { ...current };
+        delete next[doc.id];
+        return next;
+      });
+      setDocumentOrder((current) => current.filter((id) => id !== doc.id));
+      setStatus(
+        "El documento se desvinculó del trámite. El original permanece guardado.",
+      );
+    } catch (cause) {
+      setError(describeApiError(cause, "No pudimos desvincular el documento."));
     } finally {
       setBusy(false);
     }
@@ -389,6 +478,24 @@ export default function ClaimExpedient({
       setPreviewOpen(true);
     } catch (cause) {
       setError(describeApiError(cause, "No pudimos abrir el documento."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function previewSavedDocument() {
+    const doc = savedDocuments.find((item) => item.id === savedDocumentId);
+    if (!doc || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const blob = await authorized((token) => downloadDocument(doc.id, token));
+      setPreview({ blob, filename: doc.filename, mimeType: doc.mimeType });
+      setPreviewOpen(true);
+    } catch (cause) {
+      setError(
+        describeApiError(cause, "No pudimos abrir el documento guardado."),
+      );
     } finally {
       setBusy(false);
     }
@@ -601,6 +708,77 @@ export default function ClaimExpedient({
           </Button>
         </div>
       )}
+      <div className="claim-expedient__saved-documents">
+        {!savedDocumentsLoaded ? (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void loadSavedDocuments()}
+            disabled={busy}
+          >
+            Buscar documentos guardados
+          </Button>
+        ) : (
+          <>
+            <label>
+              Documento guardado
+              <select
+                aria-label="Documento guardado"
+                value={savedDocumentId}
+                onChange={(event) => setSavedDocumentId(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Seleccione un documento</option>
+                {savedDocuments
+                  .filter(
+                    (doc) =>
+                      !expedient?.documents.some(
+                        (attached) => attached.id === doc.id,
+                      ),
+                  )
+                  .map((doc) => (
+                    <option key={doc.id} value={doc.id}>
+                      {doc.filename} · Privado · {formatType(doc.mimeType)} ·{" "}
+                      {new Date(doc.createdAt).toLocaleDateString("es-CR")}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void previewSavedDocument()}
+              disabled={busy || !savedDocumentId}
+            >
+              Previsualizar documento guardado
+            </Button>
+            <label>
+              Categoría
+              <select
+                aria-label="Categoría del documento guardado"
+                value={savedDocumentTypeId}
+                onChange={(event) => setSavedDocumentTypeId(event.target.value)}
+                disabled={busy}
+              >
+                <option value="">Seleccione una categoría</option>
+                {types.map((type) => (
+                  <option key={type.id} value={type.id}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => void attachSavedDocument()}
+              disabled={busy || !savedDocumentId || !savedDocumentTypeId}
+            >
+              Vincular al trámite
+            </Button>
+          </>
+        )}
+      </div>
       <div className="claim-expedient__list">
         <h4>Documentos originales</h4>
         {expedient?.documents.length ? (
@@ -686,6 +864,15 @@ export default function ClaimExpedient({
                       disabled={busy}
                     >
                       Sustituir
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => void unlinkDocument(doc)}
+                      disabled={busy}
+                    >
+                      Desvincular (conservar original)
                     </Button>
                     <Button
                       type="button"

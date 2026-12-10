@@ -118,6 +118,7 @@ const as = (who) => ({
   post: (url, body) =>
     legacy(who, 'post', url, body) ?? request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   patch: (url, body) => request(app).patch(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  delete: (url) => request(app).delete(url).set('Authorization', `Bearer ${tokens[who]}`),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
 });
 
@@ -212,10 +213,22 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
   expect(checked.body.provided).toHaveLength(1);
   expect((await as('other').post(`/api/claims/${claimId}/documents`, { documentId })).status).toBe(404);
   // Regresión: el titular adjunta su documento y repetirlo no lo duplica.
-  const attach = () => as('insured').post(`/api/claims/${claimId}/documents`, { documentId });
+  const documentType = await models.CatalogItem.findOne({
+    where: { catalogCode: 'document_type', code: 'other', isActive: true },
+  });
+  expect(documentType).toBeTruthy();
+  const attach = () =>
+    as('insured').post(`/api/claims/${claimId}/documents`, { documentId, documentTypeItemId: documentType.id });
   expect((await attach()).status).toBeLessThan(300);
   expect((await attach()).status).toBeLessThan(300);
   expect(await models.ClaimTrackingDocument.count({ where: { claimTrackingId: claimId } })).toBe(1);
+  expect(await models.ClaimTrackingDocument.findOne({ where: { claimTrackingId: claimId, documentId } })).toMatchObject(
+    {
+      documentTypeItemId: documentType.id,
+      position: 0,
+      includedInExpedient: true,
+    },
+  );
   expect(
     (
       await as('insured').patch(`/api/claims/${claimId}/requirements/${claimResponse.body.claim.requirements[0].id}`, {
@@ -344,4 +357,9 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
   expect(exported.body.conversations).toHaveLength(1);
   expect(JSON.stringify(exported.body)).not.toContain('passwordHash');
   expect(JSON.stringify(exported.body)).not.toContain(PASSWORD);
+  expect((await as('other').delete(`/api/claims/${claimId}/expedient/documents/${documentId}`)).status).toBe(404);
+  const unlinked = await as('insured').delete(`/api/claims/${claimId}/expedient/documents/${documentId}`);
+  expect(unlinked.status).toBe(200);
+  expect(await models.ClaimTrackingDocument.count({ where: { claimTrackingId: claimId, documentId } })).toBe(0);
+  expect(await models.Document.findByPk(documentId)).not.toBeNull();
 });

@@ -162,10 +162,18 @@ export const fulfillRequirement =
       { method: "PATCH", body: { fulfilled }, headers: auth(token) },
     );
 export const attachClaimDocument =
-  (claimId: string, documentId: string) => (token: string) =>
+  (claimId: string, documentId: string, documentTypeItemId?: string) =>
+  (token: string) =>
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(claimId)}/documents`,
-      { method: "POST", body: { documentId }, headers: auth(token) },
+      {
+        method: "POST",
+        body: {
+          documentId,
+          ...(documentTypeItemId ? { documentTypeItemId } : {}),
+        },
+        headers: auth(token),
+      },
     );
 export const listClaimExpedient = (claimId: string, token: string) =>
   apiRequest<{ expedient: ClaimExpedient }>(
@@ -200,6 +208,15 @@ export const updateClaimExpedientDocument = (
   apiRequest<{ expedient: ClaimExpedient }>(
     `/api/claims/${encodeURIComponent(claimId)}/expedient/documents/${encodeURIComponent(documentId)}`,
     { method: "PATCH", body: changes, headers: auth(token) },
+  );
+export const unlinkClaimExpedientDocument = (
+  claimId: string,
+  documentId: string,
+  token: string,
+) =>
+  apiRequest<{ expedient: ClaimExpedient }>(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient/documents/${encodeURIComponent(documentId)}`,
+    { method: "DELETE", headers: auth(token) },
   );
 export const reorderClaimExpedientDocuments = (
   claimId: string,

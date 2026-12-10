@@ -94,6 +94,13 @@ router.patch(
     return res.json({ expedient });
   }),
 );
+router.delete(
+  '/:claimId/expedient/documents/:documentId',
+  handle(async (ctx, req, res) => {
+    const expedient = await service.unlinkExpedientDocument(ctx, id(req.params.claimId), id(req.params.documentId));
+    return res.json({ expedient });
+  }),
+);
 router.patch(
   '/:claimId/expedient/order',
   handle(async (ctx, req, res) => {
@@ -154,9 +161,9 @@ router.patch(
 router.post(
   '/:claimId/documents',
   handle(async (ctx, req, res) => {
-    const { documentId } = parse(schema.attachDocument, req.body);
+    const { documentId, documentTypeItemId } = parse(schema.attachDocument, req.body);
     const claimId = id(req.params.claimId);
-    const claim = await service.attachDocument(ctx, claimId, documentId);
+    const claim = await service.attachDocument(ctx, claimId, documentId, documentTypeItemId);
     await jobs.emitSafely(ctx, 'claim_document_attached', { claimId });
     return res.json({ claim });
   }),

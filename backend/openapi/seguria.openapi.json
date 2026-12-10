@@ -5234,6 +5234,28 @@
           "404": {
             "description": "Recurso ajeno o inexistente"
           }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["documentId"],
+                "properties": {
+                  "documentId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "documentTypeItemId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Categor?a del documento en el expediente."
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -9067,6 +9089,26 @@
           },
           "404": {
             "description": "Recurso ajeno o inexistente"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "unlinkClaimExpedientDocument",
+        "summary": "Desvincula el documento del expediente y conserva el original",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documento desvinculado; el original privado permanece disponible"
+          },
+          "401": {
+            "description": "Autenticaci?n requerida"
+          },
+          "404": {
+            "description": "Tr?mite o documento ajeno o inexistente"
           }
         }
       }
