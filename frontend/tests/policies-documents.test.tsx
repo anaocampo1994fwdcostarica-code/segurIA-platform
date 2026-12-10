@@ -353,7 +353,7 @@ test("carga una p\u00f3liza sint\u00e9tica sin pedir datos que debe extraer el a
   ).toBeInTheDocument();
   expect(screen.queryByLabelText("N\u00famero de p\u00f3liza")).toBeNull();
   const fileInput = screen.getByLabelText(
-    "Documento PDF de la p\u00f3liza",
+    "Arrastre o seleccione su PDF",
   ) as HTMLInputElement;
   await user.upload(
     fileInput,
@@ -384,7 +384,7 @@ test("abre el análisis ya guardado cuando el PDF seleccionado está duplicado",
   );
   renderPage(<PoliciesPage />);
   await screen.findByText("Aún no hay pólizas registradas.");
-  const input = screen.getByLabelText("Documento PDF de la póliza");
+  const input = screen.getByLabelText("Arrastre o seleccione su PDF");
   await user.upload(
     input,
     new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
@@ -432,7 +432,11 @@ test("muestra los errores de carga y de registro, y valida la ausencia de PDF", 
   expect(screen.queryByText("Aún no hay pólizas registradas.")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   await screen.findByText("Aún no hay pólizas registradas.");
-  fireEvent.submit(screen.getByText("Analizar p\u00f3liza").closest("form")!);
+  fireEvent.submit(
+    screen
+      .getByRole("button", { name: "Analizar mi p\u00f3liza" })
+      .closest("form")!,
+  );
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "Seleccione el PDF original de su p\u00f3liza.",
   );
@@ -441,7 +445,7 @@ test("muestra los errores de carga y de registro, y valida la ausencia de PDF", 
     .mocked(insurance.createPolicy)
     .mockRejectedValueOnce(new Error("synthetic failure"));
   const input = screen.getByLabelText(
-    "Documento PDF de la p\u00f3liza",
+    "Arrastre o seleccione su PDF",
   ) as HTMLInputElement;
   await userEvent.upload(
     input,

@@ -77,10 +77,9 @@ test.each<UserRole>(["insured", "insurer_manager", "platform_admin"])(
 );
 test("marca la secciÃ³n activa", async () => {
   await renderShell("insured", "/asegurado/polizas/abc");
-  expect(screen.getByRole("link", { name: "Mis pólizas" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  expect(
+    screen.getByRole("link", { name: "Analizar mi póliza" }),
+  ).toHaveAttribute("aria-current", "page");
   expect(screen.getByRole("link", { name: "Inicio" })).not.toHaveAttribute(
     "aria-current",
   );
@@ -158,7 +157,7 @@ test("en mÃ³vil, elegir un destino cierra el panel y lleva el foco al contenid
   const actor = userEvent.setup();
   await renderShell("insured");
   await actor.click(screen.getByRole("button", { name: "Abrir menú" }));
-  await actor.click(screen.getByRole("link", { name: "Mis pólizas" }));
+  await actor.click(screen.getByRole("link", { name: "Analizar mi póliza" }));
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(screen.getByRole("main")).toHaveFocus();
   expect(document.body.style.overflow).toBe("");

@@ -22,7 +22,7 @@ const roles: Array<{
     role: "insured",
     email: "asegurado.a@example.test",
     heading: /Mi resumen/,
-    module: "Mis pólizas",
+    module: "Analizar mi póliza",
   },
   {
     role: "insurer_manager",

@@ -12,7 +12,6 @@ import {
   MAX_PDF_TECHNICAL,
   validatePdfFile,
 } from "./pdfFile";
-import { openPdf } from "./pdfEngine";
 
 export type PdfPickerStatus = "idle" | "saving" | "saved";
 
@@ -24,7 +23,6 @@ interface PdfFilePickerProps {
   status?: PdfPickerStatus;
   /** Notifica el archivo válido elegido (o null al quitarlo o rechazarlo). */
   onFileChange?: (file: File | null) => void;
-  showPageCount?: boolean;
 }
 
 /** Selector accesible de PDF con arrastrar y soltar; el backend sigue siendo la autoridad. */
@@ -34,17 +32,12 @@ export default function PdfFilePicker({
   required = false,
   status = "idle",
   onFileChange,
-  showPageCount = false,
 }: PdfFilePickerProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [pageCount, setPageCount] = useState<{
-    file: File;
-    count: number;
-  } | null>(null);
   const notify = useRef(onFileChange);
   useEffect(() => {
     notify.current = onFileChange;
@@ -60,25 +53,6 @@ export default function PdfFilePicker({
     form.addEventListener("reset", reset);
     return () => form.removeEventListener("reset", reset);
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    if (showPageCount && file && typeof file.arrayBuffer === "function") {
-      void file
-        .arrayBuffer()
-        .then((buffer) => openPdf(new Uint8Array(buffer)))
-        .then(async (pdf) => {
-          if (active) setPageCount({ file, count: pdf.numPages });
-          await pdf.destroy();
-        })
-        .catch(() => {
-          if (active) setPageCount(null);
-        });
-    }
-    return () => {
-      active = false;
-    };
-  }, [file, showPageCount]);
 
   function update(next: File | null, message: string | null) {
     setFile(next);
@@ -206,11 +180,6 @@ export default function PdfFilePicker({
       {error && (
         <p id={`${id}-error`} className="pdf-picker__error" role="alert">
           {error}
-        </p>
-      )}
-      {showPageCount && file && pageCount?.file === file && (
-        <p className="pdf-picker__help" role="status">
-          {pageCount.count} {pageCount.count === 1 ? "página" : "páginas"}
         </p>
       )}
       <p className="pdf-picker__status" role="status" aria-live="polite">
