@@ -11,6 +11,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const storage = require('../../src/modules/document-management/document-storage.service');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { createPolicyPdf, SYNTHETIC_PAGES } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
@@ -98,7 +99,7 @@ async function createPolicy(who, number, pages) {
     .field('policyType', 'medical')
     .field('policyNumber', number)
     .field('startDate', '2026-01-01')
-    .attach('file', createPolicyPdf(pages), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf(pages)), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(response.status).toBe(201);
   return { policyId: response.body.policy.id, versionId: response.body.policy.versionId };
 }
@@ -255,7 +256,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
       .post('/api/documents')
       .set('Authorization', `Bearer ${tokens.titular}`)
       .field('category', 'personal_private')
-      .attach('file', createPolicyPdf(), { filename: 'factura.pdf', contentType: 'application/pdf' });
+      .attach('file', uniquePdf(createPolicyPdf()), { filename: 'factura.pdf', contentType: 'application/pdf' });
     const again = await as('titular').post('/api/ai/document-check', {
       ...target,
       procedureType: 'reimbursement',
@@ -303,6 +304,7 @@ describe('documentos problemáticos', () => {
   test('PolicyReader procesa y persiste las 39 páginas, incluidas las páginas posteriores a la 30', async () => {
     const pages = Array.from({ length: 39 }, (_, index) => [`CONDICIONES SINTÉTICAS — PÁGINA ${index + 1}`]);
     pages[0].push('DEDUCIBLE: Deducible anual sintético de CRC 50000 por persona asegurada.');
+    pages[18].push('COASEGURO: Coaseguro sintético del 20 por ciento en atención ambulatoria.');
     pages[30].push('COBERTURA: Terapia sintética hasta CRC 250000 por año contractual.');
     pages[34].push('EXCLUSION: No se cubre el tratamiento sintético fuera de la red descrita.');
     pages[38].push('COPAGO: Copago sintético de CRC 5000 por consulta ambulatoria.');
@@ -320,6 +322,8 @@ describe('documentos problemáticos', () => {
     });
     expect(response.body.clauses).toEqual(
       expect.arrayContaining([
+        // El coaseguro se agrupa con el copago y conserva su página; un porcentaje no se convierte en monto.
+        expect.objectContaining({ pageNumber: 19, clauseType: 'copay', amount: null }),
         expect.objectContaining({ pageNumber: 31, clauseType: 'coverage' }),
         expect.objectContaining({ pageNumber: 35, clauseType: 'exclusion' }),
         expect.objectContaining({ pageNumber: 39, clauseType: 'copay' }),

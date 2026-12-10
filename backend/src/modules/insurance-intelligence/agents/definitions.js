@@ -126,10 +126,10 @@ const AGENTS = Object.freeze({
     finalDescription: 'Entrega el resumen; cada observación indica su fuente exacta (currencies o monthly).',
   }),
   policy_reader: define('policy_reader', {
-    version: 'policy-reader.v5',
+    version: 'policy-reader.v6',
     objective: 'Interpretar la póliza autorizada e identificar cláusulas verificables.',
     instructions:
-      'El objetivo indica el total del documento y el segmento que debe leer. Lea todas las páginas de ese segmento, usando el texto de la página anterior solo como contexto cuando aparezca marcado. No omita páginas ni afirme que una lectura parcial es completa. quote es copia literal de la página original indicada. amount y currency solo si constan en el fragmento. Absténgase si no encuentra cláusulas respaldadas.',
+      'El objetivo indica el total del documento y el segmento que debe leer. Lea todas las páginas de ese segmento, usando el texto de la página anterior solo como contexto cuando aparezca marcado. No omita páginas ni afirme que una lectura parcial es completa. quote es copia literal de la página original indicada. amount y currency solo si constan en el fragmento. El coaseguro se registra como copay y su cita conserva la palabra coaseguro. Absténgase si no encuentra cláusulas respaldadas.',
     tools: [
       'consultar_documento',
       'recuperar_analisis_anterior',

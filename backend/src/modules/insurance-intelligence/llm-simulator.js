@@ -8,7 +8,7 @@ const HEADINGS = [
   ['coverage', /^cobertura\b/],
   ['exclusion', /^exclusion\b/],
   ['deductible', /^deducible\b/],
-  ['copay', /^copago\b/],
+  ['copay', /^(copago|coaseguro)\b/],
   ['limit', /^limite\b/],
   ['requirement', /^requisito\b/],
   ['waiting_period', /^(periodo|plazo) de (espera|carencia)\b/],

@@ -22,15 +22,18 @@ function parametersFor(clauses, currency) {
       /\d(?:[.,]\d+)?\s*%/.test(c.quote ?? ''),
   );
   const percent = percentCopay?.amount ?? null;
+  // El método no modela el coaseguro (porcentaje, tope, combinación con copago): se pide el dato.
+  const coinsurance = clauses.some((c) => c.clauseType === 'copay' && /coaseguro/i.test(c.quote ?? ''));
   return {
     deductible: money(amountOf('deductible')),
-    copayPercent: percent === null ? null : Number(percent),
-    copayFixed: percent === null ? money(amountOf('copay')) : '0.00',
+    copayPercent: coinsurance || percent === null ? null : Number(percent),
+    copayFixed: coinsurance ? null : percent === null ? money(amountOf('copay')) : '0.00',
     limit: money(amountOf('limit')),
   };
 }
 
 module.exports = {
+  parametersFor,
   agent: 'cost_advisor',
   kind: 'cost',
   subjectType: 'policy',

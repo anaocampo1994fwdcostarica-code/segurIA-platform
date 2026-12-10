@@ -58,8 +58,13 @@ function validateReading(output, pages) {
   output.clauses.forEach((clause, index) => {
     const source = text.get(clause.pageNumber) ?? '';
     if (!quoteMatches(source, clause.quote)) return;
+    // Una cifra dentro de un coaseguro suele ser su tope, no un pago fijo: queda solo en la cita.
+    const coinsuranceOnly = /coaseguro/i.test(clause.quote) && !/copago/i.test(clause.quote);
     const amountOk =
-      clause.amount !== null && clause.currency !== null && numbersSupported(String(clause.amount), [clause.quote]);
+      !coinsuranceOnly &&
+      clause.amount !== null &&
+      clause.currency !== null &&
+      numbersSupported(String(clause.amount), [clause.quote]);
     kept.set(index, {
       ...clause,
       amount: amountOk ? clause.amount : null,
