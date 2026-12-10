@@ -150,12 +150,31 @@ async function list(ctx, filter = {}) {
   if (output.length) {
     const evidence = await ClaimRequirementEvidence.findAll({
       where: { claimTrackingId: output.map((item) => item.id), userId: ctx.userId },
-      attributes: ['id', 'claimTrackingId', 'requirementId', 'documentId', 'reviewStatus', 'evidenceNote', 'reviewedAt', 'retiredAt', 'createdAt'],
+      attributes: [
+        'id',
+        'claimTrackingId',
+        'requirementId',
+        'documentId',
+        'reviewStatus',
+        'evidenceNote',
+        'reviewedAt',
+        'retiredAt',
+        'createdAt',
+      ],
     });
-    for (const claim of output) claim.requirementEvidence = evidence.filter((row) => row.claimTrackingId === claim.id)
-      .map((row) => ({ id: row.id, requirementId: row.requirementId, documentId: row.documentId,
-        reviewStatus: row.reviewStatus, evidenceNote: row.evidenceNote, reviewedAt: row.reviewedAt,
-        retiredAt: row.retiredAt, createdAt: row.createdAt }));
+    for (const claim of output)
+      claim.requirementEvidence = evidence
+        .filter((row) => row.claimTrackingId === claim.id)
+        .map((row) => ({
+          id: row.id,
+          requirementId: row.requirementId,
+          documentId: row.documentId,
+          reviewStatus: row.reviewStatus,
+          evidenceNote: row.evidenceNote,
+          reviewedAt: row.reviewedAt,
+          retiredAt: row.retiredAt,
+          createdAt: row.createdAt,
+        }));
   }
   return output;
 }
@@ -177,19 +196,29 @@ async function listRequirementEvidence(ctx, claimId) {
   await findOwn(ctx, claimId);
   const rows = await ClaimRequirementEvidence.findAll({
     where: { claimTrackingId: claimId, userId: ctx.userId },
-    order: [['createdAt', 'ASC'], ['id', 'ASC']],
+    order: [
+      ['createdAt', 'ASC'],
+      ['id', 'ASC'],
+    ],
   });
   return rows.map((row) => ({
-    id: row.id, requirementId: row.requirementId, documentId: row.documentId,
-    reviewStatus: row.reviewStatus, evidenceNote: row.evidenceNote,
-    reviewedAt: row.reviewedAt, retiredAt: row.retiredAt, createdAt: row.createdAt,
+    id: row.id,
+    requirementId: row.requirementId,
+    documentId: row.documentId,
+    reviewStatus: row.reviewStatus,
+    evidenceNote: row.evidenceNote,
+    reviewedAt: row.reviewedAt,
+    retiredAt: row.retiredAt,
+    createdAt: row.createdAt,
   }));
 }
 
 async function setRequirementEvidence(ctx, claimId, requirementId, documentId, input) {
   await sequelize.transaction(async (transaction) => {
     const claim = await ClaimTracking.findOne({
-      where: { id: claimId, ...ownerScope(ctx) }, lock: transaction.LOCK.UPDATE, transaction,
+      where: { id: claimId, ...ownerScope(ctx) },
+      lock: transaction.LOCK.UPDATE,
+      transaction,
     });
     if (!claim) throw notFound();
     const [requirement, attachment] = await Promise.all([
@@ -198,22 +227,34 @@ async function setRequirementEvidence(ctx, claimId, requirementId, documentId, i
     ]);
     if (!requirement || !attachment) throw notFound();
     const existing = await ClaimRequirementEvidence.findOne({
-      where: { requirementId, documentId, claimTrackingId: claimId, userId: ctx.userId }, transaction,
+      where: { requirementId, documentId, claimTrackingId: claimId, userId: ctx.userId },
+      transaction,
     });
     const status = input.reviewStatus ?? 'associated';
     if (!['associated', 'retired'].includes(status))
       throw new AppError(400, 'INVALID_REVIEW_STATUS', 'Este estado requiere una revision autorizada');
     if (status === 'retired' && !existing) throw notFound();
     const values = {
-      claimTrackingId: claimId, requirementId, documentId, userId: ctx.userId,
-      reviewStatus: status, evidenceNote: null, reviewedAt: null,
+      claimTrackingId: claimId,
+      requirementId,
+      documentId,
+      userId: ctx.userId,
+      reviewStatus: status,
+      evidenceNote: null,
+      reviewedAt: null,
       retiredAt: status === 'retired' ? new Date() : null,
     };
     if (existing) await existing.update(values, { transaction });
     else await ClaimRequirementEvidence.create(values, { transaction });
-    await agentOutbox.recordEvent(ctx, 'claim_document_attached', { claimId }, {
-      transaction, detail: { requirementId, documentId, reviewStatus: status },
-    });
+    await agentOutbox.recordEvent(
+      ctx,
+      'claim_document_attached',
+      { claimId },
+      {
+        transaction,
+        detail: { requirementId, documentId, reviewStatus: status },
+      },
+    );
   });
   return get(ctx, claimId);
 }

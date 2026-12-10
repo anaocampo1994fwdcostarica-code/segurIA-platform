@@ -53,5 +53,7 @@ module.exports = {
       `);
     });
   },
-  async down() { throw new Error('No se revierten expedientes contractuales con datos'); },
+  async down() {
+    throw new Error('No se revierten expedientes contractuales con datos');
+  },
 };

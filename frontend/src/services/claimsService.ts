@@ -172,11 +172,16 @@ export const fulfillRequirement =
       { method: "PATCH", body: { fulfilled }, headers: auth(token) },
     );
 export const linkRequirementDocument =
-  (claimId: string, requirementId: string, documentId: string, reviewStatus: 'associated' | 'retired' = 'associated') =>
+  (
+    claimId: string,
+    requirementId: string,
+    documentId: string,
+    reviewStatus: "associated" | "retired" = "associated",
+  ) =>
   (token: string) =>
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(claimId)}/requirements/${encodeURIComponent(requirementId)}/documents/${encodeURIComponent(documentId)}`,
-      { method: 'PUT', body: { reviewStatus }, headers: auth(token) },
+      { method: "PUT", body: { reviewStatus }, headers: auth(token) },
     );
 export const attachClaimDocument =
   (claimId: string, documentId: string, documentTypeItemId?: string) =>

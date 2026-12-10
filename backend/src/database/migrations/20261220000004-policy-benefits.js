@@ -1,7 +1,8 @@
 module.exports = {
   async up(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
-      await queryInterface.sequelize.query(`
+      await queryInterface.sequelize.query(
+        `
         CREATE UNIQUE INDEX policy_contract_documents_id_policy_owner_uk
           ON policy_contract_documents (id, policy_id, owner_user_id);
         CREATE TABLE policy_benefits (
@@ -44,8 +45,12 @@ module.exports = {
           CONSTRAINT policy_benefits_source_key_uk UNIQUE (source_contract_document_id, benefit_key)
         );
         CREATE INDEX policy_benefits_policy_key_idx ON policy_benefits (policy_id, benefit_key);
-      `, { transaction });
+      `,
+        { transaction },
+      );
     });
   },
-  async down() { throw new Error('No se revierte evidencia de beneficios'); },
+  async down() {
+    throw new Error('No se revierte evidencia de beneficios');
+  },
 };

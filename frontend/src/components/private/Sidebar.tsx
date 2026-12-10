@@ -144,7 +144,11 @@ export default function Sidebar({
         </div>
         <ul className="private-sidebar__account" aria-label="Cuenta">
           {[...(PINNED[role] ?? []), ...accountLinks].map((item) => (
-            <SidebarLink key={`${item.to}:${item.label}`} item={item} onNavigate={onNavigate} />
+            <SidebarLink
+              key={`${item.to}:${item.label}`}
+              item={item}
+              onNavigate={onNavigate}
+            />
           ))}
         </ul>
       </nav>

@@ -54,7 +54,13 @@ jest.mock('../../src/modules/organizations/organization.service', () => ({
 }));
 
 const { UniqueConstraintError } = require('sequelize');
-const { InsuranceProduct, Policy, PolicyVersion, PolicyContractDocument, ProductTermsVersion } = require('../../src/database/models');
+const {
+  InsuranceProduct,
+  Policy,
+  PolicyVersion,
+  PolicyContractDocument,
+  ProductTermsVersion,
+} = require('../../src/database/models');
 const documents = require('../../src/modules/document-management/document.service');
 const organizations = require('../../src/modules/organizations/organization.service');
 const service = require('../../src/modules/insurance-policies/policy.service');

@@ -6,8 +6,18 @@ const sources = require('../sources');
 const { keywords, redact } = require('../../text-safety');
 const benefits = require('../../../insurance-policies/benefit.service');
 const CONTRACT_CLAUSE_TYPES = [
-  'coverage', 'exclusion', 'exception', 'requirement', 'waiting_period', 'territorial_restriction',
-  'special_condition', 'network_condition', 'definition', 'procedure', 'limit', 'sublimit',
+  'coverage',
+  'exclusion',
+  'exception',
+  'requirement',
+  'waiting_period',
+  'territorial_restriction',
+  'special_condition',
+  'network_condition',
+  'definition',
+  'procedure',
+  'limit',
+  'sublimit',
 ];
 const SEARCHABLE_CLAUSE_TYPES = [...new Set([...CLAUSE_TYPES, ...CONTRACT_CLAUSE_TYPES])];
 
@@ -36,11 +46,11 @@ const show = (run, items, aviso) => ({
     pagina: item.pageNumber,
     texto: item.text,
   })),
-  aviso: aviso ?? (
-    items.length === 0
+  aviso:
+    aviso ??
+    (items.length === 0
       ? 'Sin resultados. Pruebe una consulta distinta (no la misma) o abstenga.'
-      : 'Estos son todos los resultados de esta consulta: repetirla devuelve lo mismo. Si bastan, llame a finalizar_respuesta citando ref y quote literal.'
-  ),
+      : 'Estos son todos los resultados de esta consulta: repetirla devuelve lo mismo. Si bastan, llame a finalizar_respuesta citando ref y quote literal.'),
 });
 
 defineTool({
@@ -75,7 +85,10 @@ defineTool({
   input: z.strictObject({
     consulta: query,
     tipos: z.array(z.enum(SEARCHABLE_CLAUSE_TYPES)).min(1).max(SEARCHABLE_CLAUSE_TYPES.length).optional(),
-    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    fecha: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
   }),
   output: found,
   async run({ consulta, tipos, fecha }, run) {
@@ -87,18 +100,25 @@ defineTool({
       ? (tipos ?? contractAllowed).filter((type) => contractAllowed.includes(type))
       : tipos;
     if (types?.length === 0 && (!fecha || contractTypes?.length === 0)) return show(run, []);
-    const legacy = types?.length === 0 ? []
-      : await sources.searchClauses(run.ctx, run.scope.version, { types, query: consulta });
+    const legacy =
+      types?.length === 0 ? [] : await sources.searchClauses(run.ctx, run.scope.version, { types, query: consulta });
     if (!fecha) return show(run, legacy);
     if (!run.shared.userText.includes(fecha))
-      return show(run, legacy, 'La fecha debe aparecer en su consulta; solicítela antes de consultar cláusulas contractuales.');
+      return show(
+        run,
+        legacy,
+        'La fecha debe aparecer en su consulta; solicítela antes de consultar cláusulas contractuales.',
+      );
     const resolved = await sources.searchContractClauses(run.ctx, run.scope.version, {
-      types: contractTypes, query: consulta, asOf: fecha,
+      types: contractTypes,
+      query: consulta,
+      asOf: fecha,
     });
     const items = [...legacy, ...resolved.items];
-    const notice = resolved.status !== 'resolved_sources'
-      ? 'Las fuentes contractuales tienen conflicto o evidencia insuficiente para esa fecha; no concluya una condición y solicite aclaración.'
-      : undefined;
+    const notice =
+      resolved.status !== 'resolved_sources'
+        ? 'Las fuentes contractuales tienen conflicto o evidencia insuficiente para esa fecha; no concluya una condición y solicite aclaración.'
+        : undefined;
     return show(run, items, notice);
   },
 });
@@ -121,33 +141,68 @@ defineTool({
 defineTool({
   name: 'consultar_beneficios_contratados',
   label: 'Beneficios contractuales consultados por fecha',
-  description: 'Consulta evidencia manual verificable de beneficios de esta póliza para una fecha ISO indicada por el titular. Distingue oferta de contratación y devuelve citas; no decide cobertura oficial.',
+  description:
+    'Consulta evidencia manual verificable de beneficios de esta póliza para una fecha ISO indicada por el titular. Distingue oferta de contratación y devuelve citas; no decide cobertura oficial.',
   agents: ['seguro_chat', 'coverage_ai', 'exclusion_ai', 'claim_assistant'],
   available: hasVersion,
   input: z.strictObject({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
-  output: z.object({ estadoFuentes: z.string(), beneficios: z.array(z.object({
-    nombre: z.string(), estado: z.string(), limite: z.string().nullable(), moneda: z.string().nullable(),
-    ref: z.string().nullable(), cita: z.string().nullable(), pagina: z.number().nullable(),
-  })), aviso: z.string().optional() }),
+  output: z.object({
+    estadoFuentes: z.string(),
+    beneficios: z.array(
+      z.object({
+        nombre: z.string(),
+        estado: z.string(),
+        limite: z.string().nullable(),
+        moneda: z.string().nullable(),
+        ref: z.string().nullable(),
+        cita: z.string().nullable(),
+        pagina: z.number().nullable(),
+      }),
+    ),
+    aviso: z.string().optional(),
+  }),
   async run({ fecha }, run) {
     // La fecha de la herramienta no puede proceder de una suposición del modelo.
     if (!run.shared.userText.includes(fecha))
-      return { estadoFuentes: 'fecha_no_confirmada', beneficios: [], aviso: 'Pida al titular la fecha en formato AAAA-MM-DD.' };
+      return {
+        estadoFuentes: 'fecha_no_confirmada',
+        beneficios: [],
+        aviso: 'Pida al titular la fecha en formato AAAA-MM-DD.',
+      };
     const resolved = await benefits.resolveForDate(run.ctx, run.scope.version.policyId, fecha);
     run.state.facts ??= {};
     run.state.facts.contractAsOf = fecha;
     const rows = resolved.benefits.slice(0, 20).map((entry) => {
       const benefit = entry.status === 'contracted_documented' ? entry.contracted : null;
-      const [evidence] = benefit ? run.state.evidence.add([{
-        type: 'benefit', id: benefit.id, kind: 'beneficio_contractual', title: benefit.name,
-        text: redact(benefit.sourceQuote, run.scope.version).slice(0, 600), pageNumber: benefit.sourcePage, sectionRef: null,
-        sourceUrl: null, verifiedAt: benefit.createdAt ?? null,
-      }]) : [];
-      return { nombre: benefit?.name ?? entry.benefitKey, estado: entry.status,
-        limite: benefit?.limitAmount ?? null, moneda: benefit?.currency ?? null,
-        ref: evidence?.ref ?? null, cita: evidence?.text ?? null, pagina: evidence?.pageNumber ?? null };
+      const [evidence] = benefit
+        ? run.state.evidence.add([
+            {
+              type: 'benefit',
+              id: benefit.id,
+              kind: 'beneficio_contractual',
+              title: benefit.name,
+              text: redact(benefit.sourceQuote, run.scope.version).slice(0, 600),
+              pageNumber: benefit.sourcePage,
+              sectionRef: null,
+              sourceUrl: null,
+              verifiedAt: benefit.createdAt ?? null,
+            },
+          ])
+        : [];
+      return {
+        nombre: benefit?.name ?? entry.benefitKey,
+        estado: entry.status,
+        limite: benefit?.limitAmount ?? null,
+        moneda: benefit?.currency ?? null,
+        ref: evidence?.ref ?? null,
+        cita: evidence?.text ?? null,
+        pagina: evidence?.pageNumber ?? null,
+      };
     });
-    return { estadoFuentes: resolved.sources.status, beneficios: rows,
-      aviso: 'Las opciones ofrecidas no acreditan contratación. La aseguradora decide la cobertura oficial.' };
+    return {
+      estadoFuentes: resolved.sources.status,
+      beneficios: rows,
+      aviso: 'Las opciones ofrecidas no acreditan contratación. La aseguradora decide la cobertura oficial.',
+    };
   },
 });

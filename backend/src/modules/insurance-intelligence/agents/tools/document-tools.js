@@ -10,7 +10,10 @@ const requirementsOf = async (run, fecha) => {
   const legacy = await sources.searchClauses(run.ctx, run.scope.version, { types: ['requirement'], limit: 20 });
   if (!fecha || !run.shared.userText.includes(fecha)) return legacy;
   const resolved = await sources.searchContractClauses(run.ctx, run.scope.version, {
-    types: ['requirement'], query: 'requisito documentación presentar', asOf: fecha, limit: 20,
+    types: ['requirement'],
+    query: 'requisito documentación presentar',
+    asOf: fecha,
+    limit: 20,
   });
   if (resolved.status !== 'resolved_sources') return legacy;
   run.state.facts.contractAsOf = fecha;
@@ -29,7 +32,12 @@ defineTool({
   description: 'Devuelve los requisitos documentales confirmados de la póliza, con referencias C1, C2… para citar.',
   agents: ['document_check'],
   maxChars: 16_000,
-  input: z.strictObject({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+  input: z.strictObject({
+    fecha: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  }),
   output: z.object({ requisitos: z.array(z.object({ ref: z.string(), texto: z.string() })) }),
   async run(args, run) {
     const items = run.state.evidence.add(await requirementsOf(run, args.fecha));

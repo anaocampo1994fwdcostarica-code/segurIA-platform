@@ -15,8 +15,13 @@ const MAX_CHARS = 60_000;
 const MAX_EXPEDIENT_PAGES = 30;
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const clauseKey = (item) => {
-  const slug = item.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 80);
+  const slug = item.title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '')
+    .slice(0, 80);
   return `${item.clauseType}_${slug || 'sin_titulo'}`.slice(0, 100);
 };
 
@@ -122,10 +127,7 @@ const unfinished = (ctx, execution) =>
 
 async function analyze(ctx, policyId, contractDocumentId) {
   await interactions.assertCanRun(ctx);
-  const [policy, sources] = await Promise.all([
-    policies.get(ctx, policyId),
-    contractDocuments.list(ctx, policyId),
-  ]);
+  const [policy, sources] = await Promise.all([policies.get(ctx, policyId), contractDocuments.list(ctx, policyId)]);
   const source = sources.find((item) => item.id === contractDocumentId);
   if (!source) throw missing();
   const extracted = await documents.extractOwnDocumentPages(ctx, source.documentId);
@@ -137,14 +139,21 @@ async function analyze(ctx, policyId, contractDocumentId) {
   const version = { ...contractScope(policy), documentType: source.documentType };
   const pages = extracted.pages.map((page) => ({ pageNumber: page.pageNumber, text: redact(page.text, version) }));
   const execution = await execute(ctx, policy.id, [source.id], {
-    scope: { version }, input: { pages, characterCount: extracted.characterCount },
+    scope: { version },
+    input: { pages, characterCount: extracted.characterCount },
     objective: `Analice este documento contractual de tipo ${source.documentType}. Identifique cláusulas verificables; no infiera texto que no aparezca en sus páginas.`,
   });
   const { outcome, run } = execution;
   if (outcome.kind !== 'final') {
     await unfinished(ctx, execution);
-    return { status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'needs_review',
-      sourceDocumentId: source.id, runId: run.id, mode: run.mode, summary: [], clauses: [] };
+    return {
+      status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'needs_review',
+      sourceDocumentId: source.id,
+      runId: run.id,
+      mode: run.mode,
+      summary: [],
+      clauses: [],
+    };
   }
 
   const readPages = pages.filter((page) => run.state.facts.pagesRead?.has(page.pageNumber));
@@ -153,19 +162,19 @@ async function analyze(ctx, policyId, contractDocumentId) {
   const candidates = reading.clauses
     .filter((item) => item.quote.length <= 1000 && quoteMatches(rawPages.get(item.pageNumber) ?? '', item.quote))
     .map((item) => ({
-    sourceContractDocumentId: source.id,
-    clauseKey: clauseKey(item),
-    clauseType: item.clauseType,
-    title: item.title,
-    sectionRef: item.sectionRef,
-    sourcePage: item.pageNumber,
-    sourceQuote: item.quote,
-    effectiveFrom: source.effectiveFrom,
-    effectiveTo: source.effectiveTo,
-    evidenceStatus: 'needs_review',
-    sourceType: 'policy_reader',
-    analysisRunId: run.id,
-    recordedByUserId: ctx.userId,
+      sourceContractDocumentId: source.id,
+      clauseKey: clauseKey(item),
+      clauseType: item.clauseType,
+      title: item.title,
+      sectionRef: item.sectionRef,
+      sourcePage: item.pageNumber,
+      sourceQuote: item.quote,
+      effectiveFrom: source.effectiveFrom,
+      effectiveTo: source.effectiveTo,
+      evidenceStatus: 'needs_review',
+      sourceType: 'policy_reader',
+      analysisRunId: run.id,
+      recordedByUserId: ctx.userId,
     }));
   const persisted = await persist(ctx, execution, () =>
     contractClauses.recordPolicyReaderProposals(ctx, policyId, source.id, run.id, candidates, {
@@ -174,8 +183,12 @@ async function analyze(ctx, policyId, contractDocumentId) {
   );
   // No se invalida memoria por propuestas: el resolvedor excluye needs_review.
   return {
-    status: persisted.length ? 'needs_review' : 'insufficient_evidence', sourceDocumentId: source.id,
-    runId: run.id, mode: run.mode, summary: reading.summary, clauses: persisted,
+    status: persisted.length ? 'needs_review' : 'insufficient_evidence',
+    sourceDocumentId: source.id,
+    runId: run.id,
+    mode: run.mode,
+    summary: reading.summary,
+    clauses: persisted,
   };
 }
 
@@ -184,14 +197,16 @@ async function analyze(ctx, policyId, contractDocumentId) {
 // sin perder la referencia a página original ni permitir que una cita cambie de fuente.
 async function analyzeExpedient(ctx, policyId) {
   await interactions.assertCanRun(ctx);
-  const [policy, sources] = await Promise.all([
-    policies.get(ctx, policyId),
-    contractDocuments.list(ctx, policyId),
-  ]);
-  const eligible = sources.filter((source) => source.documentType !== 'unclassified'
-    && source.confirmationStatus === 'confirmed');
+  const [policy, sources] = await Promise.all([policies.get(ctx, policyId), contractDocuments.list(ctx, policyId)]);
+  const eligible = sources.filter(
+    (source) => source.documentType !== 'unclassified' && source.confirmationStatus === 'confirmed',
+  );
   if (!eligible.length)
-    throw new AppError(409, 'CONTRACT_DOCUMENTS_NOT_CONFIRMED', 'Confirme al menos un documento tipado antes de analizar el expediente');
+    throw new AppError(
+      409,
+      'CONTRACT_DOCUMENTS_NOT_CONFIRMED',
+      'Confirme al menos un documento tipado antes de analizar el expediente',
+    );
 
   const pageMap = new Map();
   const pages = [];
@@ -200,10 +215,20 @@ async function analyzeExpedient(ctx, policyId) {
   for (const source of eligible) {
     const extracted = await documents.extractOwnDocumentPages(ctx, source.documentId);
     if (extracted.characterCount === 0)
-      throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'Un documento confirmado no tiene texto extraíble (no se usa OCR)');
-    if (pages.length + extracted.pages.length > MAX_EXPEDIENT_PAGES
-      || characterCount + extracted.characterCount > MAX_CHARS)
-      throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El expediente supera el límite permitido para una ejecución de PolicyReader');
+      throw new AppError(
+        422,
+        'DOCUMENT_WITHOUT_TEXT',
+        'Un documento confirmado no tiene texto extraíble (no se usa OCR)',
+      );
+    if (
+      pages.length + extracted.pages.length > MAX_EXPEDIENT_PAGES ||
+      characterCount + extracted.characterCount > MAX_CHARS
+    )
+      throw new AppError(
+        422,
+        'AI_INPUT_TOO_LARGE',
+        'El expediente supera el límite permitido para una ejecución de PolicyReader',
+      );
     const firstPage = pages.length + 1;
     for (const page of extracted.pages) {
       const virtualPage = pages.length + 1;
@@ -211,23 +236,39 @@ async function analyzeExpedient(ctx, policyId) {
       pageMap.set(virtualPage, { source, pageNumber: page.pageNumber, rawText: page.text });
     }
     characterCount += extracted.characterCount;
-    sourceRanges.push({ documentType: source.documentType, versionLabel: source.versionLabel,
-      effectiveFrom: source.effectiveFrom, effectiveTo: source.effectiveTo,
-      firstVirtualPage: firstPage, lastVirtualPage: pages.length });
+    sourceRanges.push({
+      documentType: source.documentType,
+      versionLabel: source.versionLabel,
+      effectiveFrom: source.effectiveFrom,
+      effectiveTo: source.effectiveTo,
+      firstVirtualPage: firstPage,
+      lastVirtualPage: pages.length,
+    });
   }
 
   const version = contractScope(policy);
-  const execution = await execute(ctx, policy.id, eligible.map((source) => source.id), {
-    scope: { version }, input: { pages, characterCount },
-    sections: { fuentes_del_expediente: JSON.stringify(sourceRanges) },
-    objective: 'Analice conjuntamente todas las fuentes contractuales confirmadas. Compare cláusulas entre documentos, identifique coincidencias y contradicciones, pero no infiera precedencia legal. Cada cita debe corresponder a la página virtual correcta; las propuestas quedan pendientes de confirmación humana.',
-  });
+  const execution = await execute(
+    ctx,
+    policy.id,
+    eligible.map((source) => source.id),
+    {
+      scope: { version },
+      input: { pages, characterCount },
+      sections: { fuentes_del_expediente: JSON.stringify(sourceRanges) },
+      objective:
+        'Analice conjuntamente todas las fuentes contractuales confirmadas. Compare cláusulas entre documentos, identifique coincidencias y contradicciones, pero no infiera precedencia legal. Cada cita debe corresponder a la página virtual correcta; las propuestas quedan pendientes de confirmación humana.',
+    },
+  );
   const { outcome, run } = execution;
   if (outcome.kind !== 'final') {
     await unfinished(ctx, execution);
     return {
       status: outcome.kind === 'abstention' ? 'insufficient_evidence' : 'needs_review',
-      runId: run.id, mode: run.mode, sourceCount: eligible.length, summary: [], clauses: [],
+      runId: run.id,
+      mode: run.mode,
+      sourceCount: eligible.length,
+      summary: [],
+      clauses: [],
     };
   }
 
@@ -238,26 +279,40 @@ async function analyzeExpedient(ctx, policyId) {
     const mapped = pageMap.get(item.pageNumber);
     if (!mapped || item.quote.length > 1000 || !quoteMatches(mapped.rawText, item.quote)) continue;
     const proposal = {
-      sourceContractDocumentId: mapped.source.id, clauseKey: clauseKey(item),
-      clauseType: item.clauseType, title: item.title, sectionRef: item.sectionRef,
-      sourcePage: mapped.pageNumber, sourceQuote: item.quote,
-      effectiveFrom: mapped.source.effectiveFrom, effectiveTo: mapped.source.effectiveTo,
-      evidenceStatus: 'needs_review', sourceType: 'policy_reader', analysisRunId: run.id,
+      sourceContractDocumentId: mapped.source.id,
+      clauseKey: clauseKey(item),
+      clauseType: item.clauseType,
+      title: item.title,
+      sectionRef: item.sectionRef,
+      sourcePage: mapped.pageNumber,
+      sourceQuote: item.quote,
+      effectiveFrom: mapped.source.effectiveFrom,
+      effectiveTo: mapped.source.effectiveTo,
+      evidenceStatus: 'needs_review',
+      sourceType: 'policy_reader',
+      analysisRunId: run.id,
       recordedByUserId: ctx.userId,
     };
     if (!bySource.has(mapped.source.id)) bySource.set(mapped.source.id, []);
     bySource.get(mapped.source.id).push(proposal);
   }
-  const batches = [...bySource].map(([sourceContractDocumentId, proposals]) => ({ sourceContractDocumentId, proposals }));
+  const batches = [...bySource].map(([sourceContractDocumentId, proposals]) => ({
+    sourceContractDocumentId,
+    proposals,
+  }));
   const clauses = await persist(ctx, execution, () =>
     contractClauses.recordPolicyReaderProposalBatch(ctx, policyId, run.id, batches, {
       onWrite: answered(ctx, execution, reading.summary),
     }),
   );
   return {
-    status: clauses.length ? 'needs_review' : 'insufficient_evidence', runId: run.id,
-    mode: run.mode, sourceCount: eligible.length, summary: reading.summary,
-    clauses, excludedDocuments: sources.length - eligible.length,
+    status: clauses.length ? 'needs_review' : 'insufficient_evidence',
+    runId: run.id,
+    mode: run.mode,
+    sourceCount: eligible.length,
+    summary: reading.summary,
+    clauses,
+    excludedDocuments: sources.length - eligible.length,
   };
 }
 

@@ -2,7 +2,8 @@
 module.exports = {
   async up(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
-      await queryInterface.sequelize.query(`
+      await queryInterface.sequelize.query(
+        `
         CREATE UNIQUE INDEX claim_requirements_id_claim_uk ON claim_requirements (id, claim_tracking_id);
         CREATE UNIQUE INDEX claim_tracking_documents_claim_document_uk ON claim_tracking_documents (claim_tracking_id, document_id);
         CREATE TABLE claim_requirement_evidence (
@@ -31,8 +32,12 @@ module.exports = {
                  AND reviewed_at IS NOT NULL AND evidence_note IS NOT NULL))
         );
         CREATE INDEX claim_requirement_evidence_claim_idx ON claim_requirement_evidence (claim_tracking_id, requirement_id);
-      `, { transaction });
+      `,
+        { transaction },
+      );
     });
   },
-  async down() { throw new Error('No se revierte evidencia documental de trámites'); },
+  async down() {
+    throw new Error('No se revierte evidencia documental de trámites');
+  },
 };

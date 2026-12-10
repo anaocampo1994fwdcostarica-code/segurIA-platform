@@ -60,14 +60,18 @@ test.each<UserRole>(["insured", "insurer_manager", "platform_admin"])(
       const href = link.getAttribute("href");
       if (href?.startsWith("/mi-cuenta")) continue;
       if (href?.includes("#")) {
-        expect(href.split("#")[0]).toBe(role === "insurer_manager" ? "/aseguradora" : "/admin");
+        expect(href.split("#")[0]).toBe(
+          role === "insurer_manager" ? "/aseguradora" : "/admin",
+        );
       } else {
         expect(routes).toContain(href);
       }
     }
     expect(within(nav()).getAllByRole("link").length).toBeGreaterThan(1);
     expect(screen.getByRole("button", { name: "Cerrar sesión" })).toBeVisible();
-    expect(screen.getByRole("link", { name: "Saltar al contenido principal" })).toHaveAttribute("href", "#contenido");
+    expect(
+      screen.getByRole("link", { name: "Saltar al contenido principal" }),
+    ).toHaveAttribute("href", "#contenido");
     expect(screen.getAllByRole("main")).toHaveLength(1);
   },
 );
@@ -91,7 +95,9 @@ test("contrae el menÃº, conserva los nombres accesibles y recuerda la preferen
   await actor.click(screen.getByRole("button", { name: "Contraer menú" }));
   expect(layout()).toHaveClass("private-layout--collapsed");
   expect(window.localStorage.getItem(SIDEBAR_STORAGE_KEY)).toBe("1");
-  expect(screen.getByRole("link", { name: "Productos y planes" })).toBeInTheDocument();
+  expect(
+    screen.getByRole("link", { name: "Productos y planes" }),
+  ).toBeInTheDocument();
   expect(
     screen.getByRole("button", { name: "Cerrar sesión" }),
   ).toBeInTheDocument();

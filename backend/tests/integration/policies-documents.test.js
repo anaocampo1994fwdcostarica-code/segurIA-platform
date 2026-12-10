@@ -202,26 +202,45 @@ test('titular carga póliza/versiones PDF, confirma, consulta y solo él descarg
 });
 
 test('expediente contractual conserva el PDF heredado y agrega documentos tipados sin inferir contratación', async () => {
-  const created = await request(app).post('/api/policies')
+  const created = await request(app)
+    .post('/api/policies')
     .set('Authorization', `Bearer ${tokens.a}`)
-    .field('policyType', 'medical').field('policyNumber', 'SINT-CONTRACT-001').field('startDate', '2026-01-01')
-    .attach('file', createSyntheticPdf('Original sin tipo verificable'), { filename: 'original.pdf', contentType: 'application/pdf' });
+    .field('policyType', 'medical')
+    .field('policyNumber', 'SINT-CONTRACT-001')
+    .field('startDate', '2026-01-01')
+    .attach('file', createSyntheticPdf('Original sin tipo verificable'), {
+      filename: 'original.pdf',
+      contentType: 'application/pdf',
+    });
   expect(created.status).toBe(201);
   const policyId = created.body.policy.id;
   const base = `/api/policies/${policyId}/contract-documents`;
   const before = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
   expect(before.status).toBe(200);
-  expect(before.body.documents).toEqual([expect.objectContaining({
-    documentType: 'unclassified', sourceType: 'legacy_version',
-  })]);
-  const added = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
-    .field('documentType', 'individual_certificate').field('effectiveFrom', '2026-01-01')
-    .attach('file', createSyntheticPdf('Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%'), {
-      filename: 'certificate.pdf', contentType: 'application/pdf',
-    });
+  expect(before.body.documents).toEqual([
+    expect.objectContaining({
+      documentType: 'unclassified',
+      sourceType: 'legacy_version',
+    }),
+  ]);
+  const added = await request(app)
+    .post(base)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('documentType', 'individual_certificate')
+    .field('effectiveFrom', '2026-01-01')
+    .attach(
+      'file',
+      createSyntheticPdf('Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%'),
+      {
+        filename: 'certificate.pdf',
+        contentType: 'application/pdf',
+      },
+    );
   expect(added.status).toBe(201);
   expect(added.body.document).toMatchObject({
-    documentType: 'individual_certificate', confirmationStatus: 'unconfirmed', sourceType: 'holder_upload',
+    documentType: 'individual_certificate',
+    confirmationStatus: 'unconfirmed',
+    sourceType: 'holder_upload',
   });
   const initialResolution = await request(app)
     .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-06-01`)
@@ -229,142 +248,303 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   expect(initialResolution.body.resolution.status).toBe('insufficient_evidence');
   expect(initialResolution.body.resolution.uncertain).toHaveLength(2);
   const confirmUrl = `${base}/${added.body.document.id}/confirm`;
-  expect((await request(app).post(confirmUrl).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ pageNumber: 1, quote: 'Texto inventado' })).status).toBe(400);
-  expect((await request(app).post(confirmUrl).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ pageNumber: 1, quote: 'Certificado plan 100000000 colones' })).status).toBe(200);
-  expect((await request(app).post(`/api/policies/${policyId}/versions/${created.body.policy.versionId}/confirm`)
-    .set('Authorization', `Bearer ${tokens.a}`).send({})).status).toBe(200);
+  expect(
+    (
+      await request(app)
+        .post(confirmUrl)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({ pageNumber: 1, quote: 'Texto inventado' })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await request(app)
+        .post(confirmUrl)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({ pageNumber: 1, quote: 'Certificado plan 100000000 colones' })
+    ).status,
+  ).toBe(200);
+  expect(
+    (
+      await request(app)
+        .post(`/api/policies/${policyId}/versions/${created.body.policy.versionId}/confirm`)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({})
+    ).status,
+  ).toBe(200);
   const benefitUrl = `/api/policies/${policyId}/benefits`;
-  expect((await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'suma_asegurada',
-      name: 'Suma asegurada', selectionState: 'contracted', plan: '100 millones',
-      limitAmount: '500000000.00', currency: 'CRC', sourcePage: 1,
-      sourceQuote: 'Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%' })).status).toBe(400);
-  const benefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'suma_asegurada',
-      name: 'Suma asegurada', selectionState: 'contracted', plan: '100 millones',
-      limitAmount: '100000000.00', currency: 'CRC', sourcePage: 1,
-      sourceQuote: 'Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%' });
+  expect(
+    (
+      await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`).send({
+        sourceContractDocumentId: added.body.document.id,
+        benefitKey: 'suma_asegurada',
+        name: 'Suma asegurada',
+        selectionState: 'contracted',
+        plan: '100 millones',
+        limitAmount: '500000000.00',
+        currency: 'CRC',
+        sourcePage: 1,
+        sourceQuote: 'Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%',
+      })
+    ).status,
+  ).toBe(400);
+  const benefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`).send({
+    sourceContractDocumentId: added.body.document.id,
+    benefitKey: 'suma_asegurada',
+    name: 'Suma asegurada',
+    selectionState: 'contracted',
+    plan: '100 millones',
+    limitAmount: '100000000.00',
+    currency: 'CRC',
+    sourcePage: 1,
+    sourceQuote: 'Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%',
+  });
   expect(benefit.status).toBe(201);
-  const costBenefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'copago_consulta',
-      name: 'Copago de consulta', selectionState: 'contracted', deductibleAmount: '1000.00',
-      copayAmount: '5000.00', coinsurancePercent: '20', currency: 'CRC', sourcePage: 1,
-      sourceQuote: 'deducible CRC 1000; copago CRC 5000 y coaseguro 20%' });
+  const costBenefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`).send({
+    sourceContractDocumentId: added.body.document.id,
+    benefitKey: 'copago_consulta',
+    name: 'Copago de consulta',
+    selectionState: 'contracted',
+    deductibleAmount: '1000.00',
+    copayAmount: '5000.00',
+    coinsurancePercent: '20',
+    currency: 'CRC',
+    sourcePage: 1,
+    sourceQuote: 'deducible CRC 1000; copago CRC 5000 y coaseguro 20%',
+  });
   expect(costBenefit.status).toBe(201);
-  expect(costBenefit.body.benefit).toMatchObject({ deductibleAmount: '1000.00', copayAmount: '5000.00',
-    coinsurancePercent: '20.00' });
+  expect(costBenefit.body.benefit).toMatchObject({
+    deductibleAmount: '1000.00',
+    copayAmount: '5000.00',
+    coinsurancePercent: '20.00',
+  });
   const staleMemory = await AgentMemory.create({
     userId: (await Policy.findByPk(policyId)).ownerUserId,
-    agent: 'coverage_ai', memoryType: 'episodic', policyId,
+    agent: 'coverage_ai',
+    memoryType: 'episodic',
+    policyId,
     policyVersionId: created.body.policy.versionId,
-    contentEncrypted: 'synthetic-only', sourceFingerprint: 'f'.repeat(64),
+    contentEncrypted: 'synthetic-only',
+    sourceFingerprint: 'f'.repeat(64),
     expiresAt: new Date(Date.now() + 86_400_000),
   });
-  const general = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
-    .field('documentType', 'general_conditions').field('effectiveFrom', '2026-01-01')
+  const general = await request(app)
+    .post(base)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .field('documentType', 'general_conditions')
+    .field('effectiveFrom', '2026-01-01')
     .attach('file', createSyntheticPdf('Planes 100000000 250000000 500000000 colones'), {
-      filename: 'general.pdf', contentType: 'application/pdf',
+      filename: 'general.pdf',
+      contentType: 'application/pdf',
     });
   expect(general.status).toBe(201);
   expect((await staleMemory.reload()).invalidatedAt).toBeTruthy();
-  expect((await request(app).post(`${base}/${general.body.document.id}/confirm`)
-    .set('Authorization', `Bearer ${tokens.a}`)
-    .send({ pageNumber: 1, quote: 'Planes 100000000 250000000 500000000 colones' })).status).toBe(200);
+  expect(
+    (
+      await request(app)
+        .post(`${base}/${general.body.document.id}/confirm`)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({ pageNumber: 1, quote: 'Planes 100000000 250000000 500000000 colones' })
+    ).status,
+  ).toBe(200);
   const clauseUrl = `/api/policies/${policyId}/contract-clauses`;
   const clauseInput = {
     sourceContractDocumentId: general.body.document.id,
-    clauseKey: 'hospitalizacion_red', clauseType: 'network_condition',
-    title: 'Condición de red hospitalaria', sourcePage: 1,
+    clauseKey: 'hospitalizacion_red',
+    clauseType: 'network_condition',
+    title: 'Condición de red hospitalaria',
+    sourcePage: 1,
     sourceQuote: 'Planes 100000000 250000000 500000000 colones',
   };
-  expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ ...clauseInput, sourceQuote: 'Texto inventado' })).status).toBe(400);
-  const recordedClause = await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput);
+  expect(
+    (
+      await request(app)
+        .post(clauseUrl)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({ ...clauseInput, sourceQuote: 'Texto inventado' })
+    ).status,
+  ).toBe(400);
+  const recordedClause = await request(app)
+    .post(clauseUrl)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .send(clauseInput);
   expect(recordedClause.status).toBe(201);
-  expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput)).status).toBe(409);
-  const persistedCitationRun = await interactions.record({ userId: (await Policy.findByPk(policyId)).ownerUserId }, {
-    agent: 'coverage_ai', policyId, policyVersionId: created.body.policy.versionId,
-    promptVersion: 'test', status: 'answered', isSimulated: true,
-    result: { points: [] }, citations: [
-      { type: 'benefit', id: benefit.body.benefit.id, quote: 'beneficio sintético' },
-      { type: 'contract_clause', id: recordedClause.body.clause.id, quote: 'cláusula sintética' },
-    ],
-  });
+  expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput)).status).toBe(
+    409,
+  );
+  const persistedCitationRun = await interactions.record(
+    { userId: (await Policy.findByPk(policyId)).ownerUserId },
+    {
+      agent: 'coverage_ai',
+      policyId,
+      policyVersionId: created.body.policy.versionId,
+      promptVersion: 'test',
+      status: 'answered',
+      isSimulated: true,
+      result: { points: [] },
+      citations: [
+        { type: 'benefit', id: benefit.body.benefit.id, quote: 'beneficio sintético' },
+        { type: 'contract_clause', id: recordedClause.body.clause.id, quote: 'cláusula sintética' },
+      ],
+    },
+  );
   const persistedCitations = await AiCitation.findAll({ where: { aiInteractionId: persistedCitationRun.id } });
   expect(persistedCitations.map((citation) => [citation.sourceType, citation.sourceId])).toEqual([
-    ['benefit', benefit.body.benefit.id], ['contract_clause', recordedClause.body.clause.id],
+    ['benefit', benefit.body.benefit.id],
+    ['contract_clause', recordedClause.body.clause.id],
   ]);
   const analysisOutput = {
     summary: [{ statement: 'La atención debe realizarse en una red autorizada.', clauseIndexes: [0] }],
-    clauses: [{ clauseType: 'network_condition', title: 'Condición de red detectada', sectionRef: null,
-      pageNumber: 1, quote: clauseInput.sourceQuote, amount: null, currency: null }],
+    clauses: [
+      {
+        clauseType: 'network_condition',
+        title: 'Condición de red detectada',
+        sectionRef: null,
+        pageNumber: 1,
+        quote: clauseInput.sourceQuote,
+        amount: null,
+        currency: null,
+      },
+    ],
   };
   const assertAi = jest.spyOn(interactions, 'assertCanRun').mockResolvedValue('generation');
-  const runAgent = jest.spyOn(runtime, 'runAgent').mockResolvedValue({ kind: 'final', output: analysisOutput,
-    run: { id: '54a1a65a-3a22-458b-a47a-047f847b5ff6', mode: 'simulated', usage: { input: null, output: null },
-      state: { facts: { pagesRead: new Set([1]) } } } });
-  const proposed = await request(app).post(`${base}/${general.body.document.id}/analyze`)
-    .set('Authorization', `Bearer ${tokens.a}`).send({});
+  const runAgent = jest.spyOn(runtime, 'runAgent').mockResolvedValue({
+    kind: 'final',
+    output: analysisOutput,
+    run: {
+      id: '54a1a65a-3a22-458b-a47a-047f847b5ff6',
+      mode: 'simulated',
+      usage: { input: null, output: null },
+      state: { facts: { pagesRead: new Set([1]) } },
+    },
+  });
+  const proposed = await request(app)
+    .post(`${base}/${general.body.document.id}/analyze`)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .send({});
   expect(proposed.status).toBe(200);
-  expect(proposed.body).toMatchObject({ status: 'needs_review', mode: 'simulated', clauses: [
-    expect.objectContaining({ evidenceStatus: 'needs_review', sourceType: 'policy_reader',
-      sourceQuote: clauseInput.sourceQuote, sourcePage: 1 }),
-  ] });
+  expect(proposed.body).toMatchObject({
+    status: 'needs_review',
+    mode: 'simulated',
+    clauses: [
+      expect.objectContaining({
+        evidenceStatus: 'needs_review',
+        sourceType: 'policy_reader',
+        sourceQuote: clauseInput.sourceQuote,
+        sourcePage: 1,
+      }),
+    ],
+  });
   expect(runAgent).toHaveBeenCalledWith(expect.objectContaining({ agentId: 'policy_reader' }));
-  const beforeClauseConfirmation = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
+  const beforeClauseConfirmation = await request(app)
+    .get(`${clauseUrl}/resolution?asOf=2026-06-01`)
     .set('Authorization', `Bearer ${tokens.a}`);
   expect(beforeClauseConfirmation.body.clauses).toHaveLength(1);
   const proposalId = proposed.body.clauses[0].id;
-  const confirmedProposal = await request(app).post(`${clauseUrl}/${proposalId}/confirm`)
-    .set('Authorization', `Bearer ${tokens.a}`).send({});
+  const confirmedProposal = await request(app)
+    .post(`${clauseUrl}/${proposalId}/confirm`)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .send({});
   expect(confirmedProposal.status).toBe(200);
   expect(confirmedProposal.body.clause.evidenceStatus).toBe('literal_verified');
-  const certificate = (await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`))
-    .body.documents.find((item) => item.documentType === 'individual_certificate');
-  runAgent.mockResolvedValueOnce({ kind: 'final', output: { summary: [], clauses: [
-    { clauseType: 'coverage', title: 'Beneficio del certificado', sectionRef: null, pageNumber: 1,
-      quote: 'Certificado plan 100000000 colones', amount: null, currency: null },
-    { clauseType: 'limit', title: 'Límite de condiciones', sectionRef: null, pageNumber: 2,
-      quote: 'Planes 100000000 250000000 500000000 colones', amount: null, currency: null },
-  ] }, run: { id: 'ce0a1f66-2b72-4cc2-8d6f-a67f8024e842', mode: 'simulated', usage: { input: null, output: null },
-    state: { facts: { pagesRead: new Set([1, 2]) } } } });
+  const certificate = (await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`)).body.documents.find(
+    (item) => item.documentType === 'individual_certificate',
+  );
+  runAgent.mockResolvedValueOnce({
+    kind: 'final',
+    output: {
+      summary: [],
+      clauses: [
+        {
+          clauseType: 'coverage',
+          title: 'Beneficio del certificado',
+          sectionRef: null,
+          pageNumber: 1,
+          quote: 'Certificado plan 100000000 colones',
+          amount: null,
+          currency: null,
+        },
+        {
+          clauseType: 'limit',
+          title: 'Límite de condiciones',
+          sectionRef: null,
+          pageNumber: 2,
+          quote: 'Planes 100000000 250000000 500000000 colones',
+          amount: null,
+          currency: null,
+        },
+      ],
+    },
+    run: {
+      id: 'ce0a1f66-2b72-4cc2-8d6f-a67f8024e842',
+      mode: 'simulated',
+      usage: { input: null, output: null },
+      state: { facts: { pagesRead: new Set([1, 2]) } },
+    },
+  });
   const joint = await request(app).post(`${base}/analyze`).set('Authorization', `Bearer ${tokens.a}`).send({});
   expect(joint.status).toBe(200);
-  expect(joint.body).toMatchObject({ sourceCount: 2, status: 'needs_review', clauses: [
-    expect.objectContaining({ sourceContractDocumentId: certificate.id, sourcePage: 1, evidenceStatus: 'needs_review' }),
-    expect.objectContaining({ sourceContractDocumentId: general.body.document.id, sourcePage: 1, evidenceStatus: 'needs_review' }),
-  ] });
-  const afterClauseConfirmation = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
+  expect(joint.body).toMatchObject({
+    sourceCount: 2,
+    status: 'needs_review',
+    clauses: [
+      expect.objectContaining({
+        sourceContractDocumentId: certificate.id,
+        sourcePage: 1,
+        evidenceStatus: 'needs_review',
+      }),
+      expect.objectContaining({
+        sourceContractDocumentId: general.body.document.id,
+        sourcePage: 1,
+        evidenceStatus: 'needs_review',
+      }),
+    ],
+  });
+  const afterClauseConfirmation = await request(app)
+    .get(`${clauseUrl}/resolution?asOf=2026-06-01`)
     .set('Authorization', `Bearer ${tokens.a}`);
   expect(afterClauseConfirmation.body.clauses).toHaveLength(2);
   assertAi.mockRestore();
   runAgent.mockRestore();
-  const clauseResolution = await request(app).get(`${clauseUrl}/resolution?asOf=2026-06-01`)
+  const clauseResolution = await request(app)
+    .get(`${clauseUrl}/resolution?asOf=2026-06-01`)
     .set('Authorization', `Bearer ${tokens.a}`);
   expect(clauseResolution.status).toBe(200);
-  expect(clauseResolution.body.clauses).toEqual(expect.arrayContaining([expect.objectContaining({
-    clauseKey: 'hospitalizacion_red', status: 'documented',
-    effective: [expect.objectContaining({ sourcePage: 1, sourceQuote: clauseInput.sourceQuote })],
-  }), expect.objectContaining({ clauseKey: 'network_condition_condicion_de_red_detectada', status: 'documented' })]));
+  expect(clauseResolution.body.clauses).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        clauseKey: 'hospitalizacion_red',
+        status: 'documented',
+        effective: [expect.objectContaining({ sourcePage: 1, sourceQuote: clauseInput.sourceQuote })],
+      }),
+      expect.objectContaining({ clauseKey: 'network_condition_condicion_de_red_detectada', status: 'documented' }),
+    ]),
+  );
   expect(clauseResolution.body.clauses).toHaveLength(2);
   expect((await request(app).get(clauseUrl).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
   expect((await request(app).get(clauseUrl).set('Authorization', `Bearer ${tokens.manager}`)).status).toBe(403);
   for (const amount of ['100000000.00', '250000000.00', '500000000.00']) {
-    const option = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
-      .send({ sourceContractDocumentId: general.body.document.id, benefitKey: 'suma_asegurada',
-        name: 'Suma asegurada', selectionState: 'offered', plan: amount,
-        limitAmount: amount, currency: 'CRC', sourcePage: 1,
-        sourceQuote: 'Planes 100000000 250000000 500000000 colones' });
+    const option = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`).send({
+      sourceContractDocumentId: general.body.document.id,
+      benefitKey: 'suma_asegurada',
+      name: 'Suma asegurada',
+      selectionState: 'offered',
+      plan: amount,
+      limitAmount: amount,
+      currency: 'CRC',
+      sourcePage: 1,
+      sourceQuote: 'Planes 100000000 250000000 500000000 colones',
+    });
     expect(option.status).toBe(201);
   }
   const benefitResolution = await request(app)
-    .get(`${benefitUrl}/resolution?asOf=2026-06-01`).set('Authorization', `Bearer ${tokens.a}`);
+    .get(`${benefitUrl}/resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
   expect(benefitResolution.status).toBe(200);
   const resolvedSum = benefitResolution.body.benefits.find((item) => item.benefitKey === 'suma_asegurada');
   expect(resolvedSum).toMatchObject({
-    status: 'contracted_documented', contracted: { limitAmount: '100000000.00' },
+    status: 'contracted_documented',
+    contracted: { limitAmount: '100000000.00' },
   });
   expect(resolvedSum.offered).toHaveLength(3);
   const after = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
@@ -374,43 +554,90 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
     .set('Authorization', `Bearer ${tokens.a}`);
   expect(resolution.status).toBe(200);
   expect(resolution.body.resolution).toMatchObject({
-    status: 'resolved_sources', coverageDetermination: 'not_determined',
+    status: 'resolved_sources',
+    coverageDetermination: 'not_determined',
   });
   expect(resolution.body.resolution.uncertain).toHaveLength(0);
-  expect((await request(app)
-    .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-02-30`)
-    .set('Authorization', `Bearer ${tokens.a}`)).status).toBe(400);
-  expect((await request(app)
-    .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-06-01`)
-    .set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
-  const library = await request(app).post('/api/documents').set('Authorization', `Bearer ${tokens.a}`)
+  expect(
+    (
+      await request(app)
+        .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-02-30`)
+        .set('Authorization', `Bearer ${tokens.a}`)
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await request(app)
+        .get(`/api/policies/${policyId}/contract-resolution?asOf=2026-06-01`)
+        .set('Authorization', `Bearer ${tokens.b}`)
+    ).status,
+  ).toBe(404);
+  const library = await request(app)
+    .post('/api/documents')
+    .set('Authorization', `Bearer ${tokens.a}`)
     .field('category', 'personal_private')
-    .attach('file', createSyntheticPdf('Anexo sintetico propio'), { filename: 'annex.pdf', contentType: 'application/pdf' });
+    .attach('file', createSyntheticPdf('Anexo sintetico propio'), {
+      filename: 'annex.pdf',
+      contentType: 'application/pdf',
+    });
   expect(library.status).toBe(201);
-  const reuse = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
+  const reuse = await request(app)
+    .post(base)
+    .set('Authorization', `Bearer ${tokens.a}`)
     .send({ documentType: 'annex', documentId: library.body.document.id });
   expect(reuse.status).toBe(201);
   expect(reuse.body.document.sourceType).toBe('holder_library');
-  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ documentType: 'annex', documentId: library.body.document.id })).status).toBe(409);
-  const foreignLibrary = await request(app).post('/api/documents').set('Authorization', `Bearer ${tokens.b}`)
+  expect(
+    (
+      await request(app)
+        .post(base)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({ documentType: 'annex', documentId: library.body.document.id })
+    ).status,
+  ).toBe(409);
+  const foreignLibrary = await request(app)
+    .post('/api/documents')
+    .set('Authorization', `Bearer ${tokens.b}`)
     .field('category', 'personal_private')
     .attach('file', createSyntheticPdf('Anexo ajeno'), { filename: 'other-annex.pdf', contentType: 'application/pdf' });
   expect(foreignLibrary.status).toBe(201);
-  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
-    .send({ documentType: 'annex', documentId: foreignLibrary.body.document.id })).status).toBe(404);
+  expect(
+    (
+      await request(app)
+        .post(base)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .send({ documentType: 'annex', documentId: foreignLibrary.body.document.id })
+    ).status,
+  ).toBe(404);
   expect((await request(app).get(base).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
   expect((await request(app).get(base).set('Authorization', `Bearer ${tokens.manager}`)).status).toBe(403);
   expect((await request(app).get(base).set('Authorization', `Bearer ${tokens.admin}`)).status).toBe(403);
-  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.b}`)
-    .field('documentType', 'addendum').attach('file', createSyntheticPdf('Ajeno'), {
-      filename: 'other.pdf', contentType: 'application/pdf',
-    })).status).toBe(404);
-  expect((await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
-    .field('documentType', 'addendum').field('effectiveFrom', '2027-01-01')
-    .field('effectiveTo', '2026-01-01').attach('file', createSyntheticPdf('Fecha invalida'), {
-      filename: 'invalid.pdf', contentType: 'application/pdf',
-    })).status).toBe(400);
+  expect(
+    (
+      await request(app)
+        .post(base)
+        .set('Authorization', `Bearer ${tokens.b}`)
+        .field('documentType', 'addendum')
+        .attach('file', createSyntheticPdf('Ajeno'), {
+          filename: 'other.pdf',
+          contentType: 'application/pdf',
+        })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request(app)
+        .post(base)
+        .set('Authorization', `Bearer ${tokens.a}`)
+        .field('documentType', 'addendum')
+        .field('effectiveFrom', '2027-01-01')
+        .field('effectiveTo', '2026-01-01')
+        .attach('file', createSyntheticPdf('Fecha invalida'), {
+          filename: 'invalid.pdf',
+          contentType: 'application/pdf',
+        })
+    ).status,
+  ).toBe(400);
 });
 
 test('valida el PDF y evita asociaciones directas con documentos de otro titular', async () => {

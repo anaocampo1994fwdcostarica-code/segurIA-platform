@@ -21,15 +21,25 @@ test.each([
   ['benefit', 'benefit-1'],
   ['contract_clause', 'contract-clause-1'],
 ])('persiste la procedencia de una cita %s en el historial', async (sourceType, sourceId) => {
-  await interactions.record({ userId: 'user-1' }, {
-    agent: 'coverage_ai', result: { points: [] },
-    citations: [{ type: sourceType, id: sourceId, quote: 'cita sintética' }],
-  });
+  await interactions.record(
+    { userId: 'user-1' },
+    {
+      agent: 'coverage_ai',
+      result: { points: [] },
+      citations: [{ type: sourceType, id: sourceId, quote: 'cita sintética' }],
+    },
+  );
 
   expect(mockTransaction).toHaveBeenCalledTimes(1);
-  expect(mockCreateCitation).toHaveBeenCalledWith(expect.objectContaining({
-    aiInteractionId: 'interaction-1', sourceType, sourceId, quotedFragment: 'cita sintética',
-    extractedClauseId: sourceType === 'clause' ? sourceId : null,
-    knowledgeArticleId: sourceType === 'knowledge' ? sourceId : null,
-  }), { transaction: { id: 'transaction' } });
+  expect(mockCreateCitation).toHaveBeenCalledWith(
+    expect.objectContaining({
+      aiInteractionId: 'interaction-1',
+      sourceType,
+      sourceId,
+      quotedFragment: 'cita sintética',
+      extractedClauseId: sourceType === 'clause' ? sourceId : null,
+      knowledgeArticleId: sourceType === 'knowledge' ? sourceId : null,
+    }),
+    { transaction: { id: 'transaction' } },
+  );
 });

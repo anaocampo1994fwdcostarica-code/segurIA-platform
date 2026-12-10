@@ -52,8 +52,7 @@ async function searchClauses(ctx, version, { types, query = '', limit = 8 } = {}
 async function searchContractClauses(ctx, version, { types, query = '', limit = 8, asOf }) {
   if (!asOf) return { status: 'insufficient_evidence', items: [] };
   const resolved = await contractClauses.resolveForDate(ctx, version.policyId, asOf);
-  if (resolved.sources.status !== 'resolved_sources')
-    return { status: resolved.sources.status, items: [] };
+  if (resolved.sources.status !== 'resolved_sources') return { status: resolved.sources.status, items: [] };
   const wanted = keywords(query);
   const items = resolved.clauses
     .filter((entry) => entry.status === 'documented')
@@ -62,10 +61,15 @@ async function searchContractClauses(ctx, version, { types, query = '', limit = 
     .sort((a, b) => score(wanted, b.sourceQuote) - score(wanted, a.sourceQuote))
     .slice(0, limit)
     .map((item) => ({
-      type: 'contract_clause', id: item.id, kind: item.clauseType, title: item.title,
+      type: 'contract_clause',
+      id: item.id,
+      kind: item.clauseType,
+      title: item.title,
       text: redact(item.sourceQuote, version).slice(0, SHOWN_CHARS),
-      pageNumber: item.sourcePage, sectionRef: item.sectionRef,
-      sourceUrl: null, verifiedAt: null,
+      pageNumber: item.sourcePage,
+      sectionRef: item.sectionRef,
+      sourceUrl: null,
+      verifiedAt: null,
     }));
   return { status: 'resolved_sources', items };
 }
@@ -89,22 +93,30 @@ async function liveSources(ctx, version, { clauseIds = [], articleIds = [], bene
   const rows = new Map((clauseIds.length ? await confirmedClauses(ctx, version) : []).map((c) => [c.id, c]));
   const articles = articleIds.length ? await knowledge.listForContext(ctx, version) : [];
   const byArticle = new Map(articles.map((a) => [a.id, a]));
-  const resolved = benefitIds.length
-    ? await benefits.resolveForDate(ctx, version.policyId, contractAsOf)
-    : null;
-  const byBenefit = new Map((resolved?.benefits ?? [])
-    .filter((entry) => entry.status === 'contracted_documented' && entry.contracted)
-    .map((entry) => [entry.contracted.id, entry.contracted]));
+  const resolved = benefitIds.length ? await benefits.resolveForDate(ctx, version.policyId, contractAsOf) : null;
+  const byBenefit = new Map(
+    (resolved?.benefits ?? [])
+      .filter((entry) => entry.status === 'contracted_documented' && entry.contracted)
+      .map((entry) => [entry.contracted.id, entry.contracted]),
+  );
   const items = [
     ...[...clauseIds].sort().map((id) => rows.has(id) && fromClause(rows.get(id), version)),
     ...[...articleIds].sort().map((id) => byArticle.has(id) && fromArticle(byArticle.get(id), version)),
     ...[...benefitIds].sort().map((id) => {
       const benefit = byBenefit.get(id);
-      return benefit && {
-        type: 'benefit', id, kind: 'beneficio_contractual', title: benefit.name,
-        text: redact(benefit.sourceQuote, version).slice(0, SHOWN_CHARS),
-        pageNumber: benefit.sourcePage, sectionRef: null, sourceUrl: null, verifiedAt: null,
-      };
+      return (
+        benefit && {
+          type: 'benefit',
+          id,
+          kind: 'beneficio_contractual',
+          title: benefit.name,
+          text: redact(benefit.sourceQuote, version).slice(0, SHOWN_CHARS),
+          pageNumber: benefit.sourcePage,
+          sectionRef: null,
+          sourceUrl: null,
+          verifiedAt: null,
+        }
+      );
     }),
   ];
   return items.every(Boolean) ? items : null;

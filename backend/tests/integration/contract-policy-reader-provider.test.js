@@ -107,9 +107,9 @@ afterAll(async () => {
 });
 
 test('un rechazo del proveedor queda en el historial como real, sin cláusulas y con su ejecución', async () => {
-  const reply = await auth(request(app).post(`/api/policies/${policyId}/contract-documents/${documentId}/analyze`)).send(
-    {},
-  );
+  const reply = await auth(
+    request(app).post(`/api/policies/${policyId}/contract-documents/${documentId}/analyze`),
+  ).send({});
 
   expect(reply.status).toBe(502);
   expect(reply.body.error).toBe('AI_PROVIDER_ERROR');

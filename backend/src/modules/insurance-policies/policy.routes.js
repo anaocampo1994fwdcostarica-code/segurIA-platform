@@ -66,13 +66,21 @@ router.get(
 );
 router.get(
   '/:policyId/contract-documents',
-  handle(async (req, res) => res.json({ documents: await contractDocuments.list(req.accessContext, id(req.params.policyId)) })),
+  handle(async (req, res) =>
+    res.json({ documents: await contractDocuments.list(req.accessContext, id(req.params.policyId)) }),
+  ),
 );
 router.get(
   '/:policyId/contract-resolution',
-  handle(async (req, res) => res.json({ resolution: await contractResolution.resolve(
-    req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''),
-  ) })),
+  handle(async (req, res) =>
+    res.json({
+      resolution: await contractResolution.resolve(
+        req.accessContext,
+        id(req.params.policyId),
+        String(req.query.asOf ?? ''),
+      ),
+    }),
+  ),
 );
 router.get(
   '/:policyId/benefits',
@@ -80,52 +88,68 @@ router.get(
 );
 router.get(
   '/:policyId/contract-clauses',
-  handle(async (req, res) => res.json({ clauses: await contractClauses.list(req.accessContext, id(req.params.policyId)) })),
+  handle(async (req, res) =>
+    res.json({ clauses: await contractClauses.list(req.accessContext, id(req.params.policyId)) }),
+  ),
 );
 router.get(
   '/:policyId/contract-clauses/resolution',
-  handle(async (req, res) => res.json(await contractClauses.resolveForDate(
-    req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''),
-  ))),
+  handle(async (req, res) =>
+    res.json(
+      await contractClauses.resolveForDate(req.accessContext, id(req.params.policyId), String(req.query.asOf ?? '')),
+    ),
+  ),
 );
 router.post(
   '/:policyId/contract-clauses',
   handle(async (req, res) => {
     const parsed = contractClause.safeParse(req.body);
     if (!parsed.success) throw new AppError(400, 'INVALID_CONTRACT_CLAUSE', 'Revise la cláusula y su cita');
-    return res.status(201).json({ clause: await contractClauses.add(req.accessContext, id(req.params.policyId), parsed.data) });
+    return res
+      .status(201)
+      .json({ clause: await contractClauses.add(req.accessContext, id(req.params.policyId), parsed.data) });
   }),
 );
 router.post(
   '/:policyId/contract-documents/analyze',
-  handle(async (req, res) => res.json(await contractPolicyReader.analyzeExpedient(
-    req.accessContext, id(req.params.policyId),
-  ))),
+  handle(async (req, res) =>
+    res.json(await contractPolicyReader.analyzeExpedient(req.accessContext, id(req.params.policyId))),
+  ),
 );
 router.post(
   '/:policyId/contract-documents/:contractDocumentId/analyze',
-  handle(async (req, res) => res.json(await contractPolicyReader.analyze(
-    req.accessContext, id(req.params.policyId), id(req.params.contractDocumentId),
-  ))),
+  handle(async (req, res) =>
+    res.json(
+      await contractPolicyReader.analyze(req.accessContext, id(req.params.policyId), id(req.params.contractDocumentId)),
+    ),
+  ),
 );
 router.post(
   '/:policyId/contract-clauses/:contractClauseId/confirm',
-  handle(async (req, res) => res.json({ clause: await contractClauses.confirmPolicyReaderCandidate(
-    req.accessContext, id(req.params.policyId), id(req.params.contractClauseId),
-  ) })),
+  handle(async (req, res) =>
+    res.json({
+      clause: await contractClauses.confirmPolicyReaderCandidate(
+        req.accessContext,
+        id(req.params.policyId),
+        id(req.params.contractClauseId),
+      ),
+    }),
+  ),
 );
 router.get(
   '/:policyId/benefits/resolution',
-  handle(async (req, res) => res.json(await benefits.resolveForDate(
-    req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''),
-  ))),
+  handle(async (req, res) =>
+    res.json(await benefits.resolveForDate(req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''))),
+  ),
 );
 router.post(
   '/:policyId/benefits',
   handle(async (req, res) => {
     const parsed = benefit.safeParse(req.body);
     if (!parsed.success) throw new AppError(400, 'INVALID_BENEFIT', 'Revise el beneficio y su cita');
-    return res.status(201).json({ benefit: await benefits.add(req.accessContext, id(req.params.policyId), parsed.data) });
+    return res
+      .status(201)
+      .json({ benefit: await benefits.add(req.accessContext, id(req.params.policyId), parsed.data) });
   }),
 );
 router.post(
@@ -133,7 +157,8 @@ router.post(
   parseUpload,
   handle(async (req, res) => {
     const parsed = contractDocument.safeParse(req.body);
-    if (!parsed.success) throw new AppError(400, 'INVALID_CONTRACT_DOCUMENT', 'Revise el tipo y las fechas del documento');
+    if (!parsed.success)
+      throw new AppError(400, 'INVALID_CONTRACT_DOCUMENT', 'Revise el tipo y las fechas del documento');
     const document = await contractDocuments.add(req.accessContext, id(req.params.policyId), parsed.data, req.file);
     return res.status(201).json({ document });
   }),
@@ -143,9 +168,14 @@ router.post(
   handle(async (req, res) => {
     const parsed = confirmContractDocument.safeParse(req.body);
     if (!parsed.success) throw new AppError(400, 'INVALID_CONFIRMATION', 'Indique página y cita literal');
-    return res.json({ document: await contractDocuments.confirm(
-      req.accessContext, id(req.params.policyId), id(req.params.contractDocumentId), parsed.data,
-    ) });
+    return res.json({
+      document: await contractDocuments.confirm(
+        req.accessContext,
+        id(req.params.policyId),
+        id(req.params.contractDocumentId),
+        parsed.data,
+      ),
+    });
   }),
 );
 router.post(

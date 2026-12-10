@@ -524,39 +524,67 @@ function ClaimCard({
                   <p>{requirement.description}</p>
                   {item.documents.length > 0 && (
                     <div>
-                      <label htmlFor={`evidence-${item.id}-${requirement.id}`}>Asociar documento del expediente</label>
+                      <label htmlFor={`evidence-${item.id}-${requirement.id}`}>
+                        Asociar documento del expediente
+                      </label>
                       <select
                         id={`evidence-${item.id}-${requirement.id}`}
                         defaultValue=""
                         disabled={busy}
                         onChange={(event) => {
                           const documentId = event.target.value;
-                          if (documentId) void run(
-                            (token) => claims.linkRequirementDocument(item.id, requirement.id, documentId)(token),
-                            "No pudimos asociar el documento al requisito.",
-                          );
+                          if (documentId)
+                            void run(
+                              (token) =>
+                                claims.linkRequirementDocument(
+                                  item.id,
+                                  requirement.id,
+                                  documentId,
+                                )(token),
+                              "No pudimos asociar el documento al requisito.",
+                            );
                         }}
                       >
                         <option value="">Seleccione un documento</option>
                         {item.documents.map((document) => (
-                          <option key={document.id} value={document.id}>{document.filename}</option>
+                          <option key={document.id} value={document.id}>
+                            {document.filename}
+                          </option>
                         ))}
                       </select>
                       <ul>
                         {(item.requirementEvidence ?? [])
-                          .filter((link) => link.requirementId === requirement.id && link.reviewStatus !== "retired")
+                          .filter(
+                            (link) =>
+                              link.requirementId === requirement.id &&
+                              link.reviewStatus !== "retired",
+                          )
                           .map((link) => (
                             <li key={link.id}>
-                              {item.documents.find((document) => document.id === link.documentId)?.filename ?? "Documento asociado"}
-                              {" · Asociado, pendiente de revisión orientativa "}
+                              {item.documents.find(
+                                (document) => document.id === link.documentId,
+                              )?.filename ?? "Documento asociado"}
+                              {
+                                " · Asociado, pendiente de revisión orientativa "
+                              }
                               <button
                                 type="button"
                                 disabled={busy}
-                                onClick={() => void run(
-                                  (token) => claims.linkRequirementDocument(item.id, requirement.id, link.documentId, "retired")(token),
-                                  "No pudimos retirar el vínculo.",
-                                )}
-                              >Retirar vínculo</button>
+                                onClick={() =>
+                                  void run(
+                                    (token) =>
+                                      claims.linkRequirementDocument(
+                                        item.id,
+                                        requirement.id,
+                                        link.documentId,
+                                        "retired",
+                                      )(token),
+                                    "No pudimos retirar el vínculo.",
+                                  )
+                                }
+                              >
+                                Retirar vínculo
+                              </button>
                             </li>
                           ))}
                       </ul>

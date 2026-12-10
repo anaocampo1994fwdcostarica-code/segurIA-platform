@@ -62,7 +62,11 @@ export interface ContractBenefit {
   sourceQuote: string;
 }
 export interface BenefitResolution {
-  sources: { status: string; conflicts: Array<{ documentIds: string[]; reason: string }>; uncertain: Array<{ id: string; reason: string }> };
+  sources: {
+    status: string;
+    conflicts: Array<{ documentIds: string[]; reason: string }>;
+    uncertain: Array<{ id: string; reason: string }>;
+  };
   benefits: Array<{
     benefitKey: string;
     status: string;
@@ -96,7 +100,10 @@ export interface ContractPolicyReaderResult {
   clauses: ContractClause[];
 }
 export interface ContractClauseResolution {
-  sources: { status: string; conflicts: Array<{ documentIds: string[]; reason: string }> };
+  sources: {
+    status: string;
+    conflicts: Array<{ documentIds: string[]; reason: string }>;
+  };
   clauses: Array<{
     clauseKey: string;
     status: string;
@@ -186,39 +193,71 @@ export function addContractDocument(
   token: string,
 ) {
   const form = new FormData();
-  form.append('documentType', input.documentType);
-  if (input.effectiveFrom) form.append('effectiveFrom', input.effectiveFrom);
-  if (input.effectiveTo) form.append('effectiveTo', input.effectiveTo);
-  form.append('file', file);
+  form.append("documentType", input.documentType);
+  if (input.effectiveFrom) form.append("effectiveFrom", input.effectiveFrom);
+  if (input.effectiveTo) form.append("effectiveTo", input.effectiveTo);
+  form.append("file", file);
   return apiUpload<{ document: ContractDocument }>(
-    `/api/policies/${encodeURIComponent(policyId)}/contract-documents`, form, token,
+    `/api/policies/${encodeURIComponent(policyId)}/contract-documents`,
+    form,
+    token,
   );
 }
 export const confirmContractDocument = (
-  policyId: string, documentId: string, pageNumber: number, quote: string, token: string,
-) => apiRequest<{ document: ContractDocument }>(
-  `/api/policies/${encodeURIComponent(policyId)}/contract-documents/${encodeURIComponent(documentId)}/confirm`,
-  { method: 'POST', body: { pageNumber, quote }, headers: { Authorization: `Bearer ${token}` } },
-);
+  policyId: string,
+  documentId: string,
+  pageNumber: number,
+  quote: string,
+  token: string,
+) =>
+  apiRequest<{ document: ContractDocument }>(
+    `/api/policies/${encodeURIComponent(policyId)}/contract-documents/${encodeURIComponent(documentId)}/confirm`,
+    {
+      method: "POST",
+      body: { pageNumber, quote },
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
 export const addPolicyBenefit = (
   policyId: string,
   input: Record<string, unknown>,
   token: string,
-) => apiRequest<{ benefit: ContractBenefit }>(
-  `/api/policies/${encodeURIComponent(policyId)}/benefits`,
-  { method: 'POST', body: input, headers: { Authorization: `Bearer ${token}` } },
-);
-export const resolvePolicyBenefits = (policyId: string, asOf: string, token: string) =>
+) =>
+  apiRequest<{ benefit: ContractBenefit }>(
+    `/api/policies/${encodeURIComponent(policyId)}/benefits`,
+    {
+      method: "POST",
+      body: input,
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+export const resolvePolicyBenefits = (
+  policyId: string,
+  asOf: string,
+  token: string,
+) =>
   apiRequest<BenefitResolution>(
     `/api/policies/${encodeURIComponent(policyId)}/benefits/resolution?asOf=${encodeURIComponent(asOf)}`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-export const addPolicyContractClause = (policyId: string, input: Record<string, unknown>, token: string) =>
+export const addPolicyContractClause = (
+  policyId: string,
+  input: Record<string, unknown>,
+  token: string,
+) =>
   apiRequest<{ clause: ContractClause }>(
     `/api/policies/${encodeURIComponent(policyId)}/contract-clauses`,
-    { method: 'POST', body: input, headers: { Authorization: `Bearer ${token}` } },
+    {
+      method: "POST",
+      body: input,
+      headers: { Authorization: `Bearer ${token}` },
+    },
   );
-export const resolvePolicyContractClauses = (policyId: string, asOf: string, token: string) =>
+export const resolvePolicyContractClauses = (
+  policyId: string,
+  asOf: string,
+  token: string,
+) =>
   apiRequest<ContractClauseResolution>(
     `/api/policies/${encodeURIComponent(policyId)}/contract-clauses/resolution?asOf=${encodeURIComponent(asOf)}`,
     { headers: { Authorization: `Bearer ${token}` } },
@@ -228,17 +267,33 @@ export const listPolicyContractClauses = (policyId: string, token: string) =>
     `/api/policies/${encodeURIComponent(policyId)}/contract-clauses`,
     { headers: { Authorization: `Bearer ${token}` } },
   );
-export const analyzePolicyContractDocument = (policyId: string, documentId: string, token: string) =>
+export const analyzePolicyContractDocument = (
+  policyId: string,
+  documentId: string,
+  token: string,
+) =>
   apiRequest<ContractPolicyReaderResult>(
     `/api/policies/${encodeURIComponent(policyId)}/contract-documents/${encodeURIComponent(documentId)}/analyze`,
     { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
   );
-export const analyzePolicyContractExpedient = (policyId: string, token: string) =>
-  apiRequest<ContractPolicyReaderResult & { sourceCount: number; excludedDocuments?: number }>(
+export const analyzePolicyContractExpedient = (
+  policyId: string,
+  token: string,
+) =>
+  apiRequest<
+    ContractPolicyReaderResult & {
+      sourceCount: number;
+      excludedDocuments?: number;
+    }
+  >(
     `/api/policies/${encodeURIComponent(policyId)}/contract-documents/analyze`,
     { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },
   );
-export const confirmPolicyReaderClause = (policyId: string, clauseId: string, token: string) =>
+export const confirmPolicyReaderClause = (
+  policyId: string,
+  clauseId: string,
+  token: string,
+) =>
   apiRequest<{ clause: ContractClause }>(
     `/api/policies/${encodeURIComponent(policyId)}/contract-clauses/${encodeURIComponent(clauseId)}/confirm`,
     { method: "POST", body: {}, headers: { Authorization: `Bearer ${token}` } },

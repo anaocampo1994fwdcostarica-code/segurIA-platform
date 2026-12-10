@@ -378,11 +378,15 @@ export default function PlatformAdminPage() {
           <p>No hay solicitudes de privacidad pendientes.</p>
         )}
       </Card>
-      <div id="motor-ia"><AiEngineOverview /></div>
+      <div id="motor-ia">
+        <AiEngineOverview />
+      </div>
       <Integrations />
       <IntegrationEvents />
       <AutomationRuns />
-      <div id="auditoria"><AuditLog /></div>
+      <div id="auditoria">
+        <AuditLog />
+      </div>
       <nav className="dashboard-links" aria-label="Administración">
         <Link to="/admin/conocimiento">Fuentes globales</Link>
       </nav>

@@ -19,7 +19,12 @@ defineTool({
   agents: ['cost_advisor'],
   maxChars: 12_000,
   available: (run) => Boolean(run.scope.version),
-  input: z.strictObject({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }),
+  input: z.strictObject({
+    fecha: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+  }),
   output: z.object({
     parametros: z.array(
       z.object({
@@ -49,12 +54,20 @@ defineTool({
     if (fecha && run.shared.userText.includes(fecha)) {
       const resolved = await sources.searchContractClauses(run.ctx, run.scope.version, {
         types: ['deductible', 'copay', 'limit', 'sublimit', 'coverage', 'special_condition'],
-        query: 'deducible copago límite cobertura', asOf: fecha, limit: 12,
+        query: 'deducible copago límite cobertura',
+        asOf: fecha,
+        limit: 12,
       });
       if (resolved.status === 'resolved_sources') {
-        parametros.push(...run.state.evidence.add(resolved.items).map((item) => ({
-          ref: item.ref, tipo: item.kind, monto: null, moneda: null, texto: item.text,
-        })));
+        parametros.push(
+          ...run.state.evidence.add(resolved.items).map((item) => ({
+            ref: item.ref,
+            tipo: item.kind,
+            monto: null,
+            moneda: null,
+            texto: item.text,
+          })),
+        );
         run.state.facts.contractAsOf = fecha;
       }
     }
@@ -109,7 +122,9 @@ function checkScenario(args, run) {
   if (!has('copay') && !saidCopay && !waived('copago', 'copayPercent'))
     return 'El copago no consta en las fuentes consultadas. Indique el dato o confirme que no aplica.';
   const mentionedPercent = said.flatMap((text) =>
-    [...text.matchAll(/(?:copago|coaseguro)\D{0,20}(\d{1,3}(?:[.,]\d+)?)\s*%/gi)].map((match) => Number(match[1].replace(',', '.'))),
+    [...text.matchAll(/(?:copago|coaseguro)\D{0,20}(\d{1,3}(?:[.,]\d+)?)\s*%/gi)].map((match) =>
+      Number(match[1].replace(',', '.')),
+    ),
   );
   if (mentionedPercent.some((percent) => percent !== args.copayPercent))
     return 'El porcentaje de copago no coincide con lo indicado. Confirme el valor.';

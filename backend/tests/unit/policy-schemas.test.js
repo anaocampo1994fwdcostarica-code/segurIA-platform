@@ -49,17 +49,20 @@ describe('product schemas', () => {
   });
 });
 
-test.each(['deductible', 'copay'])('el registro manual de cláusulas admite %s, igual que PolicyReader', (clauseType) => {
-  const { contractClause } = require('../../src/modules/insurance-policies/policy.schema');
-  const input = {
-    sourceContractDocumentId: '123e4567-e89b-42d3-a456-426614174000',
-    clauseKey: 'parametro_de_costo',
-    clauseType,
-    title: 'Parámetro de costo',
-    sourcePage: 1,
-    sourceQuote: 'Texto sintético del parámetro',
-  };
+test.each(['deductible', 'copay'])(
+  'el registro manual de cláusulas admite %s, igual que PolicyReader',
+  (clauseType) => {
+    const { contractClause } = require('../../src/modules/insurance-policies/policy.schema');
+    const input = {
+      sourceContractDocumentId: '123e4567-e89b-42d3-a456-426614174000',
+      clauseKey: 'parametro_de_costo',
+      clauseType,
+      title: 'Parámetro de costo',
+      sourcePage: 1,
+      sourceQuote: 'Texto sintético del parámetro',
+    };
 
-  expect(contractClause.safeParse(input).success).toBe(true);
-  expect(contractClause.safeParse({ ...input, clauseType: 'inventado' }).success).toBe(false);
-});
+    expect(contractClause.safeParse(input).success).toBe(true);
+    expect(contractClause.safeParse({ ...input, clauseType: 'inventado' }).success).toBe(false);
+  },
+);

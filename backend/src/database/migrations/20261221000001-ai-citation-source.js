@@ -2,7 +2,8 @@
 module.exports = {
   async up(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
-      await queryInterface.sequelize.query(`
+      await queryInterface.sequelize.query(
+        `
         ALTER TABLE ai_citations
           DROP CONSTRAINT ai_citations_source_ck,
           ADD COLUMN source_type VARCHAR(24),
@@ -17,16 +18,19 @@ module.exports = {
               AND (extracted_clause_id IS NULL OR source_type = 'clause' AND extracted_clause_id = source_id)
               AND (knowledge_article_id IS NULL OR source_type = 'knowledge' AND knowledge_article_id = source_id))
           )
-      `, { transaction });
+      `,
+        { transaction },
+      );
       await queryInterface.sequelize.query(
-        'UPDATE ai_citations SET source_type = CASE WHEN extracted_clause_id IS NOT NULL THEN \'clause\' ELSE \'knowledge\' END, source_id = COALESCE(extracted_clause_id, knowledge_article_id)',
+        "UPDATE ai_citations SET source_type = CASE WHEN extracted_clause_id IS NOT NULL THEN 'clause' ELSE 'knowledge' END, source_id = COALESCE(extracted_clause_id, knowledge_article_id)",
         { transaction },
       );
     });
   },
   async down(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
-      await queryInterface.sequelize.query(`
+      await queryInterface.sequelize.query(
+        `
         ALTER TABLE ai_citations
           DROP CONSTRAINT ai_citations_source_ck,
           DROP CONSTRAINT ai_citations_source_type_ck,
@@ -35,7 +39,9 @@ module.exports = {
           ADD CONSTRAINT ai_citations_source_ck CHECK (
             num_nonnulls(extracted_clause_id, knowledge_article_id) = 1
           )
-      `, { transaction });
+      `,
+        { transaction },
+      );
     });
   },
 };

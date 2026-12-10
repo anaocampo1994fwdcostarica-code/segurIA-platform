@@ -106,7 +106,11 @@ export default function BusinessDashboardPage() {
         )}
       </PortalHero>
       {resource.error && <Alert tone="error">{resource.error}</Alert>}
-      <section id="reportes" className="stat-grid" aria-label="Indicadores institucionales">
+      <section
+        id="reportes"
+        className="stat-grid"
+        aria-label="Indicadores institucionales"
+      >
         <StatCard
           icon="product"
           label="Productos institucionales"

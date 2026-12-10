@@ -13,8 +13,11 @@ const memories = require('./memory-policies');
 /** Sin fuentes candidatas no hay nada que el agente pueda consultar: no se llama al modelo. */
 async function hasSources(ctx, agent, version, question) {
   if ((await sources.confirmedClauses(ctx, version, agent.clauseTypes)).length > 0) return true;
-  if (agent.tools.includes('consultar_beneficios_contratados')
-    && (await require('../../insurance-policies/benefit.service').list(ctx, version.policyId)).length > 0) return true;
+  if (
+    agent.tools.includes('consultar_beneficios_contratados') &&
+    (await require('../../insurance-policies/benefit.service').list(ctx, version.policyId)).length > 0
+  )
+    return true;
   if (!agent.tools.includes('consultar_conocimiento')) return false;
   return (await sources.searchKnowledge(ctx, version, { query: question })).length > 0;
 }

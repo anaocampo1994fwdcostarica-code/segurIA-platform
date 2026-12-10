@@ -40,12 +40,15 @@ export default function PolicyWorkspaceSelector({
         >
           {policies.map((policy) => (
             <option key={policy.id} value={policy.id}>
-              {POLICY_TYPES[policy.policyType] ?? policy.policyType} · {policy.policyNumberMasked}
+              {POLICY_TYPES[policy.policyType] ?? policy.policyType} ·{" "}
+              {policy.policyNumberMasked}
             </option>
           ))}
         </select>
       </div>
-      {versions.length > 0 && versionId && <VersionSelect selection={selection} />}
+      {versions.length > 0 && versionId && (
+        <VersionSelect selection={selection} />
+      )}
     </div>
   );
 }

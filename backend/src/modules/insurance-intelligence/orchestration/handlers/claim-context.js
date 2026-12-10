@@ -15,9 +15,15 @@ function claimItems(claim) {
   const requirements = new Map((claim.requirements ?? []).map((item) => [item.id, item]));
   const attached = new Set((claim.documents ?? []).map((item) => item.id));
   return (claim.requirementEvidence ?? [])
-    .filter((item) => ['associated', 'pending_review', 'sufficient_orientative'].includes(item.reviewStatus)
-      && attached.has(item.documentId))
-    .map((item) => ({ requirementClauseId: requirements.get(item.requirementId)?.sourceClauseId, documentId: item.documentId }))
+    .filter(
+      (item) =>
+        ['associated', 'pending_review', 'sufficient_orientative'].includes(item.reviewStatus) &&
+        attached.has(item.documentId),
+    )
+    .map((item) => ({
+      requirementClauseId: requirements.get(item.requirementId)?.sourceClauseId,
+      documentId: item.documentId,
+    }))
     .filter((item) => item.requirementClauseId);
 }
 
@@ -32,7 +38,8 @@ const requirementsMaterial = (claim) =>
 const documentsMaterial = (claim) => ({
   documents: (claim.documents ?? []).map((doc) => [doc.id, doc.category, dateKey(doc.createdAt)]).sort(),
   evidence: (claim.requirementEvidence ?? [])
-    .map((item) => [item.requirementId, item.documentId, item.reviewStatus, dateKey(item.reviewedAt)]).sort(),
+    .map((item) => [item.requirementId, item.documentId, item.reviewStatus, dateKey(item.reviewedAt)])
+    .sort(),
 });
 
 module.exports = { claimItems, documentsMaterial, lastStep, loadClaim, requirementsMaterial };

@@ -360,22 +360,16 @@ test('el cálculo exige consultar la póliza, rechaza datos inventados y deducib
   expect(tool.run({ ...base, amount: '999999' }, fake([deductible], 'gasto 500000 colones')).error).toContain(
     'no constan',
   );
-  expect(tool.run(
-      { ...base, deductible: '0' },
-      fake([deductible], 'gasto 500000, sin deducible, sin copago, sin límite'),
-    ).calculo).toBeDefined();
   expect(
-    tool.run(
-      { ...base, deductible: '0' },
-      fake([deductible], 'gasto 500000, sin copago, sin límite'),
-    ).error,
+    tool.run({ ...base, deductible: '0' }, fake([deductible], 'gasto 500000, sin deducible, sin copago, sin límite'))
+      .calculo,
+  ).toBeDefined();
+  expect(
+    tool.run({ ...base, deductible: '0' }, fake([deductible], 'gasto 500000, sin copago, sin límite')).error,
   ).toContain('deducible');
   expect(tool.run(base, fake([deductible], 'gasto de 500000 colones')).error).toContain('copago no consta');
   expect(
-    tool.run(
-      base,
-      fake([deductible], 'gasto de 500000 colones, sin copago, sin límite'),
-    ).calculo.estimatedInsurer,
+    tool.run(base, fake([deductible], 'gasto de 500000 colones, sin copago, sin límite')).calculo.estimatedInsurer,
   ).toBe('400000.00');
   expect(
     tool.run(
@@ -390,16 +384,12 @@ test('el cálculo exige consultar la póliza, rechaza datos inventados y deducib
     'pago garantizado',
   );
   expect(
-    tool.run(
-      { ...base, copayPercent: 20 },
-      fake([deductible], 'gasto de 500000 colones, copago 20%, sin límite'),
-    ).error,
+    tool.run({ ...base, copayPercent: 20 }, fake([deductible], 'gasto de 500000 colones, copago 20%, sin límite'))
+      .error,
   ).toBeUndefined();
   expect(
-    tool.run(
-      { ...base, copayPercent: 10 },
-      fake([deductible], 'gasto de 500000 colones, copago 20% o 10%, sin límite'),
-    ).error,
+    tool.run({ ...base, copayPercent: 10 }, fake([deductible], 'gasto de 500000 colones, copago 20% o 10%, sin límite'))
+      .error,
   ).toContain('no coincide');
   expect(calc().calls[0].name).toBe('calcular_estimacion');
 });

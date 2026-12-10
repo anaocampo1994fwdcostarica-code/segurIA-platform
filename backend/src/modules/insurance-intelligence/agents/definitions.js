@@ -36,10 +36,27 @@ const AGENTS = Object.freeze({
   coverage_ai: define('coverage_ai', {
     version: 'coverage-ai.v4',
     objective: 'Explicar qué coberturas documentadas se relacionan con la consulta.',
-    instructions: 'No confirmes cobertura contractual definitiva. Los beneficios documentados solo se consultan con la fecha que indique el titular.',
-    tools: ['consultar_poliza', 'consultar_beneficios_contratados', 'buscar_clausulas', 'consultar_conocimiento', 'consultar_memoria'],
+    instructions:
+      'No confirmes cobertura contractual definitiva. Los beneficios documentados solo se consultan con la fecha que indique el titular.',
+    tools: [
+      'consultar_poliza',
+      'consultar_beneficios_contratados',
+      'buscar_clausulas',
+      'consultar_conocimiento',
+      'consultar_memoria',
+    ],
     clauseTypes: ['coverage', 'limit', 'deductible', 'copay', 'waiting_period'],
-    contractClauseTypes: ['coverage', 'limit', 'sublimit', 'deductible', 'copay', 'waiting_period', 'requirement', 'network_condition', 'special_condition'],
+    contractClauseTypes: [
+      'coverage',
+      'limit',
+      'sublimit',
+      'deductible',
+      'copay',
+      'waiting_period',
+      'requirement',
+      'network_condition',
+      'special_condition',
+    ],
     finalSchema: OUTPUT_SCHEMAS.coverage_ai,
   }),
   exclusion_ai: define('exclusion_ai', {
@@ -49,7 +66,15 @@ const AGENTS = Object.freeze({
       'No decidas si una exclusión aplica al caso ni conviertas respuestas anteriores en hechos. Consulte beneficios documentados solo con una fecha escrita por el titular; no infiera que el beneficio aplica a la exclusión. Si ninguna cláusula confirmada trata el tema concreto de la consulta, abstente; la palabra «exclusión» por sí sola no establece relación.',
     tools: ['consultar_poliza', 'consultar_beneficios_contratados', 'buscar_clausulas', 'consultar_memoria'],
     clauseTypes: ['exclusion', 'limit', 'waiting_period'],
-    contractClauseTypes: ['exclusion', 'exception', 'limit', 'sublimit', 'waiting_period', 'territorial_restriction', 'special_condition'],
+    contractClauseTypes: [
+      'exclusion',
+      'exception',
+      'limit',
+      'sublimit',
+      'waiting_period',
+      'territorial_restriction',
+      'special_condition',
+    ],
     finalSchema: OUTPUT_SCHEMAS.exclusion_ai,
   }),
   claim_assistant: define('claim_assistant', {

@@ -1,7 +1,8 @@
 module.exports = {
   async up(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
-      await queryInterface.sequelize.query(`
+      await queryInterface.sequelize.query(
+        `
         CREATE TABLE policy_contract_clauses (
           id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
           policy_id UUID NOT NULL,
@@ -30,8 +31,12 @@ module.exports = {
             (source_contract_document_id, clause_key, source_page, source_quote)
         );
         CREATE INDEX policy_contract_clauses_policy_key_idx ON policy_contract_clauses (policy_id, clause_key);
-      `, { transaction });
+      `,
+        { transaction },
+      );
     });
   },
-  async down() { throw new Error('No se revierte evidencia contractual'); },
+  async down() {
+    throw new Error('No se revierte evidencia contractual');
+  },
 };

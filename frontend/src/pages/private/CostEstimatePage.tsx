@@ -20,7 +20,10 @@ export default function CostEstimatePage() {
             granted ? (
               <CostEstimate
                 key={`${selection.policyId}-${selection.versionId}`}
-                target={{ policyId: selection.policyId, versionId: selection.versionId }}
+                target={{
+                  policyId: selection.policyId,
+                  versionId: selection.versionId,
+                }}
               />
             ) : null
           }

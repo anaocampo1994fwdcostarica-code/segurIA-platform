@@ -5,8 +5,10 @@ require('../../src/modules/insurance-intelligence/agents/definitions');
 
 const tool = getTool('consultar_beneficios_contratados');
 const makeRun = (userText) => ({
-  ctx: { userId: 'owner' }, scope: { version: { policyId: 'policy', policyType: 'medical' } },
-  shared: { userText }, state: { evidence: createEvidenceRegistry() },
+  ctx: { userId: 'owner' },
+  scope: { version: { policyId: 'policy', policyType: 'medical' } },
+  shared: { userText },
+  state: { evidence: createEvidenceRegistry() },
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -22,10 +24,18 @@ test('cita solo el beneficio contratado y no convierte ofertas en cobertura', as
   jest.spyOn(benefits, 'resolveForDate').mockResolvedValue({
     sources: { status: 'resolved_sources' },
     benefits: [
-      { benefitKey: 'suma_asegurada', status: 'contracted_documented', contracted: {
-        id: 'benefit-100', name: 'Suma asegurada', limitAmount: '100000000.00', currency: 'CRC',
-        sourceQuote: 'Plan contratado 100000000 CRC', sourcePage: 2,
-      } },
+      {
+        benefitKey: 'suma_asegurada',
+        status: 'contracted_documented',
+        contracted: {
+          id: 'benefit-100',
+          name: 'Suma asegurada',
+          limitAmount: '100000000.00',
+          currency: 'CRC',
+          sourceQuote: 'Plan contratado 100000000 CRC',
+          sourcePage: 2,
+        },
+      },
       { benefitKey: 'plan_500', status: 'contract_not_established', contracted: null },
     ],
   });
@@ -43,10 +53,20 @@ test('ExclusionAI puede consultar el beneficio por fecha explícita, sin afirmar
   expect(agent.tools).toContain('consultar_beneficios_contratados');
   const resolve = jest.spyOn(benefits, 'resolveForDate').mockResolvedValue({
     sources: { status: 'resolved_sources' },
-    benefits: [{ benefitKey: 'asistencia_viaje', status: 'contracted_documented', contracted: {
-      id: 'benefit-1', name: 'Asistencia de viaje', limitAmount: null, currency: null,
-      sourceQuote: 'Asistencia de viaje contratada', sourcePage: 3,
-    } }],
+    benefits: [
+      {
+        benefitKey: 'asistencia_viaje',
+        status: 'contracted_documented',
+        contracted: {
+          id: 'benefit-1',
+          name: 'Asistencia de viaje',
+          limitAmount: null,
+          currency: null,
+          sourceQuote: 'Asistencia de viaje contratada',
+          sourcePage: 3,
+        },
+      },
+    ],
   });
   const run = makeRun('Incidente del 2026-06-01');
   const result = await tool.run({ fecha: '2026-06-01' }, run);

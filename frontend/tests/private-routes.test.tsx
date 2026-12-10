@@ -40,10 +40,16 @@ function renderAs(role: UserRole | null, entry: string) {
                 <Route path="/asegurado" element={<h1>Mi resumen</h1>} />
               </Route>
               <Route element={<RequireRole roles={["insurer_manager"]} />}>
-                <Route path="/aseguradora" element={<h1>Portal de aseguradora</h1>} />
+                <Route
+                  path="/aseguradora"
+                  element={<h1>Portal de aseguradora</h1>}
+                />
               </Route>
               <Route element={<RequireRole roles={["platform_admin"]} />}>
-                <Route path="/admin" element={<h1>Administración de la plataforma</h1>} />
+                <Route
+                  path="/admin"
+                  element={<h1>Administración de la plataforma</h1>}
+                />
               </Route>
             </Route>
           </Route>

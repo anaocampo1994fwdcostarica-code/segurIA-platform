@@ -92,16 +92,18 @@ describe('DocumentCheck', () => {
   });
 
   test('un requisito admite varios documentos vinculados explícitamente', async () => {
-    mockClaims.get.mockResolvedValue(claim({
-      documents: [
-        { id: 'd1', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') },
-        { id: 'd2', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') },
-      ],
-      requirementEvidence: [
-        { requirementId: 'r1', documentId: 'd1', reviewStatus: 'associated' },
-        { requirementId: 'r1', documentId: 'd2', reviewStatus: 'associated' },
-      ],
-    }));
+    mockClaims.get.mockResolvedValue(
+      claim({
+        documents: [
+          { id: 'd1', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') },
+          { id: 'd2', category: 'invoice', createdAt: new Date('2026-12-01T00:00:00Z') },
+        ],
+        requirementEvidence: [
+          { requirementId: 'r1', documentId: 'd1', reviewStatus: 'associated' },
+          { requirementId: 'r1', documentId: 'd2', reviewStatus: 'associated' },
+        ],
+      }),
+    );
     mockSources.searchClauses.mockResolvedValue([requirement('k1', 1)]);
     const plan = await handler.plan(ctx, { claimId: 'c' });
     expect(plan.context.items).toHaveLength(2);

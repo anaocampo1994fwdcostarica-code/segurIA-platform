@@ -1411,12 +1411,18 @@
       }
     },
     "/api/policies/{policyId}/contract-documents": {
-      "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
+      "parameters": [
+        { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+      ],
       "get": {
         "summary": "Lista documentos contractuales propios, incluidos los PDF heredados sin clasificar",
         "operationId": "listPolicyContractDocuments",
         "security": [{ "bearerAuth": [] }],
-        "responses": { "200": { "description": "Expediente contractual" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena o inexistente" } }
+        "responses": {
+          "200": { "description": "Expediente contractual" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza ajena o inexistente" }
+        }
       },
       "post": {
         "summary": "Agrega un documento contractual propio sin confirmar automáticamente su vigencia o contenido",
@@ -1425,25 +1431,52 @@
         "requestBody": {
           "required": true,
           "content": {
-            "multipart/form-data": { "schema": {
-              "type": "object", "required": ["documentType", "file"],
-              "properties": {
-                "documentType": { "type": "string", "enum": ["general_conditions","particular_conditions","individual_certificate","contracted_benefits","policy_schedule","addendum","endorsement","renewal","annex","supplement"] },
-                "effectiveFrom": { "type": "string", "format": "date" },
-                "effectiveTo": { "type": "string", "format": "date" },
-                "file": { "type": "string", "format": "binary" }
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": ["documentType", "file"],
+                "properties": {
+                  "documentType": {
+                    "type": "string",
+                    "enum": [
+                      "general_conditions",
+                      "particular_conditions",
+                      "individual_certificate",
+                      "contracted_benefits",
+                      "policy_schedule",
+                      "addendum",
+                      "endorsement",
+                      "renewal",
+                      "annex",
+                      "supplement"
+                    ]
+                  },
+                  "effectiveFrom": { "type": "string", "format": "date" },
+                  "effectiveTo": { "type": "string", "format": "date" },
+                  "file": { "type": "string", "format": "binary" }
+                }
               }
-            } },
-            "application/json": { "schema": {
-              "type": "object", "required": ["documentType", "documentId"],
-              "properties": {
-                "documentType": { "type": "string" }, "documentId": { "type": "string", "format": "uuid" },
-                "effectiveFrom": { "type": "string", "format": "date" }, "effectiveTo": { "type": "string", "format": "date" }
+            },
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["documentType", "documentId"],
+                "properties": {
+                  "documentType": { "type": "string" },
+                  "documentId": { "type": "string", "format": "uuid" },
+                  "effectiveFrom": { "type": "string", "format": "date" },
+                  "effectiveTo": { "type": "string", "format": "date" }
+                }
               }
-            } }
+            }
           }
         },
-        "responses": { "201": { "description": "Documento incorporado sin confirmar" }, "400": { "description": "Tipo, fechas o PDF no válidos" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza o documento ajeno" } }
+        "responses": {
+          "201": { "description": "Documento incorporado sin confirmar" },
+          "400": { "description": "Tipo, fechas o PDF no válidos" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza o documento ajeno" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-documents/{contractDocumentId}/confirm": {
@@ -1454,13 +1487,31 @@
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "contractDocumentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "contractDocumentId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "required": ["pageNumber", "quote"],
-          "properties": { "pageNumber": { "type": "integer", "minimum": 1 }, "quote": { "type": "string" } }
-        } } } },
-        "responses": { "200": { "description": "Fuente revisada por el titular" }, "400": { "description": "Cita no verificable" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Fuente ajena o inexistente" } }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["pageNumber", "quote"],
+                "properties": { "pageNumber": { "type": "integer", "minimum": 1 }, "quote": { "type": "string" } }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Fuente revisada por el titular" },
+          "400": { "description": "Cita no verificable" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Fuente ajena o inexistente" }
+        }
       }
     },
     "/api/policies/{policyId}/benefits": {
@@ -1468,26 +1519,61 @@
         "summary": "Lista evidencias tipadas de beneficios de una póliza propia",
         "operationId": "listPolicyBenefits",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-        "responses": { "200": { "description": "Beneficios registrados" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Beneficios registrados" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza ajena" }
+        }
       },
       "post": {
         "summary": "Registra una opción o beneficio con cita literal y cifra verificadas contra un PDF propio",
         "operationId": "addPolicyBenefitEvidence",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "required": ["sourceContractDocumentId", "benefitKey", "name", "selectionState", "sourcePage", "sourceQuote"],
-          "properties": {
-            "sourceContractDocumentId": { "type": "string", "format": "uuid" },
-            "benefitKey": { "type": "string" }, "name": { "type": "string" },
-            "selectionState": { "type": "string", "enum": ["offered","selected","contracted","not_contracted","unknown"] },
-            "plan": { "type": "string" }, "limitAmount": { "type": "string" },
-            "currency": { "type": "string", "enum": ["CRC","USD"] },
-            "sourcePage": { "type": "integer" }, "sourceQuote": { "type": "string" }
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceContractDocumentId",
+                  "benefitKey",
+                  "name",
+                  "selectionState",
+                  "sourcePage",
+                  "sourceQuote"
+                ],
+                "properties": {
+                  "sourceContractDocumentId": { "type": "string", "format": "uuid" },
+                  "benefitKey": { "type": "string" },
+                  "name": { "type": "string" },
+                  "selectionState": {
+                    "type": "string",
+                    "enum": ["offered", "selected", "contracted", "not_contracted", "unknown"]
+                  },
+                  "plan": { "type": "string" },
+                  "limitAmount": { "type": "string" },
+                  "currency": { "type": "string", "enum": ["CRC", "USD"] },
+                  "sourcePage": { "type": "integer" },
+                  "sourceQuote": { "type": "string" }
+                }
+              }
+            }
           }
-        } } } },
-        "responses": { "201": { "description": "Evidencia literal registrada" }, "400": { "description": "Cita o cifra no verificable" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Fuente ajena" }, "409": { "description": "Plan duplicado" } }
+        },
+        "responses": {
+          "201": { "description": "Evidencia literal registrada" },
+          "400": { "description": "Cita o cifra no verificable" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Fuente ajena" },
+          "409": { "description": "Plan duplicado" }
+        }
       }
     },
     "/api/policies/{policyId}/benefits/resolution": {
@@ -1499,7 +1585,12 @@
           { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "asOf", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
         ],
-        "responses": { "200": { "description": "Beneficios con estado de evidencia, sin decisión oficial" }, "400": { "description": "Fecha inválida" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
+        "responses": {
+          "200": { "description": "Beneficios con estado de evidencia, sin decisión oficial" },
+          "400": { "description": "Fecha inválida" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza ajena" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-clauses": {
@@ -1507,25 +1598,76 @@
         "summary": "Lista cláusulas con cita literal verificada de documentos contractuales propios",
         "operationId": "listPolicyContractClauses",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-        "responses": { "200": { "description": "Cláusulas y evidencias" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Cláusulas y evidencias" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza ajena" }
+        }
       },
       "post": {
         "summary": "Registra una cláusula solo si su cita y página coinciden con el texto extraíble del PDF propio",
         "operationId": "addPolicyContractClause",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-        "requestBody": { "required": true, "content": { "application/json": { "schema": {
-          "type": "object", "required": ["sourceContractDocumentId", "clauseKey", "clauseType", "title", "sourcePage", "sourceQuote"],
-          "properties": {
-            "sourceContractDocumentId": { "type": "string", "format": "uuid" },
-            "clauseKey": { "type": "string" }, "clauseType": { "type": "string", "enum": ["coverage", "exclusion", "exception", "requirement", "waiting_period", "territorial_restriction", "special_condition", "network_condition", "definition", "procedure", "limit", "sublimit", "deductible", "copay"] },
-            "title": { "type": "string" }, "sectionRef": { "type": "string" },
-            "sourcePage": { "type": "integer", "minimum": 1 }, "sourceQuote": { "type": "string" },
-            "effectiveFrom": { "type": "string", "format": "date" }, "effectiveTo": { "type": "string", "format": "date" }
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "sourceContractDocumentId",
+                  "clauseKey",
+                  "clauseType",
+                  "title",
+                  "sourcePage",
+                  "sourceQuote"
+                ],
+                "properties": {
+                  "sourceContractDocumentId": { "type": "string", "format": "uuid" },
+                  "clauseKey": { "type": "string" },
+                  "clauseType": {
+                    "type": "string",
+                    "enum": [
+                      "coverage",
+                      "exclusion",
+                      "exception",
+                      "requirement",
+                      "waiting_period",
+                      "territorial_restriction",
+                      "special_condition",
+                      "network_condition",
+                      "definition",
+                      "procedure",
+                      "limit",
+                      "sublimit",
+                      "deductible",
+                      "copay"
+                    ]
+                  },
+                  "title": { "type": "string" },
+                  "sectionRef": { "type": "string" },
+                  "sourcePage": { "type": "integer", "minimum": 1 },
+                  "sourceQuote": { "type": "string" },
+                  "effectiveFrom": { "type": "string", "format": "date" },
+                  "effectiveTo": { "type": "string", "format": "date" }
+                }
+              }
+            }
           }
-        } } } },
-        "responses": { "201": { "description": "Cláusula con evidencia literal" }, "400": { "description": "Cita no verificable" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza o documento ajeno" }, "409": { "description": "Cláusula duplicada" } }
+        },
+        "responses": {
+          "201": { "description": "Cláusula con evidencia literal" },
+          "400": { "description": "Cita no verificable" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza o documento ajeno" },
+          "409": { "description": "Cláusula duplicada" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-clauses/resolution": {
@@ -1537,7 +1679,12 @@
           { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "asOf", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
         ],
-        "responses": { "200": { "description": "Cláusulas aplicables, sustituidas y conflictos" }, "400": { "description": "Fecha inválida" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena" } }
+        "responses": {
+          "200": { "description": "Cláusulas aplicables, sustituidas y conflictos" },
+          "400": { "description": "Fecha inválida" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza ajena" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-clauses/{contractClauseId}/confirm": {
@@ -1547,9 +1694,18 @@
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "contractClauseId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "contractClauseId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
-        "responses": { "200": { "description": "Cláusula confirmada tras cotejo de página" }, "404": { "description": "Póliza o cláusula ajena" }, "409": { "description": "La cita no coincide o ya se confirmó" } }
+        "responses": {
+          "200": { "description": "Cláusula confirmada tras cotejo de página" },
+          "404": { "description": "Póliza o cláusula ajena" },
+          "409": { "description": "La cita no coincide o ya se confirmó" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-documents/analyze": {
@@ -1557,8 +1713,17 @@
         "summary": "Analiza conjuntamente los documentos contractuales propios confirmados con PolicyReader, dentro de los lÃ­mites de texto y sin OCR",
         "operationId": "analyzePolicyContractExpedient",
         "security": [{ "bearerAuth": [] }],
-        "parameters": [{ "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }],
-        "responses": { "200": { "description": "Propuestas citadas pendientes de revisiÃ³n humana" }, "403": { "description": "Procesamiento IA no autorizado" }, "404": { "description": "PÃ³liza ajena o inexistente" }, "409": { "description": "No hay fuentes contractuales confirmadas" }, "422": { "description": "Documento sin texto extraÃ­ble o expediente fuera de lÃ­mites" }, "503": { "description": "IA deshabilitada" } }
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Propuestas citadas pendientes de revisiÃ³n humana" },
+          "403": { "description": "Procesamiento IA no autorizado" },
+          "404": { "description": "PÃ³liza ajena o inexistente" },
+          "409": { "description": "No hay fuentes contractuales confirmadas" },
+          "422": { "description": "Documento sin texto extraÃ­ble o expediente fuera de lÃ­mites" },
+          "503": { "description": "IA deshabilitada" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-documents/{contractDocumentId}/analyze": {
@@ -1568,9 +1733,20 @@
         "security": [{ "bearerAuth": [] }],
         "parameters": [
           { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
-          { "name": "contractDocumentId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+          {
+            "name": "contractDocumentId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          }
         ],
-        "responses": { "200": { "description": "Propuestas de cláusulas pendientes de revisión humana" }, "403": { "description": "Procesamiento IA no autorizado" }, "404": { "description": "Póliza o documento ajeno" }, "422": { "description": "PDF sin texto extraíble o fuera de límites" }, "503": { "description": "IA deshabilitada" } }
+        "responses": {
+          "200": { "description": "Propuestas de cláusulas pendientes de revisión humana" },
+          "403": { "description": "Procesamiento IA no autorizado" },
+          "404": { "description": "Póliza o documento ajeno" },
+          "422": { "description": "PDF sin texto extraíble o fuera de límites" },
+          "503": { "description": "IA deshabilitada" }
+        }
       }
     },
     "/api/policies/{policyId}/contract-resolution": {
@@ -1582,7 +1758,12 @@
           { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } },
           { "name": "asOf", "in": "query", "required": true, "schema": { "type": "string", "format": "date" } }
         ],
-        "responses": { "200": { "description": "Fuentes aplicables, futuras, inciertas y conflictos" }, "400": { "description": "Fecha inválida" }, "403": { "description": "Rol no asegurado" }, "404": { "description": "Póliza ajena o inexistente" } }
+        "responses": {
+          "200": { "description": "Fuentes aplicables, futuras, inciertas y conflictos" },
+          "400": { "description": "Fecha inválida" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Póliza ajena o inexistente" }
+        }
       }
     },
     "/api/policies/{policyId}/versions": {
@@ -5406,10 +5587,15 @@
         ],
         "requestBody": {
           "required": true,
-          "content": { "application/json": { "schema": {
-            "type": "object", "additionalProperties": false,
-            "properties": { "reviewStatus": { "type": "string", "enum": ["associated", "retired"] } }
-          } } }
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "reviewStatus": { "type": "string", "enum": ["associated", "retired"] } }
+              }
+            }
+          }
         },
         "responses": {
           "200": { "description": "Trámite con vínculos actualizados" },

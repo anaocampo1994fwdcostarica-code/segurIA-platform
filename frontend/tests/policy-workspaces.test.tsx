@@ -39,7 +39,12 @@ const selection = {
       versionNumber: 1,
       effectiveFrom: "2026-01-01",
       status: "active",
-      document: { id: "doc-synthetic", filename: "poliza.pdf", sizeBytes: 1, sha256: "hash" },
+      document: {
+        id: "doc-synthetic",
+        filename: "poliza.pdf",
+        sizeBytes: 1,
+        sha256: "hash",
+      },
     },
   ],
   policyId: "policy-synthetic",
@@ -104,7 +109,9 @@ test("beneficios consulta evidencia por fecha y diferencia contratado de ofrecid
 
   expect(await screen.findByText("Consulta general")).toBeInTheDocument();
   expect(screen.getByText("Documentado como contratado")).toBeInTheDocument();
-  expect(screen.getByText(/opción\(es\) ofrecida\(s\), no acreditadas/)).toBeInTheDocument();
+  expect(
+    screen.getByText(/opción\(es\) ofrecida\(s\), no acreditadas/),
+  ).toBeInTheDocument();
   expect(benefitsMock).toHaveBeenCalledWith(
     "policy-synthetic",
     expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),

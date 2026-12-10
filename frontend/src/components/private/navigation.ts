@@ -27,7 +27,8 @@ const home = (to: string): NavItem => ({
 });
 
 /** Módulos fijos junto a la cuenta: siempre visibles aunque la lista se desplace. */
-export const PINNED: Readonly<Partial<Record<UserRole, readonly NavItem[]>>> = {};
+export const PINNED: Readonly<Partial<Record<UserRole, readonly NavItem[]>>> =
+  {};
 
 export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
   insured: [
@@ -84,7 +85,11 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
       title: "Gestión de seguros",
       items: [
         item("/aseguradora/productos", "Productos y planes", "product"),
-        item("/aseguradora/documentos", "Condiciones contractuales", "document"),
+        item(
+          "/aseguradora/documentos",
+          "Condiciones contractuales",
+          "document",
+        ),
       ],
     },
     {
@@ -103,16 +108,16 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     },
     {
       title: "Cuenta",
-      items: [
-        item("/mi-cuenta", "Mi cuenta", "account"),
-      ],
+      items: [item("/mi-cuenta", "Mi cuenta", "account")],
     },
   ],
   platform_admin: [
     { title: "General", items: [home("/admin")] },
     {
       title: "Gestión institucional",
-      items: [item("/admin#organizaciones", "Aseguradoras y usuarios", "users")],
+      items: [
+        item("/admin#organizaciones", "Aseguradoras y usuarios", "users"),
+      ],
     },
     {
       title: "Supervisión",

@@ -304,7 +304,9 @@ describe('expediente multiformato (HTTP)', () => {
 
   test('vínculos requisito-documento: propiedad, duplicidad, varios archivos, retiro y persistencia', async () => {
     const requirement = await models.ClaimRequirement.create({
-      claimTrackingId: claimId, title: 'Factura sintética', description: 'Requisito sintético',
+      claimTrackingId: claimId,
+      title: 'Factura sintética',
+      description: 'Requisito sintético',
     });
     const url = (claim, document) => `/api/claims/${claim}/requirements/${requirement.id}/documents/${document}`;
     const put = (who, claim, document, reviewStatus = 'associated') =>
@@ -322,24 +324,37 @@ describe('expediente multiformato (HTTP)', () => {
     expect((await put('owner', claimId, docIds[1])).status).toBe(200);
     expect(await models.ClaimRequirementEvidence.count({ where: { requirementId: requirement.id } })).toBe(2);
     const loaded = await get('owner', `/api/claims/${claimId}`);
-    expect(loaded.body.claim.requirementEvidence).toEqual(expect.arrayContaining([
-      expect.objectContaining({ requirementId: requirement.id, documentId: docIds[0], reviewStatus: 'associated' }),
-      expect.objectContaining({ requirementId: requirement.id, documentId: docIds[1], reviewStatus: 'associated' }),
-    ]));
+    expect(loaded.body.claim.requirementEvidence).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ requirementId: requirement.id, documentId: docIds[0], reviewStatus: 'associated' }),
+        expect.objectContaining({ requirementId: requirement.id, documentId: docIds[1], reviewStatus: 'associated' }),
+      ]),
+    );
 
     expect((await put('owner', claimId, docIds[0], 'retired')).status).toBe(200);
     const after = await get('owner', `/api/claims/${claimId}`);
-    expect(after.body.claim.requirementEvidence.find((item) => item.documentId === docIds[0]).reviewStatus).toBe('retired');
+    expect(after.body.claim.requirementEvidence.find((item) => item.documentId === docIds[0]).reviewStatus).toBe(
+      'retired',
+    );
     expect((await download('owner', docIds[0])).status).toBe(200);
 
     const secondRequirement = await models.ClaimRequirement.create({
-      claimTrackingId: secondClaimId, title: 'Comprobante sintético', description: 'Requisito sintético',
+      claimTrackingId: secondClaimId,
+      title: 'Comprobante sintético',
+      description: 'Requisito sintético',
     });
     expect((await post('owner', `/api/claims/${secondClaimId}/documents`, { documentId: docIds[0] })).status).toBe(200);
-    expect((await bearer('owner', request(app).put(
-      `/api/claims/${secondClaimId}/requirements/${secondRequirement.id}/documents/${docIds[0]}`,
-    )).send({ reviewStatus: 'associated' })).status).toBe(200);
-    expect((await bearer('owner', request(app).delete(`${base(secondClaimId)}/documents/${docIds[0]}`))).status).toBe(200);
+    expect(
+      (
+        await bearer(
+          'owner',
+          request(app).put(`/api/claims/${secondClaimId}/requirements/${secondRequirement.id}/documents/${docIds[0]}`),
+        ).send({ reviewStatus: 'associated' })
+      ).status,
+    ).toBe(200);
+    expect((await bearer('owner', request(app).delete(`${base(secondClaimId)}/documents/${docIds[0]}`))).status).toBe(
+      200,
+    );
     const retired = await models.ClaimRequirementEvidence.findOne({ where: { requirementId: secondRequirement.id } });
     expect(retired.reviewStatus).toBe('retired');
     expect((await download('owner', docIds[0])).status).toBe(200);

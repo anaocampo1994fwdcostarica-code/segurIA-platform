@@ -38,7 +38,9 @@ export default function PolicyBenefitsPage() {
       setResolution(result);
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
-        setError(describeApiError(cause, "No pudimos consultar los beneficios."));
+        setError(
+          describeApiError(cause, "No pudimos consultar los beneficios."),
+        );
     } finally {
       setBusy(false);
     }
@@ -55,7 +57,10 @@ export default function PolicyBenefitsPage() {
       <PolicyWorkspaceSelector selection={selection} />
       {selection.policyId && selection.versionId && (
         <Card>
-          <form className="insurance-form" onSubmit={(event) => void submit(event)}>
+          <form
+            className="insurance-form"
+            onSubmit={(event) => void submit(event)}
+          >
             <FormField
               label="Fecha del servicio o incidente"
               name="asOf"
@@ -83,8 +88,12 @@ export default function PolicyBenefitsPage() {
                 <ul className="dashboard-list">
                   {resolution.benefits.map((benefit) => (
                     <li key={benefit.benefitKey}>
-                      <strong>{benefit.contracted?.name ?? benefit.benefitKey}</strong>
-                      <span>{statusLabel[benefit.status] ?? statusLabel.unknown}</span>
+                      <strong>
+                        {benefit.contracted?.name ?? benefit.benefitKey}
+                      </strong>
+                      <span>
+                        {statusLabel[benefit.status] ?? statusLabel.unknown}
+                      </span>
                       {benefit.contracted?.limitAmount && (
                         <span>
                           Límite registrado: {benefit.contracted.limitAmount}{" "}
@@ -92,7 +101,10 @@ export default function PolicyBenefitsPage() {
                         </span>
                       )}
                       {benefit.offered.length > 0 && (
-                        <span>{benefit.offered.length} opción(es) ofrecida(s), no acreditadas como contratadas.</span>
+                        <span>
+                          {benefit.offered.length} opción(es) ofrecida(s), no
+                          acreditadas como contratadas.
+                        </span>
                       )}
                     </li>
                   ))}
