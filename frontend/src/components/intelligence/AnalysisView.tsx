@@ -9,6 +9,7 @@ import * as ai from "../../services/intelligenceService";
 import AnalysisOrigin from "./AnalysisOrigin";
 import ClauseList from "./ClauseList";
 import ConfirmButton from "./ConfirmButton";
+import KeyPolicyData from "./KeyPolicyData";
 import LoadState from "./LoadState";
 import CostEstimate from "../insights/CostEstimate";
 import PolicyInsights from "../insights/PolicyInsights";
@@ -248,6 +249,8 @@ export default function AnalysisView({
         )}
         {analysis.error && <Alert tone="error">{analysis.error}</Alert>}
       </Card>
+
+      <KeyPolicyData analysis={data} />
 
       {data.summary.length > 0 && (
         <Card aria-labelledby="analysis-summary-title">

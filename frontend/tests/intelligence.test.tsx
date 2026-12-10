@@ -345,7 +345,10 @@ describe("M03 análisis de póliza", () => {
     expect(
       await screen.findByRole("heading", { name: "Hospitalización" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Sin confirmar")).toBeInTheDocument();
+    const clauses = screen.getByRole("region", {
+      name: "Cláusulas encontradas",
+    });
+    expect(within(clauses).getByText("Sin confirmar")).toBeInTheDocument();
     expect(
       screen.queryByRole("heading", {
         name: "Consultar cobertura o exclusiones",

@@ -634,6 +634,30 @@
 .ai-verifier {
   justify-self: stretch;
 }
+/* Datos clave de la póliza: una columna en móvil y las que quepan en pantallas anchas. */
+.key-data {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+  align-items: start;
+  margin-top: var(--space-3);
+}
+.key-data__group {
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 2px solid var(--color-border);
+}
+.key-data__group h3 {
+  margin-block: 0 var(--space-2);
+  font-size: 1rem;
+}
+.key-data__group li p {
+  margin: 0;
+}
+.key-data__empty {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
 .ai-section {
   padding: var(--space-2) var(--space-3);
   border-left: 0.35rem solid var(--color-border);

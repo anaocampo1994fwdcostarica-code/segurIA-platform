@@ -21,7 +21,7 @@ export const CLAUSE_TYPES: Record<ClauseType, string> = {
   coverage: "Coberturas",
   exclusion: "Exclusiones",
   deductible: "Deducibles",
-  copay: "Copagos",
+  copay: "Copagos y coaseguro",
   limit: "Límites",
   requirement: "Requisitos",
   waiting_period: "Periodos de espera",
