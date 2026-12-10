@@ -79,18 +79,24 @@ function resolveBenefits(benefits, sources, asOf) {
       && (!item.effectiveTo || item.effectiveTo >= asOf));
     const contractedBeforeAmendments = candidates.filter((item) => item.selectionState === 'contracted'
       && contractTypes.has(sourceById.get(item.sourceContractDocumentId)?.documentType));
-    const modifiers = contractedBeforeAmendments.filter((item) => {
+    // Un alcance de modificación explícito puede sustituir o cancelar el registro original.
+    // La cancelación se representa con not_contracted; no debe requerir que exista un nuevo monto.
+    const modifiers = candidates.filter((item) => {
       const source = sourceById.get(item.sourceContractDocumentId);
-      return source?.modifiesDocumentId && source.affectedBenefitKeys?.includes(benefitKey);
+      return ['contracted', 'not_contracted'].includes(item.selectionState)
+        && contractTypes.has(source?.documentType)
+        && source?.modifiesDocumentId && source.affectedBenefitKeys?.includes(benefitKey);
     });
     const replaced = new Set(modifiers.map((item) => sourceById.get(item.sourceContractDocumentId)?.modifiesDocumentId));
     const contracted = contractedBeforeAmendments.filter((item) => !replaced.has(item.sourceContractDocumentId));
+    const canceled = modifiers.some((item) => item.selectionState === 'not_contracted');
     const offered = candidates.filter((item) => item.selectionState === 'offered');
     const conflicts = contracted.length > 1 && new Set(contracted.map((item) => `${item.plan}:${item.limitAmount}`)).size > 1;
     return { benefitKey,
       status: sources.status === 'conflict' || conflicts ? 'conflict'
         : sources.status !== 'resolved_sources' ? 'contract_not_established'
-          : contracted.length === 1 ? 'contracted_documented'
+          : canceled ? 'not_contracted_documented'
+            : contracted.length === 1 ? 'contracted_documented'
           : candidates.some((item) => item.selectionState === 'not_contracted') ? 'not_contracted_documented'
             : 'contract_not_established',
       contracted: contracted.length === 1 && !conflicts ? contracted[0] : null,

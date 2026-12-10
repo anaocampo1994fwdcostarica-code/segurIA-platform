@@ -37,6 +37,8 @@ async function record(ctx, entry, transaction) {
           aiInteractionId: row.id,
           extractedClauseId: citation.type === 'clause' ? citation.id : null,
           knowledgeArticleId: citation.type === 'knowledge' ? citation.id : null,
+          sourceType: citation.type,
+          sourceId: citation.id,
           quotedFragment: citation.quote.slice(0, 500),
         },
         { transaction: t },

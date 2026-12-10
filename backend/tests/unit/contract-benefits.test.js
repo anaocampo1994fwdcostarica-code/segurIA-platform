@@ -60,3 +60,29 @@ test('una adenda parcial cambia solo el beneficio indicado y solo durante su vig
   }, '2028-01-01');
   expect(after[0].contracted.limitAmount).toBe('100000000.00');
 });
+
+test('una cancelación explícita en adenda oculta el beneficio solo durante su vigencia', () => {
+  const base = { ...record('certificate100', 'contracted', '100000000.00'), sourceContractDocumentId: 'certificate' };
+  const cancellation = { ...record('addendum-cancel', 'not_contracted', '100000000.00'),
+    sourceContractDocumentId: 'addendum', effectiveFrom: '2027-01-01', effectiveTo: '2027-12-31' };
+  const certificate = source('certificate', 'individual_certificate');
+  const addendum = { ...source('addendum', 'addendum'), modifiesDocumentId: 'certificate',
+    affectedBenefitKeys: ['suma_asegurada'] };
+  const prior = resolveBenefits([base, cancellation], {
+    status: 'resolved_sources', applicable: [certificate],
+  }, '2026-06-01')[0];
+  expect(prior.status).toBe('contracted_documented');
+  expect(prior.contracted.id).toBe('certificate100');
+
+  const during = resolveBenefits([base, cancellation], {
+    status: 'resolved_sources', applicable: [certificate, addendum],
+  }, '2027-06-01')[0];
+  expect(during.status).toBe('not_contracted_documented');
+  expect(during.contracted).toBeNull();
+
+  const after = resolveBenefits([base, cancellation], {
+    status: 'resolved_sources', applicable: [certificate],
+  }, '2028-01-01')[0];
+  expect(after.status).toBe('contracted_documented');
+  expect(after.contracted.id).toBe('certificate100');
+});

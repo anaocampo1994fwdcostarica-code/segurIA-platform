@@ -329,7 +329,11 @@ describe('CostAdvisor', () => {
   });
 
   test('con parámetros los toma de las cláusulas y el resultado se indexa por escenario', async () => {
-    mockSources.confirmedClauses.mockResolvedValue([clause('deductible', 100000), clause('limit', 2000000)]);
+    mockSources.confirmedClauses.mockResolvedValue([
+      clause('deductible', 100000),
+      { ...clause('copay', 20, null), quote: 'Copago del 20%' },
+      clause('limit', 2000000),
+    ]);
     mockAdvisor.explainCost.mockResolvedValue({
       status: 'answered',
       mode: 'simulated',
@@ -346,7 +350,7 @@ describe('CostAdvisor', () => {
       currency: 'CRC',
       amount: '500000.00',
       deductible: '100000.00',
-      copayPercent: 0,
+      copayPercent: 20,
       copayFixed: '0.00',
       limit: '2000000.00',
       clauseIds: [],
@@ -355,6 +359,19 @@ describe('CostAdvisor', () => {
     const again = await handler.plan(ctx, { ...payload, estimate: { ...estimate, scenario: ' consulta médica ' } });
     expect(again.subject.key).toBe(plan.subject.key);
     expect(handler.resultKeyOf('abc')).toBe('abc');
+  });
+
+  test('un copago porcentual se conserva y un límite desconocido nunca se vuelve cero', async () => {
+    mockSources.confirmedClauses.mockResolvedValue([
+      clause('deductible', 100000),
+      { ...clause('copay', 20, null), quote: 'Copago del 20%' },
+    ]);
+    const plan = await handler.plan(ctx, payload);
+    expect(plan.context.parameters).toMatchObject({ deductible: '100000.00', copayPercent: 20, limit: null });
+    expect(plan.noCall).toBe(true);
+    await handler.execute(ctx, payload, plan);
+    expect(mockAdvisor.explainCost).not.toHaveBeenCalled();
+    expect(mockRecord.mock.calls[0][1].result.missingParameters).toEqual(['limit']);
   });
 });
 

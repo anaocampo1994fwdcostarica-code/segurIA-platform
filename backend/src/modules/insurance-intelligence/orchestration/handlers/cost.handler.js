@@ -12,11 +12,15 @@ const money = (value) => (value === null || value === undefined ? null : Number(
 
 /** Parámetros de la póliza en la moneda del escenario, o null si la póliza no los fija. */
 function parametersFor(clauses, currency) {
-  const amountOf = (type) =>
-    clauses.find((c) => c.clauseType === type && c.amount !== null && c.currency === currency)?.amount ?? null;
+  const amountOf = (type) => clauses.find((c) => c.clauseType === type
+    && c.amount !== null && c.currency === currency)?.amount ?? null;
+  const percentCopay = clauses.find((c) => c.clauseType === 'copay' && c.amount !== null
+    && (c.currency === null || c.currency === undefined) && /\d(?:[.,]\d+)?\s*%/.test(c.quote ?? ''));
+  const percent = percentCopay?.amount ?? null;
   return {
     deductible: money(amountOf('deductible')),
-    copayFixed: money(amountOf('copay')),
+    copayPercent: percent === null ? null : Number(percent),
+    copayFixed: percent === null ? money(amountOf('copay')) : '0.00',
     limit: money(amountOf('limit')),
   };
 }
@@ -52,7 +56,7 @@ module.exports = {
     const parameters = parametersFor(clauses, estimate.currency);
     const missing = Object.entries({
       deductible: parameters.deductible,
-      copay: parameters.copayFixed,
+      copay: parameters.copayPercent ?? parameters.copayFixed,
       limit: parameters.limit,
     })
       .filter(([, value]) => value === null)
@@ -62,7 +66,7 @@ module.exports = {
       material,
       context: { parameters, missing },
       skip: null,
-      noCall: missing.length === 3,
+      noCall: missing.length > 0,
     };
   },
 
@@ -84,7 +88,7 @@ module.exports = {
       currency: estimate.currency,
       amount: money(estimate.amount),
       deductible: parameters.deductible ?? '0.00',
-      copayPercent: 0,
+      copayPercent: parameters.copayPercent ?? 0,
       copayFixed: parameters.copayFixed ?? '0.00',
       limit: parameters.limit,
       clauseIds: [],

@@ -6,6 +6,7 @@ const security = require('../../src/config/security');
 const {
   sequelize,
   AgentMemory,
+  AiCitation,
   Document,
   DocumentProcessingJob,
   InsuranceProduct,
@@ -215,7 +216,7 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   })]);
   const added = await request(app).post(base).set('Authorization', `Bearer ${tokens.a}`)
     .field('documentType', 'individual_certificate').field('effectiveFrom', '2026-01-01')
-    .attach('file', createSyntheticPdf('Certificado plan 100000000 colones'), {
+    .attach('file', createSyntheticPdf('Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%'), {
       filename: 'certificate.pdf', contentType: 'application/pdf',
     });
   expect(added.status).toBe(201);
@@ -239,13 +240,21 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
     .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'suma_asegurada',
       name: 'Suma asegurada', selectionState: 'contracted', plan: '100 millones',
       limitAmount: '500000000.00', currency: 'CRC', sourcePage: 1,
-      sourceQuote: 'Certificado plan 100000000 colones' })).status).toBe(400);
+      sourceQuote: 'Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%' })).status).toBe(400);
   const benefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
     .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'suma_asegurada',
       name: 'Suma asegurada', selectionState: 'contracted', plan: '100 millones',
       limitAmount: '100000000.00', currency: 'CRC', sourcePage: 1,
-      sourceQuote: 'Certificado plan 100000000 colones' });
+      sourceQuote: 'Certificado plan 100000000 colones; deducible CRC 1000; copago CRC 5000 y coaseguro 20%' });
   expect(benefit.status).toBe(201);
+  const costBenefit = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`)
+    .send({ sourceContractDocumentId: added.body.document.id, benefitKey: 'copago_consulta',
+      name: 'Copago de consulta', selectionState: 'contracted', deductibleAmount: '1000.00',
+      copayAmount: '5000.00', coinsurancePercent: '20', currency: 'CRC', sourcePage: 1,
+      sourceQuote: 'deducible CRC 1000; copago CRC 5000 y coaseguro 20%' });
+  expect(costBenefit.status).toBe(201);
+  expect(costBenefit.body.benefit).toMatchObject({ deductibleAmount: '1000.00', copayAmount: '5000.00',
+    coinsurancePercent: '20.00' });
   const staleMemory = await AgentMemory.create({
     userId: (await Policy.findByPk(policyId)).ownerUserId,
     agent: 'coverage_ai', memoryType: 'episodic', policyId,
@@ -275,6 +284,18 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   const recordedClause = await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput);
   expect(recordedClause.status).toBe(201);
   expect((await request(app).post(clauseUrl).set('Authorization', `Bearer ${tokens.a}`).send(clauseInput)).status).toBe(409);
+  const persistedCitationRun = await interactions.record({ userId: (await Policy.findByPk(policyId)).ownerUserId }, {
+    agent: 'coverage_ai', policyId, policyVersionId: created.body.policy.versionId,
+    promptVersion: 'test', status: 'answered', isSimulated: true,
+    result: { points: [] }, citations: [
+      { type: 'benefit', id: benefit.body.benefit.id, quote: 'beneficio sintético' },
+      { type: 'contract_clause', id: recordedClause.body.clause.id, quote: 'cláusula sintética' },
+    ],
+  });
+  const persistedCitations = await AiCitation.findAll({ where: { aiInteractionId: persistedCitationRun.id } });
+  expect(persistedCitations.map((citation) => [citation.sourceType, citation.sourceId])).toEqual([
+    ['benefit', benefit.body.benefit.id], ['contract_clause', recordedClause.body.clause.id],
+  ]);
   const analysisOutput = {
     summary: [{ statement: 'La atención debe realizarse en una red autorizada.', clauseIndexes: [0] }],
     clauses: [{ clauseType: 'network_condition', title: 'Condición de red detectada', sectionRef: null,
@@ -341,10 +362,11 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
   const benefitResolution = await request(app)
     .get(`${benefitUrl}/resolution?asOf=2026-06-01`).set('Authorization', `Bearer ${tokens.a}`);
   expect(benefitResolution.status).toBe(200);
-  expect(benefitResolution.body.benefits[0]).toMatchObject({
+  const resolvedSum = benefitResolution.body.benefits.find((item) => item.benefitKey === 'suma_asegurada');
+  expect(resolvedSum).toMatchObject({
     status: 'contracted_documented', contracted: { limitAmount: '100000000.00' },
   });
-  expect(benefitResolution.body.benefits[0].offered).toHaveLength(3);
+  expect(resolvedSum.offered).toHaveLength(3);
   const after = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
   expect(after.body.documents).toHaveLength(3);
   const resolution = await request(app)
