@@ -24,6 +24,7 @@ const queue = require('../../src/modules/insurance-intelligence/orchestration/jo
 const { buildAccessContext } = require('../../src/shared/access/access-context');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
@@ -125,7 +126,7 @@ async function createPolicy(who, number, { confirm = false } = {}) {
     .field('policyNumber', number)
     .field('startDate', '2026-01-01')
     .field('currency', 'CRC')
-    .attach('file', createPolicyPdf(), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   const target = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
   if (confirm) {
@@ -212,7 +213,7 @@ describe('flujo de póliza: incorporación, versión y análisis confirmado', ()
       .post(`/api/policies/${policy.policyId}/versions`)
       .set('Authorization', `Bearer ${tokens.titular}`)
       .field('effectiveFrom', '2026-06-01')
-      .attach('file', createPolicyPdf(), { filename: 'v2.pdf', contentType: 'application/pdf' });
+      .attach('file', uniquePdf(createPolicyPdf()), { filename: 'v2.pdf', contentType: 'application/pdf' });
     expect(added.status).toBe(201);
     const [, second] = await jobsOf('titular', { agent: 'policy_reader' });
     expect(second).toMatchObject({

@@ -24,6 +24,7 @@ const claimsService = require('../../src/modules/claims-tracking/claims.service'
 const { buildAccessContext } = require('../../src/shared/access/access-context');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
@@ -127,7 +128,7 @@ async function createPolicy(who, number, { confirm = true } = {}) {
     .field('policyNumber', number)
     .field('startDate', '2026-01-01')
     .field('currency', 'CRC')
-    .attach('file', createPolicyPdf(), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   const target = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
   if (confirm) {

@@ -21,6 +21,7 @@ const storage = require('../../src/modules/document-management/document-storage.
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { createSyntheticJpeg, createSyntheticPng } = require('../support/synthetic-image');
 const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
@@ -173,7 +174,7 @@ async function createClaim(who, number) {
     .field('policyNumber', number)
     .field('currency', 'CRC')
     .field('premiumAmount', '100.00')
-    .attach('file', createSyntheticPdf('Poliza sintetica'), { filename: 'poliza.pdf', contentType: PDF });
+    .attach('file', uniquePdf(createSyntheticPdf('Poliza sintetica')), { filename: 'poliza.pdf', contentType: PDF });
   expect(policy.status).toBe(201);
   const claim = await post(who, '/api/claims', {
     policyId: policy.body.policy.id,

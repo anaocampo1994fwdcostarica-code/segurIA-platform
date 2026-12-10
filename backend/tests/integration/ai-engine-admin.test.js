@@ -20,6 +20,7 @@ const storage = require('../../src/modules/document-management/document-storage.
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const jobs = require('../../src/modules/insurance-intelligence/orchestration/agent-jobs.service');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
@@ -175,7 +176,7 @@ beforeAll(async () => {
     .field('policyNumber', POLICY_NUMBER)
     .field('startDate', '2026-01-01')
     .field('currency', 'CRC')
-    .attach('file', createPolicyPdf(), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   titularPolicy = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
   const base = `/api/ai/policies/${titularPolicy.policyId}/versions/${titularPolicy.versionId}`;

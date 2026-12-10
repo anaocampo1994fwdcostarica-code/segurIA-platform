@@ -14,6 +14,7 @@ const storage = require('../../src/modules/document-management/document-storage.
 const interactions = require('../../src/modules/insurance-intelligence/interaction.service');
 const { decryptJson } = require('../../src/shared/crypto/field-crypto');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const aiSeeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
@@ -81,7 +82,7 @@ async function addDocument(policyId, documentType, pages, quote) {
   const added = await as('a', request(app).post(documentsUrl(policyId)))
     .field('documentType', documentType)
     .field('effectiveFrom', '2026-01-01')
-    .attach('file', createPolicyPdf(pages), { filename: 'sintetico.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf(pages)), { filename: 'sintetico.pdf', contentType: 'application/pdf' });
   expect(added.status).toBe(201);
   const confirmed = await as(
     'a',
@@ -97,7 +98,7 @@ async function createPolicy(policyNumber) {
     .field('policyNumber', policyNumber)
     .field('startDate', '2026-01-01')
     .field('currency', 'CRC')
-    .attach('file', createPolicyPdf(), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   return { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
 }

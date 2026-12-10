@@ -13,6 +13,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const storage = require('../../src/modules/document-management/document-storage.service');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { isLegacyAgentRoute, legacyAgentCall } = require('../../tests/support/legacy-agent-calls');
 const { withTestDatabase } = require('../../tests/support/assert-test-database');
 const { deleteAuthArtifacts } = require('../../tests/support/auth-fixtures');
@@ -135,7 +136,7 @@ function createHarness(domain) {
       .field('policyType', 'medical')
       .field('policyNumber', `SINT-EV-${Date.now() % 1_000_000}-${policies}`)
       .field('startDate', '2026-01-01')
-      .attach('file', createPolicyPdf(pages), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+      .attach('file', uniquePdf(createPolicyPdf(pages)), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
     const { policy } = check(created, 201, 'crear póliza');
     const target = { policyId: policy.id, versionId: policy.versionId };
     const base = `/api/ai/policies/${target.policyId}/versions/${target.versionId}`;

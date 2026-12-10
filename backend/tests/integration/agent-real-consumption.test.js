@@ -25,6 +25,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const storage = require('../../src/modules/document-management/document-storage.service');
 const jobs = require('../../src/modules/insurance-intelligence/orchestration/agent-jobs.service');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const aiSeeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
@@ -113,7 +114,7 @@ test('un evento automático queda pendiente sin consumir intentos ni llamar al p
     .field('policyNumber', 'SINT-CONSUMO-1')
     .field('startDate', '2026-01-01')
     .field('currency', 'CRC')
-    .attach('file', createPolicyPdf(), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   target = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
   const [job] = await jobsOfUser();
