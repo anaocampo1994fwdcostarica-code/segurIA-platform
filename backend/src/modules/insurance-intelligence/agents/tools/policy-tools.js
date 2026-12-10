@@ -24,17 +24,18 @@ const found = z.object({
   aviso: z.string().optional(),
 });
 
-const show = (run, items) => ({
+const show = (run, items, aviso) => ({
   resultados: run.state.evidence.add(items).map((item) => ({
     ref: item.ref,
     tipo: item.kind,
     pagina: item.pageNumber,
     texto: item.text,
   })),
-  aviso:
+  aviso: aviso ?? (
     items.length === 0
       ? 'Sin resultados. Pruebe una consulta distinta (no la misma) o abstenga.'
-      : 'Estos son todos los resultados de esta consulta: repetirla devuelve lo mismo. Si bastan, llame a finalizar_respuesta citando ref y quote literal.',
+      : 'Estos son todos los resultados de esta consulta: repetirla devuelve lo mismo. Si bastan, llame a finalizar_respuesta citando ref y quote literal.'
+  ),
 });
 
 defineTool({
@@ -98,7 +99,7 @@ defineTool({
   name: 'consultar_beneficios_contratados',
   label: 'Beneficios contractuales consultados por fecha',
   description: 'Consulta evidencia manual verificable de beneficios de esta póliza para una fecha ISO indicada por el titular. Distingue oferta de contratación y devuelve citas; no decide cobertura oficial.',
-  agents: ['seguro_chat', 'coverage_ai', 'claim_assistant'],
+  agents: ['seguro_chat', 'coverage_ai', 'exclusion_ai', 'claim_assistant'],
   available: hasVersion,
   input: z.strictObject({ fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
   output: z.object({ estadoFuentes: z.string(), beneficios: z.array(z.object({

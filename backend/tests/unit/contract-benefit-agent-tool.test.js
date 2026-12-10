@@ -36,3 +36,20 @@ test('cita solo el beneficio contratado y no convierte ofertas en cobertura', as
   expect(run.state.evidence.all()).toHaveLength(1);
   expect(benefits.resolveForDate).toHaveBeenCalledWith(run.ctx, 'policy', '2026-06-01');
 });
+
+test('ExclusionAI puede consultar el beneficio por fecha explícita, sin afirmar que se aplica', async () => {
+  const agent = require('../../src/modules/insurance-intelligence/agents/definitions').getAgent('exclusion_ai');
+  expect(agent.tools).toContain('consultar_beneficios_contratados');
+  const resolve = jest.spyOn(benefits, 'resolveForDate').mockResolvedValue({
+    sources: { status: 'resolved_sources' },
+    benefits: [{ benefitKey: 'asistencia_viaje', status: 'contracted_documented', contracted: {
+      id: 'benefit-1', name: 'Asistencia de viaje', limitAmount: null, currency: null,
+      sourceQuote: 'Asistencia de viaje contratada', sourcePage: 3,
+    } }],
+  });
+  const run = makeRun('Incidente del 2026-06-01');
+  const result = await tool.run({ fecha: '2026-06-01' }, run);
+  expect(resolve).toHaveBeenCalledWith(run.ctx, 'policy', '2026-06-01');
+  expect(result.beneficios[0]).toMatchObject({ estado: 'contracted_documented', ref: 'C1', pagina: 3 });
+  expect(result.aviso).toMatch(/aseguradora decide/i);
+});

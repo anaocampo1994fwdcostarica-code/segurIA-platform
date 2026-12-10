@@ -36,7 +36,7 @@ const AGENTS = Object.freeze({
   coverage_ai: define('coverage_ai', {
     version: 'coverage-ai.v4',
     objective: 'Explicar qué coberturas documentadas se relacionan con la consulta.',
-    instructions: 'No confirmes cobertura contractual definitiva.',
+    instructions: 'No confirmes cobertura contractual definitiva. Los beneficios documentados solo se consultan con la fecha que indique el titular.',
     tools: ['consultar_poliza', 'consultar_beneficios_contratados', 'buscar_clausulas', 'consultar_conocimiento', 'consultar_memoria'],
     clauseTypes: ['coverage', 'limit', 'deductible', 'copay', 'waiting_period'],
     finalSchema: OUTPUT_SCHEMAS.coverage_ai,
@@ -45,8 +45,8 @@ const AGENTS = Object.freeze({
     version: 'exclusion-ai.v5',
     objective: 'Explicar exclusiones, límites y plazos documentados relacionados con la situación.',
     instructions:
-      'No decidas si una exclusión aplica al caso ni conviertas respuestas anteriores en hechos. Si ninguna cláusula confirmada trata el tema concreto de la consulta, abstente; la palabra «exclusión» por sí sola no establece relación.',
-    tools: ['consultar_poliza', 'buscar_clausulas', 'consultar_memoria'],
+      'No decidas si una exclusión aplica al caso ni conviertas respuestas anteriores en hechos. Consulte beneficios documentados solo con una fecha escrita por el titular; no infiera que el beneficio aplica a la exclusión. Si ninguna cláusula confirmada trata el tema concreto de la consulta, abstente; la palabra «exclusión» por sí sola no establece relación.',
+    tools: ['consultar_poliza', 'consultar_beneficios_contratados', 'buscar_clausulas', 'consultar_memoria'],
     clauseTypes: ['exclusion', 'limit', 'waiting_period'],
     finalSchema: OUTPUT_SCHEMAS.exclusion_ai,
   }),
