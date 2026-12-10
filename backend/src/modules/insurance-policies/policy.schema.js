@@ -87,7 +87,7 @@ const contractClause = z.object({
   clauseKey: z.string().regex(/^[a-z0-9_]{2,100}$/),
   clauseType: z.enum(['coverage', 'exclusion', 'exception', 'requirement', 'waiting_period',
     'territorial_restriction', 'special_condition', 'network_condition', 'definition',
-    'procedure', 'limit', 'sublimit']),
+    'procedure', 'limit', 'sublimit', 'deductible', 'copay']),
   title: z.string().trim().min(2).max(200),
   sectionRef: z.string().trim().max(120).optional(),
   sourcePage: z.number().int().min(1).max(200),

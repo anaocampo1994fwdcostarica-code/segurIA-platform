@@ -638,7 +638,7 @@ export function PolicyDetailPage() {
               <FormField label="Clave de cláusula" name="clauseKey" required />
               <label htmlFor="clause-type">Tipo de cláusula</label>
               <select id="clause-type" name="clauseType" required>
-                {['coverage','exclusion','exception','requirement','waiting_period','territorial_restriction','special_condition','network_condition','definition','procedure','limit','sublimit'].map((type) =>
+                {['coverage','exclusion','exception','requirement','waiting_period','territorial_restriction','special_condition','network_condition','definition','procedure','limit','sublimit','deductible','copay'].map((type) =>
                   <option key={type} value={type}>{type.replaceAll('_', ' ')}</option>)}
               </select>
               <FormField label="Título" name="title" required />

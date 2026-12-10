@@ -1519,7 +1519,7 @@
           "type": "object", "required": ["sourceContractDocumentId", "clauseKey", "clauseType", "title", "sourcePage", "sourceQuote"],
           "properties": {
             "sourceContractDocumentId": { "type": "string", "format": "uuid" },
-            "clauseKey": { "type": "string" }, "clauseType": { "type": "string", "enum": ["coverage", "exclusion", "exception", "requirement", "waiting_period", "territorial_restriction", "special_condition", "network_condition", "definition", "procedure", "limit", "sublimit"] },
+            "clauseKey": { "type": "string" }, "clauseType": { "type": "string", "enum": ["coverage", "exclusion", "exception", "requirement", "waiting_period", "territorial_restriction", "special_condition", "network_condition", "definition", "procedure", "limit", "sublimit", "deductible", "copay"] },
             "title": { "type": "string" }, "sectionRef": { "type": "string" },
             "sourcePage": { "type": "integer", "minimum": 1 }, "sourceQuote": { "type": "string" },
             "effectiveFrom": { "type": "string", "format": "date" }, "effectiveTo": { "type": "string", "format": "date" }

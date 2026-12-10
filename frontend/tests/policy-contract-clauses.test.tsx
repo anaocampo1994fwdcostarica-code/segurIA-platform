@@ -110,3 +110,12 @@ test("registra citas contractuales verificables y consulta cláusulas por fecha"
   ));
   expect(await screen.findByText(/Estado de fuentes: resolved_sources/)).toBeInTheDocument();
 });
+
+test("el registro manual ofrece deducible y copago como tipos de cláusula", async () => {
+  render(<MemoryRouter initialEntries={[`/asegurado/polizas/${policy.id}`]}>
+    <Routes><Route path="/asegurado/polizas/:policyId" element={<PolicyDetailPage />} /></Routes>
+  </MemoryRouter>);
+  const types = await screen.findByLabelText("Tipo de cláusula");
+  const values = Array.from(types.querySelectorAll("option"), (option) => option.getAttribute("value"));
+  expect(values).toEqual(expect.arrayContaining(["deductible", "copay"]));
+});
