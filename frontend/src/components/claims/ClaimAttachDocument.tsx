@@ -11,13 +11,14 @@ export default function ClaimAttachDocument({
   onAttach,
 }: {
   claim: ClaimTracking;
-  documents: ManagedDocument[];
+  /** `null` mientras la lista no se haya podido consultar. */
+  documents: ManagedDocument[] | null;
   busy: boolean;
   onAttach: (documentId: string) => Promise<boolean>;
 }) {
   const [selected, setSelected] = useState("");
   const [attached, setAttached] = useState(false);
-  const available = documents.filter(
+  const available = (documents ?? []).filter(
     (doc) => !claim.documents.some((item) => item.id === doc.id),
   );
 
@@ -71,9 +72,11 @@ export default function ClaimAttachDocument({
         </form>
       ) : (
         <p className="phase-muted">
-          {documents.length
-            ? "Todos sus documentos personales ya están adjuntos."
-            : "Para adjuntar un documento, súbalo primero en Mis documentos."}
+          {!documents
+            ? "La lista de sus documentos no está disponible por ahora."
+            : documents.length
+              ? "Todos sus documentos personales ya están adjuntos."
+              : "Para adjuntar un documento, súbalo primero en Mis documentos."}
         </p>
       )}
       <p className="phase-muted" role="status">

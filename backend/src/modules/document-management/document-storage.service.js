@@ -4,6 +4,7 @@ const path = require('node:path');
 const { randomUUID, createHash } = require('node:crypto');
 const AppError = require('../../shared/errors/AppError');
 const remote = require('./supabase-storage');
+const { inspectImage } = require('./image-metadata');
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const STORAGE_ROOT =
@@ -19,11 +20,12 @@ const unavailableStorage = () =>
 function reportStorage(operation, error) {
   const code = /^[a-z0-9_]{1,40}$/.test(error?.message ?? '') ? error.message : (error?.name ?? 'Error');
   // eslint-disable-next-line no-console
-  console.error(`Almacenamiento remoto, fallo de ${operation}: ${code}`);
+  console.error(`Almacenamiento privado, fallo de ${operation}: ${code}`);
 }
 
 function assertContained(key) {
-  if (!/^[a-f0-9-]{36}\.pdf$/i.test(key)) throw new AppError(404, 'NOT_FOUND', 'Documento no encontrado');
+  if (!/^[a-f0-9-]{36}\.(pdf|jpg|jpeg|png)$/i.test(key))
+    throw new AppError(404, 'NOT_FOUND', 'Documento no encontrado');
   const root = path.resolve(STORAGE_ROOT);
   const target = path.resolve(root, key);
   if (path.dirname(target) !== root) throw new AppError(404, 'NOT_FOUND', 'Documento no encontrado');
@@ -48,18 +50,19 @@ function validatePdfUpload(file) {
 
 // Texto por página para la lectura con IA. No se persiste (ADR 0021).
 async function readPages(buffer) {
-  let pdf;
+  let task;
   try {
     const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
     const standardFontDataUrl = `${path.resolve(__dirname, '../../../node_modules/pdfjs-dist/standard_fonts')}/`;
-    pdf = await pdfjs.getDocument({
+    task = pdfjs.getDocument({
       data: new Uint8Array(buffer),
       isEvalSupported: false,
       useSystemFonts: false,
       disableFontFace: true,
       stopAtErrors: true,
       standardFontDataUrl,
-    }).promise;
+    });
+    const pdf = await task.promise;
     if (pdf.numPages < 1 || pdf.numPages > 200) throw new Error('page_limit');
     const pages = [];
     let characterCount = 0;
@@ -84,7 +87,8 @@ async function readPages(buffer) {
     Object.defineProperty(wrapped, 'cause', { value: error, enumerable: false });
     throw wrapped;
   } finally {
-    await pdf?.destroy().catch(() => {});
+    // pdfjs-dist 6: la destrucción es de la tarea de carga, no del documento.
+    await Promise.resolve(task?.destroy()).catch(() => {});
   }
 }
 
@@ -95,8 +99,11 @@ async function inspectPdf(file) {
 }
 
 async function put(file) {
+  const mimeType = file.mimetype ?? 'application/pdf';
+  const extension = { 'application/pdf': 'pdf', 'image/jpeg': 'jpg', 'image/png': 'png' }[mimeType];
+  if (!extension) throw new AppError(400, 'UNSUPPORTED_DOCUMENT_TYPE', 'El formato del documento no está permitido');
   if (usesRemote()) {
-    const name = `${randomUUID()}.pdf`;
+    const name = `${randomUUID()}.${extension}`;
     try {
       await remote.put(name, file.buffer);
     } catch (error) {
@@ -110,7 +117,7 @@ async function put(file) {
   if (['demo', 'production'].includes(process.env.APP_ENV)) {
     throw new AppError(503, 'DOCUMENT_STORAGE_UNAVAILABLE', 'La carga documental no está habilitada en este entorno');
   }
-  const key = `${randomUUID()}.pdf`;
+  const key = `${randomUUID()}.${extension}`;
   const target = assertContained(key);
   try {
     await fs.mkdir(STORAGE_ROOT, { recursive: true, mode: 0o700 });
@@ -120,13 +127,33 @@ async function put(file) {
     } finally {
       await handle.close();
     }
-  } catch {
-    await fs.rm(target).catch((error) => {
-      if (error.code !== 'ENOENT') return undefined;
-    });
+  } catch (error) {
+    await fs.rm(target).catch(() => {});
+    // Solo el código del sistema operativo (EPERM, EACCES, ENOSPC...): nunca la ruta ni el contenido.
+    reportStorage('escritura local', { message: String(error?.code ?? '').toLowerCase(), name: error?.name });
     throw unavailableStorage();
   }
   return key;
+}
+
+/** Valida PDF o imagen por MIME, firma y dimensiones sin decodificar a píxeles en memoria. */
+function validateClaimUpload(file) {
+  if (!file || !Buffer.isBuffer(file.buffer) || file.size < 8 || file.size > MAX_BYTES)
+    throw new AppError(400, 'INVALID_DOCUMENT_UPLOAD', 'Cada archivo debe pesar hasta 15 MB');
+  if (file.mimetype === 'application/pdf') {
+    const result = validatePdfUpload(file);
+    return { ...result, mimeType: file.mimetype, extension: 'pdf', image: null };
+  }
+  if (!['image/jpeg', 'image/png'].includes(file.mimetype))
+    throw new AppError(400, 'UNSUPPORTED_DOCUMENT_TYPE', 'Use PDF, JPG, JPEG o PNG');
+  const image = inspectImage(file.buffer, file.mimetype);
+  return {
+    size: file.size,
+    sha256: createHash('sha256').update(file.buffer).digest('hex'),
+    mimeType: file.mimetype,
+    extension: file.mimetype === 'image/png' ? 'png' : 'jpg',
+    image,
+  };
 }
 
 async function remove(key) {
@@ -163,7 +190,23 @@ async function read(key) {
 
 /** Comprobación de arranque: sin bucket privado verificado el proceso no abre el puerto. */
 const verifyStorage = async () => {
-  if (usesRemote()) await remote.assertPrivateBucket();
+  if (usesRemote()) return remote.assertPrivateBucket();
+  if (['demo', 'production'].includes(process.env.APP_ENV)) return undefined;
+  // Almacenamiento local: el proceso debe poder escribir con SU identidad de sistema operativo. Si no
+  // puede (p. ej. lo lanzó otra cuenta sin permiso sobre la carpeta), falla al arrancar con un motivo claro
+  // en lugar de responder 503 en cada carga. No se amplían permisos ni se relaja el cifrado.
+  const probe = path.join(STORAGE_ROOT, `.probe-${randomUUID()}`);
+  try {
+    await fs.mkdir(STORAGE_ROOT, { recursive: true, mode: 0o700 });
+    await fs.writeFile(probe, 'ok', { flag: 'wx', mode: 0o600 });
+    await fs.rm(probe);
+  } catch (error) {
+    throw new Error(
+      `El almacenamiento privado local no es escribible para este proceso (${error?.code ?? 'error'}). ` +
+        'Inicie el backend con la cuenta propietaria de la carpeta configurada.',
+    );
+  }
+  return undefined;
 };
 
 module.exports = {
@@ -171,9 +214,11 @@ module.exports = {
   MAX_BYTES,
   STORAGE_ROOT,
   inspectPdf,
+  inspectClaimImage: inspectImage,
   put,
   read,
   readPages,
   remove,
   validatePdfUpload,
+  validateClaimUpload,
 };

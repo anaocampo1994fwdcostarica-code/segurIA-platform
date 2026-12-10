@@ -12,6 +12,8 @@ const { DISCLAIMER } = require('./answer.service');
 const { execute } = require('./agents/execute');
 const { hintFor, routeQuestion } = require('./agents/routing');
 const { redact } = require('./text-safety');
+const { requestsPrivateDisclosure } = require('./safety-intents');
+const { PRIVATE_REFUSAL, classifyLocalMessage } = require('./social-intents');
 
 const MAX_MESSAGES = 60;
 const MAX_CONVERSATIONS = 30;
@@ -83,7 +85,10 @@ async function remove(ctx, id) {
 }
 
 /** El contenido y las citas de una respuesta que ya no tendrá mensaje no se conservan. */
-async function discardResults(ctx, ids, transaction) {
+async function discardResults(ctx, rawIds, transaction) {
+  // Las respuestas locales (saludos, rechazos) no tienen interacción técnica asociada.
+  const ids = rawIds.filter(Boolean);
+  if (ids.length === 0) return;
   await AiCitation.destroy({ where: { aiInteractionId: ids }, transaction });
   await AiInteraction.update({ resultEncrypted: null }, { where: { id: ids, ...ownerScope(ctx) }, transaction });
 }
@@ -142,7 +147,7 @@ function shortTerm(messages, version) {
     const text =
       message.role === 'user'
         ? `Titular: ${message.text}`
-        : `Asistente: ${[...message.result.points.map((p) => p.statement), message.clarification ?? ''].join(' ')}`;
+        : `Asistente: ${[message.text ?? '', ...message.result.points.map((p) => p.statement), message.clarification ?? ''].join(' ')}`;
     const line = redact(text, version).slice(0, 600);
     size += line.length;
     if (size > SHORT_TERM_CHARS) break;
@@ -159,12 +164,31 @@ function routeOf(outcome, question) {
   return outcome.run.state.actions.find((a) => a.agent !== 'seguro_chat')?.agent ?? 'general';
 }
 
+/** Respuesta local: sin modelo, sin cuota y sin citas. `kind` la identifica ante la interfaz. */
+const localReply = (kind, text) => ({
+  // Solo lo social cuenta como respondido; rechazos y temas ajenos no tienen respaldo en la póliza.
+  status: kind === 'social' ? 'answered' : 'insufficient_info',
+  mode: 'none',
+  route: 'general',
+  kind,
+  text,
+  result: { points: [], notFound: [], needsConfirmation: [] },
+  activity: [],
+  disclaimer: DISCLAIMER,
+});
+
 async function exchange(ctx, conversation, message, memoryGeneration) {
   const { id } = conversation;
   const version = await policies.getOwnVersion(ctx, conversation.policyId, conversation.policyVersionId);
   const previous = await history(id);
   if (previous.length >= MAX_MESSAGES)
     throw new AppError(409, 'CONVERSATION_FULL', 'La conversación alcanzó su límite; cree una nueva');
+  const local = classifyLocalMessage(message);
+  if (local) {
+    const assistant = localReply(local.kind, local.text);
+    await saveExchange(ctx, conversation, message, assistant, null);
+    return { ...assistant, policyVersion: { id: version.versionId, versionNumber: version.versionNumber } };
+  }
   const claimId = await claims.findLatestForPolicy(ctx, conversation.policyId);
   const reply = await execute(ctx, 'seguro_chat', {
     scope: { version, conversationId: id, claimId, memoryGeneration },
@@ -177,6 +201,12 @@ async function exchange(ctx, conversation, message, memoryGeneration) {
     sections: { 'historial de esta conversación (contexto, no es evidencia)': shortTerm(previous, version) },
   });
   const { status, mode, result, activity, clarification, calculation, scenario, stopReason } = reply;
+  // Petición de datos de otras personas o de instrucciones internas: rechazo firme y sin contenido.
+  if (reply.stopReason === 'abstention' && requestsPrivateDisclosure(message)) {
+    const assistant = { ...localReply('private_refusal', PRIVATE_REFUSAL), stopReason: 'abstention' };
+    await saveExchange(ctx, conversation, message, assistant, reply.interactionId);
+    return { ...assistant, policyVersion: { id: version.versionId, versionNumber: version.versionNumber } };
+  }
   const route = routeOf(reply.outcome, message);
   const hint =
     route === 'claim_assistant' && !claimId

@@ -5,6 +5,8 @@ const organizations = require('../organizations/organization.service');
 const access = require('../identity-access/access-assignment.service');
 const privacy = require('../identity-access/privacy.service');
 const automation = require('../notifications/automation-runs.service');
+const engineMetrics = require('../insurance-intelligence/agent-events.service');
+const AppError = require('../../shared/errors/AppError');
 
 async function getSystemOverview(ctx) {
   const [userCounts, organizationsByStatus, privacyRequestsByStatus, readiness, budgetRows, attempts, n8n] =
@@ -41,7 +43,7 @@ async function getSystemOverview(ctx) {
     security: [
       'Las cuentas de plataforma no se asignan desde el API público.',
       'Las pólizas y recursos privados se restringen al titular.',
-      'Los gestores se limitan a su organización activa.',
+      'Los administradores de aseguradora se limitan a su organización activa.',
     ],
     audit: { available: true, reason: '' },
     privacy:
@@ -49,4 +51,14 @@ async function getSystemOverview(ctx) {
   };
 }
 
-module.exports = { getSystemOverview };
+const ENGINE_WINDOWS = new Set([1, 7, 30]);
+
+/** Panel «Motor de inteligencia artificial»: agregados reales, sin contenido ni identificadores de titulares. */
+async function getAiEngine(ctx, days) {
+  const windowDays = days === undefined ? 7 : Number(days);
+  if (typeof days === 'object' || !ENGINE_WINDOWS.has(windowDays))
+    throw new AppError(400, 'VALIDATION_ERROR', 'La ventana debe ser 1, 7 o 30 días');
+  return engineMetrics.getEngineOverview(ctx, { days: windowDays });
+}
+
+module.exports = { getAiEngine, getSystemOverview };

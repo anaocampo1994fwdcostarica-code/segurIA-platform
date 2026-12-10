@@ -177,7 +177,9 @@ export type AuditAction =
   | "account.deletion.reauth_denied"
   | "account.deletion.failed"
   | "account.deletion.completed"
-  | "account.deletion.notice";
+  | "account.deletion.notice"
+  | "catalog.item_created"
+  | "catalog.item_updated";
 export interface AuditLogEntry {
   id: string;
   occurredAt: string;
@@ -270,5 +272,55 @@ export const listIntegrationEvents = (
 ) =>
   apiRequest<IntegrationEventPage>(
     `/api/admin/integrations/events${queryString(filters)}`,
+    { headers: auth(token) },
+  );
+
+export type AiEngineWindow = 1 | 7 | 30;
+export interface AiEngineAgent {
+  agent: string;
+  label: string;
+  kind: "model" | "hybrid";
+  runs: number;
+  succeeded: number;
+  failed: number;
+  successRate: number | null;
+  origin: { live: number; simulated: number };
+  durationMs: { p50: number | null; p95: number | null };
+  tokens: { input: number; output: number };
+  costUsd: string;
+  stopReasons: Record<string, number>;
+  errorCodes: Array<{ code: string; count: number }>;
+  tools: Array<{ tool: string; calls: number; failed: number }>;
+  jobs: {
+    byStatus: Record<string, number>;
+    skipReasons: Record<string, number>;
+    byTrigger: Record<string, number>;
+  };
+}
+export interface AiEngineOverview {
+  windowDays: AiEngineWindow;
+  provider: {
+    configured: "deepseek" | "simulated" | "disabled";
+    mode: "live" | "simulated" | "disabled";
+    realExecution?: "off" | "manual" | "automatic";
+  };
+  budget: {
+    limitUsd: string;
+    committedUsd: string;
+    remainingUsd: string;
+    autoReservePct: number;
+  };
+  queue: {
+    queued: number;
+    running: number;
+    orphanedRecovered: number;
+    oldestQueuedAgeSec: number | null;
+  };
+  agents: AiEngineAgent[];
+  privacy: string;
+}
+export const getAiEngineOverview = (token: string, days: AiEngineWindow) =>
+  apiRequest<AiEngineOverview>(
+    `/api/admin/ai-engine?days=${encodeURIComponent(String(days))}`,
     { headers: auth(token) },
   );

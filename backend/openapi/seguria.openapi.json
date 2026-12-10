@@ -12,6 +12,793 @@
     }
   ],
   "paths": {
+    "/api/public/catalogs/{catalogCode}": {
+      "get": {
+        "tags": ["Catálogos"],
+        "summary": "Preguntas frecuentes y contacto comercial publicados (sin sesión, con límite de solicitudes)",
+        "operationId": "listPublicCatalog",
+        "security": [],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": ["public_faq", "public_contact"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Elementos globales activos",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PublicCatalogItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/catalogs/{catalogCode}": {
+      "get": {
+        "tags": ["Catálogos"],
+        "summary": "Elementos activos globales y de la organización propia o vinculada",
+        "operationId": "listCatalog",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          },
+          {
+            "name": "parentId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Elementos visibles",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/catalogs/{catalogCode}": {
+      "get": {
+        "tags": ["Catálogos"],
+        "summary": "Lista los catálogos globales, activos e inactivos",
+        "operationId": "listGlobalCatalogItems",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Elementos administrables",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Catálogos"],
+        "summary": "Crea un elemento en los catálogos globales",
+        "operationId": "createGlobalCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogItemCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Elemento creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["item"],
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/CatalogItem"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/catalogs/{catalogCode}/{itemId}": {
+      "patch": {
+        "tags": ["Catálogos"],
+        "summary": "Edita o desactiva un elemento de los catálogos globales",
+        "operationId": "updateGlobalCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogItemUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Elemento actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["item"],
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/CatalogItem"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/current/catalogs/{catalogCode}": {
+      "get": {
+        "tags": ["Catálogos"],
+        "summary": "Lista los catálogos de la organización, activos e inactivos",
+        "operationId": "listOrganizationCatalogItems",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Elementos administrables",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["items"],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogItem"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Catálogos"],
+        "summary": "Crea un elemento en los catálogos de la organización",
+        "operationId": "createOrganizationCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogItemCreate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Elemento creado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["item"],
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/CatalogItem"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/current/catalogs/{catalogCode}/{itemId}": {
+      "patch": {
+        "tags": ["Catálogos"],
+        "summary": "Edita o desactiva un elemento de los catálogos de la organización",
+        "operationId": "updateOrganizationCatalogItem",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "catalogCode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "product_category",
+                "provider_category",
+                "specialty",
+                "service",
+                "province",
+                "canton",
+                "district",
+                "document_type",
+                "procedure_type",
+                "expense_category",
+                "payment_method",
+                "public_faq",
+                "public_contact"
+              ]
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogItemUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Elemento actualizado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["item"],
+                  "properties": {
+                    "item": {
+                      "$ref": "#/components/schemas/CatalogItem"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/insurance-products": {
       "get": {
         "summary": "Lista productos activos con condiciones institucionales vigentes",
@@ -158,6 +945,11 @@
                   "productCode": {
                     "type": "string",
                     "maxLength": 60
+                  },
+                  "categoryItemId": {
+                    "type": ["string", "null"],
+                    "format": "uuid",
+                    "description": "Categoría opcional del catálogo product_category (global o de la organización, activa)"
                   }
                 }
               }
@@ -196,6 +988,95 @@
             }
           },
           "409": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organizations/current/insurance-products/{productId}": {
+      "patch": {
+        "summary": "Edita o desactiva un producto de la organización",
+        "operationId": "updateOrganizationProduct",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "minProperties": 1,
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "maxLength": 150
+                  },
+                  "categoryItemId": {
+                    "type": ["string", "null"],
+                    "format": "uuid"
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta de operación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsuranceProductResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error de acceso o validación",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
             "description": "Error de acceso o validación",
             "content": {
               "application/json": {
@@ -3288,73 +4169,6 @@
         }
       }
     },
-    "/api/ai/agents": {
-      "get": {
-        "tags": ["IA"],
-        "summary": "Catálogo de agentes y proveedor efectivo",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Operación correcta",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "mode": {
-                      "type": "string",
-                      "enum": ["disabled", "simulated", "live"]
-                    },
-                    "provider": {
-                      "type": ["string", "null"],
-                      "enum": ["deepseek", "simulator", null]
-                    },
-                    "model": {
-                      "type": ["string", "null"]
-                    },
-                    "budgetAvailable": {
-                      "type": "boolean",
-                      "description": "false si no queda presupuesto de IA para consultar"
-                    },
-                    "agents": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string"
-                          },
-                          "name": {
-                            "type": "string"
-                          },
-                          "available": {
-                            "type": "boolean"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": ["model", "calculation"]
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Autenticación requerida"
-          },
-          "403": {
-            "description": "Rol no autorizado o falta consentimiento de IA"
-          }
-        }
-      }
-    },
     "/api/ai/interactions": {
       "get": {
         "tags": ["IA"],
@@ -3437,7 +4251,8 @@
       },
       "post": {
         "tags": ["IA"],
-        "summary": "PolicyReader: procesar (idempotente; reprocess solo sin confirmar)",
+        "summary": "PolicyReader: procesar (idempotente; reprocess reanaliza y exige nueva confirmación)",
+        "description": "Con reprocess=true sobre un análisis confirmado, el resultado nuevo queda pendiente (estado needs_review, cláusulas con state=pending en `clauses`) y el análisis confirmado sigue vigente (`currentClauses`; es lo único que consultan Copilot y agentes) hasta que se confirme el nuevo. Si falla, no cambia nada y errorCode informa el fallo. Un reanálisis interrumpido se informa con errorCode ANALYSIS_INTERRUPTED sin alterar lo vigente. Consume un intento (máximo 3 por documento; al agotarse, 409 PROCESSING_ATTEMPTS_EXCEEDED). La respuesta de GET/POST incluye mode (simulated|live|null), model (solo con mode live), analyzedAt y, por cláusula, state (current|pending).",
         "security": [
           {
             "bearerAuth": []
@@ -3504,7 +4319,7 @@
             "description": "Recurso ajeno o inexistente"
           },
           "409": {
-            "description": "Estado no permitido"
+            "description": "PROCESSING_IN_PROGRESS o PROCESSING_ATTEMPTS_EXCEEDED"
           },
           "422": {
             "description": "Documento sin texto o demasiado grande"
@@ -3527,7 +4342,7 @@
     "/api/ai/policies/{policyId}/versions/{versionId}/analysis/confirm": {
       "post": {
         "tags": ["IA"],
-        "summary": "Confirmar las cláusulas extraídas",
+        "summary": "Confirmar las cláusulas extraídas (intercambia atómicamente el análisis vigente; el anterior se conserva como histórico y se invalida la memoria dependiente)",
         "security": [
           {
             "bearerAuth": []
@@ -3638,350 +4453,6 @@
             "description": "Recurso ajeno o inexistente"
           }
         }
-      }
-    },
-    "/api/ai/coverage": {
-      "post": {
-        "tags": ["IA"],
-        "summary": "CoverageAI",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "policyId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "versionId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "question": {
-                    "type": "string",
-                    "minLength": 5,
-                    "maxLength": 500
-                  }
-                },
-                "required": ["policyId", "versionId", "question"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Operación correcta",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Entrada no válida"
-          },
-          "401": {
-            "description": "Autenticación requerida"
-          },
-          "403": {
-            "description": "Rol no autorizado o falta consentimiento de IA"
-          },
-          "404": {
-            "description": "Recurso ajeno o inexistente"
-          },
-          "429": {
-            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
-          },
-          "502": {
-            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
-          },
-          "503": {
-            "description": "IA no disponible"
-          },
-          "504": {
-            "description": "Tiempo de espera del proveedor"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
-      }
-    },
-    "/api/ai/exclusions": {
-      "post": {
-        "tags": ["IA"],
-        "summary": "ExclusionAI",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "policyId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "versionId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "question": {
-                    "type": "string",
-                    "minLength": 5,
-                    "maxLength": 800
-                  }
-                },
-                "required": ["policyId", "versionId", "question"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Operación correcta",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Entrada no válida"
-          },
-          "401": {
-            "description": "Autenticación requerida"
-          },
-          "403": {
-            "description": "Rol no autorizado o falta consentimiento de IA"
-          },
-          "404": {
-            "description": "Recurso ajeno o inexistente"
-          },
-          "429": {
-            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
-          },
-          "502": {
-            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
-          },
-          "503": {
-            "description": "IA no disponible"
-          },
-          "504": {
-            "description": "Tiempo de espera del proveedor"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
-      }
-    },
-    "/api/ai/cost-advisor": {
-      "post": {
-        "tags": ["IA"],
-        "summary": "CostAdvisor: cálculo determinista explicado",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "policyId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "versionId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "currency": {
-                    "type": "string",
-                    "enum": ["CRC", "USD"]
-                  },
-                  "amount": {
-                    "type": "string",
-                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
-                  },
-                  "deductible": {
-                    "type": "string",
-                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
-                  },
-                  "copayPercent": {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": 100
-                  },
-                  "copayFixed": {
-                    "type": "string",
-                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
-                  },
-                  "limit": {
-                    "type": ["string", "null"]
-                  },
-                  "clauseIds": {
-                    "type": "array",
-                    "maxItems": 6,
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    }
-                  }
-                },
-                "required": ["policyId", "versionId", "currency", "amount", "deductible"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Entrada no válida"
-          },
-          "401": {
-            "description": "Autenticación requerida"
-          },
-          "403": {
-            "description": "Rol no autorizado o falta consentimiento de IA"
-          },
-          "404": {
-            "description": "Recurso ajeno o inexistente"
-          },
-          "429": {
-            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
-          },
-          "502": {
-            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
-          },
-          "503": {
-            "description": "IA no disponible"
-          },
-          "504": {
-            "description": "Tiempo de espera del proveedor"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
-      }
-    },
-    "/api/ai/document-check": {
-      "post": {
-        "tags": ["IA"],
-        "summary": "DocumentCheck: requisitos y faltantes",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": false,
-                "properties": {
-                  "policyId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "versionId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "procedureType": {
-                    "type": "string",
-                    "enum": ["reimbursement", "indemnity"]
-                  },
-                  "items": {
-                    "type": "array",
-                    "maxItems": 20,
-                    "items": {
-                      "type": "object",
-                      "additionalProperties": false,
-                      "properties": {
-                        "requirementClauseId": {
-                          "type": "string",
-                          "format": "uuid"
-                        },
-                        "documentId": {
-                          "type": ["string", "null"]
-                        }
-                      },
-                      "required": ["requirementClauseId", "documentId"]
-                    }
-                  }
-                },
-                "required": ["policyId", "versionId", "procedureType"]
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Entrada no válida"
-          },
-          "401": {
-            "description": "Autenticación requerida"
-          },
-          "403": {
-            "description": "Rol no autorizado o falta consentimiento de IA"
-          },
-          "404": {
-            "description": "Recurso ajeno o inexistente"
-          },
-          "429": {
-            "description": "RATE_LIMITED, AI_BUSY, AI_QUOTA_EXCEEDED o AI_BUDGET_EXHAUSTED"
-          },
-          "502": {
-            "description": "AI_PROVIDER_ERROR, AI_INVALID_RESPONSE o AI_TRUNCATED"
-          },
-          "503": {
-            "description": "IA no disponible"
-          },
-          "504": {
-            "description": "Tiempo de espera del proveedor"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/ai/conversations": {
@@ -4226,7 +4697,7 @@
             "description": "Tiempo de espera del proveedor"
           }
         },
-        "description": "SeguroChat es un agente (ADR 0032): el modelo decide qué consultar o a qué especialista delegar. La respuesta incluye status, mode (simulated|live|none), route, result, activity (acciones verificables: herramienta, etiqueta y agente), y opcionalmente clarification y calculation. La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
+        "description": "SeguroChat es un agente (ADR 0032): el modelo decide qué consultar o a qué especialista delegar. La respuesta incluye status, mode (simulated|live|none), route, result, activity (acciones verificables: herramienta, etiqueta y agente), y opcionalmente clarification y calculation. Los saludos, agradecimientos, preguntas sobre las capacidades del asistente y temas ajenos al seguro se responden localmente (mode none, sin modelo ni cuota): la respuesta añade kind (social, out_of_scope o private_refusal) y text, con result vacío. La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/knowledge": {
@@ -4851,72 +5322,6 @@
             "description": "Póliza ajena o inexistente"
           }
         }
-      }
-    },
-    "/api/ai/claims/{claimId}/assistant": {
-      "post": {
-        "summary": "Orientación citada del ClaimAssistant",
-        "operationId": "askClaimAssistant",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Respuesta simulada o abstención con citas verificadas"
-          },
-          "403": {
-            "description": "Rol o consentimiento no autorizado"
-          },
-          "404": {
-            "description": "Recurso ajeno o inexistente"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
-      }
-    },
-    "/api/ai/claims/{claimId}/document-check": {
-      "post": {
-        "summary": "Comprueba requisitos con metadatos de documentos propios",
-        "operationId": "checkClaimDocuments",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice"
-          },
-          "403": {
-            "description": "Rol o consentimiento no autorizado"
-          },
-          "404": {
-            "description": "Recurso ajeno o inexistente"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
-      }
-    },
-    "/api/ai/financial-insights": {
-      "get": {
-        "summary": "Explica métricas financieras propias",
-        "operationId": "getFinancialInsights",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Resultado calculado. Si la explicación no está disponible: status provider_error, errorCode y notice"
-          },
-          "403": {
-            "description": "Rol o consentimiento no autorizado"
-          }
-        },
-        "description": "La respuesta incluye mode (simulated, live o none), activity (herramientas ejecutadas y agente) y, si hubo llamada al modelo, stopReason (final, clarification, abstention, step_limit, tool_limit, time_limit, token_limit, repetition_limit o invalid_decisions). Límites por ejecución completa en el ADR 0032."
       }
     },
     "/api/assistance": {
@@ -6464,7 +6869,9 @@
                 "account.deletion.reauth_denied",
                 "account.deletion.failed",
                 "account.deletion.completed",
-                "account.deletion.notice"
+                "account.deletion.notice",
+                "catalog.item_created",
+                "catalog.item_updated"
               ]
             }
           },
@@ -6588,7 +6995,9 @@
                               "account.deletion.reauth_denied",
                               "account.deletion.failed",
                               "account.deletion.completed",
-                              "account.deletion.notice"
+                              "account.deletion.notice",
+                              "catalog.item_created",
+                              "catalog.item_updated"
                             ]
                           },
                           "outcome": {
@@ -7354,10 +7763,1681 @@
         },
         "description": "Una ejecución iniciada antes de este borrado no puede volver a escribir memoria."
       }
+    },
+    "/api/policies/{policyId}/versions/{versionId}/insights": {
+      "get": {
+        "tags": ["Pólizas"],
+        "summary": "Coberturas y exclusiones vigentes de una versión de póliza",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Último resultado vigente; no llama al modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "policyVersion": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "versionNumber": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "analysis": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string"
+                        },
+                        "confirmed": {
+                          "type": "boolean"
+                        },
+                        "errorCode": {
+                          "type": ["string", "null"]
+                        }
+                      }
+                    },
+                    "coverage": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "exclusions": {
+                      "$ref": "#/components/schemas/InsightView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado; los GET nunca devuelven error por consentimiento (status waiting_user)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/versions/{versionId}/insights/refresh": {
+      "post": {
+        "tags": ["Pólizas"],
+        "summary": "Solicita actualizar coberturas y exclusiones (encola; exige análisis confirmado)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Solicitud aceptada; consulte el GET para el resultado",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "coverage": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "exclusions": {
+                      "$ref": "#/components/schemas/InsightView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado o AI_CONSENT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "ANALYSIS_NOT_READY",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED o RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/cost-estimate": {
+      "post": {
+        "tags": ["Pólizas"],
+        "summary": "Estima un gasto con los parámetros de la póliza y lo explica (en línea)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["amount", "currency"],
+                "properties": {
+                  "amount": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9]\\d{0,9})(?:\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "scenario": {
+                    "type": "string",
+                    "maxLength": 300
+                  },
+                  "versionId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Estimación; cached indica que se reutilizó el resultado vigente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "estimate": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "cached": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado o AI_CONSENT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "POLICY_VERSION_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED o RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/cost-estimates": {
+      "get": {
+        "tags": ["Pólizas"],
+        "summary": "Últimas 5 estimaciones de gasto de la póliza",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Último resultado vigente; no llama al modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "estimates": {
+                      "type": "array",
+                      "maxItems": 5,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "amount": {
+                            "type": ["string", "null"]
+                          },
+                          "currency": {
+                            "type": ["string", "null"]
+                          },
+                          "mode": {
+                            "type": "string",
+                            "enum": ["live", "simulated", "none"]
+                          },
+                          "calculation": {
+                            "type": ["object", "null"],
+                            "additionalProperties": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado; los GET nunca devuelven error por consentimiento (status waiting_user)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/insights": {
+      "get": {
+        "tags": ["Reembolsos"],
+        "summary": "Verificación documental y orientación vigentes de un trámite",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Último resultado vigente; no llama al modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documentCheck": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "guidance": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "contacts": {
+                      "type": "array",
+                      "description": "HU-33: contactos vigentes de la aseguradora de la póliza del trámite. Se leen al consultar: no se guardan ni se envían al modelo.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "dataOrigin": {
+                            "type": "string",
+                            "enum": ["institutional", "synthetic"]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": ["string", "null"]
+                          },
+                          "phone": {
+                            "type": ["string", "null"]
+                          },
+                          "email": {
+                            "type": ["string", "null"]
+                          },
+                          "providerName": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado; los GET nunca devuelven error por consentimiento (status waiting_user)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/insights/refresh": {
+      "post": {
+        "tags": ["Reembolsos"],
+        "summary": "Solicita actualizar la verificación y la orientación del trámite (encola)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "claimId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Solicitud aceptada",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "documentCheck": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "guidance": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "contacts": {
+                      "type": "array",
+                      "description": "HU-33: contactos vigentes de la aseguradora de la póliza del trámite. Se leen al consultar: no se guardan ni se envían al modelo.",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "dataOrigin": {
+                            "type": "string",
+                            "enum": ["institutional", "synthetic"]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "role": {
+                            "type": ["string", "null"]
+                          },
+                          "phone": {
+                            "type": ["string", "null"]
+                          },
+                          "email": {
+                            "type": ["string", "null"]
+                          },
+                          "providerName": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "object"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado o AI_CONSENT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED o RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/documents/insights": {
+      "get": {
+        "tags": ["Documentos"],
+        "summary": "Estado de revisión de cada documento propio",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Último resultado vigente; no llama al modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "documentId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "context": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string",
+                                "enum": ["policy", "claim"]
+                              },
+                              "policyId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "versionId": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "claimId": {
+                                "type": "string",
+                                "format": "uuid"
+                              }
+                            }
+                          },
+                          "status": {
+                            "$ref": "#/components/schemas/InsightStatus"
+                          },
+                          "reviewedAt": {
+                            "type": ["string", "null"],
+                            "format": "date-time"
+                          },
+                          "mode": {
+                            "type": ["string", "null"],
+                            "enum": ["live", "simulated", "none", null],
+                            "description": "Origen del resultado revisado; null si no hay registro"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado; los GET nunca devuelven error por consentimiento (status waiting_user)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/finance/insights": {
+      "get": {
+        "tags": ["Finanzas"],
+        "summary": "Análisis financiero vigente para los filtros indicados",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "currency",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["CRC", "USD"]
+            }
+          },
+          {
+            "name": "expenseType",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": ["premium", "deductible", "copay", "out_of_pocket", "other"]
+            }
+          },
+          {
+            "name": "policyId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Último resultado vigente; no llama al modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filters": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": ["CRC", "USD"]
+                        },
+                        "expenseType": {
+                          "type": "string",
+                          "enum": ["premium", "deductible", "copay", "out_of_pocket", "other"]
+                        },
+                        "policyId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "insights": {
+                      "$ref": "#/components/schemas/InsightView"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado; los GET nunca devuelven error por consentimiento (status waiting_user)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Finanzas"],
+        "summary": "Solicita el análisis financiero (en línea); el cuerpo son los filtros",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "expenseType": {
+                    "type": "string",
+                    "enum": ["premium", "deductible", "copay", "out_of_pocket", "other"]
+                  },
+                  "policyId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "from": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "to": {
+                    "type": "string",
+                    "format": "date"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Análisis; cached indica que se reutilizó el resultado vigente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "filters": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "currency": {
+                          "type": "string",
+                          "enum": ["CRC", "USD"]
+                        },
+                        "expenseType": {
+                          "type": "string",
+                          "enum": ["premium", "deductible", "copay", "out_of_pocket", "other"]
+                        },
+                        "policyId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "insights": {
+                      "$ref": "#/components/schemas/InsightView"
+                    },
+                    "cached": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado o AI_CONSENT_REQUIRED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "AI_QUOTA_EXCEEDED o RATE_LIMITED",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "AI_UNAVAILABLE",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/ai-engine": {
+      "get": {
+        "tags": ["Administración"],
+        "summary": "Motor de inteligencia artificial: agregados reales (solo plataforma, sin contenido)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "enum": [1, 7, 30],
+              "default": 7
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Último resultado vigente; no llama al modelo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "EngineOverview del documento 28 §10"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "VALIDATION_ERROR",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sin sesión",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Rol no autorizado; los GET nunca devuelven error por consentimiento (status waiting_user)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/expedient": {
+      "parameters": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "get": {
+        "operationId": "listClaimExpedient",
+        "summary": "Consulta documentos y versiones del expediente propio",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Documentos, aseguradora y versiones"
+          },
+          "400": {
+            "description": "Entrada inv??lida"
+          },
+          "401": {
+            "description": "Autenticaci??n requerida"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/expedient/files": {
+      "parameters": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "uploadClaimExpedientFiles",
+        "summary": "Carga hasta dos PDF o im??genes",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "files": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  },
+                  "documentTypeIds": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Documentos privados cargados"
+          },
+          "400": {
+            "description": "Entrada inv??lida"
+          },
+          "401": {
+            "description": "Autenticaci??n requerida"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/expedient/documents/{documentId}": {
+      "parameters": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        {
+          "name": "documentId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "updateClaimExpedientDocument",
+        "summary": "Actualiza categor??a o inclusi??n",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Documento actualizado"
+          },
+          "400": {
+            "description": "Entrada inv??lida"
+          },
+          "401": {
+            "description": "Autenticaci??n requerida"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/expedient/order": {
+      "parameters": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "patch": {
+        "operationId": "reorderClaimExpedientDocuments",
+        "summary": "Ordena documentos del expediente",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["documentIds"],
+                "properties": {
+                  "documentIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Orden guardado"
+          },
+          "400": {
+            "description": "Entrada inv??lida"
+          },
+          "401": {
+            "description": "Autenticaci??n requerida"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/expedient/preview": {
+      "parameters": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "previewClaimExpedient",
+        "summary": "Previsualiza la composici??n del PDF",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["schemaVersion", "documents"],
+                "properties": {
+                  "schemaVersion": {
+                    "type": "integer",
+                    "enum": [1]
+                  },
+                  "documents": {
+                    "type": "array",
+                    "items": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "PDF privado sin cach??",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Composici??n inv??lida"
+          },
+          "401": {
+            "description": "Autenticaci??n requerida"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/expedient/generate": {
+      "parameters": [
+        {
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      ],
+      "post": {
+        "operationId": "generateClaimExpedient",
+        "summary": "Genera una versi??n del expediente",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["generationKey", "manifest"],
+                "properties": {
+                  "generationKey": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "manifest": {
+                    "type": "object",
+                    "required": ["schemaVersion", "documents"],
+                    "properties": {
+                      "schemaVersion": {
+                        "type": "integer",
+                        "enum": [1]
+                      },
+                      "documents": {
+                        "type": "array",
+                        "items": {
+                          "type": "object"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Versi??n creada"
+          },
+          "400": {
+            "description": "Entrada inv??lida"
+          },
+          "401": {
+            "description": "Autenticaci??n requerida"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CatalogItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "catalogCode": {
+            "type": "string",
+            "enum": [
+              "product_category",
+              "provider_category",
+              "specialty",
+              "service",
+              "province",
+              "canton",
+              "district",
+              "document_type",
+              "procedure_type",
+              "expense_category",
+              "payment_method",
+              "public_faq",
+              "public_contact"
+            ]
+          },
+          "scope": {
+            "type": "string",
+            "enum": ["global", "organization"]
+          },
+          "parentId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": ["string", "null"]
+          },
+          "sortOrder": {
+            "type": "integer"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": ["object", "null"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": ["string", "null"],
+                "maxLength": 500
+              },
+              "updatedAt": {
+                "type": ["string", "null"],
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "PublicCatalogItem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": ["string", "null"]
+          },
+          "source": {
+            "type": ["object", "null"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": ["string", "null"],
+                "maxLength": 500
+              },
+              "updatedAt": {
+                "type": ["string", "null"],
+                "format": "date"
+              }
+            }
+          }
+        }
+      },
+      "CatalogItemCreate": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["code", "label"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 40,
+            "pattern": "^[a-z0-9][a-z0-9_.-]*$"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "value": {
+            "type": ["string", "null"],
+            "maxLength": 2000
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "sourceName": {
+            "type": ["string", "null"],
+            "maxLength": 160
+          },
+          "sourceUrl": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "sourceUpdatedAt": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "parentId": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          }
+        }
+      },
+      "CatalogItemUpdate": {
+        "type": "object",
+        "additionalProperties": false,
+        "minProperties": 1,
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "value": {
+            "type": ["string", "null"],
+            "maxLength": 2000
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "sourceName": {
+            "type": ["string", "null"],
+            "maxLength": 160
+          },
+          "sourceUrl": {
+            "type": ["string", "null"],
+            "maxLength": 500
+          },
+          "sourceUpdatedAt": {
+            "type": ["string", "null"],
+            "format": "date"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "HealthResponse": {
         "type": "object",
         "additionalProperties": false,
@@ -8362,6 +10442,59 @@
                 "enum": ["disabled", "simulated", "resend"]
               }
             }
+          }
+        }
+      },
+      "InsightStatus": {
+        "type": "string",
+        "enum": ["ready", "queued", "not_started", "waiting_user", "unavailable", "failed"]
+      },
+      "InsightView": {
+        "type": "object",
+        "required": ["kind", "status", "reason", "stale", "generatedAt", "mode", "canRequest", "data"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["coverage", "exclusions", "document_check", "claim_guidance", "financial", "cost"]
+          },
+          "status": {
+            "$ref": "#/components/schemas/InsightStatus"
+          },
+          "reason": {
+            "type": ["string", "null"],
+            "enum": [
+              "CONSENT_REQUIRED",
+              "NOT_CONFIRMED",
+              "QUOTA",
+              "BUDGET",
+              "AI_DISABLED",
+              "NO_SOURCES",
+              "NO_DATA",
+              "NO_REQUIREMENTS",
+              "TERMINAL_STATE",
+              "PROVIDER_ERROR",
+              "ATTEMPTS_EXCEEDED",
+              null
+            ]
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "generatedAt": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "mode": {
+            "type": ["string", "null"],
+            "enum": ["live", "simulated", "none", null]
+          },
+          "canRequest": {
+            "type": "boolean"
+          },
+          "data": {
+            "type": ["object", "null"],
+            "additionalProperties": true,
+            "description": "Contenido validado según kind (documento 28 §7)"
           }
         }
       }

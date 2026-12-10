@@ -58,6 +58,42 @@ const updateClaim = z
   });
 const requirement = z.object({ fulfilled: z.boolean() });
 const attachDocument = z.object({ documentId: UUID });
+const expedientDocumentUpdate = z
+  .object({
+    position: z.number().int().min(0).max(10000).optional(),
+    includedInExpedient: z.boolean().optional(),
+    documentTypeItemId: UUID.nullable().optional(),
+  })
+  .strict()
+  .refine((value) => Object.keys(value).length > 0, { message: 'Indique al menos un cambio' });
+const manifestPage = z.object({
+  sourcePage: z.number().int().min(1).max(200),
+  position: z.number().int().min(0).max(200),
+  included: z.boolean(),
+  rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
+});
+const expedientManifest = z
+  .object({
+    schemaVersion: z.literal(1),
+    documents: z
+      .array(
+        z.object({
+          documentId: UUID,
+          position: z.number().int().min(0).max(10000),
+          pages: z.array(manifestPage).min(1).max(200),
+        }),
+      )
+      .min(1)
+      .max(200),
+  })
+  .strict();
+const expedientDocumentOrder = z
+  .object({ documentIds: z.array(UUID).min(1).max(200) })
+  .strict()
+  .refine(({ documentIds }) => new Set(documentIds).size === documentIds.length, {
+    message: 'La lista contiene documentos repetidos',
+  });
+const generateExpedient = z.object({ generationKey: UUID, manifest: expedientManifest }).strict();
 const addReceipt = z.object({
   amount: money,
   receivedOn: date,
@@ -79,4 +115,17 @@ function parse(schema, input) {
   const result = schema.safeParse(input);
   return result.success ? result.data : null;
 }
-module.exports = { STATUSES, addReceipt, attachDocument, createClaim, listFilter, parse, requirement, updateClaim };
+module.exports = {
+  STATUSES,
+  addReceipt,
+  attachDocument,
+  createClaim,
+  expedientDocumentUpdate,
+  expedientDocumentOrder,
+  expedientManifest,
+  generateExpedient,
+  listFilter,
+  parse,
+  requirement,
+  updateClaim,
+};

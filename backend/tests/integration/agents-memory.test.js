@@ -1,8 +1,11 @@
 // ADR 0032 contra seguria_test con proveedor SIMULADO: ocho agentes por el mismo motor, memoria
 // persistente entre sesiones y reinicios, aislamiento, invalidación y privacidad.
+// ADR 0034: este archivo prueba los agentes en directo; sin vaciado en segundo plano que mezcle llamadas.
+process.env.AGENT_JOBS_ENABLED = 'false';
 const { NO_GUARANTEE_NOTICE } = require('../../src/modules/insurance-intelligence/safety-intents');
 const { Op } = require('sequelize');
 const request = require('supertest');
+const { contextFromToken, isLegacyAgentRoute, legacyAgentCall } = require('../support/legacy-agent-calls');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
 const models = require('../../src/database/models');
@@ -63,9 +66,13 @@ async function login(who) {
   tokens[who] = response.body.accessToken;
 }
 
+// ADR 0034: las rutas HTTP por agente se retiraron; esas llamadas invocan el servicio del agente.
+const legacy = (who, method, url, body) =>
+  isLegacyAgentRoute(method, url) ? legacyAgentCall(contextFromToken(tokens[who]), method, url, body) : null;
 const as = (who) => ({
-  get: (url) => request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
-  post: (url, body) => request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  get: (url) => legacy(who, 'get', url) ?? request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
+  post: (url, body) =>
+    legacy(who, 'post', url, body) ?? request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   delete: (url) => request(app).delete(url).set('Authorization', `Bearer ${tokens[who]}`),
 });

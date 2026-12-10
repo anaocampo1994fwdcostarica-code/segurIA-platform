@@ -87,7 +87,34 @@ async function listPublicProviders(ctx, filter = {}) {
     order: [['name', 'ASC']],
     limit: 100,
   });
-  return rows.map((row) => serializeProvider(row));
+  return rows.map((row) => ({
+    ...serializeProvider(row),
+    organizationName: active.find((organization) => organization?.id === row.organizationId)?.name ?? null,
+  }));
+}
+
+/**
+ * HU-33: contactos de la aseguradora de UNA póliza propia (ajena → 404), con la misma regla de
+ * publicación del directorio: organización activa, visibles al asegurado, vigentes y activos.
+ */
+async function contactsForPolicy(ctx, policyId) {
+  ownerScope(ctx);
+  const { insurerOrganizationId } = await policies.getOwnPolicyReference(ctx, policyId);
+  // Sin aseguradora registrada no se muestra nada: sin filtro saldrían las de otras pólizas.
+  if (!insurerOrganizationId) return [];
+  const providers = await listPublicProviders(ctx, { organizationId: insurerOrganizationId });
+  return providers.flatMap((provider) =>
+    provider.contacts.map(({ id, dataOrigin, name, role, phone, email, source }) => ({
+      id,
+      dataOrigin,
+      name,
+      role,
+      phone,
+      email,
+      providerName: provider.name,
+      source,
+    })),
+  );
 }
 
 async function getAssistanceOverview(ctx, { policyType } = {}) {
@@ -133,13 +160,14 @@ async function getAssistanceOverview(ctx, { policyType } = {}) {
 
 async function listManaged(ctx) {
   const organizationId = organizationScope(ctx).organizationId;
+  const organization = await organizations.getActiveOrganization(organizationId);
   const rows = await AssistanceProvider.findAll({
     where: { organizationId },
     include: [{ model: AssistanceContact, as: 'contacts', required: false }],
     order: [['name', 'ASC']],
     limit: 200,
   });
-  return rows.map((row) => serializeProvider(row));
+  return rows.map((row) => ({ ...serializeProvider(row), organizationName: organization?.name ?? null }));
 }
 
 async function createProvider(ctx, input) {
@@ -199,6 +227,7 @@ async function updateContact(ctx, providerId, contactId, input) {
 }
 
 module.exports = {
+  contactsForPolicy,
   createContact,
   createProvider,
   getAssistanceOverview,

@@ -41,6 +41,17 @@ beforeEach(() => {
 });
 
 describe('M06/M11: asistencia y directorio', () => {
+  test('solo incluye nombres de las organizaciones vinculadas y no consulta una solicitada ajena', async () => {
+    policies.listLinkedInsurers.mockResolvedValue(['org-a']);
+    models.AssistanceProvider.findAll.mockResolvedValue([{ id: 'provider-a', organizationId: 'org-a', contacts: [] }]);
+    const rows = await assistance.listPublicProviders(insured);
+    expect(rows[0]).toMatchObject({ organizationId: 'org-a', organizationName: 'Org' });
+    jest.clearAllMocks();
+    policies.listLinkedInsurers.mockResolvedValue(['org-a']);
+    await expect(assistance.listPublicProviders(insured, { organizationId: 'org-b' })).resolves.toEqual([]);
+    expect(models.AssistanceProvider.findAll).not.toHaveBeenCalled();
+    expect(organizations.getActiveOrganization).not.toHaveBeenCalled();
+  });
   test('sin organizaciones vinculadas no consulta ni revela proveedores', async () => {
     policies.listLinkedInsurers.mockResolvedValue([]);
     await expect(assistance.listPublicProviders(insured)).resolves.toEqual([]);

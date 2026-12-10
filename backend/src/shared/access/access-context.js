@@ -132,7 +132,8 @@ function canPublishAggregate(ctx, organizationId, cohortSize) {
 function attachAccessContext() {
   return function attachAccessContextMiddleware(req, res, next) {
     try {
-      req.accessContext = buildAccessContext(req.auth);
+      // ADR 0035: solo un contexto nacido de una solicitud autenticada cuenta como acción de persona.
+      req.accessContext = Object.freeze({ ...buildAccessContext(req.auth), initiator: 'person' });
       return next();
     } catch (error) {
       return next(error);

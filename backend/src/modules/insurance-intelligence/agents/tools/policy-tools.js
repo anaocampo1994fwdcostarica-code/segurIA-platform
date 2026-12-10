@@ -3,6 +3,7 @@ const { z } = require('zod');
 const { CLAUSE_TYPES } = require('../../../insurance-policies/clause.service');
 const { defineTool } = require('../tool-registry');
 const sources = require('../sources');
+const { keywords } = require('../../text-safety');
 
 const POLICY_AGENTS = [
   'seguro_chat',
@@ -29,7 +30,10 @@ const show = (run, items) => ({
     pagina: item.pageNumber,
     texto: item.text,
   })),
-  ...(items.length === 0 && { aviso: 'Sin resultados. Pruebe otra consulta o abstenerse.' }),
+  aviso:
+    items.length === 0
+      ? 'Sin resultados. Pruebe una consulta distinta (no la misma) o abstenga.'
+      : 'Estos son todos los resultados de esta consulta: repetirla devuelve lo mismo. Si bastan, llame a finalizar_respuesta citando ref y quote literal.',
 });
 
 defineTool({
@@ -54,10 +58,12 @@ defineTool({
   name: 'buscar_clausulas',
   label: 'Cláusulas recuperadas',
   description:
-    'Busca cláusulas CONFIRMADAS de la póliza (máx. 8) y devuelve su texto literal con una referencia (C1, C2…) para citar. Puede llamarse otra vez con otros tipos.',
+    'Busca cláusulas CONFIRMADAS de la póliza (máx. 8) y devuelve su texto literal con una referencia (C1, C2…) para citar. Una búsqueda suele bastar: repetir la misma consulta devuelve el mismo resultado. Solo vuelva a buscar con otro tema o tipos distintos.',
   agents: POLICY_AGENTS,
   available: hasVersion,
   maxChars: 9_000,
+  // El resultado depende de las palabras clave y los tipos, no de la redacción exacta.
+  signature: ({ consulta, tipos }) => ({ palabras: [...keywords(consulta)], tipos }),
   input: z.strictObject({
     consulta: query,
     tipos: z.array(z.enum(CLAUSE_TYPES)).min(1).max(CLAUSE_TYPES.length).optional(),
@@ -79,6 +85,7 @@ defineTool({
     'Busca en SegurIA Knowledge (material publicado y verificado, máx. 4). Explica conceptos o procedimientos; no es parte del contrato. Referencias K1, K2…',
   agents: ['seguro_chat', 'coverage_ai', 'claim_assistant'],
   available: hasVersion,
+  signature: ({ consulta }) => ({ palabras: [...keywords(consulta)] }),
   input: z.strictObject({ consulta: query }),
   output: found,
   async run({ consulta }, run) {

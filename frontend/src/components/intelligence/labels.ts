@@ -33,21 +33,37 @@ export const AGENT_NAMES: Record<string, string> = {
   exclusion_ai: "ExclusionAI",
   cost_advisor: "CostAdvisor",
   document_check: "DocumentCheck",
-  seguro_chat: "SeguroChat",
+  seguro_chat: "Asistente SegurIA",
   claim_assistant: "ClaimAssistant",
   financial_insights: "FinancialInsights",
   general: "Consulta general",
 };
+/** Nombres para el titular de cada área de análisis: sin nombres técnicos de agentes. */
+export const AREA_LABELS: Record<string, string> = {
+  policy_reader: "Lectura de su póliza",
+  coverage_ai: "Análisis de coberturas",
+  exclusion_ai: "Análisis de exclusiones",
+  cost_advisor: "Estimación de gastos",
+  document_check: "Revisión documental",
+  seguro_chat: "SegurIA Asistente",
+  claim_assistant: "Orientación del trámite",
+  financial_insights: "Observaciones financieras",
+  general: "Consulta general",
+};
+export const areaLabel = (value: string) =>
+  Object.hasOwn(AREA_LABELS, value)
+    ? (AREA_LABELS[value] as string)
+    : "Análisis de SegurIA";
 export const STATUS_LABELS: Record<string, string> = {
   answered: "Respondida",
   insufficient_info: "Información insuficiente",
-  blocked_by_validator: "Descartada por el validador",
-  provider_error: "Error del proveedor",
+  blocked_by_validator: "Descartada: no superó la verificación",
+  provider_error: "No se pudo completar",
 };
 export const MODE_LABELS: Record<ReplyMode, string> = {
-  live: "Real (con modelo de IA)",
-  simulated: "Simulada (sin modelo de IA)",
-  none: "Sin llamada a un modelo de IA",
+  live: "Procesado con inteligencia artificial",
+  simulated: "Simulado (no lo produjo un modelo de IA real)",
+  none: "Preparado por SegurIA, sin modelo de IA",
 };
 const limit = (what: string) => `Se detuvo en un límite de seguridad (${what})`;
 export const STOP_LABELS: Record<StopReason, string> = {
@@ -61,8 +77,3 @@ export const STOP_LABELS: Record<StopReason, string> = {
   repetition_limit: limit("repetición"),
   invalid_decisions: limit("decisiones no válidas"),
 };
-export const formatDate = (value: string) =>
-  new Date(value).toLocaleString("es-CR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });

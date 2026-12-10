@@ -17,30 +17,55 @@ const MIGRATIONS = Object.freeze(
     .sort(),
 );
 const ORGANIZATIONS = Object.freeze([
-  { key: 'north', name: 'Aseguradora Ficticia Norte', legalId: 'SYNTH-MANUAL-ORG-01' },
-  { key: 'south', name: 'Aseguradora Ficticia Sur', legalId: 'SYNTH-MANUAL-ORG-02' },
+  {
+    key: 'north',
+    name: 'Aseguradora Altura',
+    legacyName: 'Aseguradora Ficticia Norte',
+    legalId: 'SYNTH-MANUAL-ORG-01',
+  },
+  {
+    key: 'south',
+    name: 'Aseguradora Brisanova',
+    legacyName: 'Aseguradora Ficticia Sur',
+    legalId: 'SYNTH-MANUAL-ORG-02',
+  },
 ]);
 const USERS = Object.freeze([
-  { key: 'insured-a', email: 'asegurado.a@example.test', name: 'Asegurado Sintético A', role: 'insured' },
-  { key: 'insured-b', email: 'asegurado.b@example.test', name: 'Asegurado Sintético B', role: 'insured' },
+  {
+    key: 'insured-a',
+    email: 'asegurado.a@example.test',
+    name: 'Valeria Solís',
+    legacyName: 'Asegurado Sintético A',
+    role: 'insured',
+  },
+  {
+    key: 'insured-b',
+    email: 'asegurado.b@example.test',
+    name: 'Daniel Rojas',
+    legacyName: 'Asegurado Sintético B',
+    role: 'insured',
+  },
   {
     key: 'manager-a',
     email: 'gestor.a@example.test',
-    name: 'Gestor Sintético A',
+    name: 'Andrés Vargas',
+    legacyName: 'Gestor Sintético A',
     role: 'insurer_manager',
     organization: 'north',
   },
   {
     key: 'manager-b',
     email: 'gestor.b@example.test',
-    name: 'Gestor Sintético B',
+    name: 'Laura Méndez',
+    legacyName: 'Gestor Sintético B',
     role: 'insurer_manager',
     organization: 'south',
   },
   {
     key: 'platform-admin',
     email: 'admin.plataforma@example.test',
-    name: 'Administradora Sintética',
+    name: 'Gabriel Navarro',
+    legacyName: 'Administradora Sintética',
     role: 'platform_admin',
   },
 ]);
@@ -75,7 +100,7 @@ function classifyFixtureState({ users, organizations, memberships }) {
     organizations.length === ORGANIZATIONS.length &&
     ORGANIZATIONS.every((expected) => {
       const actual = organizations.find((org) => org.legal_id === expected.legalId);
-      return actual && actual.name === expected.name && actual.is_active;
+      return actual && [expected.name, expected.legacyName].includes(actual.name) && actual.is_active;
     });
   const membershipsMatch =
     memberships.length === 2 &&
@@ -300,6 +325,8 @@ if (require.main === module)
 module.exports = {
   EMAILS,
   MIGRATIONS,
+  ORGANIZATIONS,
+  USERS,
   classifyFixtureState,
   credentialTarget,
   main,

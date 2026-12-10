@@ -37,6 +37,7 @@ Si un documento no está disponible, se informa antes de asumir su contenido. Si
 - No registrar datos personales, tokens ni contraseñas en logs.
 - No crear endpoints que expongan `individual_policy` o `personal_private` a gestores o administradores.
 - No llamar a DeepSeek fuera de `deepseek.service.js`; no enviar correos fuera de `notifications.service`.
+- Los agentes de IA son motores internos activados por eventos de negocio mediante la cola persistente de `insurance-intelligence/orchestration/` (ADR 0034). No se expone un catálogo de agentes al asegurado, ninguna lectura (GET) ni recarga llama al proveedor y no hay demonios ni temporizadores propios.
 - No guardar secretos en el código, en `platform_settings` ni en GitHub.
 - No borrar migraciones, datos ni archivos sin autorización.
 - No incorporar funcionalidades fuera del anteproyecto ni los 12 temas complementarios de investigación de FWD.

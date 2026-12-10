@@ -59,6 +59,7 @@ export interface InsuranceProductSummary {
   policyType: PolicyType;
   name: string;
   productCode: string;
+  category?: { id: string; label: string } | null;
   isActive: boolean;
   termsVersions: Array<{
     id: string;
@@ -165,7 +166,12 @@ export const downloadDocument = (id: string, token: string) =>
   apiDownload(`/api/documents/${encodeURIComponent(id)}/content`, token);
 
 export function createInsuranceProduct(
-  input: { policyType: PolicyType; name: string; productCode: string },
+  input: {
+    policyType: PolicyType;
+    name: string;
+    productCode: string;
+    categoryItemId?: string;
+  },
   token: string,
 ) {
   return apiRequest<{
@@ -179,6 +185,30 @@ export function createInsuranceProduct(
     headers: { Authorization: `Bearer ${token}` },
   });
 }
+/** El tipo y el código no se editan: el servidor rechaza cualquier otro campo. */
+export interface InsuranceProductUpdate {
+  name?: string;
+  categoryItemId?: string | null;
+  isActive?: boolean;
+}
+export const updateInsuranceProduct = (
+  productId: string,
+  input: InsuranceProductUpdate,
+  token: string,
+) =>
+  apiRequest<{
+    product: Omit<
+      InsuranceProductSummary,
+      "termsVersions" | "organizationName"
+    >;
+  }>(
+    `/api/organizations/current/insurance-products/${encodeURIComponent(productId)}`,
+    {
+      method: "PATCH",
+      body: input,
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
 export function addProductTerms(
   productId: string,
   effectiveFrom: string,

@@ -17,3 +17,6 @@ package-lock.json
 
 # Informes generados por el ejecutor de evaluaciones
 evals/reports/
+
+# Migración ya aplicada en bases persistentes: no se reescribe, ni siquiera su formato
+src/database/migrations/20261219000001-claim-expedients.js

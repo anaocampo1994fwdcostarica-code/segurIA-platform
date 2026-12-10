@@ -87,6 +87,8 @@ async function explainCost(ctx, input) {
   const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, input.policyId, input.versionId);
   const calculation = finance.estimate(input);
+  const { currency, amount, deductible, copayPercent, copayFixed, limit, clauseIds } = input;
+  const scenario = { currency, amount, deductible, copayPercent, copayFixed, limit };
   const reply = (extra) => ({
     calculation,
     explanation: [],
@@ -99,15 +101,13 @@ async function explainCost(ctx, input) {
   // Sin cláusulas que citar no hay nada que explicar: no se llama al modelo.
   const clauses = await sources.confirmedClauses(ctx, version, ['deductible', 'copay', 'limit', 'coverage']);
   if (!clauses.some((clause) => !input.clauseIds.length || input.clauseIds.includes(clause.id))) {
-    await interactions.record(ctx, {
+    const row = await interactions.record(ctx, {
       ...traceWithoutCall('cost_advisor', version),
       status: 'insufficient_info',
-      result: { calculation },
+      result: { calculation, scenario, explanation: null },
     });
-    return reply({ status: 'insufficient_info' });
+    return reply({ status: 'insufficient_info', interactionId: row.id });
   }
-  const { currency, amount, deductible, copayPercent, copayFixed, limit, clauseIds } = input;
-  const scenario = { currency, amount, deductible, copayPercent, copayFixed, limit };
   const scope = { version, memoryGeneration };
   const agentInput = { scenario, clauseIds };
   const result = await runHybrid(
@@ -125,12 +125,32 @@ async function explainCost(ctx, input) {
   const { outcome, run, trace, mode } = result;
   if (outcome.kind !== 'final') {
     const state = unfinished(outcome);
-    await interactions.record(ctx, { ...trace, status: state.status, result: { calculation } });
-    return reply({ ...state, mode, stopReason: outcome.stopReason, activity: activity(run) });
+    const row = await interactions.record(ctx, {
+      ...trace,
+      status: state.status,
+      result: { calculation, scenario, explanation: null },
+    });
+    return reply({
+      ...state,
+      mode,
+      stopReason: outcome.stopReason,
+      activity: activity(run),
+      interactionId: row.id,
+      runId: run.id,
+    });
   }
   const checked = checkExplanation(outcome.output, run.state.evidence.all(), [calculation]);
   const status = checked.clean ? 'answered' : 'blocked_by_validator';
-  await interactions.record(ctx, { ...trace, status, citations: checked.citations, result: { calculation } });
+  // Se guarda la explicación ya validada como puntos citados: es lo que leen las pantallas sin llamar al modelo.
+  const points = checked.clean
+    ? checked.explanation.map((statement) => ({ statement, citations: checked.citations.slice(0, 4) }))
+    : null;
+  const row = await interactions.record(ctx, {
+    ...trace,
+    status,
+    citations: checked.citations,
+    result: { calculation, scenario, explanation: points },
+  });
   if (checked.clean)
     await memories.remember(
       'cost_advisor',
@@ -144,7 +164,16 @@ async function explainCost(ctx, input) {
       run.id,
     );
   const { explanation, citations } = checked;
-  return reply({ status, mode, stopReason: outcome.stopReason, explanation, citations, activity: activity(run) });
+  return reply({
+    status,
+    mode,
+    stopReason: outcome.stopReason,
+    explanation,
+    citations,
+    activity: activity(run),
+    interactionId: row.id,
+    runId: run.id,
+  });
 }
 
 async function checkDocuments(ctx, input) {
@@ -164,13 +193,15 @@ async function checkDocuments(ctx, input) {
     disclaimer: CHECK_DISCLAIMER,
   });
   const summary = { provided: lists.provided.length, missing: lists.missing.length };
+  // El contenido guardado es la lista completa: las pantallas la leen sin volver a llamar al modelo.
+  const stored = (notes) => ({ summary, provided: lists.provided, missing: lists.missing, notes });
   if (requirements.length === 0) {
-    await interactions.record(ctx, {
+    const row = await interactions.record(ctx, {
       ...traceWithoutCall('document_check', version),
       status: 'insufficient_info',
-      result: summary,
+      result: stored([]),
     });
-    return reply({ status: 'insufficient_info' });
+    return reply({ status: 'insufficient_info', interactionId: row.id });
   }
   const scope = { version, memoryGeneration };
   const agentInput = { procedureType: input.procedureType, items: input.items };
@@ -191,11 +222,11 @@ async function checkDocuments(ctx, input) {
   let state = unfinished(outcome);
   if (outcome.kind === 'final')
     state = run.state.evidence.all().length ? { status: 'answered' } : { status: 'insufficient_info' };
-  await interactions.record(ctx, {
+  const row = await interactions.record(ctx, {
     ...trace,
     status: state.status,
     citations: notes.flatMap((n) => n.citations),
-    result: summary,
+    result: stored(notes),
   });
   if (state.status === 'answered') {
     const titles = (list) => list.map((item) => redact(item.title, version));
@@ -214,7 +245,15 @@ async function checkDocuments(ctx, input) {
       run.id,
     );
   }
-  return reply({ ...state, mode, stopReason: outcome.stopReason, notes, activity: activity(run) });
+  return reply({
+    ...state,
+    mode,
+    stopReason: outcome.stopReason,
+    notes,
+    activity: activity(run),
+    interactionId: row.id,
+    runId: run.id,
+  });
 }
 
 async function checkClaimDocuments(ctx, claimId, items) {
@@ -268,7 +307,7 @@ async function financialInsights(ctx, filters) {
       promptVersion: 'sin-llamada',
       isSimulated: false,
       status: 'insufficient_info',
-      result: { summary, observations: [] },
+      result: { summary, observations: [], metrics, filters },
     });
     return { ...empty, interactionId: interaction.id, status: 'insufficient_info', mode: 'none', summary };
   }
@@ -289,7 +328,7 @@ async function financialInsights(ctx, filters) {
     shaped = { status, summary: notice, observations: [] };
   }
   const { status, ...content } = shaped;
-  const interaction = await interactions.record(ctx, { ...trace, status, result: content });
+  const interaction = await interactions.record(ctx, { ...trace, status, result: { ...content, metrics, filters } });
   if (status === 'answered')
     await memories.remember(
       'financial_insights',
@@ -309,8 +348,18 @@ async function financialInsights(ctx, filters) {
     ...content,
     stopReason: outcome.stopReason,
     activity: activity(run),
+    runId: run.id,
     disclaimer: INSIGHTS_DISCLAIMER,
   };
 }
 
-module.exports = { checkClaimDocuments, checkDocuments, explainCost, financialInsights, splitRequirements };
+module.exports = {
+  CHECK_DISCLAIMER,
+  COST_DISCLAIMER,
+  INSIGHTS_DISCLAIMER,
+  checkClaimDocuments,
+  checkDocuments,
+  explainCost,
+  financialInsights,
+  splitRequirements,
+};

@@ -18,13 +18,13 @@ const ROUTES = [
     route: 'cost_advisor',
     pattern: /deducible|copago|cuanto|costo|precio|monto|pagar|limite|tope/,
     types: ['deductible', 'copay', 'limit', 'coverage'],
-    hint: 'Para estimar un monto use CostAdvisor en la sección Agentes IA: el chat no calcula.',
+    hint: 'Para estimar un monto use la estimación de gastos en su póliza: el chat no calcula.',
   },
   {
     route: 'document_check',
     pattern: /requisito|documento|presentar|adjuntar|tramite|reembolso/,
     types: ['requirement', 'waiting_period'],
-    hint: 'Para revisar faltantes use DocumentCheck en la sección Agentes IA.',
+    hint: 'Para revisar qué le falta entregar, revise la sección Reembolsos.',
   },
   {
     route: 'coverage_ai',

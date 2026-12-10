@@ -1,5 +1,6 @@
 import type { KnowledgeArticle } from "../../services/knowledgeService";
-import { formatDate, POLICY_TYPES } from "../intelligence/labels";
+import { POLICY_TYPES } from "../intelligence/labels";
+import { formatDateTime } from "../../utils/format";
 import { ARTICLE_TYPES, VISIBILITIES } from "./knowledgeLabels";
 
 /** Metadatos, contenido (texto plano) y fuente de un artículo. */
@@ -26,7 +27,7 @@ export default function ArticleBody({
         <p className="ds-note">
           Fuente: {source.name} ({source.publisher})
           {article.verifiedAt
-            ? ` · Verificado: ${formatDate(article.verifiedAt)}`
+            ? ` · Verificado: ${formatDateTime(article.verifiedAt)}`
             : ""}
           {source.referenceUrl?.startsWith("https://") && (
             <>

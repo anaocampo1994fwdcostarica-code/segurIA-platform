@@ -116,15 +116,12 @@ test('sin consentimiento, ninguna ruta que invoca al modelo funciona; el titular
   await owner.put('/api/privacy/consents/ai_processing', { decision: 'revoked' });
   const runs = await models.AgentRun.count({ where: { userId: owner.id } });
   const attempts = [
-    owner.post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' }),
-    owner.post('/api/ai/exclusions', { ...target, question: '¿Qué exclusiones hay?' }),
-    owner.post('/api/ai/cost-advisor', { ...target, currency: 'CRC', amount: '10', deductible: '0' }),
-    owner.post('/api/ai/document-check', { ...target, procedureType: 'reimbursement' }),
-    owner.get('/api/ai/financial-insights'),
+    owner.post(`/api/policies/${target.policyId}/versions/${target.versionId}/insights/refresh`, {}),
+    owner.post(`/api/policies/${target.policyId}/cost-estimate`, { amount: '10', currency: 'CRC' }),
+    owner.post(`/api/claims/${claim}/insights/refresh`, {}),
+    owner.post('/api/finance/insights', {}),
     owner.post(`${base}/analysis`, { reprocess: true }),
     owner.post(`/api/ai/conversations/${conversation}/messages`, { message: '¿Cubre hospitalización?' }),
-    owner.post(`/api/ai/claims/${claim}/assistant`, { question: '¿Qué falta presentar?' }),
-    owner.post(`/api/ai/claims/${claim}/document-check`, { items: [] }),
   ];
   const responses = await Promise.all(attempts);
   for (const response of responses) expect(response.body.error).toBe('AI_CONSENT_REQUIRED');
@@ -164,6 +161,11 @@ test('otro asegurado recibe 404 en agentes, memoria, páginas y archivos ajenos'
     other.delete(`/api/ai/memory/${memory.id}`),
     other.get(`/api/documents/${documentId}/content`),
     other.get(`/api/policies/${target.policyId}`),
+    other.get(`/api/policies/${target.policyId}/versions/${target.versionId}/insights`),
+    other.post(`/api/policies/${target.policyId}/versions/${target.versionId}/insights/refresh`, {}),
+    other.post(`/api/policies/${target.policyId}/cost-estimate`, { amount: '10', currency: 'CRC' }),
+    other.get(`/api/policies/${target.policyId}/cost-estimates`),
+    other.get(`/api/finance/insights?policyId=${target.policyId}`),
     other.get(`/api/policies/${target.policyId}/versions/${target.versionId}/content`),
   ];
   for (const response of await Promise.all(attempts)) expect(response.status).toBe(404);

@@ -8,7 +8,7 @@ const MESSAGES: Readonly<Record<string, string>> = {
   CSRF_INVALID:
     "No pudimos validar la solicitud. Vuelva a enviarla para intentarlo de nuevo.",
   LAST_PLATFORM_ADMIN:
-    "Es la única cuenta administradora de la plataforma. Debe existir otra antes de eliminar esta.",
+    "Es la única cuenta de Administrador de SegurIA. Debe existir otra antes de eliminar esta.",
 };
 
 export function describeDeletionError(error: unknown): string {

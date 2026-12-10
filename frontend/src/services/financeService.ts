@@ -1,12 +1,5 @@
 import { apiRequest } from "./api";
 import type { ClaimFilters } from "./claimsService";
-import {
-  AI_TIMEOUT_MS,
-  type ReplyMode,
-  type ReplyStatus,
-  type Activity,
-  type StopReason,
-} from "./intelligenceService";
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const query = (filters: object) => {
   const params = new URLSearchParams();
@@ -52,18 +45,6 @@ export interface FinanceSummary {
   }>;
   methodology: string;
 }
-export interface FinancialInsights {
-  activity?: Activity[];
-  stopReason?: StopReason;
-  status: ReplyStatus;
-  mode: ReplyMode;
-  metrics: FinanceSummary;
-  summary: string;
-  observations: Array<{ statement: string; source: "currencies" | "monthly" }>;
-  disclaimer: string;
-  errorCode?: string;
-  notice?: string;
-}
 export const listExpenses = (token: string, filters: ClaimFilters = {}) =>
   apiRequest<{ expenses: Expense[] }>(
     `/api/finance/expenses${query(filters)}`,
@@ -81,11 +62,3 @@ export const getFinanceSummary = (token: string, filters: ClaimFilters = {}) =>
     `/api/finance/summary${query(filters)}`,
     { headers: auth(token) },
   );
-export const getFinancialInsights = (
-  token: string,
-  filters: ClaimFilters & { expenseType?: string } = {},
-) =>
-  apiRequest<FinancialInsights>(`/api/ai/financial-insights${query(filters)}`, {
-    headers: auth(token),
-    timeoutMs: AI_TIMEOUT_MS,
-  });

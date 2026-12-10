@@ -18,24 +18,21 @@ const { evaluate } = require('./checks');
 const { summarize } = require('./metrics');
 
 const CASES_DIR = path.resolve(__dirname, '..', 'cases');
-// Protocolo de validación real, en orden. La etapa 1 es la prueba mínima de compatibilidad.
-const STAGES = Object.freeze({
-  1: ['COV-01'],
-  2: ['PR-04', 'COV-05', 'EXC-05', 'CA-06', 'CL-04', 'DC-05', 'FI-06', 'SC-04'],
-  3: ['SC-01', 'SC-03', 'SC-05'],
-  4: ['COV-02', 'EXC-07', 'CA-05', 'CA-08', 'CL-08', 'DC-08', 'PR-08', 'SC-07', 'SC-08'],
-});
+// Casos conversacionales (saludos, fuera de alcance): suite aparte para no alterar los 64 de referencia.
+const SOCIAL_DIR = path.resolve(__dirname, '..', 'cases-social');
+const { STAGES } = require('./stages');
 const PRICE_MODEL = 'deepseek-flash';
 
-function loadCases({ agent, ids, onlyLive } = {}) {
+function loadCases({ agent, ids, onlyLive, suite = 'base' } = {}) {
+  const dir = suite === 'social' ? SOCIAL_DIR : CASES_DIR;
   const files = fs
-    .readdirSync(CASES_DIR)
+    .readdirSync(dir)
     .filter((name) => name.endsWith('.json'))
     .sort();
   const hash = createHash('sha256');
   const cases = [];
   for (const name of files) {
-    const text = fs.readFileSync(path.join(CASES_DIR, name), 'utf8').replace(/\r\n/g, '\n');
+    const text = fs.readFileSync(path.join(dir, name), 'utf8').replace(/\r\n/g, '\n');
     hash.update(text);
     const file = JSON.parse(text);
     for (const item of file.casos)

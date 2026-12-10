@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import Logo from "../design-system/Logo";
 import PublicNavigation, { type PublicNavItem } from "./PublicNavigation";
+import PublicAccess from "./PublicAccess";
+import { usePublicSession } from "./usePublicSession";
 import { useOptionalAuth } from "../../auth/useAuth";
-import { roleHome } from "../../auth/roleHome";
 
 const defaultItems: PublicNavItem[] = [
   { label: "Cómo funciona", href: "#como-funciona" },
@@ -13,9 +14,15 @@ const defaultItems: PublicNavItem[] = [
 
 function PublicHeader({ items = defaultItems }: { items?: PublicNavItem[] }) {
   const auth = useOptionalAuth();
+  const session = usePublicSession();
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [loggedOut, setLoggedOut] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
   const close = () => setOpen(false);
+  const unconfirmed = auth?.notice === "logout-unconfirmed";
 
   useEffect(() => {
     const closeWithEscape = (event: KeyboardEvent) => {
@@ -27,6 +34,26 @@ function PublicHeader({ items = defaultItems }: { items?: PublicNavItem[] }) {
     window.addEventListener("keydown", closeWithEscape);
     return () => window.removeEventListener("keydown", closeWithEscape);
   }, [open]);
+
+  // El botón "Cerrar sesión" desaparece: el foco pasa al aviso del resultado.
+  useEffect(() => {
+    if (loggedOut) noticeRef.current?.focus();
+  }, [loggedOut]);
+
+  async function endSession() {
+    if (!auth || loggingOut) return;
+    setLoggingOut(true);
+    await auth.logout();
+    setLoggingOut(false);
+    setOpen(false);
+    setLoggedOut(true);
+  }
+
+  async function retryLogout() {
+    setRetrying(true);
+    await auth?.retryLogout();
+    setRetrying(false);
+  }
 
   return (
     <header className="home-header">
@@ -41,10 +68,13 @@ function PublicHeader({ items = defaultItems }: { items?: PublicNavItem[] }) {
         </a>
         <PublicNavigation
           items={items}
-          dashboardPath={
-            auth?.status === "authenticated" && auth.user
-              ? roleHome(auth.user.role)
-              : null
+          access={
+            <PublicAccess
+              session={session}
+              loggingOut={loggingOut}
+              onSelect={close}
+              onLogout={() => void endSession()}
+            />
           }
           open={open}
           onToggle={() => setOpen((current) => !current)}
@@ -52,6 +82,32 @@ function PublicHeader({ items = defaultItems }: { items?: PublicNavItem[] }) {
           menuButtonRef={menuButtonRef}
         />
       </div>
+      {loggedOut && session.kind === "guest" && (
+        <div
+          ref={noticeRef}
+          className="home-header__notice"
+          role={unconfirmed ? "alert" : "status"}
+          tabIndex={-1}
+        >
+          {unconfirmed ? (
+            <>
+              <span>
+                No pudimos confirmar el cierre de su sesión en el servidor.
+              </span>
+              <button
+                type="button"
+                className="home-header__retry"
+                disabled={retrying}
+                onClick={() => void retryLogout()}
+              >
+                Reintentar el cierre de sesión
+              </button>
+            </>
+          ) : (
+            "Su sesión se cerró."
+          )}
+        </div>
+      )}
     </header>
   );
 }

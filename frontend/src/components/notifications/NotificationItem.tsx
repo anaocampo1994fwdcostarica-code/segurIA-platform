@@ -2,10 +2,10 @@ import type { AppNotification } from "../../services/notificationService";
 import { Badge, Button } from "../design-system";
 import {
   describeEmailDelivery,
-  formatDateTime,
   notificationTitleId,
   typeLabel,
 } from "./notificationLabels";
+import { formatDateTime } from "../../utils/format";
 
 /** El estado leída/sin leer se comunica con texto, borde y peso, no solo con color. */
 export default function NotificationItem({

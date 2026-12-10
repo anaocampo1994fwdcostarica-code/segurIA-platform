@@ -163,7 +163,7 @@ test('baja completa: borra datos y archivos, revoca accesos y anonimiza sin toca
       })
       .expect(201);
   const policy = (await upload(own, 'SINT-BAJA-001')).body.policy;
-  await upload(witness, 'SINT-BAJA-002');
+  const witnessPolicy = (await upload(witness, 'SINT-BAJA-002')).body.policy;
   const { id: policyId, versionId } = policy;
   await own.post(`/api/policies/${policyId}/versions/${versionId}/confirm`, {}).expect(200);
   await models.ExtractedClause.create({
@@ -174,6 +174,39 @@ test('baja completa: borra datos y archivos, revoca accesos y anonimiza sin toca
     pageNumber: 1,
     extractedValue: 'Requisito sintético: factura original.',
     confirmedAt: new Date(),
+  });
+  // ADR 0033: el histórico (cláusula sustituida y su cita) también es del titular y se borra con la baja.
+  const superseded = await models.ExtractedClause.create({
+    policyVersionId: versionId,
+    clauseType: 'coverage',
+    title: 'Cobertura anterior',
+    pageNumber: 1,
+    extractedValue: 'Cobertura sintética anterior.',
+    confirmedAt: new Date(),
+    supersededAt: new Date(),
+  });
+  const interaction = await models.AiInteraction.create({
+    userId: user.id,
+    agent: 'coverage_ai',
+    policyId,
+    policyVersionId: versionId,
+    promptVersion: 'sintetica-1',
+    status: 'answered',
+    isSimulated: true,
+  });
+  await models.AiCitation.create({
+    aiInteractionId: interaction.id,
+    extractedClauseId: superseded.id,
+    quotedFragment: 'Cobertura sintética anterior.',
+  });
+  const witnessClause = await models.ExtractedClause.create({
+    policyVersionId: witnessPolicy.versionId,
+    clauseType: 'coverage',
+    title: 'Cobertura del testigo',
+    pageNumber: 1,
+    extractedValue: 'Cobertura sintética del testigo.',
+    confirmedAt: new Date(),
+    supersededAt: new Date(),
   });
   const claim = await own.post('/api/claims', {
     policyId,
@@ -220,6 +253,9 @@ test('baja completa: borra datos y archivos, revoca accesos y anonimiza sin toca
   expect(response.headers['set-cookie'].join(';')).toContain('Expires=Thu, 01 Jan 1970');
 
   expect(await remainingReferences(user.id)).toEqual(RETAINED);
+  expect(await models.ExtractedClause.count({ where: { policyVersionId: versionId } })).toBe(0);
+  expect(await models.AiCitation.count({ where: { extractedClauseId: superseded.id } })).toBe(0);
+  expect(await models.ExtractedClause.count({ where: { id: witnessClause.id } })).toBe(1);
   for (const { storageKey } of keys) expect(await exists(storageKey)).toBe(false);
   await user.reload();
   expect(user).toMatchObject({ status: 'deleted', fullName: 'Cuenta eliminada', passwordHash: '!' });

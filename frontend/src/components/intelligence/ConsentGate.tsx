@@ -7,7 +7,7 @@ import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
 import { ConsentRecheckContext } from "./consentContext";
 import LoadState from "./LoadState";
-import { formatDate } from "./labels";
+import { formatDateTime } from "../../utils/format";
 
 export default function ConsentGate({
   children,
@@ -100,7 +100,7 @@ export default function ConsentGate({
         <summary>Procesamiento con IA autorizado (ver o revocar)</summary>
         <p className="ds-note">
           Versión {data.document?.version}
-          {data.decidedAt ? ` · ${formatDate(data.decidedAt)}` : ""}
+          {data.decidedAt ? ` · ${formatDateTime(data.decidedAt)}` : ""}
         </p>
         {text}
         <Button

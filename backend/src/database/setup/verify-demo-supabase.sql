@@ -165,11 +165,11 @@ WITH
     WHERE n.nspname = 'seguria' AND c.relkind = 'r'
   ),
   esperadas(nombre) AS (VALUES
-    ('agent_memories'), ('agent_runs'),
+    ('agent_events'), ('agent_jobs'), ('agent_memories'), ('agent_results'), ('agent_runs'),
     ('ai_budget'), ('ai_citations'), ('ai_interactions'), ('ai_provider_attempts'),
     ('ai_quota_usage'), ('assistance_contacts'), ('assistance_providers'), ('audit_logs'),
-    ('auth_sessions'), ('automation_runs'), ('chat_conversations'), ('chat_messages'),
-    ('claim_receipts'), ('claim_requirements'), ('claim_tracking_documents'), ('claim_tracking_steps'),
+    ('auth_sessions'), ('automation_runs'), ('catalog_items'), ('chat_conversations'), ('chat_messages'),
+    ('claim_expedient_versions'), ('claim_receipts'), ('claim_requirements'), ('claim_tracking_documents'), ('claim_tracking_steps'),
     ('claim_trackings'), ('document_processing_jobs'), ('documents'), ('email_verification_tokens'),
     ('extracted_clauses'), ('insurance_products'), ('integration_logs'), ('knowledge_articles'), ('knowledge_sources'),
     ('legal_document_versions'), ('legal_documents'), ('notification_preferences'), ('notifications'),
@@ -188,8 +188,8 @@ WITH
     ('audit_logs_no_truncate'), ('documents_open_account'), ('policies_open_account'), ('claim_trackings_open_account'),
     ('personal_expenses_open_account'), ('ai_interactions_open_account'), ('chat_conversations_open_account'), ('ai_quota_usage_open_account'),
     ('notifications_open_account'), ('notification_preferences_open_account'), ('privacy_requests_open_account'), ('user_consents_open_account'),
-    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account'), ('agent_runs_open_account'), ('agent_memories_open_account'),
-    ('users_admin_guard'), ('audit_logs_stamp')
+    ('auth_sessions_open_account'), ('password_reset_tokens_open_account'), ('organization_memberships_open_account'), ('agent_runs_open_account'), ('agent_memories_open_account'), ('agent_events_open_account'),
+    ('users_admin_guard'), ('audit_logs_stamp'), ('catalog_items_guard'), ('catalog_items_no_delete')
   ),
   funciones AS (
     SELECT p.proname::text AS nombre, p.prosecdef, p.proconfig, p.proacl
@@ -260,7 +260,16 @@ UNION ALL
 SELECT 'post: asignación única y coherente de rol',
        (SELECT count(*) FROM pg_constraint k JOIN tablas t ON t.oid = k.conrelid
         WHERE (k.conname = 'user_roles_one_effective_uk' AND k.contype = 'u')
-           OR (k.conname = 'users_effective_role_fk' AND k.contype = 'f' AND k.condeferred)) = 2;
+           OR (k.conname = 'users_effective_role_fk' AND k.contype = 'f' AND k.condeferred)) = 2
+UNION ALL
+SELECT 'post: la cola admite pendientes de autorización de IA real', COALESCE((
+  SELECT pg_get_constraintdef(k.oid) LIKE '%AWAITING_AUTHORIZATION%'
+  FROM pg_constraint k JOIN tablas t ON t.oid = k.conrelid
+  WHERE k.conname = 'agent_jobs_skip_ck'), false)
+UNION ALL
+SELECT 'post: productos con categoría de catálogo', EXISTS (
+  SELECT 1 FROM pg_attribute a JOIN tablas t ON t.oid = a.attrelid
+  WHERE t.nombre = 'insurance_products' AND a.attname = 'category_item_id' AND NOT a.attisdropped);
 
 -- Consulta 4 (informativa): en Supabase, TEMPORARY suele heredarse de PUBLIC y no se modifica aquí;
 -- la mitigación es el search_path fijado de las funciones, comprobado en la consulta 3.

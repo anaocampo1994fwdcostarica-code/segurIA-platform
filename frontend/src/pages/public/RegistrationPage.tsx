@@ -7,6 +7,7 @@ import {
   FormField,
   Logo,
 } from "../../components/design-system";
+import PublicLink from "../../components/public/PublicLink";
 import { ApiError } from "../../services/api";
 import { describeApiError, errorCategory } from "../../services/apiErrors";
 import {
@@ -152,10 +153,10 @@ function RegistrationSuccess() {
       >
         Reenviar correo de verificación
       </Button>
-      <a className="auth-link auth-home-link" href="/">
+      <PublicLink className="auth-link auth-home-link" to="/">
         <ArrowIcon />
         Volver al inicio
-      </a>
+      </PublicLink>
     </Card>
   );
 }

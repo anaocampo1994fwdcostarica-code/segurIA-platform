@@ -1,4 +1,5 @@
 import { insuranceCategories } from "../../data/insuranceCategories";
+import PublicLink from "./PublicLink";
 
 function PublicFooter() {
   return (
@@ -13,22 +14,22 @@ function PublicFooter() {
         <div>
           <h2>Explore sus seguros</h2>
           {insuranceCategories.map((item) => (
-            <a key={item.slug} href={`/seguros/${item.slug}`}>
+            <PublicLink key={item.slug} to={`/seguros/${item.slug}`}>
               Seguro {item.title.toLowerCase()}
-            </a>
+            </PublicLink>
           ))}
         </div>
         <div>
           <h2>Acerca de SegurIA</h2>
-          <a href="/#como-funciona">Cómo funciona</a>
-          <a href="/#capacidades">Nuestras capacidades</a>
-          <a href="/#confianza">Confianza y responsabilidad</a>
+          <PublicLink to="/#como-funciona">Cómo funciona</PublicLink>
+          <PublicLink to="/#capacidades">Nuestras capacidades</PublicLink>
+          <PublicLink to="/#confianza">Confianza y responsabilidad</PublicLink>
         </div>
         <div>
           <h2>Recursos y ayuda</h2>
-          <a href="/#faq-title">Preguntas frecuentes</a>
-          <a href="/#confianza">Privacidad por diseño</a>
-          <a href="/system-status">Estado técnico</a>
+          <PublicLink to="/#faq-title">Preguntas frecuentes</PublicLink>
+          <PublicLink to="/#confianza">Privacidad por diseño</PublicLink>
+          <PublicLink to="/system-status">Estado técnico</PublicLink>
         </div>
       </div>
       <div className="home-footer__bar">

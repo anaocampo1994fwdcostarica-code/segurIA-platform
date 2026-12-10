@@ -6,12 +6,17 @@ const {
   ClaimTracking,
   ClaimTrackingDocument,
   ClaimTrackingStep,
+  ClaimExpedientVersion,
 } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const policies = require('../insurance-policies/policy.service');
 const clauses = require('../insurance-policies/clause.service');
 const documents = require('../document-management/document.service');
+const catalogs = require('../catalogs/catalog.service');
+const organizations = require('../organizations/organization.service');
+const agentOutbox = require('../insurance-intelligence/agent-outbox.service');
+const expedientPdf = require('./expedient-pdf.service');
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const TRANSITIONS = Object.freeze({
@@ -216,6 +221,8 @@ async function create(ctx, input) {
         },
         { transaction },
       );
+    // ADR 0034: el evento viaja en la misma transacción que el alta (bandeja de salida).
+    await agentOutbox.recordEvent(ctx, 'claim_created', { claimId: claim.id }, { transaction });
     return claim;
   });
   return get(ctx, row.id);
@@ -278,6 +285,14 @@ async function update(ctx, id, input) {
         input.note || 'Se actualizaron los datos del seguimiento.',
         transaction,
       );
+    // Solo un cambio de estado activa la IA; editar notas, montos o descripción no.
+    if (changes.status && changes.status !== previous)
+      await agentOutbox.recordEvent(
+        ctx,
+        'claim_status_changed',
+        { claimId: row.id },
+        { transaction, detail: { status: row.status, at: new Date().toISOString() } },
+      );
     return serialize(await findOwn(ctx, row.id, { detail: true, transaction }));
   });
 }
@@ -326,6 +341,13 @@ async function attachDocument(ctx, claimId, documentId) {
         { transaction },
       );
     if (created)
+      await agentOutbox.recordEvent(
+        ctx,
+        'claim_document_attached',
+        { claimId: claim.id },
+        { transaction, detail: { documentId } },
+      );
+    if (created)
       await ClaimTrackingStep.create(
         {
           claimTrackingId: claim.id,
@@ -339,6 +361,275 @@ async function attachDocument(ctx, claimId, documentId) {
       );
   });
   return get(ctx, claimId);
+}
+
+async function expedientRows(ctx, claimId, { transaction, lock = false } = {}) {
+  const claim = await ClaimTracking.findOne({
+    where: { id: claimId, ...ownerScope(ctx) },
+    attributes: ['id', 'userId', 'policyId', 'status'],
+    ...(lock && transaction && { lock: transaction.LOCK.UPDATE }),
+    transaction,
+  });
+  if (!claim) throw notFound();
+  const rows = await ClaimTrackingDocument.findAll({
+    where: { claimTrackingId: claim.id },
+    order: [
+      ['position', 'ASC'],
+      ['createdAt', 'ASC'],
+    ],
+    transaction,
+  });
+  return { claim, rows };
+}
+
+// Se ejecuta ANTES de abrir la transacción: dentro pediría una segunda conexión con el trámite
+// bloqueado y, con el pool lleno, nadie avanzaría.
+async function assertDocumentTypes(ctx, claimId, typeItemIds) {
+  const claim = await ClaimTracking.findOne({ where: { id: claimId, ...ownerScope(ctx) }, attributes: ['policyId'] });
+  if (!claim) throw notFound();
+  const policy = await policies.getOwnPolicyReference(ctx, claim.policyId);
+  for (const typeId of typeItemIds)
+    await catalogs.assertUsableItem('document_type', policy.insurerOrganizationId, typeId);
+}
+
+async function listExpedient(ctx, claimId) {
+  const { claim, rows } = await expedientRows(ctx, claimId);
+  const documentIds = rows.map((row) => row.documentId);
+  const metadata = new Map((await documents.getOwnDocumentMetadata(ctx, documentIds)).map((item) => [item.id, item]));
+  const typeLabels = await catalogs.labelsFor(rows.map((row) => row.documentTypeItemId));
+  const policy = await policies.getOwnPolicyReference(ctx, claim.policyId);
+  const insurer = policy.insurerOrganizationId
+    ? await organizations.getOrganization(policy.insurerOrganizationId)
+    : null;
+  const versions = await ClaimExpedientVersion.findAll({
+    where: { claimTrackingId: claim.id, userId: ctx.userId },
+    order: [['versionNumber', 'DESC']],
+    limit: 50,
+  });
+  const versionMetadata = new Map(
+    (
+      await documents.getOwnDocumentMetadata(
+        ctx,
+        versions.map((version) => version.documentId),
+      )
+    ).map((item) => [item.id, item]),
+  );
+  return {
+    insurer: insurer
+      ? { name: insurer.name, verification: 'not_verified' }
+      : { name: null, verification: 'not_verified' },
+    documents: rows.map((row) => ({
+      id: row.documentId,
+      filename: metadata.get(row.documentId).filename,
+      mimeType: metadata.get(row.documentId).mimeType,
+      sizeBytes: metadata.get(row.documentId).sizeBytes,
+      sha256: metadata.get(row.documentId).sha256,
+      status: metadata.get(row.documentId).status,
+      pageCount: metadata.get(row.documentId).pageCount,
+      position: row.position,
+      included: row.includedInExpedient,
+      documentType: typeLabels.get(row.documentTypeItemId) ?? null,
+      createdAt: metadata.get(row.documentId).createdAt,
+    })),
+    versions: versions.map((version) => ({
+      id: version.id,
+      documentId: version.documentId,
+      filename: versionMetadata.get(version.documentId)?.filename,
+      versionNumber: version.versionNumber,
+      sha256: version.sha256,
+      pageCount: version.manifest.pageCount,
+      manifest: version.manifest,
+      createdAt: version.createdAt,
+    })),
+  };
+}
+
+async function uploadExpedientFiles(ctx, claimId, files, typeItemIds) {
+  if (ctx.role !== 'insured' || !Array.isArray(typeItemIds) || typeItemIds.length !== files?.length)
+    throw new AppError(400, 'INVALID_DOCUMENT_TYPES', 'Seleccione una categoría para cada archivo');
+  const prepared = await documents.prepareClaimFiles(files);
+  await assertDocumentTypes(ctx, claimId, typeItemIds);
+  const stored = await documents.storeClaimFiles(prepared);
+  try {
+    await sequelize.transaction(async (transaction) => {
+      const { claim, rows } = await expedientRows(ctx, claimId, { transaction, lock: true });
+      const created = await documents.createClaimDocuments(ctx, prepared, stored, transaction);
+      let position = rows.reduce((max, row) => Math.max(max, row.position), -1) + 1;
+      for (let index = 0; index < created.length; index += 1) {
+        await ClaimTrackingDocument.create(
+          {
+            claimTrackingId: claim.id,
+            documentId: created[index].id,
+            attachedByUserId: ctx.userId,
+            documentTypeItemId: typeItemIds[index],
+            position: position++,
+            includedInExpedient: true,
+          },
+          { transaction },
+        );
+      }
+      await ClaimTrackingStep.create(
+        {
+          claimTrackingId: claim.id,
+          actorUserId: ctx.userId,
+          fromStatus: claim.status,
+          toStatus: claim.status,
+          note: 'Se agregaron documentos originales al expediente.',
+          occurredAt: new Date(),
+        },
+        { transaction },
+      );
+    });
+  } catch (error) {
+    await Promise.all(stored.map(({ key }) => documents.removePreparedFile(key).catch(() => {})));
+    throw error;
+  }
+  return listExpedient(ctx, claimId);
+}
+
+async function updateExpedientDocument(ctx, claimId, documentId, changes) {
+  if (changes.documentTypeItemId) await assertDocumentTypes(ctx, claimId, [changes.documentTypeItemId]);
+  await sequelize.transaction(async (transaction) => {
+    const { claim } = await expedientRows(ctx, claimId, { transaction, lock: true });
+    const row = await ClaimTrackingDocument.findOne({
+      where: { claimTrackingId: claim.id, documentId },
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    });
+    if (!row) throw notFound();
+    await row.update(changes, { transaction });
+  });
+  return listExpedient(ctx, claimId);
+}
+
+async function reorderExpedientDocuments(ctx, claimId, documentIds) {
+  await sequelize.transaction(async (transaction) => {
+    const { claim, rows } = await expedientRows(ctx, claimId, { transaction, lock: true });
+    const existing = new Set(rows.map((row) => row.documentId));
+    if (existing.size !== documentIds.length || documentIds.some((id) => !existing.has(id))) throw notFound();
+    for (let position = 0; position < documentIds.length; position += 1)
+      await ClaimTrackingDocument.update(
+        { position },
+        { where: { claimTrackingId: claim.id, documentId: documentIds[position] }, transaction },
+      );
+  });
+  return listExpedient(ctx, claimId);
+}
+
+async function validateManifest(ctx, manifest, rows) {
+  if (manifest.documents.length !== rows.length)
+    throw new AppError(400, 'INVALID_EXPEDIENT_MANIFEST', 'Actualice la lista de documentos antes de generar el PDF');
+  const metadata = await documents.getOwnDocumentMetadata(
+    ctx,
+    rows.map((row) => row.documentId),
+  );
+  const byId = new Map(metadata.map((row) => [row.id, row]));
+  const seen = new Set();
+  let includedPages = 0;
+  for (const entry of manifest.documents) {
+    const doc = byId.get(entry.documentId);
+    if (!doc || seen.has(entry.documentId)) throw new AppError(404, 'NOT_FOUND', 'Documento no encontrado');
+    seen.add(entry.documentId);
+    const expectedCount = doc.pageCount;
+    if (!expectedCount || entry.pages.length !== expectedCount)
+      throw new AppError(
+        400,
+        'INVALID_EXPEDIENT_MANIFEST',
+        'El número de páginas cambió; vuelva a cargar el expediente',
+      );
+    const pageNumbers = new Set();
+    const positions = new Set();
+    for (const page of entry.pages) {
+      if (page.sourcePage > expectedCount || pageNumbers.has(page.sourcePage) || positions.has(page.position))
+        throw new AppError(400, 'INVALID_EXPEDIENT_MANIFEST', 'La secuencia de páginas no es válida');
+      pageNumbers.add(page.sourcePage);
+      positions.add(page.position);
+      if (page.included) includedPages += 1;
+    }
+    if (pageNumbers.size !== expectedCount)
+      throw new AppError(400, 'INVALID_EXPEDIENT_MANIFEST', 'Falta una página en la composición');
+  }
+  if (!includedPages) throw new AppError(400, 'EMPTY_EXPEDIENT', 'Incluya al menos una página en el expediente');
+  return {
+    ...manifest,
+    documents: manifest.documents
+      .map((item) => ({ ...item, pages: [...item.pages].sort((a, b) => a.position - b.position) }))
+      .sort((a, b) => a.position - b.position),
+    pageCount: includedPages,
+  };
+}
+
+async function prepareExpedient(ctx, claimId, manifest) {
+  const { rows } = await expedientRows(ctx, claimId);
+  const normalized = await validateManifest(ctx, manifest, rows);
+  const metadata = await documents.getOwnDocumentMetadata(
+    ctx,
+    rows.map((row) => row.documentId),
+  );
+  const sources = new Map(metadata.map((row) => [row.id, { documentId: row.id, mimeType: row.mimeType }]));
+  return { normalized, ...(await expedientPdf.compose(ctx, sources, normalized)) };
+}
+
+async function generateExpedient(ctx, claimId, generationKey, manifest) {
+  const existing = await ClaimExpedientVersion.findOne({
+    where: { claimTrackingId: claimId, userId: ctx.userId, generationKey },
+  });
+  if (existing) return listExpedient(ctx, claimId);
+  const prepared = await prepareExpedient(ctx, claimId, manifest);
+  let storedKey = null;
+  try {
+    await sequelize.transaction(async (transaction) => {
+      const { claim, rows } = await expedientRows(ctx, claimId, { transaction, lock: true });
+      const duplicate = await ClaimExpedientVersion.findOne({
+        where: { claimTrackingId: claim.id, generationKey },
+        transaction,
+      });
+      if (duplicate) return;
+      if (
+        rows.length !== prepared.normalized.documents.length ||
+        rows.some((row) => !prepared.normalized.documents.some((item) => item.documentId === row.documentId))
+      )
+        throw new AppError(409, 'EXPEDIENT_CHANGED', 'Los documentos cambiaron; vuelva a revisar la composición');
+      const generated = await documents.createGeneratedPdf(
+        ctx,
+        { buffer: prepared.buffer, size: prepared.buffer.length, mimetype: 'application/pdf' },
+        transaction,
+      );
+      storedKey = generated.key;
+      const versionNumber =
+        Number(
+          (await ClaimExpedientVersion.max('versionNumber', { where: { claimTrackingId: claim.id }, transaction })) ??
+            0,
+        ) + 1;
+      await ClaimExpedientVersion.create(
+        {
+          claimTrackingId: claim.id,
+          userId: ctx.userId,
+          documentId: generated.document.id,
+          versionNumber,
+          generationKey,
+          manifest: prepared.normalized,
+          sha256: generated.document.sha256,
+        },
+        { transaction },
+      );
+      await ClaimTrackingStep.create(
+        {
+          claimTrackingId: claim.id,
+          actorUserId: ctx.userId,
+          fromStatus: claim.status,
+          toStatus: claim.status,
+          note: 'Se generó una nueva versión del expediente PDF.',
+          occurredAt: new Date(),
+        },
+        { transaction },
+      );
+    });
+  } catch (error) {
+    if (storedKey) await documents.removePreparedFile(storedKey).catch(() => {});
+    throw error;
+  }
+  return listExpedient(ctx, claimId);
 }
 
 async function aggregateReceipts(ctx, { from, to, currency, policyId, monthly = false } = {}) {
@@ -449,6 +740,12 @@ module.exports = {
   addReceipt,
   aggregateReceipts,
   attachDocument,
+  generateExpedient,
+  listExpedient,
+  prepareExpedient,
+  reorderExpedientDocuments,
+  updateExpedientDocument,
+  uploadExpedientFiles,
   create,
   exportOwn,
   findLatestForPolicy,
@@ -461,6 +758,7 @@ module.exports = {
 /** RF-17: borra los trámites del titular en orden de dependencias. */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    'DELETE FROM claim_expedient_versions WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
     'DELETE FROM claim_tracking_documents WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
     'DELETE FROM claim_receipts WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',
     'DELETE FROM claim_requirements WHERE claim_tracking_id IN (SELECT id FROM claim_trackings WHERE user_id = :userId)',

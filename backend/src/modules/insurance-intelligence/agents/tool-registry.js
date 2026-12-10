@@ -1,7 +1,7 @@
 // Registro central de herramientas tipadas. La lista de acceso vive en cada herramienta; la
 // identidad y el recurso salen SIEMPRE del alcance de la sesión, nunca de los argumentos.
 const AppError = require('../../../shared/errors/AppError');
-const { describeIssues, toFunction } = require('./contracts');
+const { CONTROL, describeIssues, toFunction } = require('./contracts');
 const { neutralize } = require('../text-safety');
 
 const DEFAULT_TIMEOUT_MS = 5_000;
@@ -39,7 +39,58 @@ function withTimeout(promise, ms) {
   return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
-const failure = (code, message) => ({ ok: false, code, content: JSON.stringify({ error: message }) });
+const failure = (code, message, extra = {}) => ({
+  ok: false,
+  code,
+  content: JSON.stringify({ error: message, codigo: code, ...extra }),
+});
+const CONTROL_NAMES = Object.values(CONTROL);
+
+/**
+ * Error de protocolo ESTRUCTURADO: dice qué falló, qué funciones son válidas en este turno y
+ * qué hacer. Sin detalles internos.
+ */
+function unknownTool(offered, name) {
+  const valid = [...offered.map((tool) => tool.name), ...CONTROL_NAMES];
+  return failure(
+    'UNKNOWN_TOOL',
+    `La herramienta ${JSON.stringify(neutralize(String(name).slice(0, 40)))} no existe o no está autorizada en este turno. Disponibles: ${valid.join(', ')}`,
+    {
+      herramientas_validas: valid,
+      accion: offered.length
+        ? 'Llame a una función de la lista, tal como está escrita.'
+        : 'Ya no hay herramientas de consulta: finalice con lo obtenido o abstenga.',
+    },
+  );
+}
+
+const parameterNames = (tool) => Object.keys(tool.input.shape ?? {});
+
+/**
+ * Comprueba una llamada ANTES de ejecutarla: existencia, JSON y esquema. Devuelve el error
+ * estructurado o la herramienta con sus argumentos ya validados.
+ */
+function inspectCall(offered, name, args) {
+  const tool = offered.find((item) => item.name === name);
+  if (!tool) return { failure: unknownTool(offered, name) };
+  if (args === undefined)
+    return {
+      tool,
+      failure: failure('INVALID_ARGUMENTS', 'Los argumentos no son un objeto JSON válido', {
+        parametros: parameterNames(tool),
+        accion: 'Reenvíe la llamada con un objeto JSON bien formado.',
+      }),
+    };
+  const parsed = tool.input.safeParse(args);
+  if (!parsed.success)
+    return {
+      tool,
+      failure: failure('INVALID_ARGUMENTS', `Argumentos inválidos: ${describeIssues(parsed.error)}`, {
+        parametros: parameterNames(tool),
+      }),
+    };
+  return { tool, args: parsed.data };
+}
 
 // Fallos que detienen la ejecución completa en lugar de volver al modelo como observación.
 const fatal = (error) => error instanceof AppError && (error.code.startsWith('AI_') || error.status === 401);
@@ -49,22 +100,16 @@ const fatal = (error) => error instanceof AppError && (error.code.startsWith('AI
  * Los mensajes internos no se devuelven al modelo.
  */
 async function executeTool(offered, name, args, run) {
-  const tool = offered.find((item) => item.name === name);
-  if (!tool)
-    return failure(
-      'UNKNOWN_TOOL',
-      `La herramienta no existe o no está autorizada. Disponibles: ${offered.map((t) => t.name).join(', ')}`,
-    );
-  if (args === undefined) return failure('INVALID_ARGUMENTS', 'Los argumentos no son un objeto JSON');
-  const parsed = tool.input.safeParse(args);
-  if (!parsed.success) return failure('INVALID_ARGUMENTS', `Argumentos inválidos: ${describeIssues(parsed.error)}`);
+  const inspected = inspectCall(offered, name, args);
+  if (inspected.failure) return inspected.failure;
+  const { tool, args: valid } = inspected;
   // Segunda comprobación de acceso, en el momento de ejecutar.
   if (!tool.agents.includes(run.agent.id) || !tool.available(run))
     return failure('NOT_AUTHORIZED', 'La herramienta no está autorizada en este contexto');
   try {
     // Una delegación se limita con el plazo total de la ejecución, no con uno propio.
     const timeoutMs = tool.delegates ? Math.max(run.shared.deadline - Date.now(), 1) : tool.timeoutMs;
-    const result = await withTimeout(Promise.resolve(tool.run(parsed.data, run)), timeoutMs);
+    const result = await withTimeout(Promise.resolve(tool.run(valid, run)), timeoutMs);
     const checked = tool.output.safeParse(result);
     if (!checked.success) return failure('INVALID_OUTPUT', 'La herramienta devolvió un resultado no válido');
     const content = neutralize(JSON.stringify(checked.data));
@@ -79,4 +124,4 @@ async function executeTool(offered, name, args, run) {
   }
 }
 
-module.exports = { defineTool, describeTools, executeTool, getTool, listTools, toolsFor };
+module.exports = { defineTool, describeTools, executeTool, getTool, inspectCall, listTools, toolsFor };

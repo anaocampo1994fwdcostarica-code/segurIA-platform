@@ -5,6 +5,7 @@ import type {
   EmailDelivery,
   EmailMode,
 } from "../../services/platformService";
+import { formatDateTime } from "../../utils/format";
 
 export const workflowLabels: Record<AutomationWorkflow, string> = {
   "policy-processing": "Procesamiento de pólizas",
@@ -59,13 +60,8 @@ const n8nLabels: Record<string, string> = {
 };
 export const describeN8n = (value: string) => n8nLabels[value] ?? value;
 
-const dateFormat = new Intl.DateTimeFormat("es-CR", {
-  timeZone: "America/Costa_Rica",
-  dateStyle: "medium",
-  timeStyle: "medium",
-});
 export const formatRunDate = (value: string) =>
-  dateFormat.format(new Date(value));
+  formatDateTime(value, { seconds: true, timeZone: "America/Costa_Rica" });
 
 export function formatDuration({ durationMs, status }: AutomationRun) {
   if (durationMs === null)

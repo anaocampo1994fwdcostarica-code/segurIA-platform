@@ -1,7 +1,8 @@
 import { Link } from "react-router-dom";
 import type { InsuredDashboard } from "../../services/dashboardService";
 import { Card } from "../design-system";
-import { formatDateTime, typeLabel } from "./notificationLabels";
+import { typeLabel } from "./notificationLabels";
+import { formatDateTime } from "../../utils/format";
 
 /** Resumen del panel: solo las notificaciones sin leer que entrega el backend. */
 export default function UnreadNotifications({

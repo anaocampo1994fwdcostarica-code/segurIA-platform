@@ -6,10 +6,12 @@ import { useAction } from "../../hooks/useAction";
 import { useResource } from "../../hooks/useResource";
 import { AI_ERROR_MESSAGES } from "../../services/aiErrors";
 import * as ai from "../../services/intelligenceService";
+import AnalysisOrigin from "./AnalysisOrigin";
 import ClauseList from "./ClauseList";
+import ConfirmButton from "./ConfirmButton";
 import LoadState from "./LoadState";
-import ModeNotice from "./ModeNotice";
-import QuestionForm from "./QuestionForm";
+import CostEstimate from "../insights/CostEstimate";
+import PolicyInsights from "../insights/PolicyInsights";
 
 const MAX_ATTEMPTS = 3;
 const STATUS = {
@@ -20,13 +22,28 @@ const STATUS = {
   failed: { label: "No se completó", tone: "error" },
 } as const;
 
+const clock = new Intl.DateTimeFormat("es-CR", {
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+const snapshot = (a: ai.Analysis) =>
+  [
+    a.status,
+    a.attempts,
+    a.errorCode,
+    a.analyzedAt,
+    a.clauses.length,
+    a.clauses.filter((c) => c.confirmed).length,
+  ].join("|");
+
 export default function AnalysisView({
   target,
   mode,
   canRun,
 }: {
   target: ai.Target;
-  mode: ai.AiMode | undefined;
+  mode?: ai.AiMode;
   canRun: boolean;
 }) {
   const { policyId, versionId } = target;
@@ -38,6 +55,8 @@ export default function AnalysisView({
   const analyze = useAction();
   const confirm = useAction();
   const [reviewed, setReviewed] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [checkNote, setCheckNote] = useState("");
   const data = analysis.data;
 
   if (!data)
@@ -49,12 +68,39 @@ export default function AnalysisView({
       />
     );
 
+  /** Solo lectura (GET): nunca ejecuta un análisis ni consume IA. */
+  async function checkStatus() {
+    if (checking || !data) return;
+    setChecking(true);
+    setCheckNote("");
+    const before = snapshot(data);
+    const fresh = await analysis.reload();
+    setChecking(false);
+    if (!fresh) {
+      setCheckNote("No se pudo consultar el estado; se conserva lo mostrado.");
+      return;
+    }
+    const time = clock.format(new Date());
+    if (snapshot(fresh) !== before)
+      setCheckNote(`Estado actualizado a las ${time}.`);
+    else if (fresh.status === "succeeded")
+      setCheckNote(
+        `El análisis está actualizado; no hay cambios (consultado a las ${time}).`,
+      );
+    else setCheckNote(`Estado actualizado a las ${time}. No hay cambios.`);
+  }
+
   async function start() {
     confirm.setError(null);
     setReviewed(false);
+    setCheckNote("");
     const ok = await analyze.run(
       (token) =>
-        ai.analyzePolicy(token, target, data?.status === "needs_review"),
+        ai.analyzePolicy(
+          token,
+          target,
+          data?.status === "needs_review" || data?.status === "succeeded",
+        ),
       "No pudimos analizar la póliza.",
       analysis.setData,
     );
@@ -64,10 +110,19 @@ export default function AnalysisView({
     if (!ok) await analysis.reload();
   }
 
-  const canStart =
-    ["not_started", "failed", "needs_review"].includes(data.status) &&
-    data.attempts < MAX_ATTEMPTS;
+  const attemptsLeft = data.attempts < MAX_ATTEMPTS;
+  const first = data.status === "not_started" && attemptsLeft;
+  const retry = data.status === "failed" && attemptsLeft;
+  // Reanálisis: reemplaza el resultado solo si el nuevo termina bien (nueva confirmación).
+  const redo =
+    (data.status === "needs_review" || data.status === "succeeded") &&
+    attemptsLeft;
   const status = STATUS[data.status];
+  const reviewHeading = () => {
+    const heading = document.getElementById("analysis-clauses-title");
+    heading?.focus();
+    heading?.scrollIntoView?.({ block: "start" });
+  };
 
   return (
     <>
@@ -78,18 +133,25 @@ export default function AnalysisView({
           {data.policyVersion.versionNumber} · Intentos: {data.attempts} de{" "}
           {MAX_ATTEMPTS}
         </p>
-        {/* El aviso del resultado solo se repite si la página no lo muestra ya. */}
-        {data.mode !== mode && <ModeNotice mode={data.mode} />}
+        <AnalysisOrigin analysis={data} currentMode={mode} />
         {data.status === "not_started" && (
           <p>
-            PolicyReader extraerá las cláusulas con su cita textual y número de
-            página.
+            SegurIA extraerá con inteligencia artificial las cláusulas de su
+            póliza, con su cita textual y número de página. Usted las revisa y
+            confirma antes de usarlas.
           </p>
         )}
         {data.status === "failed" && (
           <Alert tone="error">
             {AI_ERROR_MESSAGES[data.errorCode ?? ""] ??
               "El análisis no se pudo completar."}
+          </Alert>
+        )}
+        {data.status !== "failed" && data.errorCode && (
+          <Alert tone="warning">
+            El último intento de nuevo análisis no se completó:{" "}
+            {AI_ERROR_MESSAGES[data.errorCode] ?? "error del análisis."} Se
+            conserva el resultado anterior.
           </Alert>
         )}
         {analyze.error && <Alert tone="error">{analyze.error}</Alert>}
@@ -100,28 +162,73 @@ export default function AnalysisView({
           </p>
         )}
         <div className="insurance-actions">
-          {canStart && (
+          {first && (
             <Button
               type="button"
-              variant={data.status === "needs_review" ? "secondary" : "primary"}
               loading={analyze.busy}
               disabled={!canRun || confirm.busy}
               onClick={() => void start()}
             >
-              {data.status === "not_started"
-                ? "Analizar póliza"
-                : "Volver a analizar"}
+              Analizar póliza
             </Button>
+          )}
+          {retry && (
+            <Button
+              type="button"
+              loading={analyze.busy}
+              disabled={!canRun || confirm.busy}
+              onClick={() => void start()}
+            >
+              Reintentar análisis
+            </Button>
+          )}
+          {data.status === "needs_review" && (
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={analyze.busy}
+              onClick={reviewHeading}
+            >
+              Revisar y confirmar información extraída
+            </Button>
+          )}
+          {redo && canRun && !analyze.busy && !confirm.busy && (
+            <ConfirmButton
+              label="Volver a analizar con IA"
+              question={
+                data.status === "succeeded"
+                  ? "Se leerá de nuevo el documento con IA. Mientras tanto se conserva su análisis confirmado; si el nuevo termina bien, deberá revisarlo y confirmarlo otra vez, y los análisis guardados sobre esta póliza dejarán de usarse. ¿Desea continuar?"
+                  : "Se leerá de nuevo el documento con IA y se reemplazarán las cláusulas pendientes de revisión solo si el nuevo análisis termina bien. ¿Desea continuar?"
+              }
+              confirmLabel="Sí, volver a analizar"
+              busy={analyze.busy}
+              onConfirm={() => void start()}
+            />
           )}
           <Button
             type="button"
             variant="ghost"
-            onClick={() => void analysis.reload()}
+            loading={checking}
+            disabled={analyze.busy}
+            onClick={() => void checkStatus()}
           >
-            Actualizar estado
+            Consultar estado del análisis
           </Button>
         </div>
-        {canStart && !canRun && (
+        <p className="ds-note">
+          «Consultar estado del análisis» solo revisa el estado guardado; no
+          ejecuta un nuevo análisis ni consulta la IA.
+        </p>
+        <p role="status" aria-live="polite" className="ds-note">
+          {checking ? "Consultando el estado del análisis…" : checkNote}
+        </p>
+        {!attemptsLeft && data.status !== "processing" && (
+          <p className="ds-note">
+            Alcanzó el máximo de {MAX_ATTEMPTS} intentos de análisis para este
+            documento.
+          </p>
+        )}
+        {(first || retry || redo) && !canRun && (
           <p className="ds-note">
             Para analizar se requiere su autorización y que la IA esté
             habilitada.
@@ -148,7 +255,9 @@ export default function AnalysisView({
 
       {data.status !== "not_started" && (
         <Card aria-labelledby="analysis-clauses-title">
-          <h2 id="analysis-clauses-title">Cláusulas encontradas</h2>
+          <h2 id="analysis-clauses-title" tabIndex={-1}>
+            Cláusulas encontradas
+          </h2>
           {data.clauses.length === 0 ? (
             <p>No hay cláusulas para esta versión.</p>
           ) : (
@@ -157,9 +266,11 @@ export default function AnalysisView({
           {data.status === "needs_review" && (
             <div className="ai-stack ai-confirm">
               <p>
-                Copilot y los agentes solo usan las cláusulas que usted
-                confirme. Verifíquelas contra el documento: la confirmación no
-                se puede deshacer ni permite volver a analizar.
+                El Asistente y los análisis de su póliza solo usan las cláusulas
+                que usted confirme. Verifíquelas contra el documento: la
+                confirmación no se puede deshacer; si más adelante vuelve a
+                analizar con IA, el resultado nuevo requerirá una nueva
+                confirmación.
               </p>
               <label className="ai-check">
                 <input
@@ -199,11 +310,11 @@ export default function AnalysisView({
             <Link
               to={`/asegurado/copilot?policyId=${policyId}&versionId=${versionId}`}
             >
-              Preguntar en SegurIA Copilot
-            </Link>{" "}
-            · <Link to="/asegurado/agentes">Ir a Agentes IA</Link>
+              Preguntar a SegurIA Asistente
+            </Link>
           </p>
-          {canRun && <QuestionForm target={target} />}
+          <PolicyInsights target={target} />
+          <CostEstimate target={target} />
         </>
       )}
     </>

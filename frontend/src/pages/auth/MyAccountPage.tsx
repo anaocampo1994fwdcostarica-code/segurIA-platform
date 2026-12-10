@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import AccountCard from "../../components/auth/AccountCard";
-import { AuthShell } from "../../components/auth/AuthParts";
+import SecurityPrivacySection from "../../components/auth/SecurityPrivacySection";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
@@ -54,7 +54,7 @@ export default function MyAccountPage() {
   }
 
   return (
-    <AuthShell>
+    <div className="private-portal account-page">
       <AccountCard
         name={identity?.fullName ?? sessionUser?.fullName ?? ""}
         identity={identity}
@@ -63,7 +63,12 @@ export default function MyAccountPage() {
         loggingOut={loggingOut}
         onRetry={() => void load()}
         onLogout={() => void endSession()}
-      />
-    </AuthShell>
+      >
+        {/* Depende solo de la sesión: sigue disponible aunque /me falle. */}
+        {sessionUser && (
+          <SecurityPrivacySection role={sessionUser.role} settled={!loading} />
+        )}
+      </AccountCard>
+    </div>
   );
 }

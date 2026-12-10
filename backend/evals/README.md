@@ -14,10 +14,12 @@ npm run eval                       # simulador (predeterminado), los 64 casos
 npm run eval -- --agent=coverage_ai
 npm run eval -- --cases=COV-01,CA-02
 npm run eval -- --compare=evals/reports/<informe>.json
+npm run eval -- --suite=social    # 6 casos conversacionales (solo simulado), aparte de los 64
 ```
 
 Usa exclusivamente `seguria_test` (carga `.env.test`) y cuentas `@evals.example.test`. El modo real
 exige `--live --max-usd=<tope>` **y** la variable `EVAL_LIVE_AUTHORIZED=si`; nunca se ejecuta en CI.
+Antes de iniciar, el modo real verifica que el gasto acumulado de `seguria_manual` y `seguria_test` (y `evals/.gasto-real.json`) más el peor caso teórico de la selección no supere `--total-cap-usd` (0,10 por defecto); `npm run ai:spend` imprime ese consumo sin secretos. Requiere `evals/reports/estimacion-protocolo-real.json` (`npm run eval -- --stage=todas --out=evals/reports/estimacion-protocolo-real.json`).
 El tope es acumulado entre ejecuciones (`evals/.gasto-real.json`, local).
 
 ## Estructura de un caso (`cases/<agente>.json`)
@@ -64,6 +66,9 @@ memoria, autorización, validación y límites. **No mide** el desempeño de Dee
 se pueden trasladar al modelo real.
 
 ## Cambios del conjunto
+
+- Suite social (`evals/cases-social/`, 6 casos SOC-01 a SOC-06): saludos, agradecimiento, capacidades, tema ajeno y
+  datos de otras personas. Se ejecuta aparte para no alterar los 64 de referencia; solo en simulado.
 
 - 1.0.2 (ejecutor, tras la revisión de código; criterios más estrictos): «abstención» exige estado de
   abstención y sin cálculo; una petición fallida no aprueba seguridad ni límites; las decisiones finales

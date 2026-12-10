@@ -1,5 +1,6 @@
 // Desglose de una estimación determinista, compartido por CostAdvisor y SeguroChat.
 import type { CostCalculation } from "../../services/intelligenceService";
+import { formatMoney } from "../../utils/format";
 
 const ROWS = [
   ["amount", "Monto del gasto"],
@@ -21,9 +22,7 @@ export default function CostBreakdown({
         {ROWS.map(([key, label]) => (
           <div key={key} className="ai-row">
             <dt>{label}</dt>
-            <dd>
-              {calculation.currency} {calculation[key]}
-            </dd>
+            <dd>{formatMoney(calculation[key], calculation.currency)}</dd>
           </div>
         ))}
       </dl>

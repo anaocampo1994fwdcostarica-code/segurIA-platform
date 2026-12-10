@@ -41,6 +41,7 @@ export default function NotificationInbox() {
         });
         document.getElementById(notificationTitleId(target.id))?.focus();
         setAnnouncement("Notificación marcada como leída.");
+        window.dispatchEvent(new Event("seguria-notifications-changed"));
       },
     );
     setPendingId(null);
@@ -56,6 +57,7 @@ export default function NotificationInbox() {
         // Se recarga para reflejar las fechas del servidor.
         void resource.reload();
         setAnnouncement("Todas las notificaciones se marcaron como leídas.");
+        window.dispatchEvent(new Event("seguria-notifications-changed"));
         document.getElementById("inbox-title")?.focus();
       },
     );

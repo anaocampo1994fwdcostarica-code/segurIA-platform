@@ -20,6 +20,7 @@ export interface AssistanceProvider {
   id: string;
   dataOrigin: "institutional" | "synthetic";
   organizationId: string;
+  organizationName?: string | null;
   name: string;
   category: string;
   specialty: string | null;

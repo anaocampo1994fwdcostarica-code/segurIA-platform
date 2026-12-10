@@ -45,8 +45,8 @@ async function getInsuredDashboard(ctx, now = new Date()) {
     quickLinks: [
       { label: 'Mis pólizas', href: '/asegurado/polizas' },
       { label: 'Reembolsos e indemnizaciones', href: '/asegurado/reembolsos' },
-      { label: 'SegurIA Finance', href: '/asegurado/finanzas' },
-      { label: 'SegurIA Copilot', href: '/asegurado/copilot' },
+      { label: 'Finanzas', href: '/asegurado/finanzas' },
+      { label: 'SegurIA Asistente', href: '/asegurado/copilot' },
       { label: 'SegurIA Asistencia', href: '/asegurado/asistencia' },
     ],
     ai: { automaticRequests: false },

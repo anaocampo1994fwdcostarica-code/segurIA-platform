@@ -1,4 +1,4 @@
-// Hechos verificables de una ejecución de agentes: quién intervino, qué usó y cómo terminó.
+// Hechos verificables de una respuesta: qué áreas intervinieron, qué consultó y cómo terminó.
 // Nunca muestra razonamiento del modelo. Lo que la respuesta no trae no se muestra.
 import { useId } from "react";
 import type {
@@ -8,11 +8,11 @@ import type {
   ReplyStatus,
   StopReason,
 } from "../../services/intelligenceService";
-import { AGENT_NAMES, MODE_LABELS, STOP_LABELS } from "./labels";
+import { areaLabel, MODE_LABELS, STOP_LABELS } from "./labels";
 
 const MEMORY_TOOLS = ["consultar_memoria", "recuperar_analisis_anterior"];
 
-const agentName = (agent: string) => AGENT_NAMES[agent] ?? agent;
+const agentName = areaLabel;
 
 export default function ActivityLog({
   activity = [],
@@ -36,28 +36,26 @@ export default function ActivityLog({
   // El agente pudo terminar y aun así su texto no superar la validación.
   const ending =
     stopReason === "final" && status === "blocked_by_validator"
-      ? "Terminó, pero el validador descartó el texto"
+      ? "Terminó, pero el texto no superó la verificación"
       : stopReason && STOP_LABELS[stopReason];
   // La herramienta se registra aunque no haya recuerdos: solo consta la consulta.
   const memory = activity.some((item) => MEMORY_TOOLS.includes(item.tool))
     ? "Consultó la memoria"
     : "No consultó la memoria";
   const facts: Array<[string, string | undefined]> = [
-    ["Agentes", agents.join(", ")],
+    ["Áreas que intervinieron", agents.join(", ")],
     ["Memoria", activity.length > 0 ? memory : undefined],
     [
       "Fuentes citadas",
       sources === undefined ? undefined : String(sources || "Ninguna"),
     ],
     ["Modo", MODE_LABELS[mode]],
-    ["Cierre", ending],
+    ["Estado de la respuesta", ending],
   ];
 
   return (
-    <div className="ai-trace" role="group" aria-labelledby={titleId}>
-      <p id={titleId}>
-        <strong>Cómo se obtuvo esta respuesta</strong>
-      </p>
+    <details className="ai-trace">
+      <summary id={titleId}>Cómo se obtuvo esta respuesta</summary>
       <dl>
         {facts.map(([term, value]) =>
           value ? (
@@ -70,7 +68,7 @@ export default function ActivityLog({
       </dl>
       {activity.length > 0 && (
         <details className="ai-activity">
-          <summary>Herramientas usadas ({activity.length})</summary>
+          <summary>Consultas realizadas ({activity.length})</summary>
           <ul>
             {activity.map((item, index) => (
               <li key={`${item.tool}-${index}`}>
@@ -81,6 +79,6 @@ export default function ActivityLog({
           </ul>
         </details>
       )}
-    </div>
+    </details>
   );
 }

@@ -9,10 +9,13 @@ const DISCLAIMER =
 
 async function respond(ctx, agent, { scope, question, sections }) {
   const reply = await execute(ctx, agent, { scope, question, sections });
+  // La traza de la ejecución queda enlazada al trabajo que la originó (ADR 0034).
+  const runId = reply.outcome?.run.id ?? null;
   delete reply.outcome;
   const { version } = scope;
   return {
     ...reply,
+    runId,
     agent,
     policyVersion: { id: version.versionId, versionNumber: version.versionNumber },
     disclaimer: DISCLAIMER,

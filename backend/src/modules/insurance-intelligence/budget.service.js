@@ -1,25 +1,72 @@
 // Presupuesto global de IA (ADR 0024): reserva atómica antes de llamar y reconciliación después.
 // El bloqueo de la fila única de ai_budget serializa las reservas simultáneas.
+const fs = require('node:fs');
 const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../database/models');
 const env = require('../../config/env');
 const AppError = require('../../shared/errors/AppError');
 const { costNano, estimateNano, usdToNano } = require('../../config/ai-pricing');
+const sharedLedger = require('./shared-ledger');
 
 const exhausted = () =>
   new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto de IA configurado. No se consultó al proveedor');
 
+/**
+ * Gasto de OTRAS bases conocido por el libro local de la evaluación real (nano-USD). Sin archivo
+ * configurado o inexistente: 0. Ilegible: falla cerrado (se trata como presupuesto agotado).
+ */
+function externalSpentNano() {
+  const file = env.AI_EXTERNAL_LEDGER_FILE;
+  if (!file || !fs.existsSync(file)) return 0n;
+  try {
+    const { usd } = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!Number.isFinite(usd) || usd < 0) throw new Error('libro inválido');
+    return BigInt(Math.round(usd * 1e9));
+  } catch {
+    throw exhausted();
+  }
+}
+
+/** Tope efectivo de ESTA base: el presupuesto menos lo ya gastado en otras (nunca negativo). */
+function effectiveLimitNano() {
+  const limit = usdToNano(env.AI_BUDGET_USD);
+  const external = externalSpentNano();
+  return limit > external ? limit - external : 0n;
+}
+
 const select = (sql, replacements, transaction) =>
   sequelize.query(sql, { replacements, transaction, type: QueryTypes.SELECT });
+
+/** Anota primero en el libro compartido: si la base falla después, el gasto queda contado de más. */
+async function reserveShared(id, amountNano) {
+  const file = env.AI_SHARED_LEDGER_FILE;
+  if (!file) return null;
+  let fits;
+  try {
+    const capNano = usdToNano(env.AI_TOTAL_CAP_USD);
+    fits = await sharedLedger.reserve(file, { id, amountNano, capNano, database: env.DB_NAME });
+  } catch {
+    throw exhausted();
+  }
+  if (!fits) throw exhausted();
+  return id;
+}
+
+/** Si la anotación falla, la reserva completa sigue contando: nunca se subestima. */
+async function settleShared(id, chargedNano) {
+  if (id) await sharedLedger.settle(env.AI_SHARED_LEDGER_FILE, { id, chargedNano }).catch(() => {});
+}
 
 /** Reserva el costo máximo del intento. Sin saldo suficiente no se registra nada. */
 async function reserve({ operationId, attempt, agent, model, thinking, amountNano }) {
   const amount = amountNano.toString();
-  return sequelize.transaction(async (transaction) => {
+  const limit = effectiveLimitNano().toString();
+  const sharedId = await reserveShared(`${operationId}:${attempt}`, amountNano);
+  const local = sequelize.transaction(async (transaction) => {
     const updated = await select(
       `UPDATE ai_budget SET committed_nano = committed_nano + CAST(:amount AS bigint), updated_at = now()
        WHERE id = 1 AND committed_nano + CAST(:amount AS bigint) <= CAST(:limit AS bigint) RETURNING id`,
-      { amount, limit: usdToNano(env.AI_BUDGET_USD).toString() },
+      { amount, limit },
       transaction,
     );
     if (updated.length === 0) throw exhausted();
@@ -30,8 +77,15 @@ async function reserve({ operationId, attempt, agent, model, thinking, amountNan
       { operationId, attempt, agent, model, thinking, amount },
       transaction,
     );
-    return { id: row.id, model, amountNano };
+    return { id: row.id, model, amountNano, ...(sharedId && { sharedId }) };
   });
+  try {
+    return await local;
+  } catch (error) {
+    // La base rechazó la reserva: no se envió nada, así que no cuenta en el libro.
+    if (error?.code === 'AI_BUDGET_EXHAUSTED') await settleShared(sharedId, 0n);
+    throw error;
+  }
 }
 
 /**
@@ -75,6 +129,7 @@ async function settle(reservation, { status, outcome, usage }) {
       transaction,
     );
   });
+  await settleShared(reservation.sharedId, charged);
   return { status: final, chargedNano: charged };
 }
 
@@ -82,7 +137,21 @@ async function settle(reservation, { status, outcome, usage }) {
 async function hasFunds() {
   const smallest = estimateNano(env.LLM_MODEL, { inputTokens: 1000, maxTokens: 2048 });
   const [row] = await select('SELECT committed_nano::text AS committed FROM ai_budget WHERE id = 1', {});
-  return BigInt(row.committed) + smallest <= usdToNano(env.AI_BUDGET_USD);
+  let limit;
+  try {
+    limit = effectiveLimitNano();
+  } catch {
+    return false;
+  }
+  return BigInt(row.committed) + smallest <= limit;
 }
 
-module.exports = { hasFunds, reserve, settle };
+/** Saldo del presupuesto global, para decidir si una activación automática puede gastar. */
+async function snapshot() {
+  const [row] = await select('SELECT committed_nano::text AS committed FROM ai_budget WHERE id = 1', {});
+  const limitNano = effectiveLimitNano();
+  const committedNano = BigInt(row?.committed ?? '0');
+  return { limitNano, committedNano, remainingNano: limitNano > committedNano ? limitNano - committedNano : 0n };
+}
+
+module.exports = { hasFunds, reserve, settle, snapshot };

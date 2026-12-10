@@ -1,4 +1,5 @@
 import type { PolicySelection } from "../../hooks/usePolicySelection";
+import { formatDate } from "../../utils/format";
 
 export default function VersionSelect({
   selection,
@@ -16,7 +17,8 @@ export default function VersionSelect({
       >
         {selection.versions.map((version) => (
           <option key={version.id} value={version.id}>
-            Versión {version.versionNumber} · desde {version.effectiveFrom}
+            Versión {version.versionNumber} · desde{" "}
+            {formatDate(version.effectiveFrom)}
           </option>
         ))}
       </select>

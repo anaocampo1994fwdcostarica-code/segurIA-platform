@@ -8,10 +8,11 @@ export const ROLE_HOME: Readonly<Record<UserRole, string>> = Object.freeze({
   platform_admin: "/admin",
 });
 
+// Única fuente de las denominaciones visibles de los roles (no cambia los identificadores).
 export const ROLE_LABELS: Readonly<Record<UserRole, string>> = Object.freeze({
   insured: "Asegurado",
-  insurer_manager: "Gestor de aseguradora",
-  platform_admin: "Administrador de la plataforma",
+  insurer_manager: "Administrador de aseguradora",
+  platform_admin: "Administrador de SegurIA",
 });
 
 /** Ruta de inicio del rol; ante un rol desconocido, la cuenta (nunca un portal ajeno). */

@@ -1,4 +1,4 @@
-// Memoria que los agentes guardan sobre el titular: consultar y borrar (una o toda).
+// Lo que SegurIA recuerda de sus consultas: consultar y borrar (uno o todo).
 import { useRef, useState } from "react";
 import { Alert, Badge, Card } from "../design-system";
 import { useAction } from "../../hooks/useAction";
@@ -7,7 +7,8 @@ import { ApiError } from "../../services/api";
 import * as ai from "../../services/intelligenceService";
 import ConfirmButton from "./ConfirmButton";
 import LoadState from "./LoadState";
-import { AGENT_NAMES, formatDate } from "./labels";
+import { areaLabel } from "./labels";
+import { formatDateTime } from "../../utils/format";
 
 /** Resumen legible: nunca se vuelca `content.data`. */
 function Summary({ content }: { content: ai.AgentMemory["content"] }) {
@@ -44,7 +45,7 @@ export default function MemoryPanel({
     message: string,
   ) => {
     setDone("");
-    void action.run(operation, "No pudimos borrar la memoria.", () => {
+    void action.run(operation, "No pudimos borrar lo guardado.", () => {
       memory.setData({ memories: remaining });
       setDone(message);
       title.current?.focus();
@@ -68,11 +69,11 @@ export default function MemoryPanel({
   return (
     <Card aria-labelledby="memory-title">
       <h2 id="memory-title" ref={title} tabIndex={-1}>
-        Memoria de los agentes
+        Lo que SegurIA recuerda
       </h2>
       <p>
-        Contexto que los agentes recuerdan de sus consultas. Si revoca la
-        autorización de IA, esta memoria también se borra.
+        Datos de contexto que SegurIA conserva de sus consultas para responderle
+        mejor. Si revoca la autorización de IA, esta memoria también se borra.
       </p>
       <div role="status">{done && <p>{done}</p>}</div>
       {action.error && <Alert tone="error">{action.error}</Alert>}
@@ -92,13 +93,13 @@ export default function MemoryPanel({
             />
           )}
           {memories.length === 0 ? (
-            <p>Los agentes no tienen memoria guardada.</p>
+            <p>SegurIA no tiene nada guardado de sus consultas.</p>
           ) : (
             <>
               <ul className="ai-list" aria-label="Recuerdos guardados">
                 {memories.map((item) => {
-                  const agent = AGENT_NAMES[item.agent] ?? item.agent;
-                  const date = formatDate(item.createdAt);
+                  const agent = areaLabel(item.agent);
+                  const date = formatDateTime(item.createdAt);
                   return (
                     <li key={item.id}>
                       <strong>{agent}</strong>
@@ -109,7 +110,7 @@ export default function MemoryPanel({
                       <Summary content={item.content} />
                       <ConfirmButton
                         label="Borrar"
-                        ariaLabel={`Borrar memoria de ${agent} del ${date}`}
+                        ariaLabel={`Borrar recuerdo de ${agent} del ${date}`}
                         question="¿Borrar este recuerdo? No se puede deshacer."
                         confirmLabel="Confirmar borrado"
                         busy={action.busy}
@@ -120,8 +121,8 @@ export default function MemoryPanel({
                 })}
               </ul>
               <ConfirmButton
-                label="Borrar toda la memoria"
-                question="¿Borrar toda la memoria de los agentes? No se puede deshacer."
+                label="Borrar todo lo que SegurIA recuerda"
+                question="¿Borrar todo lo que SegurIA recuerda? No se puede deshacer."
                 confirmLabel="Confirmar borrado total"
                 busy={action.busy}
                 onConfirm={() =>

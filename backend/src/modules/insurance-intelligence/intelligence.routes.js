@@ -1,35 +1,19 @@
 // /api/ai: solo el asegurado titular. Gestor y administrador no tienen acceso.
+// Los agentes de trabajo ya no se invocan desde aquí (ADR 0034): se activan por eventos de negocio y
+// sus resultados se leen en /api/policies, /api/claims, /api/finance y /api/documents. Aquí quedan el
+// Asistente conversacional, la memoria, el historial y el flujo de análisis de póliza.
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
-const env = require('../../config/env');
 const requireAuth = require('../../middlewares/require-auth');
 const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
 const schema = require('./intelligence.schema');
 const reader = require('./policy-reader.service');
-const answers = require('./answer.service');
-const advisor = require('./advisor.service');
 const chat = require('./chat.service');
 const interactions = require('./interaction.service');
-const provider = require('./deepseek.service');
 const memory = require('./agent-memory.service');
-const budget = require('./budget.service');
-const claims = require('../claims-tracking/claims.service');
-const policies = require('../insurance-policies/policy.service');
-
-// kind 'calculation': el código calcula el resultado y el modelo solo lo explica.
-const AGENTS = Object.freeze(
-  [
-    ['policy_reader', 'PolicyReader', 'model'],
-    ['coverage_ai', 'CoverageAI', 'model'],
-    ['exclusion_ai', 'ExclusionAI', 'model'],
-    ['cost_advisor', 'CostAdvisor', 'calculation'],
-    ['document_check', 'DocumentCheck', 'calculation'],
-    ['seguro_chat', 'SeguroChat', 'model'],
-    ['claim_assistant', 'ClaimAssistant', 'model'],
-    ['financial_insights', 'FinancialInsights', 'calculation'],
-  ].map(([id, name, kind]) => Object.freeze({ id, name, available: true, kind })),
-);
+const jobs = require('./orchestration/agent-jobs.service');
+const { consumption } = require('./consumption-limit');
 
 const handle = (fn) => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -42,16 +26,6 @@ const handle = (fn) => async (req, res, next) => {
 
 const router = express.Router();
 router.use(requireAuth(), requireRole('insured'), attachAccessContext());
-
-// Límite por titular para toda operación que puede consumir el proveedor.
-const consumption = rateLimit({
-  windowMs: 60_000,
-  limit: env.AI_RATE_LIMIT_PER_MINUTE,
-  keyGenerator: (req) => req.auth.userId,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  handler: (req, res) => res.status(429).json({ error: 'RATE_LIMITED', message: 'Demasiadas consultas de IA' }),
-});
 
 // Verificar citas vuelve a extraer el PDF: límite propio para acotar el costo de CPU.
 const pageReads = rateLimit({
@@ -68,54 +42,6 @@ const ids = (req) => [schema.parseId(req.params.policyId), schema.parseId(req.pa
 const conversationId = (req) => schema.parseId(req.params.conversationId);
 
 router.get(
-  '/agents',
-  handle(async (ctx, req, res) => {
-    const effective = provider.describeProvider();
-    const budgetAvailable = effective.mode !== 'live' || (await budget.hasFunds());
-    return res.json({ ...effective, budgetAvailable, agents: AGENTS });
-  }),
-);
-router.get(
-  '/financial-insights',
-  consumption,
-  handle(async (ctx, req, res) =>
-    res.json(await advisor.financialInsights(ctx, schema.parse('financialInsights', req.query))),
-  ),
-);
-router.post(
-  '/claims/:claimId/assistant',
-  consumption,
-  handle(async (ctx, req, res) => {
-    const claimId = schema.parseId(req.params.claimId);
-    const claim = await claims.get(ctx, claimId);
-    const policy = await policies.getOwnPolicyReference(ctx, claim.policyId);
-    if (!policy.activeVersionId) {
-      const AppError = require('../../shared/errors/AppError');
-      throw new AppError(409, 'POLICY_VERSION_UNAVAILABLE', 'La póliza no tiene una versión vigente para consultar');
-    }
-    return res.json(
-      await answers.askClaimAssistant(ctx, {
-        claimId,
-        versionId: policy.activeVersionId,
-        ...schema.parse('claimAssistant', req.body),
-      }),
-    );
-  }),
-);
-router.post(
-  '/claims/:claimId/document-check',
-  consumption,
-  handle(async (ctx, req, res) =>
-    res.json(
-      await advisor.checkClaimDocuments(
-        ctx,
-        schema.parseId(req.params.claimId),
-        schema.parse('claimDocumentCheck', req.body).items,
-      ),
-    ),
-  ),
-);
-router.get(
   '/interactions',
   handle(async (ctx, req, res) => res.json({ interactions: await interactions.list(ctx) })),
 );
@@ -130,7 +56,13 @@ router.post(
 );
 router.post(
   `${version}/analysis/confirm`,
-  handle(async (ctx, req, res) => res.json(await reader.confirm(ctx, ...ids(req)))),
+  handle(async (ctx, req, res) => {
+    const [policyId, versionId] = ids(req);
+    const confirmed = await reader.confirm(ctx, policyId, versionId);
+    // Tras confirmar: perfil de coberturas y exclusiones. Nunca revierte ni retrasa la confirmación.
+    await jobs.emitSafely(ctx, 'analysis_confirmed', { policyId, versionId });
+    return res.json(confirmed);
+  }),
 );
 router.get(
   `${version}/pages/:pageNumber`,
@@ -139,18 +71,6 @@ router.get(
     res.json(await reader.getPage(ctx, ...ids(req), schema.parsePage(req.params.pageNumber))),
   ),
 );
-for (const [path, name, run] of [
-  ['/coverage', 'coverage', answers.askCoverage],
-  ['/exclusions', 'exclusions', answers.askExclusions],
-  ['/cost-advisor', 'cost', advisor.explainCost],
-  ['/document-check', 'documentCheck', advisor.checkDocuments],
-]) {
-  router.post(
-    path,
-    consumption,
-    handle(async (ctx, req, res) => res.json(await run(ctx, schema.parse(name, req.body)))),
-  );
-}
 router.get(
   '/conversations',
   handle(async (ctx, req, res) => res.json({ conversations: await chat.list(ctx) })),

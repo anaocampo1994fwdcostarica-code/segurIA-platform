@@ -6,6 +6,7 @@ const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { assertAvailable, decryptJson, encryptJson } = require('../../shared/crypto/field-crypto');
 const consent = require('../identity-access/ai-consent.service');
+const clauses = require('../insurance-policies/clause.service');
 const provider = require('./deepseek.service');
 const quota = require('./quota.service');
 
@@ -107,11 +108,17 @@ async function exportOwn(ctx) {
         order: [['createdAt', 'ASC']],
       })
     : [];
+  // Citas históricas: la cláusula citada puede haber sido sustituida por un reanálisis (ADR 0033).
+  const described = await clauses.describeOwn(
+    ctx,
+    citations.map((citation) => citation.extractedClauseId),
+  );
   const byInteraction = new Map();
   for (const citation of citations) {
     const items = byInteraction.get(citation.aiInteractionId) ?? [];
     items.push({
       extractedClauseId: citation.extractedClauseId,
+      clause: described.get(citation.extractedClauseId) ?? null,
       knowledgeArticleId: citation.knowledgeArticleId,
       quote: citation.quotedFragment,
     });

@@ -6,6 +6,8 @@ import { describeApiError } from "./apiErrors";
 export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   AI_CONSENT_REQUIRED:
     "Debe autorizar el procesamiento con IA antes de continuar.",
+  AI_REAL_NOT_AUTHORIZED:
+    "El procesamiento con IA real no está autorizado. No se generó ningún resultado nuevo.",
   AI_UNAVAILABLE:
     "Proveedor no disponible: la IA no está disponible en este momento.",
   AI_STORAGE_UNAVAILABLE:
@@ -25,9 +27,9 @@ export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "La póliza no tiene una versión vigente para consultar.",
   RATE_LIMITED: "Demasiadas solicitudes. Espere un momento e intente de nuevo.",
   PROCESSING_IN_PROGRESS:
-    "El análisis ya está en proceso. Actualice el estado en unos momentos.",
+    "El análisis ya está en proceso. Use «Consultar estado del análisis» en unos momentos.",
   ANALYSIS_ALREADY_CONFIRMED:
-    "El análisis ya fue confirmado y no se puede volver a procesar.",
+    "El análisis ya estaba confirmado. Use «Volver a analizar con IA» si desea una nueva lectura.",
   PROCESSING_ATTEMPTS_EXCEEDED:
     "Se alcanzó el máximo de intentos de análisis para este documento.",
   ANALYSIS_NOT_READY: "No hay un análisis pendiente de confirmación.",

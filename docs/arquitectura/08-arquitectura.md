@@ -90,8 +90,8 @@ flowchart LR
 | M01 Dashboard inteligente        | `dashboard`                            | policies, claims, finance, notifications | Asegurado                                                         | FinancialInsights              | —     |
 | M02 Mis seguros y pólizas        | insurance-policies                     | document-management                      | Asegurado                                                         | PolicyReader                   | WF1   |
 | M03 SegurIA Intelligence         | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | CoverageAI, ExclusionAI        | —     |
-| M04 SegurIA Copilot              | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | SeguroChat                     | —     |
-| M05 Agentes IA                   | insurance-intelligence                 | platform-administration                  | Asegurado, Admin                                                  | Los 8                          | —     |
+| M04 SegurIA Asistente             | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | SeguroChat                     | —     |
+| M05 Motor de agentes (sin pantalla de catálogo; panel de administración) | insurance-intelligence                 | platform-administration                  | Admin                                                  | Los 8                          | —     |
 | M06 SegurIA Asistencia           | assistance                             | knowledge, organizations                 | Asegurado                                                         | —                              | —     |
 | M07 Reembolsos e indemnizaciones | claims-tracking                        | documents, notifications                 | Asegurado                                                         | ClaimAssistant, DocumentCheck  | WF2   |
 | M08 SegurIA Finance              | insurance-finance                      | policies, claims                         | Asegurado                                                         | CostAdvisor, FinancialInsights | —     |
@@ -303,7 +303,7 @@ erDiagram
 
 ### 10.1 Principios
 
-- Agente = definición ejecutada por el **motor compartido** a petición del titular: el modelo elige herramientas de solo lectura en un ciclo acotado, con memoria (ADR 0032, `23-motor-de-agentes.md`). No hay procesos autónomos ni en segundo plano.
+- Agente = definición ejecutada por el **motor compartido**, activada por un **evento de negocio** (o por el mensaje del titular, en el Asistente; ADR 0034, aceptado el 2026-12-09 por autorización expresa de la responsable, `28-motor-interno-de-agentes.md`): el modelo elige herramientas de solo lectura en un ciclo acotado, con memoria (ADR 0032, `23-motor-de-agentes.md`). La ejecución de los eventos es posterior a la respuesta, persistente (`agent_events`, `agent_jobs`), acotada y recuperable (reconciliador y arrendamiento con fencing). No hay demonios, temporizadores propios ni procesos autónomos sin evento.
 - `deepseek.service.js` es la **única** puerta a DeepSeek (`LLM_PROVIDER` como configuración, sin otros proveedores).
 - Instrucciones versionadas y salidas validadas con Zod.
 - El texto de los PDF es **dato, nunca instrucción**.
@@ -313,14 +313,14 @@ erDiagram
 
 | Agente            | Disparador               | Entrada                                                                   | Límite                                                     |
 | ----------------- | ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| PolicyReader      | WF1 tras subir la póliza | Texto extraído del PDF                                                    | Resultado en `needs_review` hasta confirmación del usuario |
-| CoverageAI        | Pregunta                 | Cláusulas de cobertura autorizadas                                        | No garantiza coberturas                                    |
-| ExclusionAI       | Pregunta                 | Exclusiones autorizadas                                                   | No decide                                                  |
-| CostAdvisor       | Vista de costos          | **Resultado de `insurance-finance`**                                      | No calcula                                                 |
-| ClaimAssistant    | Seguimiento propio       | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos                 |
-| DocumentCheck     | Checklist                | **Metadatos** (categoría, fecha), no contenido médico                     | Orienta; no aprueba documentos ni trámites                 |
-| FinancialInsights | Finance propio           | Agregados deterministas por moneda y periodo                              | No calcula ni suma monedas distintas                       |
-| SeguroChat        | Copilot                  | Cláusulas + Knowledge autorizados                                         | No asesora ni vende                                        |
+| PolicyReader      | Póliza o versión incorporada (evento interno) | Texto extraído del PDF                                                    | Resultado en `needs_review` hasta confirmación del usuario |
+| CoverageAI        | Análisis confirmado      | Cláusulas de cobertura autorizadas                                        | No garantiza coberturas                                    |
+| ExclusionAI       | Análisis confirmado      | Exclusiones autorizadas                                                   | No decide                                                  |
+| CostAdvisor       | Estimación solicitada    | **Resultado de `insurance-finance`**                                      | No calcula                                                 |
+| ClaimAssistant    | Tras DocumentCheck (trámite) | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos                 |
+| DocumentCheck     | Trámite creado, documento asociado o estado cambiado | **Metadatos** (categoría, fecha), no contenido médico                     | Orienta; no aprueba documentos ni trámites                 |
+| FinancialInsights | Análisis financiero solicitado | Agregados deterministas por moneda y periodo                              | No calcula ni suma monedas distintas                       |
+| SeguroChat        | Mensaje del titular      | Cláusulas + Knowledge autorizados                                         | No asesora ni vende                                        |
 
 ### 10.3 Flujo común
 

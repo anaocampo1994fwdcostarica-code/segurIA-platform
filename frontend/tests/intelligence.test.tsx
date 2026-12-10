@@ -1,16 +1,16 @@
-// M03/M04/M05: consentimiento, aviso simulado, análisis, citas, copilot y agentes.
+// M03/M04/M05: consentimiento, aviso simulado, análisis, citas, Asistente y agentes.
 // Los datos son sintéticos y viven solo en las pruebas.
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import PolicyAnalysisPage from "../src/pages/private/PolicyAnalysisPage";
 import CopilotPage from "../src/pages/private/CopilotPage";
-import AgentsPage from "../src/pages/private/AgentsPage";
+import AiPrivacySection from "../src/components/intelligence/AiPrivacySection";
 import PrivateLayout from "../src/components/private/PrivateLayout";
 import { findQuoteRange } from "../src/components/intelligence/quoteRange";
-import ModeNotice from "../src/components/intelligence/ModeNotice";
 import * as ai from "../src/services/intelligenceService";
 import * as insurance from "../src/services/insuranceService";
+import * as insights from "../src/services/insightsService";
 import { describeAiError } from "../src/services/aiErrors";
 import { ApiError } from "../src/services/api";
 import type { ReactNode } from "react";
@@ -19,12 +19,12 @@ const mockAuthHook = jest.fn();
 jest.mock("../src/auth/useAuth", () => ({ useAuth: () => mockAuthHook() }));
 jest.mock("../src/services/intelligenceService");
 jest.mock("../src/services/insuranceService");
+jest.mock("../src/services/insightsService");
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
   API_TIMEOUT_MS: 10_000,
 }));
 
-const SIMULATED = "Modo simulado: no se consultó ningún modelo de IA";
 type Operation = (token: string) => Promise<unknown>;
 const authorized = jest.fn<Promise<unknown>, [Operation, object?]>();
 const POLICY = "policy-1";
@@ -52,16 +52,6 @@ const clause: ai.Clause = {
   currency: "CRC",
   confirmed: false,
 };
-const requirement: ai.Clause = {
-  ...clause,
-  id: "clause-req",
-  clauseType: "requirement",
-  title: "Factura original",
-  quote: "Requisito: presentar la factura original",
-  amount: null,
-  currency: null,
-  confirmed: true,
-};
 const analysis = (overrides: Partial<ai.Analysis> = {}): ai.Analysis => ({
   status: "needs_review",
   attempts: 1,
@@ -69,6 +59,8 @@ const analysis = (overrides: Partial<ai.Analysis> = {}): ai.Analysis => ({
   confirmed: false,
   policyVersion: { id: VERSION, versionNumber: 1 },
   mode: "simulated",
+  model: null,
+  analyzedAt: "2026-12-01T15:30:00.000Z",
   summary: [{ statement: "Incluye hospitalización.", pages: [2] }],
   clauses: [clause],
   ...overrides,
@@ -130,27 +122,6 @@ const conversation: ai.Conversation = {
   createdAt: "2026-12-01T12:00:00.000Z",
   updatedAt: "2026-12-01T12:00:00.000Z",
 };
-const agent = (
-  id: string,
-  name: string,
-  kind: ai.AgentKind = "model",
-  available = true,
-): ai.Agent => ({ id, name, kind, available });
-const agents = [
-  agent("policy_reader", "PolicyReader"),
-  agent("coverage_ai", "CoverageAI"),
-  agent("cost_advisor", "CostAdvisor", "calculation"),
-  agent("document_check", "DocumentCheck", "calculation"),
-  agent("seguro_chat", "SeguroChat"),
-  agent("claim_assistant", "ClaimAssistant", "model", false),
-];
-const catalog = (mode: ai.AiMode): ai.AgentCatalogReply => ({
-  mode,
-  provider:
-    mode === "live" ? "deepseek" : mode === "simulated" ? "simulator" : null,
-  model: mode === "live" ? "deepseek-chat" : null,
-  agents,
-});
 const policy = {
   id: POLICY,
   policyType: "medical" as const,
@@ -207,7 +178,31 @@ beforeEach(() => {
   jest
     .mocked(insurance.listDocuments)
     .mockResolvedValue({ documents: [document_] });
-  jest.mocked(ai.getAgents).mockResolvedValue(catalog("simulated"));
+  jest.mocked(insights.getPolicyInsights).mockResolvedValue({
+    policyVersion: { id: VERSION, versionNumber: 1 },
+    analysis: { status: "succeeded", confirmed: true, errorCode: null },
+    coverage: {
+      kind: "coverage",
+      status: "not_started",
+      reason: null,
+      stale: false,
+      generatedAt: null,
+      mode: null,
+      canRequest: true,
+      data: null,
+    },
+    exclusions: {
+      kind: "exclusions",
+      status: "not_started",
+      reason: null,
+      stale: false,
+      generatedAt: null,
+      mode: null,
+      canRequest: true,
+      data: null,
+    },
+  });
+  jest.mocked(insights.listCostEstimates).mockResolvedValue({ estimates: [] });
   jest.mocked(ai.getAiConsent).mockResolvedValue(consent(true));
   jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
   jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });
@@ -237,7 +232,7 @@ const renderAnalysis = (id = POLICY) =>
   );
 const renderCopilot = () =>
   renderAt("/c?policyId=policy-1", "/c", <CopilotPage />);
-const renderAgents = () => renderAt("/a", "/a", <AgentsPage />);
+const renderPrivacyAi = () => renderAt("/p", "/p", <AiPrivacySection />);
 
 describe("consentimiento de IA", () => {
   it("exige una acción explícita, permite revocar y bloquea el análisis sin autorización", async () => {
@@ -320,7 +315,7 @@ describe("consentimiento de IA", () => {
 });
 
 describe("M03 análisis de póliza", () => {
-  it("muestra el aviso simulado, analiza, confirma y habilita las consultas", async () => {
+  it("analiza, confirma y habilita los análisis de la póliza", async () => {
     const user = userEvent.setup();
     jest
       .mocked(ai.getAnalysis)
@@ -335,12 +330,8 @@ describe("M03 análisis de póliza", () => {
         clauses: [{ ...clause, confirmed: true }],
       }),
     );
-    jest
-      .mocked(ai.askQuestion)
-      .mockResolvedValue({ ...answered, mode: "simulated" });
     renderAnalysis();
 
-    expect(await screen.findByText(SIMULATED)).toBeInTheDocument();
     const analyze = await screen.findByRole("button", {
       name: "Analizar póliza",
     });
@@ -368,26 +359,19 @@ describe("M03 análisis de póliza", () => {
     await user.click(confirm);
     expect(ai.confirmAnalysis).toHaveBeenCalledWith("token", target);
 
-    const question = await screen.findByLabelText("Su pregunta");
-    await user.type(question, "ab");
-    await user.click(screen.getByRole("button", { name: "Consultar" }));
-    expect(screen.getByRole("alert")).toHaveTextContent("de 5 a 500");
-    expect(ai.askQuestion).not.toHaveBeenCalled();
-    await user.type(question, " hospitalización");
-    await user.click(screen.getByRole("button", { name: "Consultar" }));
-    expect(ai.askQuestion).toHaveBeenCalledWith("token", "coverage", {
-      ...target,
-      question: "ab hospitalización",
-    });
     expect(
-      await screen.findByRole("heading", { name: "Encontrado en su póliza" }),
+      await screen.findByRole("heading", { name: "Coberturas y exclusiones" }),
     ).toBeInTheDocument();
-    await user.selectOptions(
-      screen.getByLabelText("Tipo de consulta"),
-      "exclusions",
+    // Abrir el análisis solo lee lo guardado: no se pidió ningún análisis nuevo.
+    expect(insights.getPolicyInsights).toHaveBeenCalledWith(
+      "token",
+      POLICY,
+      VERSION,
     );
+    expect(insights.refreshPolicyInsights).not.toHaveBeenCalled();
+    expect(insights.estimateCost).not.toHaveBeenCalled();
     expect(
-      screen.queryByRole("heading", { name: "Encontrado en su póliza" }),
+      screen.queryByRole("link", { name: /Agentes IA/ }),
     ).not.toBeInTheDocument();
   });
 
@@ -445,7 +429,7 @@ describe("M03 análisis de póliza", () => {
     expect(
       await screen.findByText(/no tiene texto que se pueda leer/),
     ).toBeInTheDocument();
-    const retry = screen.getByRole("button", { name: "Volver a analizar" });
+    const retry = screen.getByRole("button", { name: "Reintentar análisis" });
     await waitFor(() => expect(retry).toBeEnabled());
     await user.click(retry);
     expect(
@@ -454,22 +438,135 @@ describe("M03 análisis de póliza", () => {
     expect(ai.analyzePolicy).toHaveBeenCalledTimes(1);
   });
 
-  it("indica la IA deshabilitada y rechaza una póliza ajena", async () => {
-    jest.mocked(ai.getAgents).mockResolvedValue(catalog("disabled"));
-    jest
-      .mocked(ai.getAnalysis)
-      .mockResolvedValue(
-        analysis({ status: "not_started", mode: null, clauses: [] }),
-      );
+  it("«Consultar estado» solo consulta (sin analizar) y da retroalimentación visible", async () => {
+    const user = userEvent.setup();
+    jest.mocked(ai.getAnalysis).mockResolvedValue(
+      analysis({
+        status: "succeeded",
+        confirmed: true,
+        clauses: [{ ...clause, confirmed: true }],
+      }),
+    );
+    renderAnalysis();
+    const check = await screen.findByRole("button", {
+      name: "Consultar estado del análisis",
+    });
+    expect(
+      screen.queryByRole("button", { name: "Actualizar estado" }),
+    ).not.toBeInTheDocument();
+    await user.click(check);
+    expect(ai.getAnalysis).toHaveBeenCalledTimes(2);
+    expect(
+      await screen.findByText(
+        /El análisis está actualizado; no hay cambios \(consultado a las \d{1,2}:\d{2}/,
+      ),
+    ).toBeInTheDocument();
+
+    jest.mocked(ai.getAnalysis).mockResolvedValue(
+      analysis({
+        status: "succeeded",
+        confirmed: true,
+        attempts: 2,
+        clauses: [{ ...clause, confirmed: true }],
+      }),
+    );
+    await user.click(check);
+    expect(
+      await screen.findByText(/Estado actualizado a las \d{1,2}:\d{2}\./),
+    ).toBeInTheDocument();
+    expect(ai.analyzePolicy).not.toHaveBeenCalled();
+    expect(ai.confirmAnalysis).not.toHaveBeenCalled();
+  });
+
+  it("separa las acciones según el estado: analizar, reintentar, revisar y volver a analizar con confirmación", async () => {
+    const user = userEvent.setup();
+    // Pendiente de revisión.
     const view = renderAnalysis();
     expect(
-      await screen.findByText(/La IA está deshabilitada en este entorno/),
+      await screen.findByRole("button", {
+        name: "Revisar y confirmar información extraída",
+      }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByRole("button", { name: "Analizar póliza" }),
-    ).toBeDisabled();
+      screen.queryByRole("button", { name: "Analizar póliza" }),
+    ).not.toBeInTheDocument();
     view.unmount();
 
+    // Confirmado: el nuevo análisis exige confirmación y reemplaza solo si termina bien.
+    jest.mocked(ai.getAnalysis).mockResolvedValue(
+      analysis({
+        status: "succeeded",
+        confirmed: true,
+        clauses: [{ ...clause, confirmed: true }],
+      }),
+    );
+    jest.mocked(ai.analyzePolicy).mockResolvedValue(analysis({ attempts: 2 }));
+    renderAnalysis();
+    const redo = await screen.findByRole("button", {
+      name: "Volver a analizar con IA",
+    });
+    expect(
+      screen.queryByRole("button", {
+        name: "Revisar y confirmar información extraída",
+      }),
+    ).not.toBeInTheDocument();
+    await user.click(redo);
+    expect(ai.analyzePolicy).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Volver a analizar con IA" }),
+    );
+    await user.click(
+      screen.getByRole("button", { name: "Sí, volver a analizar" }),
+    );
+    expect(ai.analyzePolicy).toHaveBeenCalledWith("token", target, true);
+    expect(await screen.findByText("Pendiente de su revisión")).toBeVisible();
+  });
+
+  it("un reanálisis fallido conserva el análisis confirmado y lo explica", async () => {
+    jest.mocked(ai.getAnalysis).mockResolvedValue(
+      analysis({
+        status: "succeeded",
+        confirmed: true,
+        errorCode: "AI_TIMEOUT",
+        clauses: [{ ...clause, confirmed: true }],
+      }),
+    );
+    renderAnalysis();
+    expect(
+      await screen.findByText(/La IA tardó demasiado en responder\./),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Se conserva el resultado anterior/)).toBeVisible();
+    expect(screen.getByText("Confirmado")).toBeVisible();
+  });
+
+  it("indica el origen del análisis guardado: simulador, modelo real o sin registro", async () => {
+    const view = renderAnalysis();
+    expect(await screen.findByTestId("analysis-origin")).toHaveTextContent(
+      "simulador de SegurIA; no lo produjo un modelo de IA real",
+    );
+    expect(screen.getByTestId("analysis-origin").textContent).not.toMatch(
+      /\.\./,
+    );
+    view.unmount();
+
+    jest
+      .mocked(ai.getAnalysis)
+      .mockResolvedValue(analysis({ mode: "live", model: "deepseek-chat" }));
+    const live = renderAnalysis();
+    expect(await screen.findByTestId("analysis-origin")).toHaveTextContent(
+      "modelo de IA real (modelo deepseek-chat)",
+    );
+    live.unmount();
+
+    jest.mocked(ai.getAnalysis).mockResolvedValue(analysis({ mode: null }));
+    renderAnalysis();
+    expect(await screen.findByTestId("analysis-origin")).toHaveTextContent(
+      "No hay registro del origen",
+    );
+  });
+
+  it("rechaza una póliza ajena", async () => {
     renderAnalysis("policy-ajena");
     expect(
       await screen.findByText("No encontramos esta póliza en su cuenta."),
@@ -477,7 +574,7 @@ describe("M03 análisis de póliza", () => {
   });
 });
 
-describe("M04 Copilot", () => {
+describe("M04 Asistente", () => {
   it("responde con citas, se abstiene cuando no hay respaldo y elimina la conversación", async () => {
     const user = userEvent.setup();
     jest
@@ -495,11 +592,11 @@ describe("M04 Copilot", () => {
     const input = screen.getByLabelText("Su mensaje");
     await waitFor(() => expect(input).toBeEnabled());
     await user.type(input, "ab");
-    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await user.click(screen.getByRole("button", { name: "Enviar consulta" }));
     expect(screen.getByRole("alert")).toHaveTextContent("al menos 3");
 
     await user.type(input, "c ¿cubre hospital?");
-    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await user.click(screen.getByRole("button", { name: "Enviar consulta" }));
     expect(ai.sendMessage).toHaveBeenCalledWith(
       "token",
       "conv-1",
@@ -521,16 +618,20 @@ describe("M04 Copilot", () => {
     expect(
       within(log).getByRole("link", { name: /Abrir fuente/ }),
     ).toHaveAttribute("href", "https://example.test/fuente");
-    expect(within(log).getByText(SIMULATED)).toBeInTheDocument();
+    expect(
+      within(log).getByText("Respuesta simulada, sin modelo de IA"),
+    ).toBeInTheDocument();
     expect(input).toHaveValue("");
 
     await user.type(input, "¿y los lentes?");
-    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    await user.click(screen.getByRole("button", { name: "Enviar consulta" }));
     expect(
       await within(log).findByText(/No hay información suficiente/),
     ).toBeInTheDocument();
     expect(
-      within(log).getByText(/no se consultó ningún modelo de IA\.$/),
+      within(log).getByText(
+        "Respuesta de SegurIA, sin consultar un modelo de IA",
+      ),
     ).toBeInTheDocument();
 
     await user.click(
@@ -577,20 +678,27 @@ describe("M04 Copilot", () => {
       .mockRejectedValue(apiError(429, "AI_QUOTA_EXCEEDED"));
     renderCopilot();
     const create = await screen.findByRole("button", {
-      name: "Nueva conversación",
+      name: "Nueva consulta",
     });
     await waitFor(() => expect(create).toBeEnabled());
     await user.click(create);
+    // La conversación se crea con el primer mensaje, no antes.
+    expect(ai.createConversation).not.toHaveBeenCalled();
+    const draft = screen.getByLabelText("Su mensaje");
+    await waitFor(() => expect(draft).toBeEnabled());
+    await user.type(draft, "Otra pregunta");
+    await user.click(screen.getByRole("button", { name: "Enviar consulta" }));
     expect(ai.createConversation).toHaveBeenCalledWith("token", target);
     expect(await screen.findByText("Pregunta anterior")).toBeInTheDocument();
-    const input = screen.getByLabelText("Su mensaje");
-    await waitFor(() => expect(input).toBeEnabled());
-    await user.type(input, "Otra pregunta");
-    await user.click(screen.getByRole("button", { name: "Enviar" }));
     expect(
       await screen.findByText("Alcanzó el límite diario de consultas con IA."),
     ).toBeInTheDocument();
-    expect(input).toHaveValue("Otra pregunta");
+    expect(ai.sendMessage).toHaveBeenCalledWith(
+      "token",
+      "conv-1",
+      "Otra pregunta",
+    );
+    expect(screen.getByLabelText("Su mensaje")).toHaveValue("Otra pregunta");
     await user.click(
       screen.getByRole("button", { name: "Actualizar conversación" }),
     );
@@ -618,237 +726,7 @@ describe("M04 Copilot", () => {
   });
 });
 
-describe("M05 Agentes IA", () => {
-  it("muestra catálogo, historial y calcula un costo con su supuesto", async () => {
-    const user = userEvent.setup();
-    jest.mocked(ai.listInteractions).mockResolvedValue({
-      interactions: [
-        {
-          id: "i-1",
-          agent: "coverage_ai",
-          status: "answered",
-          mode: "simulated",
-          model: null,
-          promptVersion: "v1",
-          createdAt: conversation.createdAt,
-        },
-        {
-          id: "i-2",
-          agent: "seguro_chat",
-          status: "insufficient_info",
-          mode: "none",
-          model: null,
-          promptVersion: "sin-llamada",
-          createdAt: conversation.createdAt,
-        },
-        {
-          id: "i-3",
-          agent: "claim_assistant",
-          status: "answered",
-          mode: "live",
-          model: "deepseek-chat",
-          promptVersion: "v1",
-          createdAt: conversation.createdAt,
-        },
-      ],
-    });
-    jest.mocked(ai.adviseCost).mockResolvedValue({
-      calculation: {
-        currency: "CRC",
-        amount: "1000.00",
-        deductibleApplied: "100.00",
-        copayApplied: "90.00",
-        excessOverLimit: "0.00",
-        estimatedInsurer: "810.00",
-        estimatedOutOfPocket: "190.00",
-      },
-      status: "provider_error",
-      mode: "none",
-      explanation: [],
-      citations: [],
-      disclaimer: "Estimación sintética.",
-      errorCode: "AI_BUDGET_EXHAUSTED",
-      notice: "Se agotó el presupuesto de IA: no hubo explicación.",
-    });
-    renderAgents();
-    expect(
-      await screen.findByRole("heading", { name: "ClaimAssistant" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("No disponible aún")).toBeInTheDocument();
-    expect(screen.getByText(SIMULATED)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Abrir Copilot" })).toHaveAttribute(
-      "href",
-      "/asegurado/copilot",
-    );
-    expect(await screen.findByText(/Sin llamada al modelo/)).toBeVisible();
-
-    const submit = await screen.findByRole("button", {
-      name: "Calcular estimación",
-    });
-    await waitFor(() => expect(submit).toBeEnabled());
-    await user.type(screen.getByLabelText("Monto del gasto"), "1,000");
-    await user.type(
-      screen.getByLabelText("Copago porcentual (opcional)"),
-      "150",
-    );
-    await user.click(submit);
-    expect(screen.getByText(/Use punto decimal/)).toBeInTheDocument();
-    expect(screen.getByText("El porcentaje va de 0 a 100.")).toBeVisible();
-    expect(screen.getByText("Este dato es obligatorio.")).toBeVisible();
-    expect(ai.adviseCost).not.toHaveBeenCalled();
-
-    await user.clear(screen.getByLabelText("Monto del gasto"));
-    await user.type(screen.getByLabelText("Monto del gasto"), "1000");
-    await user.type(screen.getByLabelText("Deducible"), "100");
-    await user.clear(screen.getByLabelText("Copago porcentual (opcional)"));
-    await user.type(
-      screen.getByLabelText("Copago porcentual (opcional)"),
-      "10",
-    );
-    await user.click(submit);
-    expect(ai.adviseCost).toHaveBeenCalledWith("token", {
-      ...target,
-      currency: "CRC",
-      amount: "1000",
-      deductible: "100",
-      copayPercent: 10,
-      limit: null,
-    });
-    expect(await screen.findByText("CRC 190.00")).toBeInTheDocument();
-    expect(screen.getByText("Supuesto de cálculo:")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Se agotó el presupuesto de IA: no hubo explicación/),
-    ).toHaveTextContent("los calculó SegurIA");
-    expect(screen.getByText("Proveedor no disponible")).toBeInTheDocument();
-    expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
-    expect(screen.getByText(/DeepSeek real \(deepseek-chat\)/)).toBeVisible();
-    await waitFor(() => expect(ai.listInteractions).toHaveBeenCalledTimes(2));
-  });
-
-  it("revisa documentos faltantes contra los requisitos confirmados", async () => {
-    const user = userEvent.setup();
-    jest
-      .mocked(ai.getAnalysis)
-      .mockResolvedValue(analysis({ clauses: [clause, requirement] }));
-    const entry = {
-      requirementClauseId: requirement.id,
-      title: requirement.title,
-      pageNumber: 2,
-      quote: requirement.quote,
-    };
-    jest.mocked(ai.checkDocuments).mockResolvedValue({
-      status: "answered",
-      mode: "simulated",
-      provided: [{ ...entry, document: document_ }],
-      missing: [],
-      notes: [{ statement: "Revise la factura.", citations: [citation] }],
-      disclaimer: "Lista orientativa.",
-    });
-    renderAgents();
-    await user.selectOptions(
-      await screen.findByLabelText("Factura original"),
-      "doc-1",
-    );
-    await user.selectOptions(
-      screen.getByLabelText("Tipo de trámite"),
-      "indemnity",
-    );
-    const submit = screen.getByRole("button", { name: "Revisar documentos" });
-    await waitFor(() => expect(submit).toBeEnabled());
-    await user.click(submit);
-    expect(ai.checkDocuments).toHaveBeenCalledWith("token", {
-      ...target,
-      procedureType: "indemnity",
-      items: [{ requirementClauseId: requirement.id, documentId: "doc-1" }],
-    });
-    expect(
-      await screen.findByRole("heading", { name: "Documentos asociados" }),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Ninguno.")).toBeInTheDocument();
-    expect(screen.getByText("Revise la factura.")).toBeInTheDocument();
-  });
-
-  it("avisa cuando no hay requisitos confirmados e informa errores", async () => {
-    const user = userEvent.setup();
-    jest
-      .mocked(ai.listInteractions)
-      .mockRejectedValue(apiError(503, "AI_STORAGE_UNAVAILABLE"));
-    jest.mocked(ai.getAgents).mockResolvedValue(catalog("disabled"));
-    renderAgents();
-    expect(
-      await screen.findByText(/no tiene requisitos confirmados/),
-    ).toBeInTheDocument();
-    expect(
-      await screen.findByText(/No es posible guardar resultados de IA/),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Deshabilitado").length).toBeGreaterThan(0);
-    expect(
-      screen.getByRole("button", { name: "Calcular estimación" }),
-    ).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    expect(ai.listInteractions).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("proveedor y modo efectivo", () => {
-  it.each([
-    ["live", "DeepSeek real", /La respuesta la redacta DeepSeek real/],
-    ["simulated", SIMULATED, /no provienen de un modelo de IA/],
-    ["disabled", "Proveedor no disponible", /Proveedor no disponible en este/],
-  ] as const)(
-    "identifica el modo %s en el aviso y el catálogo",
-    async (mode, notice, detail) => {
-      jest.mocked(ai.getAgents).mockResolvedValue(catalog(mode));
-      renderAgents();
-      expect(await screen.findByText(notice)).toBeInTheDocument();
-      expect(screen.getAllByText(detail).length).toBeGreaterThan(0);
-      expect(screen.getAllByText("Agente híbrido.")).toHaveLength(2);
-      expect(screen.getAllByText("Usa modelo de IA.")).toHaveLength(4);
-      if (mode !== "live")
-        expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
-    },
-  );
-
-  it.each([renderCopilot, () => renderAnalysis()])(
-    "muestra el modelo real y avisa si no se pudo confirmar el proveedor",
-    async (renderPage) => {
-      jest.mocked(ai.getAgents).mockResolvedValue(catalog("live"));
-      const view = renderPage();
-      expect(
-        await screen.findByText(/Modelo deepseek-chat\./),
-      ).toHaveTextContent("verifíquela con las citas");
-      view.unmount();
-
-      jest.mocked(ai.getAgents).mockRejectedValue(new Error("sin red"));
-      renderPage();
-      expect(
-        await screen.findByText(/No pudimos confirmar el proveedor/),
-      ).toBeInTheDocument();
-      expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
-    },
-  );
-
-  it.each([
-    ["live", false, "DeepSeek real"],
-    ["live", true, "DeepSeek real"],
-    ["simulated", true, SIMULATED],
-    ["none", false, "Para esta respuesta no se consultó ningún modelo de IA."],
-    [
-      "none",
-      true,
-      "Agente determinista: calculado por SegurIA, sin consultar un modelo de IA.",
-    ],
-  ] as const)("ModeNotice %s (cálculo: %s)", (mode, calculation, text) => {
-    render(<ModeNotice mode={mode} calculation={calculation} />);
-    expect(screen.getByText(text)).toBeInTheDocument();
-  });
-
-  it("un fallo del proveedor nunca se presenta como IA real", () => {
-    render(<ModeNotice mode="live" status="provider_error" />);
-    expect(screen.getByText("Proveedor no disponible")).toBeInTheDocument();
-    expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
-  });
-
+describe("errores de IA", () => {
   it.each([
     [503, "AI_UNAVAILABLE", /Proveedor no disponible/],
     [502, "AI_PROVIDER_ERROR", /Proveedor no disponible/],
@@ -892,7 +770,7 @@ describe("utilidades y navegación", () => {
   });
 
   it.each([
-    ["insured", ["Copilot", "Agentes IA", "Conocimiento"]],
+    ["insured", ["Asistente IA", "Conocimiento"]],
     ["insurer_manager", ["Conocimiento"]],
     ["platform_admin", ["Conocimiento"]],
   ])("añade la navegación del rol %s", (role, links) => {
@@ -907,6 +785,9 @@ describe("utilidades y navegación", () => {
     );
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Agentes IA" }),
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -914,8 +795,8 @@ describe("memoria y consentimiento", () => {
   it("vuelve a consultar la memoria al revocar la autorización", async () => {
     const user = userEvent.setup();
     jest.mocked(ai.setAiConsent).mockResolvedValue(consent(false));
-    renderAgents();
-    await screen.findByText("Los agentes no tienen memoria guardada.");
+    renderPrivacyAi();
+    await screen.findByText("SegurIA no tiene nada guardado de sus consultas.");
     expect(ai.listMemories).toHaveBeenCalledTimes(1);
     await user.click(
       await screen.findByText(
@@ -927,4 +808,177 @@ describe("memoria y consentimiento", () => {
     );
     await waitFor(() => expect(ai.listMemories).toHaveBeenCalledTimes(2));
   });
+});
+
+test("el Asistente saluda por su nombre y las sugerencias se envían como consultas reales", async () => {
+  const user = userEvent.setup();
+  jest.mocked(ai.listConversations).mockResolvedValue({ conversations: [] });
+  jest.mocked(ai.createConversation).mockResolvedValue({ conversation });
+  jest.mocked(ai.getConversation).mockResolvedValue({
+    conversation: { ...conversation, messages: [] },
+  });
+  jest.mocked(ai.sendMessage).mockResolvedValue({ reply: answered });
+  renderCopilot();
+  expect(
+    await screen.findByRole("heading", {
+      name: "¡Hola, Persona! ¿En qué podemos ayudarle hoy?",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "SegurIA Asistente" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Su asistente inteligente en seguros"),
+  ).toBeInTheDocument();
+  const suggestions = within(
+    screen.getByRole("list", { name: "Preguntas sugeridas" }),
+  ).getAllByRole("button");
+  expect(suggestions.map((button) => button.textContent)).toEqual([
+    "¿Qué cubre mi seguro?",
+    "¿Cuánto debo pagar de deducible?",
+    "¿Qué no cubre mi póliza?",
+    "¿Cómo solicito un reembolso?",
+  ]);
+  await waitFor(() => expect(suggestions[0]).toBeEnabled());
+  await user.click(suggestions[0]);
+  expect(ai.createConversation).toHaveBeenCalledWith("token", target);
+  await waitFor(() =>
+    expect(ai.sendMessage).toHaveBeenCalledWith(
+      "token",
+      "conv-1",
+      "¿Qué cubre mi seguro?",
+    ),
+  );
+  expect(ai.sendMessage).toHaveBeenCalledTimes(1);
+  expect(
+    await screen.findByText("Su póliza menciona hospitalización."),
+  ).toBeInTheDocument();
+});
+
+test("sin nombre el saludo es genérico", async () => {
+  mockAuthHook.mockReturnValue({
+    user: { id: "u-1", fullName: "", role: "insured" },
+    authorized,
+  });
+  renderCopilot();
+  expect(
+    await screen.findByRole("heading", {
+      name: "¡Hola! ¿En qué podemos ayudarle hoy?",
+    }),
+  ).toBeInTheDocument();
+});
+
+test("Enter envía, Mayús+Enter agrega una línea y un saludo local se identifica como tal", async () => {
+  const user = userEvent.setup();
+  jest.mocked(ai.sendMessage).mockResolvedValue({
+    reply: {
+      ...abstained,
+      status: "answered",
+      kind: "social",
+      text: "¡Hola! Soy el Asistente SegurIA. ¿En qué puedo ayudarle hoy?",
+      result: { points: [], notFound: [], needsConfirmation: [] },
+    },
+  });
+  renderCopilot();
+  await user.click(
+    await screen.findByRole("button", { name: /^Médico ••••1234/ }),
+  );
+  const input = await screen.findByLabelText("Su mensaje");
+  await waitFor(() => expect(input).toBeEnabled());
+  await user.type(input, "Hola{Shift>}{Enter}{/Shift}amigo");
+  expect(input).toHaveValue("Hola\namigo");
+  expect(ai.sendMessage).not.toHaveBeenCalled();
+  await user.clear(input);
+  await user.type(input, "Hola{Enter}");
+  expect(ai.sendMessage).toHaveBeenCalledWith("token", "conv-1", "Hola");
+  const log = screen.getByRole("log", { name: "Mensajes" });
+  expect(
+    await within(log).findByText(/Soy el Asistente SegurIA/),
+  ).toBeInTheDocument();
+  expect(
+    within(log).getByText("Respuesta local de SegurIA, sin consultar IA"),
+  ).toBeInTheDocument();
+  expect(within(log).queryByText(/información suficiente/)).toBeNull();
+  expect(input).toHaveValue("");
+});
+
+test("la respuesta muestra fuentes en chips, formato seguro y detalles técnicos plegados", async () => {
+  const user = userEvent.setup();
+  jest.mocked(ai.sendMessage).mockResolvedValue({
+    reply: {
+      ...answered,
+      result: {
+        ...answered.result,
+        points: [
+          {
+            statement:
+              "**Importante** cubre hospital <b>x</b>\n- primero\n- segundo",
+            citations: [citation],
+          },
+        ],
+      },
+      activity: [
+        {
+          tool: "buscar_clausulas",
+          label: "Buscó en las cláusulas",
+          agent: "coverage_ai",
+        },
+      ],
+    },
+  });
+  renderCopilot();
+  await user.click(
+    await screen.findByRole("button", { name: /^Médico ••••1234/ }),
+  );
+  const input = await screen.findByLabelText("Su mensaje");
+  await waitFor(() => expect(input).toBeEnabled());
+  await user.type(input, "¿Qué cubre?{Enter}");
+  const log = screen.getByRole("log", { name: "Mensajes" });
+  expect(await within(log).findByText("Importante")).toContainHTML("strong");
+  expect(within(log).getByText("Importante").tagName).toBe("STRONG");
+  expect(within(log).getByText(/<b>x<\/b>/)).toBeInTheDocument();
+  expect(log.querySelector("b")).toBeNull();
+  expect(within(log).getAllByRole("listitem").length).toBeGreaterThan(2);
+  const chips = within(log).getByRole("list", { name: "Fuentes" });
+  expect(chips).toHaveTextContent("Fuente: Hospitalización, p. 2");
+  const trace = within(log)
+    .getByText("Cómo se obtuvo esta respuesta")
+    .closest("details");
+  expect(trace).not.toHaveAttribute("open");
+  expect(trace).toHaveTextContent("Buscó en las cláusulas");
+  expect(trace).toHaveTextContent("Análisis de coberturas");
+  // Nada técnico fuera del desplegable.
+  expect(within(log).queryByText(/buscar_clausulas/)).toBeNull();
+});
+
+test("un cálculo se rotula como calculado por SegurIA", async () => {
+  const user = userEvent.setup();
+  jest.mocked(ai.sendMessage).mockResolvedValue({
+    reply: {
+      ...answered,
+      mode: "live",
+      route: "cost_advisor",
+      calculation: {
+        currency: "CRC",
+        amount: "500000.00",
+        deductibleApplied: "100000.00",
+        copayApplied: "80000.00",
+        excessOverLimit: "0.00",
+        estimatedInsurer: "320000.00",
+        estimatedOutOfPocket: "180000.00",
+      },
+    },
+  });
+  renderCopilot();
+  await user.click(
+    await screen.findByRole("button", { name: /^Médico ••••1234/ }),
+  );
+  const input = await screen.findByLabelText("Su mensaje");
+  await waitFor(() => expect(input).toBeEnabled());
+  await user.type(input, "Estime un gasto{Enter}");
+  const log = screen.getByRole("log", { name: "Mensajes" });
+  expect(await within(log).findByText("Calculado por SegurIA")).toBeVisible();
+  expect(
+    within(log).getByText("Explicación generada con IA"),
+  ).toBeInTheDocument();
 });

@@ -17,21 +17,6 @@ export interface AiConsent {
   document: { version: string; content: string } | null;
   decidedAt: string | null;
 }
-/** "calculation": el resultado lo calcula el código; el modelo solo lo explica. */
-export type AgentKind = "model" | "calculation";
-export interface Agent {
-  id: string;
-  name: string;
-  available: boolean;
-  kind: AgentKind;
-}
-export interface AgentCatalogReply {
-  budgetAvailable?: boolean;
-  mode: AiMode;
-  provider: "deepseek" | "simulator" | null;
-  model: string | null;
-  agents: Agent[];
-}
 export interface Interaction {
   id: string;
   agent: string;
@@ -68,7 +53,12 @@ export interface Analysis {
   errorCode: string | null;
   confirmed: boolean;
   policyVersion: { id: string; versionNumber: number };
+  /** Origen del resultado guardado: simulador o modelo real; null si no hay registro. */
   mode: "simulated" | "live" | null;
+  /** Modelo que produjo el resultado; solo con mode "live" y si el servidor lo registró. */
+  model: string | null;
+  /** Cuándo se produjo el resultado guardado (ISO). */
+  analyzedAt: string | null;
   summary: Array<{ statement: string; pages: number[] }>;
   clauses: Clause[];
 }
@@ -152,54 +142,6 @@ export interface Target {
   policyId: string;
   versionId: string;
 }
-export interface CostInput extends Target {
-  currency: "CRC" | "USD";
-  amount: string;
-  deductible: string;
-  copayPercent?: number;
-  copayFixed?: string;
-  limit?: string | null;
-}
-export interface CostReply {
-  activity?: Activity[];
-  stopReason?: StopReason;
-  calculation: CostCalculation;
-  status: ReplyStatus;
-  mode: ReplyMode;
-  explanation: string[];
-  citations: Citation[];
-  disclaimer: string;
-  errorCode?: string;
-  notice?: string;
-}
-
-export interface DocumentCheckInput extends Target {
-  procedureType: "reimbursement" | "indemnity";
-  items?: Array<{ requirementClauseId: string; documentId: string | null }>;
-}
-export interface Requirement {
-  requirementClauseId: string;
-  title: string;
-  pageNumber: number;
-  quote: string;
-}
-export interface DocumentCheckReply {
-  activity?: Activity[];
-  stopReason?: StopReason;
-  status: ReplyStatus;
-  mode: ReplyMode;
-  provided: Array<
-    Requirement & {
-      document: { id: string; category: string; createdAt: string };
-    }
-  >;
-  missing: Requirement[];
-  notes: CitedStatement[];
-  disclaimer: string;
-  errorCode?: string;
-  notice?: string;
-}
-
 export type ChatRoute =
   | "coverage_ai"
   | "exclusion_ai"
@@ -212,8 +154,13 @@ export interface Conversation extends Target {
   createdAt: string;
   updatedAt: string;
 }
+/** Respuesta resuelta localmente, sin modelo ni cuota (saludos, temas ajenos, datos de terceros). */
+export type LocalReplyKind = "social" | "out_of_scope" | "private_refusal";
 export interface ChatReply extends Answer {
   route: ChatRoute;
+  /** Presente solo en respuestas locales; `text` es entonces el mensaje del asistente. */
+  kind?: LocalReplyKind;
+  text?: string;
 }
 export type ChatMessage =
   | { id: string; role: "user"; createdAt: string; text: string }
@@ -256,8 +203,6 @@ export const getAiConsent = (token: string) => call<AiConsent>(token, CONSENT);
 export const setAiConsent = (token: string, decision: "granted" | "revoked") =>
   call<AiConsent>(token, CONSENT, "PUT", { decision });
 
-export const getAgents = (token: string) =>
-  call<AgentCatalogReply>(token, "/api/ai/agents");
 export const listInteractions = (token: string) =>
   call<{ interactions: Interaction[] }>(token, "/api/ai/interactions");
 
@@ -282,22 +227,6 @@ export const getPolicyPage = (
   target: Target,
   pageNumber: number,
 ) => call<PolicyPage>(token, `${versionPath(target)}/pages/${pageNumber}`);
-
-export const askQuestion = (
-  token: string,
-  kind: "coverage" | "exclusions",
-  input: Target & { question: string },
-) => call<Answer>(token, `/api/ai/${kind}`, "POST", input, AI_TIMEOUT_MS);
-export const adviseCost = (token: string, input: CostInput) =>
-  call<CostReply>(token, "/api/ai/cost-advisor", "POST", input, AI_TIMEOUT_MS);
-export const checkDocuments = (token: string, input: DocumentCheckInput) =>
-  call<DocumentCheckReply>(
-    token,
-    "/api/ai/document-check",
-    "POST",
-    input,
-    AI_TIMEOUT_MS,
-  );
 
 export const listConversations = (token: string) =>
   call<{ conversations: Conversation[] }>(token, "/api/ai/conversations");

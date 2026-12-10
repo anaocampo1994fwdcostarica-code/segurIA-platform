@@ -82,3 +82,27 @@ export function describeApiError(error: unknown, fallback: string): string {
     return "No pudimos validar el origen de la solicitud. Recargue la página e intente nuevamente.";
   return fallback;
 }
+
+/**
+ * Mensajes para la carga de PDF. Distingue por código de error del backend (nunca se muestra
+ * el texto del servidor) y recurre a describeApiError para red, tiempo límite y demás casos.
+ */
+export function describeUploadError(error: unknown, fallback: string): string {
+  if (error instanceof ApiError && error.kind === "http") {
+    if (error.status === 413 || error.code === "FILE_TOO_LARGE")
+      return "El PDF supera el tamaño máximo de 15 MB. Elija un archivo más liviano.";
+    if (error.status === 503 && error.code === "DOCUMENT_STORAGE_UNAVAILABLE")
+      return "No pudimos guardar el documento en el almacenamiento privado. Inténtelo de nuevo; si persiste, contacte a soporte.";
+    if (error.code === "INVALID_PDF_UPLOAD" || error.code === "INVALID_UPLOAD")
+      return "No recibimos un PDF válido. Seleccione un archivo PDF de hasta 15 MB.";
+    if (error.code === "INVALID_PDF_SIGNATURE")
+      return "El archivo no parece ser un PDF real. Verifique que no esté dañado ni sea otro tipo de archivo con extensión .pdf.";
+    if (error.code === "INVALID_PDF_CONTENT")
+      return "No pudimos leer el contenido del PDF. Puede estar dañado, protegido con contraseña o incompleto; pruebe con otra copia.";
+    if (error.status === 401)
+      return "Su sesión expiró. Inicie sesión de nuevo e intente guardar el documento.";
+    if (error.status && error.status >= 500 && error.status !== 503)
+      return "El servidor tuvo un problema al procesar el documento. Inténtelo de nuevo en unos minutos.";
+  }
+  return describeApiError(error, fallback);
+}

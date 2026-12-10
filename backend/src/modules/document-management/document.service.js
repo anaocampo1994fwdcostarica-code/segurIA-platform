@@ -63,6 +63,141 @@ async function upload(ctx, { category, file }) {
   }
 }
 
+/** Prepara los originales de un expediente; las imágenes conservan sus bytes y EXIF. */
+async function prepareClaimFiles(files) {
+  if (!Array.isArray(files) || files.length < 1 || files.length > 2)
+    throw new AppError(400, 'INVALID_DOCUMENT_BATCH', 'Seleccione entre 1 y 2 archivos por carga');
+  let totalBytes = 0;
+  const prepared = [];
+  for (const file of files) {
+    const info = storage.validateClaimUpload(file);
+    totalBytes += info.size;
+    if (totalBytes > 30 * 1024 * 1024)
+      throw new AppError(413, 'DOCUMENT_BATCH_TOO_LARGE', 'La carga conjunta supera 30 MB');
+    let pdf = null;
+    if (file.mimetype === 'application/pdf') {
+      pdf = await storage.inspectPdf(file);
+      try {
+        const { PDFDocument } = require('pdf-lib');
+        const parsed = await PDFDocument.load(file.buffer, { updateMetadata: false, throwOnInvalidObject: true });
+        if (parsed.getPageCount() !== pdf.pageCount) throw new Error('page_count_mismatch');
+      } catch {
+        throw new AppError(400, 'INVALID_PDF_CONTENT', 'El PDF está dañado, protegido o no se puede incorporar');
+      }
+    }
+    if (info.image) {
+      try {
+        const { PDFDocument } = require('pdf-lib');
+        const verifier = await PDFDocument.create();
+        // pdf-lib ignora el byteOffset de un Buffer del pool de Node: se verifica una copia propia.
+        const own = new Uint8Array(file.buffer);
+        if (file.mimetype === 'image/png') await verifier.embedPng(own);
+        else await verifier.embedJpg(own);
+      } catch {
+        throw new AppError(400, 'INVALID_IMAGE_CONTENT', 'La imagen está dañada o no se puede incorporar');
+      }
+    }
+    prepared.push({ file, ...info, pdf });
+  }
+  return prepared;
+}
+
+async function storeClaimFiles(prepared) {
+  const stored = [];
+  try {
+    for (const item of prepared) stored.push({ key: await storage.put(item.file) });
+    return stored;
+  } catch (error) {
+    await Promise.all(stored.map(({ key }) => storage.remove(key).catch(() => {})));
+    throw error;
+  }
+}
+
+/** Crea metadatos de originales privados dentro de la transacción de M07. */
+async function createClaimDocuments(ctx, prepared, stored, transaction) {
+  if (ctx.role !== 'insured' || prepared.length !== stored.length) throw notFound();
+  const rows = [];
+  for (let index = 0; index < prepared.length; index += 1) {
+    const item = prepared[index];
+    const id = require('node:crypto').randomUUID();
+    const extension = item.extension;
+    const row = await Document.create(
+      {
+        id,
+        classification: 'personal_private',
+        organizationId: null,
+        ownerUserId: ctx.userId,
+        category: 'personal_private',
+        storageKey: stored[index].key,
+        // El nombre suministrado por el dispositivo puede incluir datos sensibles; no se persiste.
+        originalFilename: `documento-${id.slice(0, 8)}.${extension}`,
+        mimeType: item.mimeType,
+        sizeBytes: item.size,
+        sha256: item.sha256,
+        uploadedByUserId: ctx.userId,
+        status: item.pdf?.status === 'needs_review' ? 'needs_review' : 'ready',
+      },
+      { transaction },
+    );
+    if (item.pdf)
+      await DocumentProcessingJob.create(
+        {
+          documentId: row.id,
+          jobType: 'text_extraction',
+          status: item.pdf.status,
+          attempts: 1,
+          pageCount: item.pdf.pageCount,
+          characterCount: item.pdf.characterCount,
+          lastErrorCode: item.pdf.status === 'needs_review' ? 'NO_EXTRACTABLE_TEXT' : null,
+        },
+        { transaction },
+      );
+    rows.push(row);
+  }
+  return rows;
+}
+
+async function createGeneratedPdf(ctx, file, transaction) {
+  if (ctx.role !== 'insured') throw notFound();
+  const fileInfo = storage.validatePdfUpload(file);
+  const pdf = await storage.inspectPdf(file);
+  const key = await storage.put(file);
+  try {
+    const row = await Document.create(
+      {
+        classification: 'personal_private',
+        organizationId: null,
+        ownerUserId: ctx.userId,
+        category: 'personal_private',
+        storageKey: key,
+        originalFilename: `expediente-${new Date().toISOString().slice(0, 10)}.pdf`,
+        mimeType: 'application/pdf',
+        sizeBytes: fileInfo.size,
+        sha256: fileInfo.sha256,
+        uploadedByUserId: ctx.userId,
+        status: 'ready',
+      },
+      { transaction },
+    );
+    await DocumentProcessingJob.create(
+      {
+        documentId: row.id,
+        jobType: 'text_extraction',
+        status: pdf.status,
+        attempts: 1,
+        pageCount: pdf.pageCount,
+        characterCount: pdf.characterCount,
+        lastErrorCode: pdf.status === 'needs_review' ? 'NO_EXTRACTABLE_TEXT' : null,
+      },
+      { transaction },
+    );
+    return { document: row, key, pdf };
+  } catch (error) {
+    await storage.remove(key).catch(() => {});
+    throw error;
+  }
+}
+
 async function createPrivateDocument(ctx, prepared, transaction) {
   return createDocument(
     {
@@ -180,7 +315,7 @@ async function readOwnPolicyDocument(ctx, documentId) {
   const buffer = await storage.read(row.storageKey);
   if (createHash('sha256').update(buffer).digest('hex') !== row.sha256)
     throw new AppError(500, 'DOCUMENT_INTEGRITY_ERROR', 'No se pudo validar el documento');
-  return { buffer, filename: row.originalFilename };
+  return { buffer, filename: row.originalFilename, mimeType: row.mimeType };
 }
 
 async function readInstitutionalDocument(ctx, documentId, { published = false } = {}) {
@@ -210,7 +345,7 @@ async function download(ctx, documentId) {
   const buffer = await storage.read(row.storageKey);
   if (createHash('sha256').update(buffer).digest('hex') !== row.sha256)
     throw new AppError(500, 'DOCUMENT_INTEGRITY_ERROR', 'No se pudo validar el documento');
-  return { buffer, filename: row.originalFilename };
+  return { buffer, filename: row.originalFilename, mimeType: row.mimeType };
 }
 
 const STALE_PROCESSING_MS = 5 * 60 * 1000;
@@ -236,7 +371,14 @@ async function assertOwnPolicyDocument(ctx, documentId, options = {}) {
 async function getReadingJob(ctx, documentId) {
   await assertOwnPolicyDocument(ctx, documentId);
   const job = await DocumentProcessingJob.findOne({ where: { documentId, jobType: 'policy_reading' } });
-  return job ? { status: job.status, attempts: job.attempts, lastErrorCode: job.lastErrorCode } : null;
+  if (!job) return null;
+  return {
+    status: job.status,
+    attempts: job.attempts,
+    lastErrorCode: job.lastErrorCode,
+    // Un «processing» sin actividad reciente es una ejecución interrumpida (ADR 0033).
+    stale: job.status === 'processing' && Date.now() - new Date(job.updatedAt).getTime() >= STALE_PROCESSING_MS,
+  };
 }
 
 /**
@@ -259,18 +401,15 @@ async function claimReadingJob(ctx, documentId, { reprocess = false, now = Date.
     }
     if (job.status === 'processing' && now - new Date(job.updatedAt).getTime() < STALE_PROCESSING_MS)
       throw inProgress();
-    if (job.status === 'succeeded') {
-      if (reprocess)
-        throw new AppError(409, 'ANALYSIS_ALREADY_CONFIRMED', 'El análisis confirmado no se puede reprocesar');
-      return { claimed: false };
-    }
-    if (job.status === 'needs_review' && !reprocess) return { claimed: false };
+    // Un análisis confirmado solo se reprocesa a petición explícita (ADR 0033).
+    if ((job.status === 'succeeded' || job.status === 'needs_review') && !reprocess) return { claimed: false };
     if (job.attempts >= MAX_ATTEMPTS)
       throw new AppError(409, 'PROCESSING_ATTEMPTS_EXCEEDED', 'Se alcanzó el máximo de intentos para este documento');
-    // Si había cláusulas pendientes de confirmar, un reanálisis fallido no debe perderlas.
+    // Un reanálisis fallido no debe perder lo que ya existía: pendiente de confirmar o confirmado.
     const hadReview = job.status === 'needs_review';
+    const hadConfirmed = job.status === 'succeeded';
     await job.update({ status: 'processing', attempts: job.attempts + 1, lastErrorCode: null }, { transaction });
-    return { claimed: true, hadReview };
+    return { claimed: true, hadReview, hadConfirmed };
   });
 }
 
@@ -307,10 +446,24 @@ async function getOwnDocumentMetadata(ctx, ids) {
   if (ctx.role !== 'insured') throw notFound();
   const rows = await Document.findAll({
     where: { id: ids, ownerUserId: ctx.userId, classification: 'personal_private' },
-    attributes: ['id', 'category', 'createdAt'],
+    attributes: ['id', 'category', 'originalFilename', 'mimeType', 'sizeBytes', 'sha256', 'status', 'createdAt'],
+    include: [
+      { model: DocumentProcessingJob, as: 'processingJob', attributes: ['pageCount', 'status'], required: false },
+    ],
   });
   if (rows.length !== new Set(ids).size) throw notFound();
-  return rows.map((row) => ({ id: row.id, category: row.category, createdAt: row.createdAt }));
+  return rows.map((row) => ({
+    id: row.id,
+    category: row.category,
+    filename: row.originalFilename,
+    mimeType: row.mimeType,
+    sizeBytes: Number(row.sizeBytes),
+    sha256: row.sha256,
+    status: row.status,
+    pageCount: row.mimeType === 'application/pdf' ? (row.processingJob?.pageCount ?? null) : 1,
+    processingStatus: row.processingJob?.status ?? null,
+    createdAt: row.createdAt,
+  }));
 }
 
 async function exportOwn(ctx) {
@@ -385,6 +538,10 @@ module.exports = {
   readOwnPolicyDocument,
   readInstitutionalDocument,
   createPrivateDocument,
+  prepareClaimFiles,
+  storeClaimFiles,
+  createClaimDocuments,
+  createGeneratedPdf,
   removePreparedFile: storage.remove,
   upload,
 };

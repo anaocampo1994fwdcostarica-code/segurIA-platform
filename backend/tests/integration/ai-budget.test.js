@@ -14,11 +14,19 @@ const { releaseTestAdmins } = require('../support/test-admin');
 const DOMAIN = '@budget.example.test';
 let userId;
 
+// seguria_test también registra el consumo de la evaluación real: la prueba solo borra SUS intentos
+// y devuelve el contador a su valor anterior.
+const operations = [];
+let previousCommitted;
+
 async function clear() {
   await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
-    await sequelize.query('DELETE FROM ai_provider_attempts', { transaction });
-    await sequelize.query('UPDATE ai_budget SET committed_nano = 0 WHERE id = 1', { transaction });
+    if (operations.length > 0)
+      await sequelize.query('DELETE FROM ai_provider_attempts WHERE operation_id = ANY(CAST(:ids AS uuid[]))', {
+        replacements: { ids: `{${operations.join(',')}}` },
+        transaction,
+      });
     await User.destroy({ where: { email: { [Op.endsWith]: DOMAIN } }, transaction });
   });
 }
@@ -29,18 +37,31 @@ const committed = async () => {
 };
 
 // Límite de 1000 nano-USD y reservas de 300: solo caben tres.
-const reserve = () =>
-  budget.reserve({
-    operationId: randomUUID(),
+const reserve = () => {
+  const operationId = randomUUID();
+  operations.push(operationId);
+  return budget.reserve({
+    operationId,
     attempt: 1,
     agent: 'coverage_ai',
     model: 'deepseek-flash',
     thinking: true,
     amountNano: 300n,
   });
+};
+
+const setCommitted = (value) =>
+  withTestDatabase(sequelize, (transaction) =>
+    sequelize.query('UPDATE ai_budget SET committed_nano = CAST(:value AS bigint) WHERE id = 1', {
+      replacements: { value },
+      transaction,
+    }),
+  );
 
 beforeAll(async () => {
   await clear();
+  previousCommitted = await committed();
+  await setCommitted('0');
   const user = await User.create({
     fullName: 'Persona Sintética Presupuesto',
     email: `cuota${DOMAIN}`,
@@ -54,6 +75,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await clear();
+  await setCommitted(previousCommitted);
   await sequelize.close();
 });
 
@@ -74,7 +96,10 @@ test('reservas simultáneas nunca superan el presupuesto', async () => {
   await budget.settle(second, { status: 'released', outcome: 'http_429' });
   await budget.settle(third, { status: 'uncertain', outcome: 'timeout' });
   expect(await committed()).toBe('300');
-  const [rows] = await sequelize.query('SELECT status, charged_nano::text AS charged FROM ai_provider_attempts');
+  const [rows] = await sequelize.query(
+    'SELECT status, charged_nano::text AS charged FROM ai_provider_attempts WHERE operation_id = ANY(CAST(:ids AS uuid[]))',
+    { replacements: { ids: `{${operations.join(',')}}` } },
+  );
   expect(rows.map((row) => `${row.status}:${row.charged}`).sort()).toEqual([
     'released:0',
     'settled:0',

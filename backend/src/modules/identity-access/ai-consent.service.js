@@ -98,8 +98,11 @@ async function setDecision(ctx, decision, now = new Date()) {
       { transaction },
     );
     // ADR 0032: la revocación elimina la memoria derivada, en la misma transacción.
-    if (decision !== 'granted')
+    if (decision !== 'granted') {
       await require('../insurance-intelligence/agent-memory.service').forget(ctx.userId, transaction);
+      // ADR 0034: los trabajos de agentes en cola del titular ya no pueden ejecutarse.
+      await require('../insurance-intelligence/agent-orchestration.service').cancelForUser(ctx.userId, transaction);
+    }
     await audit.record({ action: 'privacy.consent_changed', detailCode: decision }, { transaction });
   });
   return getStatus(ctx);

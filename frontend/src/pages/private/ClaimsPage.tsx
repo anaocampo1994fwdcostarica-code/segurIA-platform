@@ -1,48 +1,38 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  FormField,
-  Spinner,
-} from "../../components/design-system";
-import ClaimAttachDocument from "../../components/claims/ClaimAttachDocument";
+import { useCallback, useState, type FormEvent } from "react";
+import { Alert, Button, Card, FormField } from "../../components/design-system";
+import ClaimExpedient from "../../components/claims/ClaimExpedient";
 import {
   CLAIM_STATUS_LABELS,
   claimStatusLabel,
 } from "../../components/claims/claimLabels";
-import AiError from "../../components/intelligence/AiError";
-import AnswerResult from "../../components/intelligence/AnswerResult";
-import DocumentCheckResult from "../../components/intelligence/DocumentCheckResult";
+import ClaimInsights from "../../components/insights/ClaimInsights";
+import LoadState from "../../components/intelligence/LoadState";
 import { policyTypeLabel } from "../../components/intelligence/labels";
-import { useAction } from "../../hooks/useAction";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
 import * as claims from "../../services/claimsService";
-import type {
-  Answer,
-  DocumentCheckReply,
-} from "../../services/intelligenceService";
+import { useResource } from "../../hooks/useResource";
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  localIsoDate,
+} from "../../utils/format";
 
 const typeNames = {
   reimbursement: "Reembolso",
   indemnity: "Indemnización",
 } as const;
-const dateToday = () => new Date().toISOString().slice(0, 10);
+/** Pólizas y documentos propios: no dependen de los filtros de la lista. */
+async function loadContext(token: string) {
+  const policyResult = await claims.listOwnPolicies(token);
+  return { policies: policyResult.policies };
+}
 
 export default function ClaimsPage() {
   const { authorized } = useAuth();
-  const [items, setItems] = useState<claims.ClaimTracking[] | null>(null);
-  const [policies, setPolicies] = useState<insurance.PolicySummary[]>([]);
-  const [documents, setDocuments] = useState<insurance.ManagedDocument[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [filters, setFilters] = useState({
@@ -52,53 +42,31 @@ export default function ClaimsPage() {
     from: "",
     to: "",
   });
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const data = await authorized(async (token) => {
-        const [claimResult, policyResult, documentResult] = await Promise.all([
-          claims.listClaims(token, {
-            ...(filters.q && { q: filters.q }),
-            ...(filters.status && {
-              status: filters.status as claims.ClaimStatus,
-            }),
-            ...(filters.claimType && {
-              claimType: filters.claimType as "reimbursement" | "indemnity",
-            }),
-            ...(filters.from && { from: filters.from }),
-            ...(filters.to && { to: filters.to }),
-          }),
-          claims.listOwnPolicies(token),
-          insurance.listDocuments(token),
-        ]);
-        return { claimResult, policyResult, documentResult };
-      });
-      if (mounted.current) {
-        setItems(data.claimResult.claims);
-        setPolicies(data.policyResult.policies);
-        setDocuments(
-          data.documentResult.documents.filter(
-            (doc) => doc.classification === "personal_private",
-          ),
-        );
-      }
-    } catch (cause) {
-      if (mounted.current && !(cause instanceof StaleSessionError)) {
-        setError(
-          describeApiError(cause, "No pudimos cargar sus seguimientos."),
-        );
-        setItems((current) => current ?? []);
-      }
-    }
-  }, [authorized, filters]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
+  const loadClaims = useCallback(
+    (token: string) =>
+      claims.listClaims(token, {
+        ...(filters.q && { q: filters.q }),
+        ...(filters.status && {
+          status: filters.status as claims.ClaimStatus,
+        }),
+        ...(filters.claimType && {
+          claimType: filters.claimType as "reimbursement" | "indemnity",
+        }),
+        ...(filters.from && { from: filters.from }),
+        ...(filters.to && { to: filters.to }),
+      }),
+    [filters],
+  );
+  const claimsResource = useResource(
+    loadClaims,
+    "No pudimos cargar sus seguimientos.",
+  );
+  const contextResource = useResource(
+    loadContext,
+    "No pudimos cargar sus pólizas y documentos.",
+  );
+  const items = claimsResource.data?.claims;
+  const policies = contextResource.data?.policies ?? [];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -131,7 +99,7 @@ export default function ClaimsPage() {
         { safeToRepeat: false },
       );
       form.reset();
-      await load();
+      await claimsResource.reload();
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
         setError(
@@ -149,7 +117,7 @@ export default function ClaimsPage() {
     setError(null);
     try {
       await authorized(action, { safeToRepeat: false });
-      await load();
+      await claimsResource.reload();
       return true;
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
@@ -171,7 +139,14 @@ export default function ClaimsPage() {
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
         <h2>Nuevo seguimiento</h2>
-        {policies.length === 0 ? (
+        {(contextResource.error || !contextResource.data) && (
+          <LoadState
+            error={contextResource.error}
+            label="Cargando sus pólizas"
+            onRetry={() => void contextResource.reload()}
+          />
+        )}
+        {!contextResource.data ? null : policies.length === 0 ? (
           <Alert tone="warning">
             Primero agregue una póliza para asociar su seguimiento.
           </Alert>
@@ -197,10 +172,17 @@ export default function ClaimsPage() {
                 <option value="indemnity">Indemnización</option>
               </select>
             </label>
-            <FormField name="title" label="Título" required maxLength={160} />
+            <FormField
+              name="title"
+              label="Título"
+              placeholder="Ej. Consulta médica, reparación del vehículo"
+              required
+              maxLength={160}
+            />
             <FormField
               name="externalReference"
               label="Referencia de la aseguradora"
+              placeholder="Ej. RE-2026-00125 (opcional)"
               maxLength={120}
             />
             <FormField
@@ -217,6 +199,7 @@ export default function ClaimsPage() {
             <FormField
               name="amountRequested"
               label="Monto solicitado"
+              placeholder="Ej. 125000"
               type="number"
               min="0.01"
               step="0.01"
@@ -231,7 +214,12 @@ export default function ClaimsPage() {
             </label>
             <label className="phase-form__wide">
               Descripción
-              <textarea name="description" maxLength={2000} rows={3} />
+              <textarea
+                placeholder="Describa brevemente el motivo del trámite (opcional)"
+                name="description"
+                maxLength={2000}
+                rows={3}
+              />
             </label>
             <div className="phase-form__wide">
               <Button type="submit" loading={busy}>
@@ -242,7 +230,7 @@ export default function ClaimsPage() {
         )}
       </Card>
       <Card>
-        <h2>Mis seguimientos</h2>
+        <h2>Mis trámites</h2>
         <div className="phase-filters">
           <FormField
             label="Buscar"
@@ -291,9 +279,14 @@ export default function ClaimsPage() {
             onChange={(e) => setFilters({ ...filters, to: e.target.value })}
           />
         </div>
-        {items === null ? (
-          <Spinner label="Cargando seguimientos" />
-        ) : items.length === 0 ? (
+        {(claimsResource.error || !items) && (
+          <LoadState
+            error={claimsResource.error}
+            label="Cargando seguimientos"
+            onRetry={() => void claimsResource.reload()}
+          />
+        )}
+        {!items ? null : items.length === 0 ? (
           <p>Aún no tiene seguimientos registrados.</p>
         ) : (
           <div className="phase-list">
@@ -301,11 +294,10 @@ export default function ClaimsPage() {
               <ClaimCard
                 key={claim.id}
                 item={claim}
-                documents={documents}
                 policy={policies.find((p) => p.id === claim.policyId)}
                 busy={busy}
                 run={run}
-                refresh={load}
+                authorized={authorized}
               />
             ))}
           </div>
@@ -317,34 +309,22 @@ export default function ClaimsPage() {
 
 function ClaimCard({
   item,
-  documents,
   policy,
   busy,
   run,
-  refresh,
+  authorized,
 }: {
   item: claims.ClaimTracking;
-  documents: insurance.ManagedDocument[];
   policy: insurance.PolicySummary | undefined;
   busy: boolean;
-  refresh: () => Promise<void>;
+  authorized: ReturnType<typeof useAuth>["authorized"];
   run: (
     action: (token: string) => Promise<unknown>,
     message: string,
   ) => Promise<boolean>;
 }) {
-  const [assistant, setAssistant] = useState("");
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const assistantAction = useAction();
-  const [requirementDocuments, setRequirementDocuments] = useState<
-    Record<string, string>
-  >({});
-  const [documentCheck, setDocumentCheck] = useState<DocumentCheckReply | null>(
-    null,
-  );
-  const [noRequirements, setNoRequirements] = useState(false);
-  const checkAction = useAction();
-  // Las citas solo se pueden abrir si se conoce la versión vigente que usó el agente.
+  const [opened, setOpened] = useState(false);
+  // Las citas solo se pueden abrir si se conoce la versión vigente usada en el análisis.
   const target =
     policy?.currentVersion?.status === "active"
       ? { policyId: item.policyId, versionId: policy.currentVersion.id }
@@ -383,63 +363,20 @@ function ClaimCard({
                 "closed",
               ]
             : ["closed"];
-  function ask(event: FormEvent) {
-    event.preventDefault();
-    setAnswer(null);
-    void assistantAction.run(
-      claims.askClaimAssistant(item.id, assistant),
-      "No pudimos consultar ClaimAssistant.",
-      (result) => {
-        setAnswer(result);
-        void refresh();
-      },
-    );
-  }
-  async function checkDocuments() {
-    const selected = item.requirements.filter((r) => r.sourceClauseId);
-    setDocumentCheck(null);
-    setNoRequirements(selected.length === 0);
-    if (selected.length === 0) return;
-    const done = await checkAction.run(
-      async (token) => {
-        const selectedDocumentIds = [
-          ...new Set(
-            selected
-              .map((r) => requirementDocuments[r.id])
-              .filter((id): id is string => Boolean(id)),
-          ),
-        ];
-        for (const documentId of selectedDocumentIds)
-          await claims.attachClaimDocument(item.id, documentId)(token);
-        return claims.checkClaimDocuments(
-          item.id,
-          selected.map((r) => ({
-            requirementClauseId: r.sourceClauseId as string,
-            documentId: requirementDocuments[r.id] || null,
-          })),
-        )(token);
-      },
-      "No pudimos revisar los requisitos.",
-      (result) => {
-        setDocumentCheck(result);
-        void refresh();
-      },
-    );
-    if (!done) void refresh();
-  }
   return (
-    <details className="phase-claim">
+    <details
+      className="phase-claim"
+      onToggle={(event) => setOpened(event.currentTarget.open)}
+    >
       <summary>
         <span>
           <strong>{item.title}</strong>
           <small>
-            {typeNames[item.claimType]} · {item.eventDate} ·{" "}
+            {typeNames[item.claimType]} · {formatDate(item.eventDate)} ·{" "}
             {CLAIM_STATUS_LABELS[item.status]}
           </small>
         </span>
-        <span>
-          {item.currency} {item.amountRequested}
-        </span>
+        <span>{formatMoney(item.amountRequested, item.currency)}</span>
         {item.deadlineStatus === "overdue" && (
           <span className="phase-deadline">Plazo vencido</span>
         )}
@@ -452,23 +389,19 @@ function ClaimCard({
         <dl className="phase-totals">
           <div>
             <dt>Solicitado</dt>
-            <dd>
-              {item.currency} {item.amountRequested}
-            </dd>
+            <dd>{formatMoney(item.amountRequested, item.currency)}</dd>
           </div>
           <div>
             <dt>Aprobado</dt>
             <dd>
               {item.amountApproved
-                ? `${item.currency} ${item.amountApproved}`
+                ? formatMoney(item.amountApproved, item.currency)
                 : "Pendiente"}
             </dd>
           </div>
           <div>
             <dt>Recibido</dt>
-            <dd>
-              {item.currency} {item.amountReceived}
-            </dd>
+            <dd>{formatMoney(item.amountReceived, item.currency)}</dd>
           </div>
         </dl>
         {item.externalReference && <p>Referencia: {item.externalReference}</p>}
@@ -554,7 +487,7 @@ function ClaimCard({
               label="Fecha de recepción"
               name="receivedOn"
               type="date"
-              defaultValue={dateToday()}
+              defaultValue={localIsoDate()}
               required
             />
             <FormField label="Referencia" name="reference" maxLength={120} />
@@ -592,99 +525,21 @@ function ClaimCard({
                 </li>
               ))}
             </ul>
-            {documents.length > 0 &&
-              item.requirements.map((requirement) => (
-                <label
-                  key={`doc-${requirement.id}`}
-                  className="phase-document-choice"
-                >
-                  Documento para «{requirement.title}»
-                  <select
-                    value={requirementDocuments[requirement.id] ?? ""}
-                    onChange={(e) =>
-                      setRequirementDocuments({
-                        ...requirementDocuments,
-                        [requirement.id]: e.target.value,
-                      })
-                    }
-                  >
-                    <option value="">Pendiente</option>
-                    {documents.map((doc) => (
-                      <option key={doc.id} value={doc.id}>
-                        {doc.filename}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={busy}
-              loading={checkAction.busy}
-              onClick={() => void checkDocuments()}
-            >
-              Consultar DocumentCheck
-            </Button>
-            {checkAction.busy && <p role="status">Revisando requisitos…</p>}
-            <AiError message={checkAction.error} />
-            <div className="phase-agent" aria-live="polite">
-              {noRequirements && (
-                <p>La póliza no tiene requisitos documentales confirmados.</p>
-              )}
-              {documentCheck && (
-                <DocumentCheckResult reply={documentCheck} target={target} />
-              )}
-            </div>
           </section>
         )}
-        <ClaimAttachDocument
-          claim={item}
-          documents={documents}
-          busy={busy}
-          onAttach={(documentId) =>
-            run(
-              claims.attachClaimDocument(item.id, documentId),
-              "No pudimos adjuntar el documento.",
-            )
-          }
-        />
-        <form className="phase-inline" onSubmit={ask}>
-          <h3>ClaimAssistant</h3>
-          <label>
-            Consulta sobre pasos o requisitos
-            <input
-              value={assistant}
-              onChange={(e) => setAssistant(e.target.value)}
-              minLength={5}
-              maxLength={800}
-              required
-            />
-          </label>
-          <Button
-            type="submit"
-            size="sm"
-            disabled={busy}
-            loading={assistantAction.busy}
-          >
-            Consultar
-          </Button>
-        </form>
-        {assistantAction.busy && (
-          <p role="status">Consultando ClaimAssistant…</p>
-        )}
-        <AiError message={assistantAction.error} />
-        <div className="phase-agent" aria-live="polite">
-          {answer && <AnswerResult answer={answer} target={target} />}
-        </div>
+        <ClaimExpedient claimId={item.id} authorized={authorized} />
+        <section aria-labelledby={`claim-ai-${item.id}`}>
+          <h3 id={`claim-ai-${item.id}`}>Revisión y orientación del trámite</h3>
+          {opened && <ClaimInsights claimId={item.id} target={target} />}
+        </section>
         {item.receipts.length > 0 && (
           <section>
             <h3>Abonos registrados</h3>
             <ul>
               {item.receipts.map((r) => (
                 <li key={r.id}>
-                  {r.receivedOn} · {r.currency} {r.amount}
+                  {formatDate(r.receivedOn)} ·{" "}
+                  {formatMoney(r.amount, r.currency)}
                   {r.reference ? ` · ${r.reference}` : ""}
                 </li>
               ))}
@@ -696,7 +551,9 @@ function ClaimCard({
           <ol className="phase-history">
             {item.history.map((step) => (
               <li key={step.id}>
-                <time>{new Date(step.occurredAt).toLocaleString("es-CR")}</time>{" "}
+                <time dateTime={step.occurredAt}>
+                  {formatDateTime(step.occurredAt)}
+                </time>{" "}
                 ·{" "}
                 {step.fromStatus
                   ? `${claimStatusLabel(step.fromStatus)} → `

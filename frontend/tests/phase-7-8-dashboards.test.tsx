@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthContext } from "../src/auth/useAuth";
 import AssistancePage from "../src/pages/private/AssistancePage";
+import * as catalogService from "../src/services/catalogService";
 import BusinessDashboardPage from "../src/pages/private/BusinessDashboardPage";
 import InsuredDashboardPage from "../src/pages/private/InsuredDashboardPage";
 import PlatformAdminPage from "../src/pages/private/PlatformAdminPage";
@@ -113,6 +114,7 @@ const updateRequestMock = jest.mocked(updatePrivacyRequest);
 function renderWithRole(
   role: "insured" | "insurer_manager" | "platform_admin",
   element: React.ReactNode,
+  path = "/",
 ) {
   const value = {
     user: {
@@ -131,7 +133,7 @@ function renderWithRole(
   };
   render(
     <AuthContext.Provider value={value as never}>
-      <MemoryRouter>{element}</MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>{element}</MemoryRouter>
     </AuthContext.Provider>,
   );
 }
@@ -179,9 +181,9 @@ test("M01 muestra cifras autorizadas y mantiene CRC y USD separados", async () =
     await screen.findByRole("heading", { name: "Mi resumen" }),
   ).toBeInTheDocument();
   expect(
-    await screen.findByText(/CRC 123\s456\s789\s012\s345\.67/),
+    await screen.findByText(/₡123\s456\s789\s012\s345,67/),
   ).toBeInTheDocument();
-  expect(screen.getByText("USD 12.34")).toBeInTheDocument();
+  expect(screen.getByText(/^USD\s12,34$/)).toBeInTheDocument();
   expect(
     screen.getByText(/no hace consultas automáticas/i),
   ).toBeInTheDocument();
@@ -271,9 +273,7 @@ test("M06 comunica 911 y ausencia de información verificada sin inventar provee
     screen.getByText(/Emergencias en Costa Rica: 911/),
   ).toBeInTheDocument();
   expect(
-    await screen.findByText(
-      /No hay proveedores con datos institucionales verificados/,
-    ),
+    await screen.findByText(/No hay guías verificadas/),
   ).toBeInTheDocument();
 });
 
@@ -406,6 +406,16 @@ test("M06 presenta fuentes, pólizas, contactos y filtros del directorio", async
     ],
   });
   renderWithRole("insured", <AssistancePage />);
+  expect(await screen.findByText(/Pólizas relacionadas/)).toHaveTextContent(
+    "Aseguradora A",
+  );
+  await user.selectOptions(
+    screen.getByLabelText("Filtrar guías por seguro"),
+    "medical",
+  );
+  expect(screen.getByText(/Editor A/)).toBeInTheDocument();
+  expect(screen.getByText(/Fuente no disponible/)).toBeInTheDocument();
+  await user.click(screen.getByRole("link", { name: "Abrir directorio" }));
   expect(
     await screen.findByText("Proveedor institucional"),
   ).toBeInTheDocument();
@@ -419,26 +429,13 @@ test("M06 presenta fuentes, pólizas, contactos y filtros del directorio", async
   expect(
     screen.getByRole("link", { name: "contacto@example.test" }),
   ).toHaveAttribute("href", "mailto:contacto@example.test");
-  expect(screen.getByText(/Editor A/)).toBeInTheDocument();
-  expect(screen.getByText(/Fuente no disponible/)).toBeInTheDocument();
-  expect(screen.getByText(/Pólizas relacionadas/)).toHaveTextContent(
-    "Aseguradora A",
-  );
-
-  await user.selectOptions(
-    screen.getByLabelText("Filtrar guías por seguro"),
-    "medical",
-  );
   await user.type(screen.getByLabelText("Buscar proveedor"), "Proveedor");
   await user.selectOptions(screen.getByLabelText("Categoría"), "medical");
   await waitFor(() =>
     expect(assistanceMock).toHaveBeenCalledWith("synthetic-token", "medical"),
   );
   await waitFor(() =>
-    expect(providersMock).toHaveBeenLastCalledWith("synthetic-token", {
-      q: "Proveedor",
-      category: "medical",
-    }),
+    expect(providersMock).toHaveBeenCalledWith("synthetic-token"),
   );
 });
 
@@ -471,10 +468,10 @@ test("M11 identifica datos sintéticos y la página gestor ofrece administració
   });
   renderWithRole("insurer_manager", <AssistancePage />);
   expect(
-    await screen.findByText("Datos sintéticos de prueba"),
+    await screen.findByText(/Directorio de demostración/),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("heading", { name: "Registrar proveedor institucional" }),
+    screen.getByRole("heading", { name: "Registrar proveedor" }),
   ).toBeInTheDocument();
   expect(screen.getByLabelText(/Confirmo que la fuente/)).toBeRequired();
 });
@@ -537,28 +534,39 @@ test("M11 permite al gestor registrar fuentes y cambiar estados de sus contactos
   renderWithRole("insurer_manager", <AssistancePage />);
 
   const providerForm = screen
-    .getByRole("heading", { name: "Registrar proveedor institucional" })
+    .getByRole("heading", { name: "Registrar proveedor" })
     .closest("section")
     ?.querySelector("form");
   expect(providerForm).not.toBeNull();
-  fireEvent.change(screen.getByLabelText("Nombre"), {
+  fireEvent.change(screen.getByLabelText("Nombre del proveedor"), {
     target: { value: "Proveedor nuevo" },
   });
-  fireEvent.change(within(providerForm!).getByLabelText("Categoría"), {
+  fireEvent.change(within(providerForm!).getByLabelText("Tipo de proveedor"), {
     target: { value: "medical" },
   });
-  fireEvent.change(screen.getByLabelText("Servicios separados por coma"), {
-    target: { value: "Consulta, , Terapia" },
-  });
-  fireEvent.change(screen.getByLabelText("Nombre de la fuente"), {
+  fireEvent.change(
+    within(providerForm!).getByLabelText(
+      "Agregar otros servicios, separados por coma",
+    ),
+    {
+      target: { value: "Consulta, , Terapia" },
+    },
+  );
+  fireEvent.change(screen.getByLabelText("Origen de la información"), {
     target: { value: "Fuente comprobada" },
   });
-  fireEvent.change(within(providerForm!).getByLabelText("Fuente actualizada"), {
-    target: { value: "2026-12-01" },
-  });
-  fireEvent.change(within(providerForm!).getByLabelText("Vigente desde"), {
-    target: { value: "2026-12-01" },
-  });
+  fireEvent.change(
+    within(providerForm!).getByLabelText("Última actualización"),
+    {
+      target: { value: "01122026" },
+    },
+  );
+  fireEvent.change(
+    within(providerForm!).getByLabelText("Fecha de inicio de vigencia"),
+    {
+      target: { value: "01122026" },
+    },
+  );
   fireEvent.click(screen.getByLabelText(/Confirmo que la fuente/));
   fireEvent.submit(providerForm!);
   expect(
@@ -574,19 +582,59 @@ test("M11 permite al gestor registrar fuentes y cambiar estados de sus contactos
     }),
   );
 
+  fireEvent.change(screen.getByLabelText("Nombre del proveedor"), {
+    target: { value: "Proveedor A" },
+  });
+  fireEvent.submit(providerForm!);
+  expect(
+    await screen.findByText(/ya está en la red de su organización/),
+  ).toBeInTheDocument();
+  expect(createProviderMock).toHaveBeenCalledTimes(1);
   const providerCard = screen.getByText("Proveedor A").closest("article");
+  fireEvent.click(
+    within(providerCard!).getByRole("button", { name: "Editar proveedor" }),
+  );
+  expect(
+    await screen.findByRole("heading", { name: "Editar proveedor" }),
+  ).toBeInTheDocument();
+  const editForm = screen
+    .getByRole("heading", { name: "Editar proveedor" })
+    .closest("section")
+    ?.querySelector("form");
+  expect(within(editForm!).getByLabelText("Nombre del proveedor")).toHaveValue(
+    "Proveedor A",
+  );
+  fireEvent.click(within(editForm!).getByLabelText(/Confirmo que la fuente/));
+  fireEvent.submit(editForm!);
+  await waitFor(() =>
+    expect(updateProviderMock).toHaveBeenCalledWith(
+      "synthetic-token",
+      "provider-a",
+      expect.objectContaining({
+        name: "Proveedor A",
+        verificationConfirmed: true,
+      }),
+    ),
+  );
+
   const contactForm = within(providerCard!)
     .getByLabelText("Nombre del contacto")
     .closest("form");
   fireEvent.change(within(contactForm!).getByLabelText("Nombre del contacto"), {
     target: { value: "Contacto nuevo" },
   });
-  fireEvent.change(within(contactForm!).getByLabelText("Fuente"), {
-    target: { value: "Fuente contacto" },
-  });
-  fireEvent.change(within(contactForm!).getByLabelText("Fuente actualizada"), {
-    target: { value: "2026-12-01" },
-  });
+  fireEvent.change(
+    within(contactForm!).getByLabelText("Origen de la información"),
+    {
+      target: { value: "Fuente contacto" },
+    },
+  );
+  fireEvent.change(
+    within(contactForm!).getByLabelText("Última actualización de la fuente"),
+    {
+      target: { value: "01122026" },
+    },
+  );
   fireEvent.change(within(contactForm!).getByLabelText("Teléfono"), {
     target: { value: "555-0101" },
   });
@@ -961,6 +1009,77 @@ test("M15 administra organizaciones, solicitudes y roles permitidos desde la int
     ),
   );
   expect(
-    screen.queryByRole("option", { name: /Administrador/ }),
-  ).not.toBeInTheDocument();
+    screen.getAllByRole("option").map((option) => option.getAttribute("value")),
+  ).not.toContain("platform_admin");
 }, 20_000);
+
+test("directorio combina filtros de aseguradora, provincia, categoría, especialidad, servicio y nombre sin nuevas consultas", async () => {
+  const user = userEvent.setup();
+  const base = {
+    id: "p-a",
+    organizationId: "org-a",
+    organizationName: "Aseguradora Altura",
+    dataOrigin: "synthetic" as const,
+    name: "Clínica Horizonte",
+    category: "Clínica",
+    specialty: "Medicina general",
+    services: ["Consulta general"],
+    location: "San José",
+    serviceArea: "San José",
+    visibility: "insured",
+    status: "active",
+    effectiveFrom: "2026-01-01",
+    effectiveUntil: null,
+    source: {
+      name: "Demostración",
+      url: null,
+      updatedAt: "2026-12-09",
+      verifiedAt: "2026-12-09",
+    },
+    contacts: [],
+  };
+  providersMock.mockResolvedValue({
+    providers: [
+      base,
+      {
+        ...base,
+        id: "p-b",
+        organizationId: "org-b",
+        organizationName: "Aseguradora Brisanova",
+        name: "Taller Camino",
+        category: "Taller",
+        specialty: "Mecánica",
+        services: ["Reparación"],
+        location: "Limón",
+      },
+    ],
+  });
+  const listCatalog = jest
+    .spyOn(catalogService, "listCatalog")
+    .mockImplementation(async (_token, catalog) => ({
+      items: (catalog === "province" ? ["San José", "Limón"] : []).map(
+        (label) => ({ label }) as catalogService.CatalogItem,
+      ),
+    }));
+  renderWithRole("insured", <AssistancePage />, "/asegurado/proveedores");
+  await screen.findByRole("heading", { name: "Clínica Horizonte" });
+  await screen.findByLabelText("Provincia");
+  for (const [label, value] of [
+    ["Aseguradora", "org-a"],
+    ["Provincia", "San José"],
+    ["Categoría", "Clínica"],
+    ["Especialidad", "Medicina general"],
+    ["Tipo de servicio", "Consulta general"],
+  ])
+    await user.selectOptions(screen.getByLabelText(label!), value!);
+  await user.type(screen.getByLabelText("Buscar proveedor"), "Horizonte");
+  expect(
+    screen.getByRole("heading", { name: "Clínica Horizonte" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("heading", { name: "Taller Camino" }),
+  ).not.toBeInTheDocument();
+  expect(providersMock).toHaveBeenCalledTimes(1);
+  expect(screen.getAllByText(/Directorio de demostración/)).toHaveLength(1);
+  listCatalog.mockRestore();
+});

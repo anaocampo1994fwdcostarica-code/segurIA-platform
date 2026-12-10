@@ -1,6 +1,8 @@
 // ADR 0032 contra seguria_test con proveedor SIMULADO: una ejecución iniciada ANTES de un borrado
 // no puede recrear la memoria eliminada. La carrera se reproduce deteniendo el motor en su última
 // decisión, borrando mientras tanto y dejándolo terminar.
+// ADR 0034: se mide cada agente por separado; sin vaciado automático en segundo plano.
+process.env.AGENT_JOBS_ENABLED = 'false';
 process.env.RATE_LIMIT_MAX = '10000';
 const { createHarness } = require('../../evals/lib/harness');
 const { pagesOf } = require('../../evals/lib/fixtures');

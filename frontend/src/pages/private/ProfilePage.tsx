@@ -1,6 +1,8 @@
 // RF-15: perfil propio de cualquier rol. Correo y rol son de solo lectura.
+import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { ROLE_LABELS } from "../../auth/roleHome";
+import { SECURITY_SECTION_PATH } from "../../components/auth/securitySection";
 import { Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import ProfileForm from "../../components/profile/ProfileForm";
@@ -42,6 +44,16 @@ export default function ProfilePage() {
             />
           </>
         )}
+      </Card>
+      <Card>
+        <h2>Seguridad y privacidad</h2>
+        <p>Las opciones de privacidad y de su cuenta están en Mi cuenta.</p>
+        <Link
+          className="ds-button ds-button--secondary ds-button--md profile-security-link"
+          to={SECURITY_SECTION_PATH}
+        >
+          Ir a Seguridad y privacidad
+        </Link>
       </Card>
     </div>
   );

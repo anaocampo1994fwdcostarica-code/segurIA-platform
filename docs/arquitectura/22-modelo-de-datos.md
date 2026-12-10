@@ -4,7 +4,7 @@
 > aplicar las migraciones. No editar a mano. Sustituye al DER preliminar de `08-arquitectura.md` y
 > al diccionario parcial de `21-contratos-agentes-y-datos-ia.md`.
 
-Esquema `public`: 44 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
+Esquema `public`: 49 tablas. Las tablas de control de migraciones viven en `seguria_meta`,
 sin acceso para el rol de la aplicación.
 
 ## 1. Clasificación, propiedad y conservación
@@ -14,7 +14,10 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 
 | Tabla | Dominio | Clasificación | Propietario y aislamiento | Cifrado o protección | Al dar de baja |
 | --- | --- | --- | --- | --- | --- |
+| `agent_events` | Inteligencia artificial | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Sin contenido: solo ids, tipo de evento y huella | Se borra |
+| `agent_jobs` | Inteligencia artificial | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Sin contenido: solo estados, huellas y códigos de error | Se borra |
 | `agent_memories` | Inteligencia artificial | Personal (puede incluir salud) | Titular (`AccessContext`; recurso ajeno → 404) | Contenido cifrado | Se borra |
+| `agent_results` | Inteligencia artificial | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Sin contenido; apunta a un resultado cifrado | Se borra |
 | `agent_runs` | Inteligencia artificial | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Sin contenido ni razonamiento | Se borra |
 | `ai_budget` | Inteligencia artificial | Interno | Sistema | Control de acceso de la aplicación | No aplica |
 | `ai_citations` | Inteligencia artificial | Hereda de la fuente | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
@@ -26,8 +29,10 @@ jurídica (ADR 0017 y 0027). Solo se usan datos sintéticos.
 | `audit_logs` | Privacidad y auditoría | Interno seudonimizado | Solo `platform_admin` | Solo inserción; sin contenido privado | Se conserva |
 | `auth_sessions` | Identidad, roles y consentimiento | Personal | Sistema | Control de acceso de la aplicación | Se borra |
 | `automation_runs` | Notificaciones y automatizaciones | Interno | Sistema | Solo conteos y códigos; firma con hash | No aplica |
+| `catalog_items` | Conocimiento y asistencia | Público o institucional | Global: `platform_admin`; de organización: su gestor | La aplicación no borra filas: se desactivan | Se conserva |
 | `chat_conversations` | Inteligencia artificial | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
 | `chat_messages` | Inteligencia artificial | Personal (puede incluir salud) | Titular (`AccessContext`; recurso ajeno → 404) | Contenido cifrado | Se borra |
+| `claim_expedient_versions` | Trámites y finanzas | `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Clave compuesta con propietario y hash SHA-256 | Se borra |
 | `claim_receipts` | Trámites y finanzas | Financiera | Titular (`AccessContext`; recurso ajeno → 404) | Claves compuestas con propietario y moneda | Se borra |
 | `claim_requirements` | Trámites y finanzas | Personal | Titular (`AccessContext`; recurso ajeno → 404) | Control de acceso de la aplicación | Se borra |
 | `claim_tracking_documents` | Trámites y finanzas | `personal_private` | Titular (`AccessContext`; recurso ajeno → 404) | Clave compuesta con propietario | Se borra |
@@ -203,6 +208,7 @@ erDiagram
   users |o--o{ documents : "owner_user_id"
   users ||--o{ documents : "uploaded_by_user_id"
   policy_versions ||--o{ extracted_clauses : "policy_version_id"
+  catalog_items |o--o{ insurance_products : "category_item_id"
   organizations ||--o{ insurance_products : "organization_id"
   organizations |o--o{ policies : "insurer_organization_id"
   users ||--o{ policies : "owner_user_id"
@@ -253,6 +259,7 @@ erDiagram
     timestamp_with_time_zone confirmed_at
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    timestamp_with_time_zone superseded_at
   }
   insurance_products {
     uuid id PK
@@ -263,6 +270,7 @@ erDiagram
     boolean is_active
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    uuid category_item_id FK
   }
   policies {
     uuid id PK
@@ -308,6 +316,8 @@ erDiagram
 
 ```mermaid
 erDiagram
+  claim_trackings ||--o{ claim_expedient_versions : "claim_tracking_id, user_id"
+  documents ||--o| claim_expedient_versions : "document_id, user_id"
   claim_trackings ||--o{ claim_receipts : "claim_tracking_id"
   claim_trackings ||--o{ claim_receipts : "claim_tracking_id, recorded_by_user_id, currency"
   claim_trackings ||--o{ claim_receipts : "claim_tracking_id, recorded_by_user_id"
@@ -316,12 +326,24 @@ erDiagram
   users ||--o{ claim_tracking_documents : "attached_by_user_id"
   claim_trackings ||--o{ claim_tracking_documents : "claim_tracking_id, attached_by_user_id"
   documents ||--o{ claim_tracking_documents : "document_id, attached_by_user_id"
+  catalog_items |o--o{ claim_tracking_documents : "document_type_item_id"
   users ||--o{ claim_tracking_steps : "actor_user_id"
   policies ||--o{ claim_trackings : "policy_id, user_id"
   users ||--o{ claim_trackings : "user_id"
   claim_trackings |o--o{ personal_expenses : "claim_tracking_id, user_id, policy_id"
   policies |o--o{ personal_expenses : "policy_id, user_id"
   users ||--o{ personal_expenses : "user_id"
+  claim_expedient_versions {
+    uuid id PK
+    uuid claim_tracking_id FK
+    uuid user_id FK
+    uuid document_id FK
+    integer version_number
+    uuid generation_key
+    jsonb manifest
+    character sha256
+    timestamp_with_time_zone created_at
+  }
   claim_receipts {
     uuid id PK
     uuid claim_tracking_id FK
@@ -351,6 +373,9 @@ erDiagram
     uuid attached_by_user_id FK
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+    uuid document_type_item_id FK
+    integer position
+    boolean included_in_expedient
   }
   claim_tracking_steps {
     uuid id PK
@@ -402,12 +427,24 @@ erDiagram
 
 ```mermaid
 erDiagram
+  users ||--o{ agent_events : "user_id"
+  ai_interactions |o--o{ agent_jobs : "interaction_id"
+  agent_jobs |o--o{ agent_jobs : "parent_job_id"
+  policies |o--o{ agent_jobs : "policy_id"
+  policy_versions |o--o{ agent_jobs : "policy_version_id"
+  agent_runs |o--o{ agent_jobs : "run_id"
+  users ||--o{ agent_jobs : "user_id"
   claim_trackings |o--o{ agent_memories : "claim_tracking_id"
   chat_conversations |o--o{ agent_memories : "conversation_id"
   policies |o--o{ agent_memories : "policy_id"
   policy_versions |o--o{ agent_memories : "policy_version_id"
   agent_runs |o--o{ agent_memories : "run_id"
   users ||--o{ agent_memories : "user_id"
+  ai_interactions ||--o{ agent_results : "interaction_id"
+  agent_jobs |o--o{ agent_results : "job_id"
+  policies |o--o{ agent_results : "policy_id"
+  policy_versions |o--o{ agent_results : "policy_version_id"
+  users ||--o{ agent_results : "user_id"
   policies |o--o{ agent_runs : "policy_id"
   policy_versions |o--o{ agent_runs : "policy_version_id"
   users ||--o{ agent_runs : "user_id"
@@ -423,6 +460,50 @@ erDiagram
   users ||--o{ chat_conversations : "user_id"
   ai_interactions |o--o{ chat_messages : "ai_interaction_id"
   chat_conversations ||--o{ chat_messages : "conversation_id"
+  agent_events {
+    uuid id PK
+    uuid user_id FK
+    character_varying event
+    character_varying subject_type
+    uuid subject_id
+    uuid policy_id
+    character fingerprint
+    character_varying status
+    smallint attempts
+    timestamp_with_time_zone processed_at
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  agent_jobs {
+    uuid id PK
+    uuid user_id FK
+    character_varying agent
+    character_varying trigger_event
+    character_varying trigger_mode
+    character_varying subject_type
+    uuid subject_id
+    character_varying subject_key
+    uuid policy_id FK
+    uuid policy_version_id FK
+    character_varying agent_version
+    character input_hash
+    character idempotency_key
+    character_varying status
+    character_varying skip_reason
+    smallint attempts
+    smallint max_attempts
+    uuid parent_job_id FK
+    uuid run_id FK
+    uuid interaction_id FK
+    character_varying error_code
+    uuid locked_by
+    timestamp_with_time_zone lease_expires_at
+    timestamp_with_time_zone started_at
+    timestamp_with_time_zone finished_at
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+    uuid lease_token
+  }
   agent_memories {
     uuid id PK
     uuid user_id FK
@@ -439,6 +520,25 @@ erDiagram
     timestamp_with_time_zone invalidated_at
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
+  }
+  agent_results {
+    uuid id PK
+    uuid user_id FK
+    character_varying agent
+    character_varying subject_type
+    uuid subject_id
+    character_varying subject_key
+    character_varying result_key
+    uuid policy_id FK
+    uuid policy_version_id FK
+    uuid interaction_id FK
+    uuid job_id FK
+    character_varying agent_version
+    character input_hash
+    character_varying status
+    character_varying mode
+    timestamp_with_time_zone superseded_at
+    timestamp_with_time_zone created_at
   }
   agent_runs {
     uuid id PK
@@ -545,6 +645,10 @@ erDiagram
   users ||--o{ assistance_contacts : "verified_by_user_id"
   organizations ||--o{ assistance_providers : "organization_id"
   users ||--o{ assistance_providers : "verified_by_user_id"
+  users |o--o{ catalog_items : "created_by"
+  organizations |o--o{ catalog_items : "organization_id"
+  catalog_items |o--o{ catalog_items : "parent_id"
+  users |o--o{ catalog_items : "updated_by"
   organizations |o--o{ knowledge_articles : "organization_id"
   knowledge_sources ||--o{ knowledge_articles : "source_id"
   organizations |o--o{ knowledge_sources : "organization_id"
@@ -586,6 +690,24 @@ erDiagram
     date effective_until
     character_varying visibility
     character_varying status
+    timestamp_with_time_zone created_at
+    timestamp_with_time_zone updated_at
+  }
+  catalog_items {
+    uuid id PK
+    character_varying catalog_code
+    uuid organization_id FK
+    uuid parent_id FK
+    character_varying code
+    character_varying label
+    text value
+    integer sort_order
+    boolean is_active
+    character_varying source_name
+    character_varying source_url
+    date source_updated_at
+    uuid created_by FK
+    uuid updated_by FK
     timestamp_with_time_zone created_at
     timestamp_with_time_zone updated_at
   }
@@ -714,6 +836,122 @@ erDiagram
 
 ## 3. Diccionario de datos
 
+### agent_events
+
+Bandeja de salida (outbox) de eventos de negocio que activan agentes, escrita en la transacción del cambio.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| user_id | uuid | no |  | FK → users; UNIQUE (compuesta) |
+| event | character varying(40) | no |  | UNIQUE (compuesta) |
+| subject_type | character varying(20) | no |  | UNIQUE (compuesta) |
+| subject_id | uuid | no |  | UNIQUE (compuesta) |
+| policy_id | uuid | sí |  |  |
+| fingerprint | character(64) | no |  | UNIQUE (compuesta) |
+| status | character varying(10) | no | 'pending'::character varying |  |
+| attempts | smallint | no | 0 |  |
+| processed_at | timestamp with time zone | sí |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `agent_events_attempts_ck`: `CHECK ((attempts >= 0))`
+- `agent_events_event_ck`: `CHECK (((event)::text = ANY ((ARRAY['policy_created'::character varying, 'policy_version_added'::character varying, 'analysis_confirmed'::character varying, 'claim_created'::character varying, 'claim_document_attached'::character varying, 'claim_status_changed'::character varying])::text[])))`
+- `agent_events_processed_ck`: `CHECK ((((status)::text <> 'processed'::text) OR (processed_at IS NOT NULL)))`
+- `agent_events_status_ck`: `CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'processed'::character varying, 'failed'::character varying, 'cancelled'::character varying])::text[])))`
+- `agent_events_subject_ck`: `CHECK (((subject_type)::text = ANY ((ARRAY['policy_version'::character varying, 'claim'::character varying])::text[])))`
+- `agent_events_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- `agent_events_pkey`: `PRIMARY KEY (id)`
+- `agent_events_idempotency_uk`: `UNIQUE (user_id, event, subject_type, subject_id, fingerprint)`
+
+Índices:
+
+- `agent_events_idempotency_uk`: `UNIQUE agent_events USING btree (user_id, event, subject_type, subject_id, fingerprint)`
+- `agent_events_pending_idx`: `agent_events USING btree (created_at) WHERE ((status)::text = 'pending'::text)`
+- `agent_events_pkey`: `UNIQUE agent_events USING btree (id)`
+- `agent_events_user_idx`: `agent_events USING btree (user_id, created_at DESC)`
+
+Disparadores:
+
+- `agent_events_open_account` → `reject_closed_account()`
+
+### agent_jobs
+
+Cola persistente de trabajos de agentes activados por eventos de negocio (ADR 0034).
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| user_id | uuid | no |  | FK → users; UNIQUE (compuesta) |
+| agent | character varying(24) | no |  | UNIQUE (compuesta) |
+| trigger_event | character varying(40) | no |  |  |
+| trigger_mode | character varying(10) | no |  |  |
+| subject_type | character varying(20) | no |  |  |
+| subject_id | uuid | sí |  |  |
+| subject_key | character varying(64) | no | ''::character varying |  |
+| policy_id | uuid | sí |  | FK → policies |
+| policy_version_id | uuid | sí |  | FK → policy_versions |
+| agent_version | character varying(40) | no |  |  |
+| input_hash | character(64) | no |  |  |
+| idempotency_key | character(64) | no |  | UNIQUE (compuesta) |
+| status | character varying(10) | no |  |  |
+| skip_reason | character varying(30) | sí |  |  |
+| attempts | smallint | no | 0 |  |
+| max_attempts | smallint | no | 3 |  |
+| parent_job_id | uuid | sí |  | FK → agent_jobs |
+| run_id | uuid | sí |  | FK → agent_runs |
+| interaction_id | uuid | sí |  | FK → ai_interactions |
+| error_code | character varying(40) | sí |  |  |
+| locked_by | uuid | sí |  |  |
+| lease_expires_at | timestamp with time zone | sí |  |  |
+| started_at | timestamp with time zone | sí |  |  |
+| finished_at | timestamp with time zone | sí |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+| lease_token | uuid | sí |  |  |
+
+Restricciones:
+
+- `agent_jobs_agent_ck`: `CHECK (((agent)::text = ANY ((ARRAY['policy_reader'::character varying, 'coverage_ai'::character varying, 'exclusion_ai'::character varying, 'cost_advisor'::character varying, 'document_check'::character varying, 'claim_assistant'::character varying, 'financial_insights'::character varying])::text[])))`
+- `agent_jobs_attempts_ck`: `CHECK (((attempts >= 0) AND (attempts <= max_attempts)))`
+- `agent_jobs_event_ck`: `CHECK (((trigger_event)::text = ANY ((ARRAY['policy_created'::character varying, 'policy_version_added'::character varying, 'analysis_requested'::character varying, 'analysis_confirmed'::character varying, 'insights_refresh_requested'::character varying, 'claim_created'::character varying, 'claim_document_attached'::character varying, 'claim_status_changed'::character varying, 'claim_insights_refresh_requested'::character varying, 'finance_insights_requested'::character varying, 'cost_estimate_requested'::character varying])::text[])))`
+- `agent_jobs_finished_ck`: `CHECK ((((status)::text = ANY ((ARRAY['succeeded'::character varying, 'skipped'::character varying, 'failed'::character varying])::text[])) OR (finished_at IS NULL)))`
+- `agent_jobs_lease_ck`: `CHECK ((((status)::text <> 'running'::text) OR (lease_expires_at IS NOT NULL)))`
+- `agent_jobs_max_attempts_ck`: `CHECK (((max_attempts >= 1) AND (max_attempts <= 10)))`
+- `agent_jobs_mode_ck`: `CHECK (((trigger_mode)::text = ANY ((ARRAY['automatic'::character varying, 'explicit'::character varying])::text[])))`
+- `agent_jobs_skip_ck`: `CHECK (((skip_reason)::text = ANY ((ARRAY['CONSENT_REQUIRED'::character varying, 'CONSENT_REVOKED'::character varying, 'QUOTA'::character varying, 'AUTO_LIMIT'::character varying, 'BUDGET'::character varying, 'NO_SOURCES'::character varying, 'NO_DATA'::character varying, 'NO_REQUIREMENTS'::character varying, 'NOT_CONFIRMED'::character varying, 'TERMINAL_STATE'::character varying, 'RESULT_CURRENT'::character varying, 'AI_DISABLED'::character varying, 'AWAITING_AUTHORIZATION'::character varying])::text[])))`
+- `agent_jobs_skip_reason_ck`: `CHECK ((((status)::text <> 'skipped'::text) OR (skip_reason IS NOT NULL)))`
+- `agent_jobs_status_ck`: `CHECK (((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying, 'succeeded'::character varying, 'skipped'::character varying, 'failed'::character varying])::text[])))`
+- `agent_jobs_subject_ck`: `CHECK (((subject_type)::text = ANY ((ARRAY['policy_version'::character varying, 'claim'::character varying, 'finance_scope'::character varying, 'policy'::character varying])::text[])))`
+- `agent_jobs_subject_id_ck`: `CHECK (((subject_id IS NOT NULL) OR ((subject_type)::text = 'finance_scope'::text)))`
+- `agent_jobs_interaction_id_fkey`: `FOREIGN KEY (interaction_id) REFERENCES ai_interactions(id) ON DELETE SET NULL`
+- `agent_jobs_parent_job_id_fkey`: `FOREIGN KEY (parent_job_id) REFERENCES agent_jobs(id) ON DELETE SET NULL`
+- `agent_jobs_policy_id_fkey`: `FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE`
+- `agent_jobs_policy_version_id_fkey`: `FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
+- `agent_jobs_run_id_fkey`: `FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE SET NULL`
+- `agent_jobs_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- `agent_jobs_pkey`: `PRIMARY KEY (id)`
+- `agent_jobs_idempotency_uk`: `UNIQUE (user_id, agent, idempotency_key)`
+
+Índices:
+
+- `agent_jobs_idempotency_uk`: `UNIQUE agent_jobs USING btree (user_id, agent, idempotency_key)`
+- `agent_jobs_interaction_id_idx`: `agent_jobs USING btree (interaction_id)`
+- `agent_jobs_parent_job_id_idx`: `agent_jobs USING btree (parent_job_id)`
+- `agent_jobs_pending_idx`: `agent_jobs USING btree (created_at) WHERE ((status)::text = ANY ((ARRAY['queued'::character varying, 'running'::character varying])::text[]))`
+- `agent_jobs_pkey`: `UNIQUE agent_jobs USING btree (id)`
+- `agent_jobs_policy_id_idx`: `agent_jobs USING btree (policy_id)`
+- `agent_jobs_policy_version_id_idx`: `agent_jobs USING btree (policy_version_id)`
+- `agent_jobs_run_id_idx`: `agent_jobs USING btree (run_id)`
+- `agent_jobs_subject_idx`: `agent_jobs USING btree (subject_type, subject_id)`
+- `agent_jobs_user_idx`: `agent_jobs USING btree (user_id, created_at DESC)`
+
+Disparadores:
+
+- `agent_jobs_open_account` → `reject_closed_account()`
+
 ### agent_memories
 
 Memoria episódica de los agentes, con expiración de 90 días e invalidación.
@@ -761,6 +999,58 @@ Restricciones:
 Disparadores:
 
 - `agent_memories_open_account` → `reject_closed_account()`
+
+### agent_results
+
+Índice del resultado vigente de cada agente; el contenido cifrado está en ai_interactions.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| user_id | uuid | no |  | FK → users |
+| agent | character varying(24) | no |  |  |
+| subject_type | character varying(20) | no |  |  |
+| subject_id | uuid | sí |  |  |
+| subject_key | character varying(64) | no | ''::character varying |  |
+| result_key | character varying(64) | no | 'current'::character varying |  |
+| policy_id | uuid | sí |  | FK → policies |
+| policy_version_id | uuid | sí |  | FK → policy_versions |
+| interaction_id | uuid | no |  | FK → ai_interactions |
+| job_id | uuid | sí |  | FK → agent_jobs |
+| agent_version | character varying(40) | no |  |  |
+| input_hash | character(64) | no |  |  |
+| status | character varying(20) | no |  |  |
+| mode | character varying(10) | no |  |  |
+| superseded_at | timestamp with time zone | sí |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `agent_results_agent_ck`: `CHECK (((agent)::text = ANY ((ARRAY['policy_reader'::character varying, 'coverage_ai'::character varying, 'exclusion_ai'::character varying, 'cost_advisor'::character varying, 'document_check'::character varying, 'claim_assistant'::character varying, 'financial_insights'::character varying])::text[])))`
+- `agent_results_mode_ck`: `CHECK (((mode)::text = ANY ((ARRAY['live'::character varying, 'simulated'::character varying, 'none'::character varying])::text[])))`
+- `agent_results_status_ck`: `CHECK (((status)::text = ANY ((ARRAY['answered'::character varying, 'insufficient_info'::character varying, 'provider_error'::character varying, 'no_call'::character varying])::text[])))`
+- `agent_results_subject_ck`: `CHECK (((subject_type)::text = ANY ((ARRAY['policy_version'::character varying, 'claim'::character varying, 'finance_scope'::character varying, 'policy'::character varying])::text[])))`
+- `agent_results_subject_id_ck`: `CHECK (((subject_id IS NOT NULL) OR ((subject_type)::text = 'finance_scope'::text)))`
+- `agent_results_interaction_id_fkey`: `FOREIGN KEY (interaction_id) REFERENCES ai_interactions(id) ON DELETE CASCADE`
+- `agent_results_job_id_fkey`: `FOREIGN KEY (job_id) REFERENCES agent_jobs(id) ON DELETE SET NULL`
+- `agent_results_policy_id_fkey`: `FOREIGN KEY (policy_id) REFERENCES policies(id) ON DELETE CASCADE`
+- `agent_results_policy_version_id_fkey`: `FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
+- `agent_results_user_id_fkey`: `FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE`
+- `agent_results_pkey`: `PRIMARY KEY (id)`
+
+Índices:
+
+- `agent_results_current_uk`: `UNIQUE agent_results USING btree (user_id, agent, subject_type, COALESCE(subject_id, '00000000-0000-0000-0000-000000000000'::uuid), subject_key, result_key) WHERE (superseded_at IS NULL)`
+- `agent_results_interaction_idx`: `agent_results USING btree (interaction_id)`
+- `agent_results_job_id_idx`: `agent_results USING btree (job_id)`
+- `agent_results_pkey`: `UNIQUE agent_results USING btree (id)`
+- `agent_results_policy_id_idx`: `agent_results USING btree (policy_id)`
+- `agent_results_policy_version_id_idx`: `agent_results USING btree (policy_version_id)`
+- `agent_results_subject_idx`: `agent_results USING btree (user_id, subject_type, subject_id)`
+
+Disparadores:
+
+- `agent_results_open_account` → `reject_closed_account()`
 
 ### agent_runs
 
@@ -1156,6 +1446,56 @@ Restricciones:
 - `automation_runs_started_idx`: `automation_runs USING btree (started_at DESC)`
 - `automation_runs_workflow_idx`: `automation_runs USING btree (workflow, started_at DESC)`
 
+### catalog_items
+
+Catálogos administrables (provincias, categorías, preguntas frecuentes, contacto comercial).
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| catalog_code | character varying(32) | no |  |  |
+| organization_id | uuid | sí |  | FK → organizations |
+| parent_id | uuid | sí |  | FK → catalog_items |
+| code | character varying(40) | no |  |  |
+| label | character varying(200) | no |  |  |
+| value | text | sí |  |  |
+| sort_order | integer | no | 0 |  |
+| is_active | boolean | no | true |  |
+| source_name | character varying(160) | sí |  |  |
+| source_url | character varying(500) | sí |  |  |
+| source_updated_at | date | sí |  |  |
+| created_by | uuid | sí |  | FK → users |
+| updated_by | uuid | sí |  | FK → users |
+| created_at | timestamp with time zone | no | now() |  |
+| updated_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `catalog_items_catalog_code_check`: `CHECK (((catalog_code)::text = ANY ((ARRAY['product_category'::character varying, 'provider_category'::character varying, 'specialty'::character varying, 'service'::character varying, 'province'::character varying, 'canton'::character varying, 'district'::character varying, 'document_type'::character varying, 'procedure_type'::character varying, 'expense_category'::character varying, 'payment_method'::character varying, 'public_faq'::character varying, 'public_contact'::character varying])::text[])))`
+- `catalog_items_code_check`: `CHECK (((code)::text ~ '^[a-z0-9][a-z0-9_.-]*$'::text))`
+- `catalog_items_global_only_ck`: `CHECK (((organization_id IS NULL) OR ((catalog_code)::text <> ALL ((ARRAY['province'::character varying, 'canton'::character varying, 'district'::character varying, 'payment_method'::character varying, 'public_faq'::character varying, 'public_contact'::character varying])::text[]))))`
+- `catalog_items_label_check`: `CHECK ((length(btrim((label)::text)) > 0))`
+- `catalog_items_sort_order_check`: `CHECK (((sort_order >= 0) AND (sort_order <= 100000)))`
+- `catalog_items_value_check`: `CHECK (((value IS NULL) OR (length(value) <= 2000)))`
+- `catalog_items_created_by_fkey`: `FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE RESTRICT`
+- `catalog_items_organization_id_fkey`: `FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT`
+- `catalog_items_parent_id_fkey`: `FOREIGN KEY (parent_id) REFERENCES catalog_items(id) ON DELETE RESTRICT`
+- `catalog_items_updated_by_fkey`: `FOREIGN KEY (updated_by) REFERENCES users(id) ON DELETE RESTRICT`
+- `catalog_items_pkey`: `PRIMARY KEY (id)`
+
+Índices:
+
+- `catalog_items_global_code_uk`: `UNIQUE catalog_items USING btree (catalog_code, code) WHERE (organization_id IS NULL)`
+- `catalog_items_lookup_idx`: `catalog_items USING btree (catalog_code, organization_id, is_active, sort_order)`
+- `catalog_items_org_code_uk`: `UNIQUE catalog_items USING btree (organization_id, catalog_code, code) WHERE (organization_id IS NOT NULL)`
+- `catalog_items_parent_idx`: `catalog_items USING btree (parent_id)`
+- `catalog_items_pkey`: `UNIQUE catalog_items USING btree (id)`
+
+Disparadores:
+
+- `catalog_items_guard` → `catalog_items_guard()`
+- `catalog_items_no_delete` → `catalog_items_no_delete()`
+
 ### chat_conversations
 
 Conversaciones de SeguroChat.
@@ -1210,6 +1550,41 @@ Restricciones:
 
 - `chat_messages_conversation_idx`: `chat_messages USING btree (conversation_id, created_at)`
 - `chat_messages_pkey`: `UNIQUE chat_messages USING btree (id)`
+
+### claim_expedient_versions
+
+Versiones del expediente PDF consolidado de un trámite.
+
+| Columna | Tipo | Nulo | Valor por defecto | Clave |
+| --- | --- | --- | --- | --- |
+| id | uuid | no | gen_random_uuid() | PK |
+| claim_tracking_id | uuid | no |  | FK → claim_trackings (compuesta); UNIQUE (compuesta) |
+| user_id | uuid | no |  | FK → claim_trackings (compuesta); FK → documents (compuesta) |
+| document_id | uuid | no |  | FK → documents (compuesta); UNIQUE |
+| version_number | integer | no |  | UNIQUE (compuesta) |
+| generation_key | uuid | no |  | UNIQUE (compuesta) |
+| manifest | jsonb | no |  |  |
+| sha256 | character(64) | no |  |  |
+| created_at | timestamp with time zone | no | now() |  |
+
+Restricciones:
+
+- `claim_expedient_versions_sha256_check`: `CHECK ((sha256 ~ '^[0-9a-f]{64}$'::text))`
+- `claim_expedient_versions_version_number_check`: `CHECK ((version_number > 0))`
+- `claim_expedient_claim_owner_fk`: `FOREIGN KEY (claim_tracking_id, user_id) REFERENCES claim_trackings(id, user_id) ON DELETE RESTRICT`
+- `claim_expedient_document_owner_fk`: `FOREIGN KEY (document_id, user_id) REFERENCES documents(id, owner_user_id) ON DELETE RESTRICT`
+- `claim_expedient_versions_pkey`: `PRIMARY KEY (id)`
+- `claim_expedient_generation_key_uk`: `UNIQUE (claim_tracking_id, generation_key)`
+- `claim_expedient_version_number_uk`: `UNIQUE (claim_tracking_id, version_number)`
+- `claim_expedient_versions_document_id_key`: `UNIQUE (document_id)`
+
+Índices:
+
+- `claim_expedient_generation_key_uk`: `UNIQUE claim_expedient_versions USING btree (claim_tracking_id, generation_key)`
+- `claim_expedient_owner_created_idx`: `claim_expedient_versions USING btree (user_id, created_at DESC)`
+- `claim_expedient_version_number_uk`: `UNIQUE claim_expedient_versions USING btree (claim_tracking_id, version_number)`
+- `claim_expedient_versions_document_id_key`: `UNIQUE claim_expedient_versions USING btree (document_id)`
+- `claim_expedient_versions_pkey`: `UNIQUE claim_expedient_versions USING btree (id)`
 
 ### claim_receipts
 
@@ -1281,12 +1656,17 @@ Documentos asociados a un trámite.
 | attached_by_user_id | uuid | no |  | FK → users; FK → claim_trackings (compuesta); FK → documents (compuesta) |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| document_type_item_id | uuid | sí |  | FK → catalog_items |
+| position | integer | no | 0 |  |
+| included_in_expedient | boolean | no | true |  |
 
 Restricciones:
 
+- `claim_tracking_documents_position_ck`: `CHECK ((("position" >= 0) AND ("position" <= 10000)))`
 - `claim_tracking_documents_attached_by_user_id_fkey`: `FOREIGN KEY (attached_by_user_id) REFERENCES users(id) ON DELETE RESTRICT`
 - `claim_tracking_documents_claim_owner_fk`: `FOREIGN KEY (claim_tracking_id, attached_by_user_id) REFERENCES claim_trackings(id, user_id) ON DELETE RESTRICT`
 - `claim_tracking_documents_document_owner_fk`: `FOREIGN KEY (document_id, attached_by_user_id) REFERENCES documents(id, owner_user_id) ON DELETE RESTRICT`
+- `claim_tracking_documents_document_type_item_id_fkey`: `FOREIGN KEY (document_type_item_id) REFERENCES catalog_items(id) ON UPDATE RESTRICT ON DELETE RESTRICT`
 - `claim_tracking_documents_pkey`: `PRIMARY KEY (id)`
 - `claim_tracking_documents_pair_uk`: `UNIQUE (claim_tracking_id, document_id)`
 
@@ -1487,7 +1867,7 @@ Restricciones:
 
 ### extracted_clauses
 
-Cláusulas extraídas y confirmadas.
+Cláusulas extraídas: vigentes, pendientes de confirmar y sustituidas (histórico por reanálisis).
 
 | Columna | Tipo | Nulo | Valor por defecto | Clave |
 | --- | --- | --- | --- | --- |
@@ -1503,18 +1883,21 @@ Cláusulas extraídas y confirmadas.
 | confirmed_at | timestamp with time zone | sí |  |  |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| superseded_at | timestamp with time zone | sí |  |  |
 
 Restricciones:
 
 - `extracted_clauses_amount_ck`: `CHECK (((amount IS NULL) OR (amount >= (0)::numeric)))`
 - `extracted_clauses_currency_ck`: `CHECK (((currency IS NULL) OR ((currency)::text = ANY ((ARRAY['CRC'::character varying, 'USD'::character varying])::text[]))))`
 - `extracted_clauses_page_ck`: `CHECK ((page_number > 0))`
+- `extracted_clauses_superseded_ck`: `CHECK (((superseded_at IS NULL) OR (confirmed_at IS NOT NULL)))`
 - `extracted_clauses_type_ck`: `CHECK (((clause_type)::text = ANY ((ARRAY['coverage'::character varying, 'exclusion'::character varying, 'deductible'::character varying, 'copay'::character varying, 'limit'::character varying, 'requirement'::character varying, 'waiting_period'::character varying])::text[])))`
 - `extracted_clauses_policy_version_id_fkey`: `FOREIGN KEY (policy_version_id) REFERENCES policy_versions(id) ON DELETE CASCADE`
 - `extracted_clauses_pkey`: `PRIMARY KEY (id)`
 
 Índices:
 
+- `extracted_clauses_active_idx`: `extracted_clauses USING btree (policy_version_id, clause_type) WHERE (superseded_at IS NULL)`
 - `extracted_clauses_pkey`: `UNIQUE extracted_clauses USING btree (id)`
 - `extracted_clauses_version_type_idx`: `extracted_clauses USING btree (policy_version_id, clause_type)`
 
@@ -1532,10 +1915,12 @@ Catálogo institucional de productos.
 | is_active | boolean | no | true |  |
 | created_at | timestamp with time zone | no | now() |  |
 | updated_at | timestamp with time zone | no | now() |  |
+| category_item_id | uuid | sí |  | FK → catalog_items |
 
 Restricciones:
 
 - `insurance_products_type_ck`: `CHECK (((policy_type)::text = ANY ((ARRAY['medical'::character varying, 'auto'::character varying, 'life'::character varying, 'travel'::character varying, 'home'::character varying])::text[])))`
+- `insurance_products_category_item_id_fkey`: `FOREIGN KEY (category_item_id) REFERENCES catalog_items(id) ON DELETE RESTRICT`
 - `insurance_products_org_fk`: `FOREIGN KEY (organization_id) REFERENCES organizations(id) ON UPDATE RESTRICT ON DELETE RESTRICT`
 - `insurance_products_pkey`: `PRIMARY KEY (id)`
 - `insurance_products_id_org_uk`: `UNIQUE (id, organization_id)`
@@ -1543,6 +1928,7 @@ Restricciones:
 
 Índices:
 
+- `insurance_products_category_idx`: `insurance_products USING btree (category_item_id)`
 - `insurance_products_id_org_uk`: `UNIQUE insurance_products USING btree (id, organization_id)`
 - `insurance_products_org_active_idx`: `insurance_products USING btree (organization_id, is_active)`
 - `insurance_products_org_code_uk`: `UNIQUE insurance_products USING btree (organization_id, product_code)`

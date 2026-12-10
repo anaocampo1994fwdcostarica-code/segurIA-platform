@@ -48,6 +48,7 @@ test('solo la lista aprobada es pública', () => {
   expect(withAccess((entry) => entry.access === 'public' && !entry.documentation).sort()).toEqual([
     'GET /api/health',
     'GET /api/legal-documents/registration',
+    'GET /api/public/catalogs/:catalogCode',
     'GET /api/ready',
     'POST /api/auth/forgot-password',
     'POST /api/auth/login',
@@ -207,6 +208,7 @@ const MANAGER_ROUTERS = () => [
   require('../../src/modules/knowledge/knowledge.routes').organizationKnowledgeRouter,
   require('../../src/modules/insurance-policies/product.routes').organizationRouter,
   require('../../src/modules/assistance/assistance.routes').managerRouter,
+  require('../../src/modules/catalogs/catalog.routes').organizationCatalogRouter,
 ];
 
 test('cada router institucional exige autenticación por sí mismo', async () => {

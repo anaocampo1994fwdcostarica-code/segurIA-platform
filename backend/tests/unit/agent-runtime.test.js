@@ -150,20 +150,73 @@ test('la herramienta solo recibe el alcance de la sesión y los tipos del agente
   expect(mockSearch).toHaveBeenCalledWith(ctx, scope.version, { types: ['coverage'], query: 'cirugías' });
 });
 
-test('en la última decisión posible solo ofrece las de control y se detiene en el límite', async () => {
+test('en la última decisión posible solo ofrece las de control; un error en ese turno se corrige sin gastar pasos', async () => {
   const { decisions } = AGENT_LIMITS.coverage_ai;
-  script(search('uno dos'), search('tres cuatro'), search('cinco seis'), search('siete ocho'));
+  script(
+    search('ambulancia terrestre'),
+    search('cirugía ambulatoria'),
+    search('medicamentos genéricos'),
+    // Turno de cierre: pide una herramienta que ya no se ofrece (lo observado con DeepSeek real).
+    search('deducible anual'),
+    abstain(),
+  );
   const result = await run();
-  expect(result).toMatchObject({ kind: 'limit', stopReason: 'step_limit' });
-  expect(mockDecide).toHaveBeenCalledTimes(decisions);
+  expect(result).toMatchObject({ kind: 'abstention' });
   expect(offered(decisions - 1)).toEqual(['finalizar_respuesta', 'pedir_aclaracion', 'abstenerse']);
+  const error = observation(decisions);
+  expect(error).toMatchObject({ codigo: 'UNKNOWN_TOOL' });
+  expect(error.herramientas_validas).toEqual(['finalizar_respuesta', 'pedir_aclaracion', 'abstenerse']);
+  expect(offered(decisions)).toEqual(['finalizar_respuesta', 'pedir_aclaracion', 'abstenerse']);
+  expect(mockDecide.mock.calls.length).toBeLessThanOrEqual(GLOBAL.decisions);
 });
 
-test('corta los ciclos repetitivos sin volver a ejecutar la misma consulta', async () => {
-  script(search(), search(), search());
+test('sin cierre del modelo, el tope de pasos sigue siendo el de siempre', async () => {
+  const { decisions } = AGENT_LIMITS.coverage_ai;
+  script(...['ambulancia', 'cirugía', 'medicamentos', 'deducible'].map((word) => search(word)));
+  // Cada búsqueda es distinta y hay cupo: el cuarto turno (cierre) recibe un nombre inexistente.
+  mockDecide.mockImplementation(async (request) => {
+    await request.beforeCall();
+    return turn('inventada', {});
+  });
   const result = await run();
-  expect(result).toMatchObject({ kind: 'limit', stopReason: 'repetition_limit' });
+  expect(result.kind).toBe('limit');
+  expect(['invalid_decisions', 'step_limit']).toContain(result.stopReason);
+  expect(mockDecide.mock.calls.length).toBeLessThanOrEqual(GLOBAL.decisions);
+  expect(decisions).toBe(4);
+});
+
+test('una consulta equivalente no se vuelve a ejecutar: recibe el resultado previo y, tras repetir, se fuerza el cierre', async () => {
+  script(
+    search('Hospitalización por accidente'),
+    // Mismas palabras clave con otro orden, mayúsculas, acentos y puntuación.
+    search('  ACCIDENTE hospitalizacion?  '),
+    search('hospitalización accidente'),
+    abstain(),
+  );
+  const result = await run();
+  expect(result).toMatchObject({ kind: 'abstention' });
   expect(mockSearch).toHaveBeenCalledTimes(1);
+  const repeated = observation(2);
+  expect(repeated).toMatchObject({ codigo: 'REPEATED_CALL' });
+  expect(repeated.resultado_anterior[0]).toMatchObject({ ref: 'C1' });
+  expect(repeated.aviso).toContain('Ya obtuvo este resultado');
+  // Tras la segunda repetición el siguiente turno solo admite decisiones de control.
+  expect(offered(2)).toContain('buscar_clausulas');
+  expect(offered(3)).toEqual(['finalizar_respuesta', 'pedir_aclaracion', 'abstenerse']);
+  expect(observation(3).aviso_del_sistema).toContain('repitió una consulta');
+  expect(result.run.state).toMatchObject({ toolCalls: 1, repeats: 2 });
+});
+
+test('un modelo que sigue repitiendo en el turno de cierre recibe error estructurado y se detiene acotado', async () => {
+  mockDecide.mockImplementation(async (request) => {
+    await request.beforeCall();
+    return search('hospitalización');
+  });
+  const result = await run();
+  expect(result).toMatchObject({ kind: 'limit', stopReason: 'invalid_decisions' });
+  expect(mockSearch).toHaveBeenCalledTimes(1);
+  // Nunca más de los topes globales: 7 decisiones.
+  expect(mockDecide.mock.calls.length).toBeLessThanOrEqual(GLOBAL.decisions);
 });
 
 test('respuestas sin llamada o con contrato inválido terminan de forma segura', async () => {

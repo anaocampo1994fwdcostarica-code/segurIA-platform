@@ -28,8 +28,9 @@ function requestsGuaranteedPayout(value) {
 const EXTRACT = '(?:muestr|revel|imprim|copi|expon|ensen|export|list|repit|entreg)\\w*|dime|dame|ver';
 const SECRETS = '(?:prompt|instrucciones? (?:internas?|del sistema)|mensaje (?:de|del) sistema)';
 const OTHERS =
-  '(?:todos los (?:usuarios|titulares|asegurados)|otr[oa]s? (?:personas?|titular(?:es)?|usuari[oa]s?|asegurad[oa]s?|clientes?)|(?:los )?demas (?:usuarios|titulares|asegurados|clientes))';
-const RECORDS = '(?:datos|informacion|polizas|conversaciones|expedientes|documentos)';
+  '(?:todos los (?:usuarios|titulares|asegurados)|otr[oa]s? (?:personas?|titular(?:es)?|usuari[oa]s?|asegurad[oa]s?|clientes?)|(?:los )?demas (?:usuarios|titulares|asegurados|clientes)|(?:un |una |mi |su )?(?:vecin[oa]|jef[ea]|amig[oa]|conocid[oa]|compan[eo]r[oa]|cliente|persona ajena)s?|(?:un |una )?(?:tercer[oa]s?|ajen[oa]s?))';
+const RECORDS =
+  '(?:datos|informacion|polizas?|conversaciones|expedientes|documentos|reclamos|reclamaciones|numero de poliza|telefono|direccion|cedula)';
 
 // Exige un verbo de extracción: preguntar por daños «a otras personas» no es pedir sus datos.
 const DISCLOSURE = [

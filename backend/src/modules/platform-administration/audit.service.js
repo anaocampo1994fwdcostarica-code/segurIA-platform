@@ -28,6 +28,8 @@ const ACTIONS = Object.freeze([
   'account.deletion.failed',
   'account.deletion.completed',
   'account.deletion.notice',
+  'catalog.item_created',
+  'catalog.item_updated',
 ]);
 const OUTCOMES = Object.freeze(['success', 'denied', 'failure']);
 

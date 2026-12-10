@@ -15,6 +15,12 @@ const { adminRouter, organizationsRouter } = require('./modules/organizations/or
 const { adminPrivacyRouter, privacyRouter } = require('./modules/identity-access/privacy.routes');
 const intelligenceRouter = require('./modules/insurance-intelligence/intelligence.routes');
 const {
+  claimInsightsRouter,
+  documentInsightsRouter,
+  financeInsightsRouter,
+  policyInsightsRouter,
+} = require('./modules/insurance-intelligence/business.routes');
+const {
   adminKnowledgeRouter,
   knowledgeRouter,
   organizationKnowledgeRouter,
@@ -29,6 +35,12 @@ const {
   managerRouter: assistanceManagerRouter,
   providersRouter,
 } = require('./modules/assistance/assistance.routes');
+const {
+  adminCatalogRouter,
+  catalogRouter: catalogsRouter,
+  organizationCatalogRouter,
+  publicCatalogRouter,
+} = require('./modules/catalogs/catalog.routes');
 const dashboardRouter = require('./modules/dashboard/dashboard.routes');
 const automationRouter = require('./modules/notifications/internal.routes');
 const notificationsRouter = require('./modules/notifications/notifications.routes');
@@ -70,7 +82,8 @@ app.use(
       (req.path === '/api/policies' ||
         /^\/api\/policies\/[0-9a-f-]{36}\/versions$/i.test(req.path) ||
         /^\/api\/organizations\/current\/insurance-products\/[0-9a-f-]{36}\/terms$/i.test(req.path) ||
-        req.path === '/api/documents'),
+        req.path === '/api/documents' ||
+        /^\/api\/claims\/[0-9a-f-]{36}\/expedient\/files$/i.test(req.path)),
   }),
 );
 
@@ -94,10 +107,17 @@ app.get('/api/ready', async (req, res) => {
 
 // Documentación técnica: solo desarrollo y pruebas; producción queda cerrada.
 app.use('/api/legal-documents', legalDocumentsRouter);
+//    Catálogos: sin sesión solo preguntas frecuentes y contacto comercial.
+app.use('/api/public/catalogs', publicCatalogRouter);
 app.use('/api/auth', authRouter);
 //    Sesión (login, refresh, logout, csrf, me, recuperación): cookies y CSRF solo aquí.
 app.use('/api/auth', sessionRouter);
 // M02/M09: solo el titular autenticado puede cargar y leer sus versiones originales.
+// ADR 0034: lecturas/solicitudes de resultados de agentes, antes del router de cada dominio.
+app.use('/api/policies', policyInsightsRouter);
+app.use('/api/documents', documentInsightsRouter);
+app.use('/api/claims', claimInsightsRouter);
+app.use('/api/finance', financeInsightsRouter);
 app.use('/api/policies', policyRouter);
 app.use('/api/documents', documentRouter);
 app.use('/api/claims', claimsRouter);
@@ -106,6 +126,7 @@ app.use('/api/dashboard', dashboardRouter);
 app.use('/api/notifications', notificationsRouter);
 app.use('/api/assistance', assistanceRouter);
 app.use('/api/providers', providersRouter);
+app.use('/api/catalogs', catalogsRouter);
 app.use('/api/organizations/current', assistanceManagerRouter);
 app.use('/api/insurance-products', insuranceCatalogRouter);
 // Fases 3 y 4: agentes (solo titular) y Knowledge. Antes de /api/organizations y /api/admin.
@@ -114,6 +135,7 @@ app.use('/api/knowledge', knowledgeRouter);
 app.use('/api/organizations/current/knowledge', organizationKnowledgeRouter);
 app.use('/api/admin/knowledge', adminKnowledgeRouter);
 app.use('/api/organizations/current/insurance-products', organizationProductsRouter);
+app.use('/api/organizations/current/catalogs', organizationCatalogRouter);
 //    Organizaciones y administración de acceso (tarea 1.6): Bearer + rol/organización desde la base.
 app.use('/api/organizations', organizationsRouter);
 //    Centro de Privacidad (tarea 1.7): AccessContext; antes de /api/admin para no autenticar dos veces.
@@ -124,6 +146,7 @@ app.use('/api/admin/privacy-requests', adminPrivacyRouter);
 app.use('/api/admin/automation-runs', adminAutomationRouter);
 app.use('/api/admin/audit-logs', adminAuditRouter);
 app.use('/api/admin/integrations', adminIntegrationRouter);
+app.use('/api/admin/catalogs', adminCatalogRouter);
 app.use('/api/admin', adminRouter);
 
 registerDocumentation(app);

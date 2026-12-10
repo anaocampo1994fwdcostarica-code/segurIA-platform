@@ -2,6 +2,8 @@
 
 Fases 3–6. Decisiones IA en `docs/adr/0022-ia-documental-agentes-y-knowledge.md`; las reglas deterministas de reclamos y finanzas siguen este contrato complementario. El detalle HTTP está en `backend/openapi/seguria.openapi.json` y los esquemas Zod en `modules/insurance-intelligence/`.
 
+> **Desde el ADR 0034 (aceptado por la responsable el 2026-12-09; implementado en local, sin validar con DeepSeek)** los agentes no se invocan por rutas propias: se activan por eventos de negocio y sus resultados se leen con `InsightView` (`28-motor-interno-de-agentes.md`); las rutas por agente de este documento figuran como retiradas. Los contratos de entrada y salida de cada agente siguen vigentes.
+>
 > **Desde el ADR 0032** los ocho agentes se ejecutan en el motor compartido (`23-motor-de-agentes.md`): lo que sigue sobre una sola llamada y selección determinista describe la versión anterior. Se mantienen las entradas, las salidas validadas y las prohibiciones. Las respuestas añaden `activity`, `stopReason` (cómo terminó el bucle) y, en SeguroChat, `clarification` y `calculation`. Rutas nuevas: `GET` y `DELETE /api/ai/memory`, `DELETE /api/ai/memory/{memoryId}`.
 
 ## 1. Contratos de agentes
@@ -32,14 +34,16 @@ Prompts versionados en `prompts.js` (`<agente>.v2`).
 | Ruta | Rol | Función |
 |---|---|---|
 | `GET/PUT /api/privacy/consents/ai_processing` | asegurado | Texto, estado y decisión |
-| `GET /api/ai/agents`, `GET /api/ai/interactions` | asegurado | Catálogo e historial de metadatos |
+| `GET /api/ai/interactions` | asegurado | Historial de metadatos (`GET /api/ai/agents` **retirado**, ADR 0034) |
 | `GET/POST /api/ai/policies/:p/versions/:v/analysis`, `POST …/confirm` | asegurado | Procesar, consultar, confirmar |
 | `GET /api/ai/policies/:p/versions/:v/pages/:n` | asegurado | Verificar una cita |
-| `POST /api/ai/{coverage,exclusions,cost-advisor,document-check}` | asegurado | Agentes |
+| ~~`POST /api/ai/{coverage,exclusions,cost-advisor,document-check}`~~ | — | **Retiradas** (ADR 0034): ver las rutas `…/insights`, `…/cost-estimate` y `/api/finance/insights` de más abajo y `28` §7 |
 | `/api/claims` (GET/POST), `/api/claims/:id` (GET/PATCH), `.../requirements`, `.../documents`, `.../receipts` | asegurado titular | Seguimiento personal, requisitos, documentos privados, estados e historial de abonos |
 | `GET/POST /api/finance/expenses`, `GET /api/finance/summary` | asegurado | Movimientos pagados, filtros y totales separados por CRC/USD |
-| `POST /api/ai/claims/:claimId/assistant`, `POST /api/ai/claims/:claimId/document-check`, `GET /api/ai/financial-insights` | asegurado titular | Orientación citada y explicaciones de métricas propias |
-| `GET/POST /api/ai/conversations`, `GET/DELETE …/:id`, `POST …/:id/messages` | asegurado | Copilot |
+| ~~`POST /api/ai/claims/:claimId/assistant`, `POST /api/ai/claims/:claimId/document-check`, `GET /api/ai/financial-insights`~~ | — | **Retiradas** (ADR 0034). Sustituidas por `GET/POST /api/claims/:id/insights(/refresh)` y `GET/POST /api/finance/insights` (orientación citada y explicaciones de métricas propias) |
+| `GET/POST /api/policies/:p/versions/:v/insights(/refresh)`, `POST /api/policies/:p/cost-estimate`, `GET /api/policies/:p/cost-estimates`, `GET /api/documents/insights` | asegurado titular | Resultados de agentes activados por eventos de negocio (`InsightView`, `28` §7) |
+| `GET /api/admin/ai-engine` | administrador | Panel «Motor de inteligencia artificial» (agregados sin contenido) |
+| `GET/POST /api/ai/conversations`, `GET/DELETE …/:id`, `POST …/:id/messages` | asegurado | Asistente SegurIA |
 | `GET /api/knowledge`, `GET /api/knowledge/:id` | asegurado | Lectura según visibilidad |
 | `GET/POST /api/organizations/current/knowledge`, `POST …/:id/publish` | gestor | Contenido de su organización |
 | `GET/POST /api/admin/knowledge`, `POST …/:id/publish` | administrador | Contenido de plataforma |
@@ -76,7 +80,7 @@ Migraciones IA previas `20261209000001`–`20261209000004`; fases 5–6 agregan 
 | RF-30 / HU-30 CoverageAI | Implementado |
 | RF-31 / HU-31 ExclusionAI | Implementado |
 | RF-32 / HU-32 CostAdvisor | Implementado; los gastos pagados se registran separadamente y el cálculo no usa IA |
-| RF-33 / HU-33 ClaimAssistant | Implementado (simulado y DeepSeek real con datos sintéticos): orientación, requisitos y citas verificadas; sin decisión de elegibilidad |
+| RF-33 / HU-33 ClaimAssistant | Implementado (simulado y DeepSeek real con datos sintéticos): orientación, requisitos y citas verificadas; contactos del directorio autorizado adjuntados sin modelo; sin decisión de elegibilidad |
 | RF-34 / HU-34 DocumentCheck | Implementado con metadatos de documentos privados asociados a requisitos del seguimiento |
 | RF-35 / HU-35 FinancialInsights | Implementado (simulado y DeepSeek real con datos sintéticos) sobre agregados deterministas separados por moneda |
 | RF-36 / HU-36 SeguroChat | Implementado |

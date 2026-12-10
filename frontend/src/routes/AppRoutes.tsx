@@ -2,7 +2,9 @@
 // Tarea 1.6: los tres portales exigen sesión (RequireAuth) y rol (RequireRole). Es navegación:
 // la autorización real la decide siempre el backend.
 import { Suspense, type ComponentType, type ReactElement } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
+import AccessibilityShell from "../accessibility/AccessibilityShell";
+import StopSpeechOnLeave from "../accessibility/StopSpeechOnLeave";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
 import NotFoundPage from "../pages/public/NotFoundPage";
 import HomePage from "../pages/public/HomePage";
@@ -26,10 +28,10 @@ import DocumentsPage from "../pages/private/DocumentsPage";
 import InsuranceProductsPage from "../pages/private/InsuranceProductsPage";
 import PolicyAnalysisPage from "../pages/private/PolicyAnalysisPage";
 import CopilotPage from "../pages/private/CopilotPage";
-import AgentsPage from "../pages/private/AgentsPage";
 import KnowledgePage from "../pages/private/KnowledgePage";
 import KnowledgeAdminPage from "../pages/private/KnowledgeAdminPage";
 import ClaimsPage from "../pages/private/ClaimsPage";
+import CatalogAdminPage from "../pages/private/CatalogAdminPage";
 import FinancePage from "../pages/private/FinancePage";
 import InsuredDashboardPage from "../pages/private/InsuredDashboardPage";
 import AssistancePage from "../pages/private/AssistancePage";
@@ -51,7 +53,6 @@ const ROLE_PAGES: Record<RolePath, ReactElement> = {
   "/asegurado/polizas/:policyId": <PolicyDetailPage />,
   "/asegurado/polizas/:policyId/analisis": <PolicyAnalysisPage />,
   "/asegurado/copilot": <CopilotPage />,
-  "/asegurado/agentes": <AgentsPage />,
   "/asegurado/conocimiento": <KnowledgePage />,
   "/asegurado/documentos": <DocumentsPage />,
   "/asegurado/notificaciones": <NotificationsPage />,
@@ -62,9 +63,11 @@ const ROLE_PAGES: Record<RolePath, ReactElement> = {
   "/aseguradora/productos": <InsuranceProductsPage />,
   "/aseguradora/documentos": <DocumentsPage />,
   "/aseguradora/conocimiento": <KnowledgeAdminPage />,
+  "/aseguradora/catalogos": <CatalogAdminPage />,
   "/aseguradora/perfil": <ProfilePage />,
   "/admin": <PlatformAdminPage />,
   "/admin/conocimiento": <KnowledgeAdminPage />,
+  "/admin/catalogos": <CatalogAdminPage />,
   "/admin/perfil": <ProfilePage />,
 };
 
@@ -77,55 +80,67 @@ export function AppRoutes({
 }) {
   const DesignSystemPage = designSystemPage;
   return (
-    <Routes>
-      {/* Área pública. Temporal: diagnóstico técnico (no es la página de inicio definitiva). */}
-      <Route path="/" element={<HomePage />} />
-      <Route path="/system-status" element={<SystemStatusPage />} />
-      <Route path="/seguros/:slug" element={<InsuranceInformationPage />} />
-      <Route
-        path="/soluciones-empresariales"
-        element={<BusinessSolutionsPage />}
-      />
-      <Route path="/registro" element={<RegistrationPage />} />
-      <Route path="/verificar-correo" element={<EmailVerificationPage />} />
-      <Route path="/iniciar-sesion" element={<LoginPage />} />
-      <Route path="/recuperar-contrasena" element={<RecoverPasswordPage />} />
-      <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
-
-      <Route path="/cuenta-eliminada" element={<AccountDeletedPage />} />
-
-      {/* Rutas autenticadas: el guardián restaura la sesión y no muestra contenido privado
-            hasta confirmarla (la autorización real la decide siempre el backend). */}
-      <Route element={<RequireAuth />}>
-        <Route path="/inicio" element={<RoleHomeRedirect />} />
-        <Route element={<PrivateLayout />}>
-          <Route path="/mi-cuenta" element={<MyAccountPage />} />
-          <Route path="/cuenta/eliminar" element={<DeleteAccountPage />} />
-          {(Object.keys(ROLE_ROUTES) as UserRole[]).map((role) => (
-            <Route key={role} element={<RequireRole roles={[role]} />}>
-              {ROLE_ROUTES[role].map((path) => (
-                <Route key={path} path={path} element={ROLE_PAGES[path]} />
-              ))}
-            </Route>
-          ))}
-        </Route>
-      </Route>
-
-      {development && DesignSystemPage && (
+    // Un único proveedor y botón de accesibilidad para todas las pantallas.
+    <AccessibilityShell>
+      <StopSpeechOnLeave />
+      <Routes>
+        {/* Área pública. Temporal: diagnóstico técnico (no es la página de inicio definitiva). */}
+        <Route path="/" element={<HomePage />} />
+        <Route path="/system-status" element={<SystemStatusPage />} />
+        <Route path="/seguros/:slug" element={<InsuranceInformationPage />} />
         <Route
-          path="/design-system"
-          element={
-            <Suspense fallback={<p>Cargando sistema de diseño…</p>}>
-              <DesignSystemPage />
-            </Suspense>
-          }
+          path="/soluciones-empresariales"
+          element={<BusinessSolutionsPage />}
         />
-      )}
-      {development && (
-        <Route path="/auth-preview" element={<AuthPreviewPage />} />
-      )}
+        <Route path="/registro" element={<RegistrationPage />} />
+        <Route path="/verificar-correo" element={<EmailVerificationPage />} />
+        <Route path="/iniciar-sesion" element={<LoginPage />} />
+        <Route path="/recuperar-contrasena" element={<RecoverPasswordPage />} />
+        <Route path="/restablecer-contrasena" element={<ResetPasswordPage />} />
 
-      <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+        <Route path="/cuenta-eliminada" element={<AccountDeletedPage />} />
+
+        {/* Rutas autenticadas: el guardián restaura la sesión y no muestra contenido privado
+              hasta confirmarla (la autorización real la decide siempre el backend). */}
+        <Route element={<RequireAuth />}>
+          <Route path="/inicio" element={<RoleHomeRedirect />} />
+          <Route element={<PrivateLayout />}>
+            <Route path="/mi-cuenta" element={<MyAccountPage />} />
+            <Route path="/cuenta/eliminar" element={<DeleteAccountPage />} />
+            {/* «Agentes IA» ya no existe: sus funciones viven en cada módulo. La ruta
+                antigua solo se conserva para no romper marcadores. */}
+            <Route element={<RequireRole roles={["insured"]} />}>
+              <Route
+                path="/asegurado/agentes"
+                element={<Navigate to="/asegurado/polizas" replace />}
+              />
+            </Route>
+            {(Object.keys(ROLE_ROUTES) as UserRole[]).map((role) => (
+              <Route key={role} element={<RequireRole roles={[role]} />}>
+                {ROLE_ROUTES[role].map((path) => (
+                  <Route key={path} path={path} element={ROLE_PAGES[path]} />
+                ))}
+              </Route>
+            ))}
+          </Route>
+        </Route>
+
+        {development && DesignSystemPage && (
+          <Route
+            path="/design-system"
+            element={
+              <Suspense fallback={<p>Cargando sistema de diseño…</p>}>
+                <DesignSystemPage />
+              </Suspense>
+            }
+          />
+        )}
+        {development && (
+          <Route path="/auth-preview" element={<AuthPreviewPage />} />
+        )}
+
+        <Route path="*" element={<NotFoundPage />} />
+      </Routes>
+    </AccessibilityShell>
   );
 }

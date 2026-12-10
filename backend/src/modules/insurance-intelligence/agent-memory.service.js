@@ -190,6 +190,14 @@ async function forget(userId, transaction) {
   await AgentMemory.destroy({ where: { userId }, transaction });
 }
 
+/** Invalida los recuerdos que dependen de una versión cuyas cláusulas se reemplazaron (ADR 0033). */
+async function invalidateForVersion(ctx, policyVersionId, transaction) {
+  await AgentMemory.update(
+    { invalidatedAt: new Date() },
+    { where: { ...ownerScope(ctx), policyVersionId, invalidatedAt: null }, transaction },
+  );
+}
+
 async function forgetConversation(ctx, conversationId, transaction) {
   await consent.lockOwner(ctx, transaction);
   await consent.bumpMemoryGeneration(ctx.userId, transaction);
@@ -228,6 +236,7 @@ module.exports = {
   forget,
   forgetConversation,
   forgetOwn,
+  invalidateForVersion,
   listOwn,
   recall,
   recordRun,

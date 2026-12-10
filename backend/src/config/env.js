@@ -2,6 +2,7 @@
 // Si alguna falta o es inválida, el servidor NO inicia (doc FWD 01 §6).
 // Las credenciales de migraciones NO se validan aquí: la aplicación no las necesita.
 const { z } = require('zod');
+const os = require('node:os');
 const path = require('node:path');
 const { checkEnvironmentTarget } = require('./environment-guard');
 const { isManualWrapperAuthorized } = require('./manual-runtime-context');
@@ -126,9 +127,40 @@ const envSchema = z.object({
     .string()
     .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
     .default('0'),
+  // Libro local de gasto de otra base (p. ej. la evaluación real en seguria_test). Se descuenta del
+  // presupuesto en cada reserva. Sin valor: activo con deepseek fuera de test; cadena vacía lo apaga.
+  AI_EXTERNAL_LEDGER_FILE: z.string().optional(),
+  // ADR 0035: autorización explícita para consumir el proveedor REAL. 'off' (predeterminado): nada;
+  // 'manual': solo lo que pide una persona; 'automatic': también eventos automáticos y recuperados.
+  AI_REAL_EXECUTION: z.enum(['off', 'manual', 'automatic']).default('off'),
+  // Libro compartido entre procesos y bases con el tope TOTAL de gasto real. Sin valor: en el perfil
+  // local con deepseek fuera de test. Cadena vacía lo apaga.
+  AI_SHARED_LEDGER_FILE: z.string().optional(),
+  AI_TOTAL_CAP_USD: z
+    .string()
+    .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
+    .default('0.10'),
   AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),
+
+  // ADR 0034: orquestación interna de agentes por eventos de negocio. AGENT_JOBS_ENABLED sin valor:
+  // activo en desarrollo y pruebas, apagado en demo y producción (ver el cálculo al final).
+  AGENT_JOBS_ENABLED: z
+    .enum(['false', 'true'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
+  AGENT_JOBS_INLINE: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  AGENT_JOBS_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  AGENT_JOBS_LEASE_SECONDS: z.coerce.number().int().min(60).max(900).default(90),
+  AGENT_JOBS_DRAIN_BATCH: z.coerce.number().int().min(1).max(20).default(3),
+  // Tope de activaciones AUTOMÁTICAS por titular en 24 h y fracción del presupuesto reservada para
+  // el Asistente y las solicitudes explícitas.
+  AGENT_AUTO_DAILY_LIMIT: z.coerce.number().int().min(1).max(200).default(12),
+  AGENT_AUTO_BUDGET_RESERVE_PCT: z.coerce.number().int().min(0).max(90).default(20),
 
   // M12 (ADR 0025): secreto de firma de n8n. Vacío: los endpoints internos no existen.
   AUTOMATION_HMAC_SECRET: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
@@ -305,4 +337,24 @@ if (targetProblems.length > 0) {
   process.exit(1);
 }
 
-module.exports = Object.freeze({ ...result.data, DB_SSL_CA });
+const AGENT_JOBS_ENABLED = result.data.AGENT_JOBS_ENABLED ?? !productionLike;
+const AI_EXTERNAL_LEDGER_FILE =
+  result.data.AI_EXTERNAL_LEDGER_FILE ??
+  (result.data.LLM_PROVIDER === 'deepseek' && result.data.NODE_ENV !== 'test'
+    ? path.resolve(__dirname, '../../evals/.gasto-real.json')
+    : '');
+
+// Fuera de OneDrive: la sincronización puede romper el bloqueo exclusivo del archivo.
+const AI_SHARED_LEDGER_FILE =
+  result.data.AI_SHARED_LEDGER_FILE ??
+  (result.data.LLM_PROVIDER === 'deepseek' && result.data.NODE_ENV !== 'test'
+    ? path.join(process.env.LOCALAPPDATA ?? os.homedir(), 'SegurIA', 'ai-ledger.jsonl')
+    : '');
+
+module.exports = Object.freeze({
+  ...result.data,
+  AGENT_JOBS_ENABLED,
+  AI_EXTERNAL_LEDGER_FILE,
+  AI_SHARED_LEDGER_FILE,
+  DB_SSL_CA,
+});

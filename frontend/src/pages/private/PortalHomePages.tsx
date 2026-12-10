@@ -56,7 +56,7 @@ export function InsuredHomePage() {
         {" · "}
         <a href="/asegurado/reembolsos">Mis reembolsos</a>
         {" · "}
-        <a href="/asegurado/finanzas">SegurIA Finance</a>
+        <a href="/asegurado/finanzas">Finanzas</a>
       </p>
     </PortalIntro>
   );
@@ -130,7 +130,7 @@ export function InsurerHomePage() {
         ) : (
           <Alert tone="warning">
             Su cuenta no está asociada a una aseguradora activa. Contacte al
-            administrador de la plataforma.
+            Administrador de SegurIA.
           </Alert>
         ))}
     </PortalIntro>
@@ -141,10 +141,10 @@ export function AdminHomePage() {
   return (
     <PortalIntro
       title="Administración de la plataforma"
-      lead="Administre organizaciones aseguradoras y el acceso de sus gestores. La administración no incluye acceso al contenido privado de los asegurados."
+      lead="Administre organizaciones aseguradoras y el acceso de sus administradores de aseguradora. La administración no incluye acceso al contenido privado de los asegurados."
       upcoming={[
         "Organizaciones aseguradoras",
-        "Gestores y asignación de acceso",
+        "Administradores de aseguradora y asignación de acceso",
         "Estado técnico de la plataforma",
       ]}
     />

@@ -1,6 +1,6 @@
 // Tarea 1.6: protección de rutas por rol, redirección por rol, portales y cierre de sesión.
 // La sesión se restaura con el coordinador real y una API simulada (datos sintéticos).
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -121,7 +121,33 @@ describe("acceso no autorizado", () => {
 });
 
 describe("portales", () => {
-  it("el gestor ve su aseguradora leída de /me", async () => {
+  it.each<[UserRole, string, string, string]>([
+    ["insured", "SegurIA", "Portal del asegurado", "Asegurado"],
+    [
+      "insurer_manager",
+      "SegurIA Business",
+      "Portal de la aseguradora",
+      "Administrador de aseguradora",
+    ],
+    [
+      "platform_admin",
+      "SegurIA Administración",
+      "Portal interno del proveedor tecnológico",
+      "Administrador de SegurIA",
+    ],
+  ])(
+    "%s ve la identidad y la denominación de su portal",
+    async (role, name, descriptor, label) => {
+      renderAs(role, "/inicio");
+      const banner = await screen.findByRole("banner");
+      expect(within(banner).getByText(name)).toBeInTheDocument();
+      expect(within(banner).getByText(descriptor)).toBeInTheDocument();
+      expect(within(banner).getByText(label)).toBeInTheDocument();
+      expect(document.title).toBe(name);
+    },
+  );
+
+  it("el administrador de aseguradora ve su aseguradora leída de /me", async () => {
     const built = renderAs("insurer_manager", "/aseguradora");
     built.api.getMe.mockResolvedValue({
       user: {
@@ -144,7 +170,7 @@ describe("portales", () => {
     ).toBeInTheDocument();
   });
 
-  it("gestor sin aseguradora activa: aviso; error de red: reintento", async () => {
+  it("administrador de aseguradora sin aseguradora activa: aviso; error de red: reintento", async () => {
     const built = renderAs("insurer_manager", "/aseguradora");
     built.api.getMe.mockRejectedValueOnce(
       httpError(503, "SERVICE_UNAVAILABLE"),
@@ -165,9 +191,7 @@ describe("portales", () => {
     const nav = screen.getByRole("navigation", { name: "Navegación privada" });
     expect(nav).toHaveTextContent("Inicio");
     expect(nav).toHaveTextContent("Mi cuenta");
-    expect(
-      screen.getByText("Administrador de la plataforma"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Administrador de SegurIA")).toBeInTheDocument();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Cerrar sesión" }));

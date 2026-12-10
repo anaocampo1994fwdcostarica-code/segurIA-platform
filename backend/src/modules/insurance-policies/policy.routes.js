@@ -8,6 +8,7 @@ const AppError = require('../../shared/errors/AppError');
 const service = require('./policy.service');
 const { parseVersion } = require('./policy.schema');
 const { MAX_BYTES } = require('../document-management/document-storage.service');
+const jobs = require('../insurance-intelligence/agent-events.service');
 
 const router = express.Router();
 const upload = multer({
@@ -47,9 +48,12 @@ router.get(
 router.post(
   '/',
   parseUpload,
-  handle(async (req, res) =>
-    res.status(201).json({ policy: await service.create(req.accessContext, req.body, req.file) }),
-  ),
+  handle(async (req, res) => {
+    const policy = await service.create(req.accessContext, req.body, req.file);
+    // Tras confirmar la transacción; un fallo de IA nunca revierte ni retrasa el alta.
+    await jobs.emitSafely(req.accessContext, 'policy_created', { policyId: policy.id, versionId: policy.versionId });
+    res.status(201).json({ policy });
+  }),
 );
 router.get(
   '/:policyId',
@@ -60,17 +64,19 @@ router.post(
   parseUpload,
   handle(async (req, res) => {
     const effectiveFrom = parseVersion(req.body);
-    res
-      .status(201)
-      .json({ version: await service.addVersion(req.accessContext, id(req.params.policyId), effectiveFrom, req.file) });
+    const policyId = id(req.params.policyId);
+    const version = await service.addVersion(req.accessContext, policyId, effectiveFrom, req.file);
+    await jobs.emitSafely(req.accessContext, 'policy_version_added', { policyId, versionId: version.id });
+    res.status(201).json({ version });
   }),
 );
 router.post(
   '/:policyId/versions/:versionId/confirm',
   handle(async (req, res) => {
-    res.json({
-      version: await service.confirmVersion(req.accessContext, id(req.params.policyId), id(req.params.versionId)),
-    });
+    const policyId = id(req.params.policyId);
+    const version = await service.confirmVersion(req.accessContext, policyId, id(req.params.versionId));
+    await jobs.emitSafely(req.accessContext, 'analysis_confirmed', { policyId, versionId: version.id });
+    res.json({ version });
   }),
 );
 router.get(

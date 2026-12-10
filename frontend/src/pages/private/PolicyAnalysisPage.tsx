@@ -5,21 +5,13 @@ import { Alert } from "../../components/design-system";
 import AnalysisView from "../../components/intelligence/AnalysisView";
 import ConsentGate from "../../components/intelligence/ConsentGate";
 import LoadState from "../../components/intelligence/LoadState";
-import ModeNotice from "../../components/intelligence/ModeNotice";
 import VersionSelect from "../../components/intelligence/VersionSelect";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
-import { useResource } from "../../hooks/useResource";
-import { getAgents } from "../../services/intelligenceService";
 
 export default function PolicyAnalysisPage() {
   const { policyId = "" } = useParams();
   const [params] = useSearchParams();
   const selection = usePolicySelection(policyId, params.get("versionId") ?? "");
-  const agents = useResource(
-    getAgents,
-    "No pudimos consultar el estado de la IA.",
-  );
-  const mode = agents.data?.mode;
   const { policies, error, versionId } = selection;
 
   function content() {
@@ -44,8 +36,7 @@ export default function PolicyAnalysisPage() {
             <AnalysisView
               key={versionId}
               target={{ policyId, versionId }}
-              mode={mode}
-              canRun={granted && mode !== "disabled"}
+              canRun={granted}
             />
           )}
         </ConsentGate>
@@ -57,19 +48,9 @@ export default function PolicyAnalysisPage() {
     <div className="insurance-page ai-page">
       <Link to={`/asegurado/polizas/${policyId}`}>← Detalle de la póliza</Link>
       <header>
-        <p className="private-portal__eyebrow">SegurIA Intelligence</p>
+        <p className="private-portal__eyebrow">Su espacio de asegurado</p>
         <h1>Análisis de su póliza</h1>
       </header>
-      <ModeNotice
-        mode={mode}
-        model={agents.data?.model}
-        budgetAvailable={agents.data?.budgetAvailable}
-      />
-      {agents.error && (
-        <Alert tone="warning">
-          No pudimos confirmar el proveedor ni el modo de IA activos.
-        </Alert>
-      )}
       {content()}
     </div>
   );

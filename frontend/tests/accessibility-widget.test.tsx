@@ -7,6 +7,11 @@ import { PREFERENCES_STORAGE_KEY } from "../src/accessibility/types";
 import HomePage from "../src/pages/public/HomePage";
 import { installSpeechMock, makeVoice } from "./helpers/speechMock";
 
+jest.mock("../src/config", () => ({
+  API_BASE_URL: "",
+  API_TIMEOUT_MS: 10_000,
+}));
+
 const html = document.documentElement;
 const openButton = () =>
   screen.getByRole("button", { name: "Abrir menú de accesibilidad" });

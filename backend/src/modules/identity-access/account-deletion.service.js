@@ -23,6 +23,7 @@ const documents = require('../document-management/document.service');
 const storage = require('../document-management/document-storage.service');
 const finance = require('../insurance-finance/finance.service');
 const agentMemory = require('../insurance-intelligence/agent-memory.service');
+const agentOrchestration = require('../insurance-intelligence/agent-orchestration.service');
 const conversations = require('../insurance-intelligence/chat.service');
 const interactions = require('../insurance-intelligence/interaction.service');
 const policies = require('../insurance-policies/policy.service');
@@ -35,6 +36,7 @@ const { comparePassword } = require('./password.service');
 // Orden compatible con las claves foráneas: lo que referencia se borra antes que lo referenciado.
 const ERASERS = [
   finance,
+  agentOrchestration,
   agentMemory,
   claims,
   conversations,

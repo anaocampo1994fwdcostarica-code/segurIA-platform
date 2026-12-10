@@ -16,7 +16,7 @@ con las 9 primeras de las 32 migraciones y sin datos.
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
 | M01 Panel · M02 Pólizas · M09 Documentos | Sí | Almacenamiento duradero remoto; sin OCR (fuera de alcance) |
-| M03–M05 Inteligencia, Copilot y 8 agentes | Sí: motor de agentes con herramientas, memoria y bucle (ADR 0032), validado solo con el proveedor simulado, con 64 casos de evaluación (`docs/arquitectura/24-evaluacion-de-agentes.md`). DeepSeek real se validó con la versión anterior, sin bucle | Validación real del motor; validación jurídica |
+| M03–M05 Inteligencia, Asistente y 8 agentes | Sí: motor de agentes con herramientas, memoria y bucle (ADR 0032), validado solo con el proveedor simulado, con 64 casos de evaluación (`docs/arquitectura/24-evaluacion-de-agentes.md`). DeepSeek real se validó con la versión anterior, sin bucle | Validación real del motor; validación jurídica |
 | M06 Asistencia · M10 Knowledge · M11 Proveedores | Sí | Contactos sintéticos |
 | M07 Reembolsos · M08 Finanzas | Sí (control personal) | — |
 | M12 Notificaciones | Bandeja, preferencias y estado de entrega por aviso | Correo real desactivado; webhook de Resend inactivo («entregado» solo con eventos sintéticos) |
@@ -217,7 +217,7 @@ sin autorización.
 Gestiona sus pólizas, documentos, consultas, asistencia,
 reembolsos e indemnizaciones personales.
 
-### Gestor de aseguradora
+### Administrador de aseguradora
 
 Administra información institucional, productos,
 procedimientos, proveedores, contactos y estadísticas

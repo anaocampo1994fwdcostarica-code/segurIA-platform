@@ -55,6 +55,12 @@ async function start() {
   purgeIntegrationLogs();
   setInterval(purgeIntegrationLogs, 24 * 60 * 60 * 1000).unref();
 
+  // ADR 0034: recupera trabajos de agentes que quedaron «en curso» tras un cierre inesperado.
+  // No crea temporizadores ni ejecuta modelos por sí mismo; solo solo si hay trabajos pendientes.
+  require('./modules/insurance-intelligence/agent-orchestration.service')
+    .bootstrap()
+    .catch((error) => console.error(`No se pudo recuperar trabajos de agentes: ${error.name}`));
+
   server.on('error', (err) => {
     console.error(`No se pudo iniciar el servidor: ${err.code ?? err.message}`);
     process.exit(1);

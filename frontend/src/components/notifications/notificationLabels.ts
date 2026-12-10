@@ -31,12 +31,6 @@ export const NOTIFICATION_TYPES = Object.keys(
 export const typeLabel = (type: NotificationType) =>
   NOTIFICATION_TYPE_INFO[type]?.label ?? "Aviso";
 
-export const formatDateTime = (value: string) =>
-  new Date(value).toLocaleString("es-CR", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-
 export const notificationTitleId = (id: string) => `notification-${id}-title`;
 
 const DELIVERY_STATUS: Record<EmailDeliveryStatus, string> = {

@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
+import { pdfjsAssets } from "./vite-plugins/pdfjs-assets.ts";
 import { assertManualViteEnvironment } from "./src/manual-vite-environment.js";
 
 // El proxy SOLO funciona con `npm run dev`. Reenvía /api al backend local para
@@ -15,7 +16,7 @@ export default defineConfig(({ mode }) => {
     });
   }
   return {
-    plugins: [react()],
+    plugins: [react(), pdfjsAssets()],
     server: {
       // Solo loopback (no expone el servidor a la red). Abrir con http://localhost:5173;
       // El proxy mantiene IPv4 explícito hacia el backend.

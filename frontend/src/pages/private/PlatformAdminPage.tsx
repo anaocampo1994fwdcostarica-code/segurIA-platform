@@ -1,20 +1,23 @@
 import { useCallback, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
+import { ROLE_LABELS } from "../../auth/roleHome";
 import AuditLog from "../../components/admin/AuditLog";
 import AutomationRuns from "../../components/admin/AutomationRuns";
 import { describeService } from "../../components/admin/integrationLabels";
 import IntegrationEvents from "../../components/admin/IntegrationEvents";
 import Integrations from "../../components/admin/Integrations";
+import PortalHero from "../../components/dashboard/PortalHero";
+import StatCard from "../../components/dashboard/StatCard";
 import { Alert, Button, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
+import AiEngineOverview from "../../components/platform/AiEngineOverview";
 import { useAction } from "../../hooks/useAction";
 import { useResource } from "../../hooks/useResource";
 import * as platform from "../../services/platformService";
+import { formatDate, formatMoney } from "../../utils/format";
 
 const labels: Record<string, string> = {
-  insured: "Asegurado",
-  insurer_manager: "Gestor",
-  platform_admin: "Administrador",
+  ...ROLE_LABELS,
   active: "Activa",
   suspended: "Suspendida",
   received: "Recibida",
@@ -125,54 +128,50 @@ export default function PlatformAdminPage() {
 
   if (!data)
     return (
-      <main className="phase-page">
+      <div className="phase-page">
         <h1>Administración de la plataforma</h1>
         <LoadState
           error={resource.error}
           label="Cargando indicadores del sistema"
           onRetry={() => void resource.reload()}
         />
-      </main>
+      </div>
     );
   const summary = data.overview;
   return (
-    <main className="phase-page dashboard-page">
-      <header>
-        <p className="phase-muted">Operación técnica</p>
-        <h1>Administración del sistema</h1>
-        <p>
-          Gestione accesos institucionales y revise indicadores agregados sin
-          consultar contenido privado.
-        </p>
-      </header>
+    <div className="phase-page dashboard-page">
+      <PortalHero
+        eyebrow="Operación técnica"
+        title="Administración del sistema"
+        lead="Gestione accesos institucionales y revise indicadores agregados sin consultar contenido privado."
+      />
       {(resource.error || action.error) && (
         <Alert tone="error">{resource.error ?? action.error}</Alert>
       )}
-      <section className="dashboard-metrics">
-        <Card>
-          <span>Usuarios</span>
-          <strong>
-            {Object.values(summary.users.byRole).reduce(
-              (total, count) => total + count,
-              0,
-            )}
-          </strong>
-          <small>
-            {Object.entries(summary.users.byRole)
-              .map(([key, value]) => `${labels[key] ?? key}: ${value}`)
-              .join(" · ")}
-          </small>
-        </Card>
-        <Card>
-          <span>Organizaciones</span>
-          <strong>{data.organizations.length}</strong>
-          <small>gestionadas en la plataforma</small>
-        </Card>
-        <Card>
-          <span>Solicitudes de privacidad</span>
-          <strong>{data.requests.length}</strong>
-          <small>metadatos de atención</small>
-        </Card>
+      <section className="stat-grid" aria-label="Indicadores de la plataforma">
+        <StatCard
+          icon="users"
+          label="Usuarios"
+          value={Object.values(summary.users.byRole).reduce(
+            (total, count) => total + count,
+            0,
+          )}
+          hint={Object.entries(summary.users.byRole)
+            .map(([key, value]) => `${labels[key] ?? key}: ${value}`)
+            .join(" · ")}
+        />
+        <StatCard
+          icon="building"
+          label="Organizaciones"
+          value={data.organizations.length}
+          hint="gestionadas en la plataforma"
+        />
+        <StatCard
+          icon="privacy"
+          label="Solicitudes de privacidad"
+          value={data.requests.length}
+          hint="metadatos de atención"
+        />
       </section>
       <div className="dashboard-columns">
         <Card>
@@ -193,8 +192,9 @@ export default function PlatformAdminPage() {
             })}
           </dl>
           <p>
-            Consumo informativo IA: USD {summary.aiConsumption.committedUsd} /
-            USD {summary.aiConsumption.budgetLimitUsd};{" "}
+            Consumo informativo IA:{" "}
+            {formatMoney(summary.aiConsumption.committedUsd, "USD")} /{" "}
+            {formatMoney(summary.aiConsumption.budgetLimitUsd, "USD")};{" "}
             {summary.aiConsumption.attempts} intentos contabilizados.
           </p>
           <p>
@@ -258,7 +258,8 @@ export default function PlatformAdminPage() {
       <Card>
         <h2>Asignación de acceso</h2>
         <p>
-          Solo se asignan los roles asegurado y gestor. El rol administrador
+          Solo se asignan los roles {ROLE_LABELS.insured} y{" "}
+          {ROLE_LABELS.insurer_manager}. El rol {ROLE_LABELS.platform_admin}{" "}
           nunca se concede desde esta interfaz.
         </p>
         <form className="phase-form" onSubmit={(event) => void lookup(event)}>
@@ -292,8 +293,10 @@ export default function PlatformAdminPage() {
                   )
                 }
               >
-                <option value="insured">Asegurado</option>
-                <option value="insurer_manager">Gestor de aseguradora</option>
+                <option value="insured">{ROLE_LABELS.insured}</option>
+                <option value="insurer_manager">
+                  {ROLE_LABELS.insurer_manager}
+                </option>
               </select>
             </label>
             {selectedRole === "insurer_manager" && (
@@ -333,7 +336,7 @@ export default function PlatformAdminPage() {
                   </strong>
                   <small>
                     {labels[request.status] ?? request.status} ·{" "}
-                    {new Date(request.createdAt).toLocaleDateString("es-CR")}
+                    {formatDate(request.createdAt)}
                   </small>
                 </span>
                 {request.requestType === "deletion" ? (
@@ -375,14 +378,14 @@ export default function PlatformAdminPage() {
           <p>No hay solicitudes de privacidad pendientes.</p>
         )}
       </Card>
+      <AiEngineOverview />
       <Integrations />
       <IntegrationEvents />
       <AutomationRuns />
       <AuditLog />
       <nav className="dashboard-links" aria-label="Administración">
         <Link to="/admin/conocimiento">Fuentes globales</Link>
-        <Link to="/aseguradora">Portal Business (rol requerido)</Link>
       </nav>
-    </main>
+    </div>
   );
 }

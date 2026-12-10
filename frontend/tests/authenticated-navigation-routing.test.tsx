@@ -76,11 +76,14 @@ describe("navegación autenticada con el árbol real de rutas", () => {
       });
       expect(privateNav).toHaveTextContent(module);
       expect(privateNav).toHaveTextContent("Mi cuenta");
-      expect(privateNav).toHaveTextContent("Inicio público");
+      expect(privateNav).not.toHaveTextContent("Inicio público");
+      expect(
+        screen.queryByRole("link", { name: "Inicio público" }),
+      ).not.toBeInTheDocument();
 
       await user.click(screen.getByRole("link", { name: "Mi cuenta" }));
       expect(
-        await screen.findByRole("heading", { name: /Bienvenido/ }),
+        await screen.findByRole("heading", { name: /Le damos la bienvenida/ }),
       ).toBeInTheDocument();
       expect(
         screen.getByRole("navigation", { name: "Navegación privada" }),
@@ -92,14 +95,17 @@ describe("navegación autenticada con el árbol real de rutas", () => {
         await screen.findByRole("heading", { name: heading }),
       ).toBeInTheDocument();
 
-      await user.click(screen.getByRole("link", { name: "Inicio público" }));
+      await user.click(screen.getByRole("button", { name: "Cerrar sesión" }));
       expect(
-        await screen.findByRole("link", { name: "Ir a mi panel" }),
-      ).toHaveAttribute("href", roleHome(role));
-      await user.click(screen.getByRole("link", { name: "Ir a mi panel" }));
-      expect(
-        await screen.findByRole("heading", { name: heading }),
+        await screen.findByRole("button", { name: "Iniciar sesión" }),
       ).toBeInTheDocument();
+      await user.click(screen.getByRole("link", { name: /Volver al inicio/ }));
+      expect(
+        await screen.findByRole("link", { name: "Inicio de sesión" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Ir a mi panel" }),
+      ).not.toBeInTheDocument();
       expect(built.api.login).toHaveBeenCalledTimes(1);
     },
   );

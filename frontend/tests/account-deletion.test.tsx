@@ -1,10 +1,11 @@
 // Baja de la cuenta: página, coordinador de sesión y pantalla final (datos sintéticos).
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
 import RequireAuth from "../src/auth/RequireAuth";
 import PrivateLayout from "../src/components/private/PrivateLayout";
+import MyAccountPage from "../src/pages/auth/MyAccountPage";
 import DeleteAccountPage from "../src/pages/private/DeleteAccountPage";
 import AccountDeletedPage from "../src/pages/public/AccountDeletedPage";
 import { deleteAccount } from "../src/services/authService";
@@ -25,7 +26,7 @@ jest.mock("../src/config", () => ({
 const PHRASE = "ELIMINAR MI CUENTA";
 const submitName = "Eliminar mi cuenta definitivamente";
 
-function renderPage(role: UserRole = "insured") {
+function renderPage(role: UserRole = "insured", entry = "/cuenta/eliminar") {
   const bus = channelBus();
   const built = build({ channel: bus.create() });
   built.api.refreshSession.mockImplementation(async () =>
@@ -33,12 +34,13 @@ function renderPage(role: UserRole = "insured") {
   );
   render(
     <AuthProvider coordinator={built.coordinator}>
-      <MemoryRouter initialEntries={["/cuenta/eliminar"]}>
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route path="/iniciar-sesion" element={<p>Pantalla de acceso</p>} />
           <Route path="/cuenta-eliminada" element={<AccountDeletedPage />} />
           <Route element={<RequireAuth />}>
             <Route element={<PrivateLayout />}>
+              <Route path="/mi-cuenta" element={<MyAccountPage />} />
               <Route path="/cuenta/eliminar" element={<DeleteAccountPage />} />
             </Route>
           </Route>
@@ -60,15 +62,42 @@ async function fillAndSubmit(user: ReturnType<typeof userEvent.setup>) {
 
 describe("Eliminar cuenta", () => {
   it.each(["insured", "insurer_manager", "platform_admin"] as const)(
-    "está disponible para %s y enlazada en la navegación",
+    "%s llega desde Mi cuenta, no desde el menú principal",
     async (role) => {
-      renderPage(role);
+      const user = userEvent.setup();
+      // /me falla: el acceso a la eliminación no depende de esa consulta.
+      const { api } = renderPage(role, "/mi-cuenta");
+      api.getMe.mockRejectedValue(httpError(503, "SERVICE_UNAVAILABLE"));
+      await screen.findByRole("button", { name: "Reintentar" });
+      const section = screen.getByRole("region", {
+        name: "Seguridad y privacidad",
+      });
+      const nav = screen.getByRole("navigation", {
+        name: "Navegación privada",
+      });
+      expect(nav).not.toHaveTextContent(/eliminar/i);
+      expect(
+        within(section).queryByRole("link", {
+          name: "Ir al Centro de Privacidad",
+        }) !== null,
+      ).toBe(role === "insured");
+      if (role === "insured") {
+        expect(
+          within(section).queryByRole("link", { name: "Eliminar mi cuenta" }),
+        ).not.toBeInTheDocument();
+        return;
+      }
+      await user.click(
+        within(section).getByText("Derechos sobre sus datos personales"),
+      );
+      const link = within(section).getByRole("link", {
+        name: "Eliminar mi cuenta",
+      });
+      expect(link).toHaveAttribute("href", "/cuenta/eliminar");
+      await user.click(link);
       expect(
         await screen.findByRole("heading", { name: "Eliminar mi cuenta" }),
       ).toBeInTheDocument();
-      expect(
-        screen.getByRole("link", { name: "Eliminar cuenta" }),
-      ).toHaveAttribute("href", "/cuenta/eliminar");
     },
   );
 
@@ -141,7 +170,10 @@ describe("Eliminar cuenta", () => {
   );
 
   it.each([
-    [httpError(409, "LAST_PLATFORM_ADMIN"), /única cuenta administradora/],
+    [
+      httpError(409, "LAST_PLATFORM_ADMIN"),
+      /única cuenta de Administrador de SegurIA/,
+    ],
     [httpError(400), /Revise la contraseña/],
     [httpError(403, "ORIGIN_NOT_ALLOWED"), /validar el origen/],
     [httpError(429), /Demasiadas solicitudes/],
@@ -234,7 +266,9 @@ describe("Eliminar cuenta", () => {
     await expect(deleteAccount("t", "c", "p")).resolves.toEqual({
       status: "pending",
     });
-    const [url, init] = fetchMock.mock.calls[0]!;
+    const [url, init] = fetchMock.mock.calls.find(
+      ([url]) => url === "/api/auth/account/delete",
+    )!;
     expect(url).toBe("/api/auth/account/delete");
     expect(init).toMatchObject({
       method: "POST",

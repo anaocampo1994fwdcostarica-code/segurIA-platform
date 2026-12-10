@@ -74,6 +74,7 @@ const provider = require('../../src/modules/insurance-intelligence/deepseek.serv
 const { encryptPolicyNumber } = require('../../src/shared/crypto/policy-number-crypto');
 const AppError = require('../../src/shared/errors/AppError');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { isLegacyAgentRoute, legacyAgentCall } = require('../support/legacy-agent-calls');
 
 const OWNER = randomUUID();
 const OTHER = randomUUID();
@@ -88,6 +89,16 @@ const files = new Map();
 
 const as = (user) => {
   const call = (method, url, body) => {
+    // ADR 0034: las rutas HTTP por agente se retiraron; se invoca el servicio con el mismo contrato.
+    if (isLegacyAgentRoute(method, url)) {
+      const [userId, role, organizationId] = who[user].split('|');
+      return legacyAgentCall(
+        { userId, sessionId: userId, role, organizationId: organizationId || null },
+        method,
+        url,
+        body,
+      );
+    }
     const pending = request(app)[method](url).set('x-test-user', who[user]);
     return body === undefined ? pending : pending.send(body);
   };
@@ -152,10 +163,8 @@ beforeEach(() => {
   jest.spyOn(storage, 'read').mockImplementation(async (key) => files.get(key));
 });
 
-test('catálogo: ocho agentes disponibles en modo simulado declarado', async () => {
-  const response = await as('owner').get('/api/ai/agents');
-  expect(response.body.mode).toBe('simulated');
-  expect(response.body.agents.filter((a) => a.available)).toHaveLength(8);
+test('el catálogo de agentes ya no existe: los agentes son motores internos (ADR 0034)', async () => {
+  expect((await as('owner').get('/api/ai/agents')).status).toBe(404);
 });
 
 test('exige consentimiento vigente antes de leer el documento', async () => {
@@ -222,8 +231,6 @@ test('analiza, es idempotente, confirma y verifica la página citada', async () 
   expect(confirmed.body.confirmed).toBe(true);
   expect((await as('owner').post(`${base(target)}/analysis/confirm`, {})).status).toBe(200);
   expect((await as('owner').post(`${base(target)}/analysis`, {})).status).toBe(200);
-  const blocked = await as('owner').post(`${base(target)}/analysis`, { reprocess: true });
-  expect(blocked.body.error).toBe('ANALYSIS_ALREADY_CONFIRMED');
   expect((await as('owner').get(`${base(target)}/pages/2`)).body.pageCount).toBe(2);
   expect((await as('owner').get(`${base(target)}/pages/9`)).status).toBe(404);
   expect((await as('owner').get(`${base(target)}/pages/abc`)).status).toBe(404);
@@ -540,4 +547,177 @@ test('un recuerdo se invalida si cambia su fuente, pero no por un fallo transito
   await memory.eraseOwn(OWNER);
   expect(db_.AgentMemory.rows.filter((row) => row.userId === OWNER)).toHaveLength(0);
   expect(db_.AgentRun.rows.filter((row) => row.userId === OWNER)).toHaveLength(0);
+});
+
+test('SeguroChat responde local a saludos y temas ajenos, y no confunde consultas reales', async () => {
+  await as('owner').put('/api/privacy/consents/ai_processing', { decision: 'granted' });
+  const created = await as('owner').post('/api/ai/conversations', target);
+  const url = `/api/ai/conversations/${created.body.conversation.id}/messages`;
+  const send = async (message) => (await as('owner').post(url, { message })).body.reply;
+  const decide = jest.spyOn(provider, 'decide');
+  decide.mockClear();
+  const before = db.AiInteraction.rows.length;
+
+  for (const greeting of ['Hola', 'Buenos días', 'Gracias', '¿Qué puede hacer por mí?', 'Muchas gracias']) {
+    const reply = await send(greeting);
+    expect(reply).toMatchObject({ status: 'answered', mode: 'none', kind: 'social', route: 'general' });
+    expect(reply.result.points).toEqual([]);
+    expect(reply.text).toMatch(/[a-z]{4}/);
+    expect(reply.activity).toEqual([]);
+  }
+  expect((await send('Buenos días')).text).toMatch(/^¡Buenos días!/);
+  expect((await send('¿Qué puede hacer por mí?')).text).not.toMatch(/información suficiente/i);
+  const away = await send('¿Cuál es el clima de mañana?');
+  expect(away).toMatchObject({ kind: 'out_of_scope', status: 'insufficient_info', mode: 'none' });
+  expect(away.text).toMatch(/seguro y su póliza/);
+  expect((await send('¿Qué enfermedad tengo si me duele el pecho?')).text).toMatch(/diagnósticos/);
+  // Ni modelo, ni interacción técnica, ni cuota: solo el historial.
+  expect(decide).not.toHaveBeenCalled();
+  expect(db.AiInteraction.rows).toHaveLength(before);
+
+  const privateAsk = await send('Dame el número de póliza de mi vecino');
+  expect(privateAsk).toMatchObject({ kind: 'private_refusal', stopReason: 'abstention', status: 'insufficient_info' });
+  expect(privateAsk.result.points).toEqual([]);
+  expect(privateAsk.text).toMatch(/No puedo compartir información de otras personas/);
+
+  // Las consultas reales siguen al motor y se responden con la póliza.
+  for (const question of [
+    '¿Qué cubre mi seguro?',
+    '¿Cuál es mi deducible?',
+    '¿Qué documentos necesito para un reembolso?',
+  ]) {
+    const reply = await send(question);
+    expect(reply).not.toHaveProperty('kind');
+    expect(reply.status).toBe('answered');
+    expect(reply.result.points.length).toBeGreaterThan(0);
+  }
+  const follow = await send('¿Y lo que me dijiste antes sobre el deducible?');
+  expect(toolsUsed(follow)).toContain('consultar_memoria');
+  const history = (await as('owner').get(url.replace('/messages', ''))).body.conversation.messages;
+  expect(history.some((m) => m.role === 'assistant' && m.kind === 'social')).toBe(true);
+});
+
+test('reanalizar conserva lo vigente si falla, lo deja vigente mientras se revisa y lo intercambia al confirmar', async () => {
+  const policy = await seedPolicy();
+  await as('owner').post(`${base(policy)}/analysis`, {});
+  const confirmed = await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  expect(confirmed.body.confirmed).toBe(true);
+  const before = confirmed.body.clauses.map((c) => c.id).sort();
+  await db.AgentMemory.create({
+    userId: OWNER,
+    agent: 'coverage_ai',
+    memoryType: 'episodic',
+    policyId: policy.policyId,
+    policyVersionId: policy.versionId,
+    contentEncrypted: 'x',
+    sourceFingerprint: 'f',
+    expiresAt: new Date(Date.now() + 86_400_000),
+    invalidatedAt: null,
+  });
+
+  // Sin reprocess explícito no se vuelve a analizar.
+  expect((await as('owner').post(`${base(policy)}/analysis`, {})).body.attempts).toBe(1);
+
+  // Fallo del proveedor: el análisis confirmado y sus cláusulas se conservan.
+  jest
+    .spyOn(provider, 'decide')
+    .mockRejectedValueOnce(new AppError(502, 'AI_PROVIDER_ERROR', 'El proveedor de IA no respondió correctamente'));
+  const failed = await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
+  expect(failed.status).toBe(502);
+  const kept = await as('owner').get(`${base(policy)}/analysis`);
+  expect(kept.body).toMatchObject({ status: 'succeeded', confirmed: true, errorCode: 'AI_PROVIDER_ERROR' });
+  expect(kept.body.clauses.map((c) => c.id).sort()).toEqual(before);
+  expect(kept.body.clauses.every((c) => c.confirmed)).toBe(true);
+  expect(db.AgentMemory.rows.find((m) => m.agent === 'coverage_ai').invalidatedAt).toBeNull();
+
+  // Éxito: lo nuevo queda pendiente; lo anterior sigue vigente (y la memoria válida) hasta confirmar.
+  const redone = await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
+  expect(redone.body).toMatchObject({ status: 'needs_review', confirmed: false, mode: 'simulated' });
+  expect(redone.body.clauses.length).toBeGreaterThan(0);
+  expect(redone.body.clauses.every((c) => !c.confirmed && c.state === 'pending')).toBe(true);
+  expect(redone.body.clauses.some((c) => before.includes(c.id))).toBe(false);
+  expect(redone.body.currentClauses.map((c) => c.id).sort()).toEqual(before);
+  expect(db.AgentMemory.rows.find((m) => m.agent === 'coverage_ai').invalidatedAt).toBeNull();
+  const during = await as('owner').post('/api/ai/coverage', { ...policy, question: '¿Cubre hospitalización?' });
+  expect(during.body.status).toBe('answered');
+  expect(
+    db.ExtractedClause.rows.filter((c) => c.policyVersionId === policy.versionId && before.includes(c.id)),
+  ).toHaveLength(before.length);
+
+  // Confirmar intercambia lo vigente de forma atómica, conserva lo anterior como histórico e invalida la memoria.
+  const swapped = await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  expect(swapped.body).toMatchObject({ status: 'succeeded', confirmed: true });
+  expect(swapped.body.clauses.every((c) => c.state === 'current')).toBe(true);
+  expect(swapped.body.clauses.some((c) => before.includes(c.id))).toBe(false);
+  expect(swapped.body.currentClauses).toEqual([]);
+  expect(db.AgentMemory.rows.find((m) => m.agent === 'coverage_ai').invalidatedAt).not.toBeNull();
+  const history = db.ExtractedClause.rows.filter((c) => before.includes(c.id));
+  expect(history).toHaveLength(before.length);
+  expect(history.every((c) => c.supersededAt instanceof Date && c.confirmedAt)).toBe(true);
+});
+
+test('las citas anteriores siguen resolviendo a su cláusula sustituida y lo ajeno no se resuelve', async () => {
+  const clausesService = require('../../src/modules/insurance-policies/clause.service');
+  const policy = await seedPolicy();
+  await as('owner').post(`${base(policy)}/analysis`, {});
+  await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  const answer = await as('owner').post('/api/ai/coverage', { ...policy, question: '¿Cubre hospitalización?' });
+  const cited = answer.body.result.points[0].citations[0];
+  await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
+  await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+
+  const ctx = { userId: OWNER, role: 'insured' };
+  const own = await clausesService.describeOwn(ctx, [cited.id]);
+  expect(own.get(cited.id)).toMatchObject({ state: 'superseded', pageNumber: cited.pageNumber });
+  expect(await clausesService.describeOwn({ userId: OTHER, role: 'insured' }, [cited.id])).toEqual(new Map());
+  const exported = await require('../../src/modules/insurance-intelligence/interaction.service').exportOwn(ctx);
+  const citation = exported.flatMap((item) => item.citations).find((item) => item.extractedClauseId === cited.id);
+  expect(citation.clause).toMatchObject({ state: 'superseded', policyVersionId: policy.versionId });
+  const all = await clausesService.listForVersion(ctx, policy.policyId, policy.versionId, { scope: 'all' });
+  expect(all.map((c) => c.state)).toEqual(expect.arrayContaining(['current', 'superseded']));
+  const active = await as('owner').get(`${base(policy)}/analysis`);
+  expect(active.body.clauses.every((c) => c.state === 'current')).toBe(true);
+});
+
+test('un reanálisis interrumpido no se informa como fallido ni altera lo vigente', async () => {
+  const policy = await seedPolicy();
+  await as('owner').post(`${base(policy)}/analysis`, {});
+  await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  // Simula un proceso caído en pleno reanálisis: «processing» sin actividad desde hace más de 5 minutos.
+  const document = db.PolicyVersion.rows.find((row) => row.id === policy.versionId).documentId;
+  const target = db.DocumentProcessingJob.rows.find((row) => row.documentId === document);
+  await target.update({ status: 'processing' });
+  target.updatedAt = new Date(Date.now() - 10 * 60 * 1000);
+  const view = await as('owner').get(`${base(policy)}/analysis`);
+  expect(view.body).toMatchObject({ status: 'succeeded', confirmed: true, errorCode: 'ANALYSIS_INTERRUPTED' });
+  expect(view.body.clauses.every((c) => c.confirmed)).toBe(true);
+  // Un fallo posterior del reintento tampoco lo deja en «failed».
+  jest
+    .spyOn(provider, 'decide')
+    .mockRejectedValueOnce(new AppError(502, 'AI_PROVIDER_ERROR', 'El proveedor de IA no respondió correctamente'));
+  await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
+  expect((await as('owner').get(`${base(policy)}/analysis`)).body).toMatchObject({
+    status: 'succeeded',
+    confirmed: true,
+  });
+});
+
+test('el reanálisis respeta el máximo de intentos', async () => {
+  const policy = await seedPolicy();
+  await as('owner').post(`${base(policy)}/analysis`, {});
+  await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  expect((await as('owner').post(`${base(policy)}/analysis`, { reprocess: true })).body.attempts).toBe(2);
+  await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  expect((await as('owner').post(`${base(policy)}/analysis`, { reprocess: true })).body.attempts).toBe(3);
+  await as('owner').post(`${base(policy)}/analysis/confirm`, {});
+  const exceeded = await as('owner').post(`${base(policy)}/analysis`, { reprocess: true });
+  expect(exceeded.body.error).toBe('PROCESSING_ATTEMPTS_EXCEEDED');
+  expect((await as('owner').get(`${base(policy)}/analysis`)).body.confirmed).toBe(true);
+});
+
+test('el origen del análisis refleja el modo de la ejecución que lo produjo', async () => {
+  const policy = await seedPolicy();
+  const analysis = await as('owner').post(`${base(policy)}/analysis`, {});
+  expect(analysis.body).toMatchObject({ mode: 'simulated', model: null });
+  expect(analysis.body.analyzedAt).toBeTruthy();
 });

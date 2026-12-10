@@ -1,0 +1,200 @@
+/* Presentación de los paneles de los tres portales (mobile-first). */
+.portal-hero {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  max-width: none !important;
+  padding: clamp(1rem, 3vw, 2rem);
+  color: var(--white);
+  background: var(--color-navy);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+/* Banda curva inspirada en el isotipo (Libro de Marca, p. 28); decorativa. */
+.portal-hero::after {
+  content: "";
+  position: absolute;
+  right: -4rem;
+  bottom: -7rem;
+  width: 18rem;
+  height: 12rem;
+  border: 1.5rem solid var(--ocean-500);
+  border-radius: 50%;
+  opacity: 0.35;
+  pointer-events: none;
+}
+.portal-hero > * {
+  position: relative;
+  z-index: 1;
+}
+.portal-hero p,
+.portal-hero h1 {
+  margin: 0;
+}
+.portal-hero h1 {
+  font-family: var(--font-heading);
+  font-size: clamp(1.625rem, 4vw, 2.25rem);
+  line-height: 1.2;
+}
+.portal-hero__eyebrow {
+  color: var(--ocean-300);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.portal-hero__greeting {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.portal-hero__lead {
+  max-width: 46rem;
+}
+.portal-hero__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  font-size: 0.875rem;
+}
+.portal-hero__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.25rem 0.75rem;
+  border: 1px solid rgb(255 255 255 / 45%);
+  border-radius: 999px;
+}
+
+.icon-badge {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--color-accent-text);
+  background: var(--color-info-surface);
+  border-radius: var(--radius);
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: var(--space-3);
+}
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.stat-card p {
+  margin: 0 !important;
+}
+.stat-card__label {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.stat-card__value {
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.stat-card__hint {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.stat-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 2.75rem;
+  margin-top: auto;
+  color: var(--color-accent-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.module-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: var(--space-3);
+}
+.module-tile {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4.5rem;
+  padding: var(--space-3);
+  color: var(--color-heading);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+.module-tile:hover {
+  border-color: var(--color-accent-text);
+}
+.module-tile__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.125rem;
+  overflow-wrap: anywhere;
+}
+.module-tile__label {
+  font-weight: 700;
+}
+.module-tile__description {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-3);
+  color: var(--color-text-muted);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.empty-state p {
+  margin: 0;
+}
+
+.dashboard-page .ds-card {
+  min-width: 0;
+  border-color: var(--color-border-soft);
+}
+.dashboard-page :is(h2, h3) {
+  color: var(--color-heading);
+}
+.dashboard-section {
+  margin: var(--space-2) 0 0;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
+}
+
+html[data-a11y-contrast="high"] .portal-hero {
+  border: 2px solid #fff;
+}
+html[data-a11y-contrast="high"] .portal-hero::after {
+  display: none;
+}
+html[data-a11y-contrast="high"] .portal-hero__eyebrow {
+  color: #fff;
+}
+html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
+  border-color: var(--color-border);
+}

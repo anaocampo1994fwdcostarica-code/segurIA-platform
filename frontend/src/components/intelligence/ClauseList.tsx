@@ -6,6 +6,7 @@ import type {
 } from "../../services/intelligenceService";
 import PageVerifier from "./PageVerifier";
 import { CLAUSE_TYPES } from "./labels";
+import { formatMoney } from "../../utils/format";
 
 export default function ClauseList({
   clauses,
@@ -18,8 +19,10 @@ export default function ClauseList({
     const group = clauses.filter((clause) => clause.clauseType === type);
     if (group.length === 0) return null;
     return (
-      <div key={type} className="ai-stack">
-        <h3>{CLAUSE_TYPES[type]}</h3>
+      <details key={type} className="ai-stack analysis-section" open>
+        <summary>
+          {CLAUSE_TYPES[type]} <span>({group.length})</span>
+        </summary>
         <ul className="ai-list">
           {group.map((clause) => (
             <li key={clause.id}>
@@ -32,7 +35,7 @@ export default function ClauseList({
                 Página {clause.pageNumber}
                 {clause.sectionRef ? ` · ${clause.sectionRef}` : ""}
                 {clause.amount !== null
-                  ? ` · Monto: ${clause.currency ?? ""} ${clause.amount.toLocaleString("es-CR")}`
+                  ? ` · Monto: ${formatMoney(clause.amount, clause.currency)}`
                   : ""}
               </p>
               <PageVerifier
@@ -43,7 +46,7 @@ export default function ClauseList({
             </li>
           ))}
         </ul>
-      </div>
+      </details>
     );
   });
 }

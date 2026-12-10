@@ -24,7 +24,8 @@ function load(variables) {
   return service;
 }
 
-const live = (extra) => load({ LLM_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: KEY, ...extra });
+const live = (extra) =>
+  load({ LLM_PROVIDER: 'deepseek', DEEPSEEK_API_KEY: KEY, AI_REAL_EXECUTION: 'automatic', ...extra });
 const request = {
   agent: 'seguro_chat',
   messages: [{ role: 'user', content: 'u' }],
@@ -168,11 +169,17 @@ test('un fallo al liquidar no pierde la respuesta válida', async () => {
 });
 
 test('identifica proveedor y modelo efectivos sin exponer la clave', () => {
-  expect(live().describeProvider()).toEqual({ mode: 'live', provider: 'deepseek', model: 'deepseek-flash' });
+  expect(live().describeProvider()).toEqual({
+    mode: 'live',
+    provider: 'deepseek',
+    model: 'deepseek-flash',
+    realExecution: 'automatic',
+  });
   expect(load({ LLM_PROVIDER: 'simulated' }).describeProvider()).toEqual({
     mode: 'simulated',
     provider: 'simulator',
     model: null,
+    realExecution: 'off',
   });
   expect(load({ LLM_PROVIDER: 'disabled' }).describeProvider()).toMatchObject({ provider: null });
 });
@@ -284,4 +291,20 @@ describe('consumo acumulado de una ejecución', () => {
     expect(results.map((item) => item.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(spy).toHaveBeenCalledTimes(1);
   });
+});
+
+test('tool_choice: required por defecto; `auto` solo si se pide explícitamente y un valor ajeno vuelve a required', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(reply());
+  const service = live();
+  await service.decide(request);
+  await service.decide({ ...request, toolChoice: 'auto' });
+  await service.decide({ ...request, toolChoice: { type: 'function', function: { name: 'x' } } });
+  expect([0, 1, 2].map((index) => sent(spy, index).tool_choice)).toEqual(['required', 'auto', 'required']);
+});
+
+test('varias llamadas en una respuesta se conservan para que el motor procese la primera con su id', async () => {
+  const second = { ...call, id: 'c2' };
+  jest.spyOn(global, 'fetch').mockResolvedValue(reply([call, second]));
+  const result = await live().decide(request);
+  expect(result.calls.map((item) => item.id)).toEqual(['c1', 'c2']);
 });

@@ -2,6 +2,7 @@
 // Solo lo invoca deepseek.service; toda respuesta queda marcada como simulada.
 const { keywords, stripAccents } = require('./text-safety');
 const { decide } = require('./agent-simulator');
+const { routeQuestion } = require('./agents/routing');
 
 const HEADINGS = [
   ['coverage', /^cobertura\b/],
@@ -43,6 +44,13 @@ function related(question, evidence) {
   // «Exclusión» clasifica la consulta, pero no prueba que una cláusula trate el tema concreto.
   // Una pregunta general («¿qué exclusiones tiene?») no trae otro tema: ahí la categoría sí vale.
   const all = keywords(question);
+  // Pregunta general sin tema propio («¿qué cubre mi seguro?»): se resume lo recuperado del
+  // tipo que pide la consulta, en vez de abstenerse por no hallar palabras en común.
+  if (all.size === 0) {
+    const { types } = routeQuestion(question);
+    const general = evidence.filter((item) => item.kind !== 'knowledge' && (!types || types.includes(item.kind)));
+    return general.slice(0, 4);
+  }
   const topics = [...all].filter((word) => word !== 'exclus');
   const wanted = topics.length ? new Set(topics) : all;
   return evidence

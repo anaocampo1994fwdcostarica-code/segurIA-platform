@@ -20,8 +20,14 @@ const AGENT_LIMITS = Object.freeze({
 // Topes globales de una ejecución de usuario, delegaciones incluidas.
 const GLOBAL = Object.freeze({ decisions: 7, toolCalls: 9, depth: 1, delegations: 2, durationMs: 60_000 });
 
+// Consultas equivalentes que se contestan con el resultado anterior antes de forzar el cierre.
 const REPEAT_LIMIT = 2;
+// Respuestas sin llamada o con contrato de control inválido que se toleran antes de detener.
 const INVALID_LIMIT = 2;
+// Errores de protocolo con herramientas (nombre inexistente, JSON o argumentos inválidos).
+const PROTOCOL_LIMIT = 3;
+// Turnos de corrección (repetición contestada o error de protocolo) que no gastan pasos propios.
+const RECOVERY_LIMIT = 3;
 
 /** Contador compartido por la ejecución y sus delegaciones; `meter` mide el consumo del modelo. */
 function createSharedBudget(agentId, { now = Date.now(), meter = createMeter() } = {}) {
@@ -45,4 +51,13 @@ function exhausted(shared, own, ownLimits, depth = 0, now = Date.now()) {
   return null;
 }
 
-module.exports = { AGENT_LIMITS, GLOBAL, INVALID_LIMIT, REPEAT_LIMIT, createSharedBudget, exhausted };
+module.exports = {
+  AGENT_LIMITS,
+  GLOBAL,
+  INVALID_LIMIT,
+  PROTOCOL_LIMIT,
+  RECOVERY_LIMIT,
+  REPEAT_LIMIT,
+  createSharedBudget,
+  exhausted,
+};

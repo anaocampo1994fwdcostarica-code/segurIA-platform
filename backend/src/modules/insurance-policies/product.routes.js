@@ -81,6 +81,12 @@ organizationRouter.post(
     res.status(201).json({ product: await service.createProduct(req.accessContext, req.body) }),
   ),
 );
+organizationRouter.patch(
+  '/:productId',
+  handle(async (req, res) =>
+    res.json({ product: await service.updateProduct(req.accessContext, id(req.params.productId), req.body) }),
+  ),
+);
 organizationRouter.post(
   '/:productId/terms',
   multipart,

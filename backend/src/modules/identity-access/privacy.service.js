@@ -146,7 +146,8 @@ async function exportMyData(ctx, now = new Date()) {
       versions: await Promise.all(
         policy.versions.map(async (version) => ({
           ...version,
-          clauses: await clauses.listForVersion(ctx, policy.id, version.id),
+          // Incluye el histórico (cláusulas sustituidas por reanálisis) con su estado.
+          clauses: await clauses.listForVersion(ctx, policy.id, version.id, { scope: 'all' }),
         })),
       ),
     })),

@@ -9,12 +9,21 @@ import DocumentsPage from "../src/pages/private/DocumentsPage";
 import InsuranceProductsPage from "../src/pages/private/InsuranceProductsPage";
 import * as insurance from "../src/services/insuranceService";
 import type { ReactNode } from "react";
+import { pdfBlob } from "./helpers/pdfEngineMock";
+import { ApiError } from "../src/services/api";
 
 const mockAuthHook = jest.fn();
 jest.mock("../src/auth/useAuth", () => ({
   useAuth: () => mockAuthHook(),
 }));
 jest.mock("../src/services/insuranceService");
+jest.mock("../src/services/insightsService");
+jest.mock("../src/components/pdf/pdfEngine", () => ({
+  openPdf: jest.fn(async () =>
+    jest.requireActual("./helpers/pdfEngineMock").createFakeSession(2),
+  ),
+  PdfEngineError: class PdfEngineError extends Error {},
+}));
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
   API_TIMEOUT_MS: 10_000,
@@ -139,11 +148,11 @@ beforeEach(() => {
   jest.mocked(insurance.confirmPolicyVersion).mockResolvedValue({
     version: { id: "version-pending", status: "active" },
   });
-  jest.mocked(insurance.downloadPolicyVersion).mockResolvedValue(new Blob());
+  jest.mocked(insurance.downloadPolicyVersion).mockResolvedValue(pdfBlob());
   jest.mocked(insurance.uploadPrivateDocument).mockResolvedValue({
     document: doc,
   });
-  jest.mocked(insurance.downloadDocument).mockResolvedValue(new Blob());
+  jest.mocked(insurance.downloadDocument).mockResolvedValue(pdfBlob());
   jest.mocked(insurance.createInsuranceProduct).mockResolvedValue({
     product: product,
   });
@@ -158,7 +167,7 @@ beforeEach(() => {
   jest.mocked(insurance.publishProductTerms).mockResolvedValue({
     version: { id: "terms-draft", status: "active" },
   });
-  jest.mocked(insurance.downloadProductTerms).mockResolvedValue(new Blob());
+  jest.mocked(insurance.downloadProductTerms).mockResolvedValue(pdfBlob());
 });
 
 function renderDetail() {
@@ -244,6 +253,9 @@ test("muestra los errores de carga y de registro, y valida la ausencia de PDF", 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "No pudimos cargar sus pólizas.",
   );
+  // Un fallo no se presenta como lista vacía.
+  expect(screen.queryByText("Aún no hay pólizas registradas.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   await screen.findByText("Aún no hay pólizas registradas.");
   fireEvent.submit(screen.getByText("Guardar póliza").closest("form")!);
   expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -310,7 +322,7 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
   expect(
     await screen.findByRole("heading", { name: "Póliza" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("CRC 120.00")).toBeInTheDocument();
+  expect(screen.getByText("₡120,00")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Confirmar versión" }));
   await waitFor(() =>
     expect(insurance.confirmPolicyVersion).toHaveBeenCalledWith(
@@ -324,7 +336,7 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
     await screen.findByRole("dialog", { name: "Vista del PDF original" }),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Cerrar vista" }));
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:synthetic-policy");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   const input = screen.getByLabelText("PDF original") as HTMLInputElement;
   await user.upload(
@@ -476,5 +488,39 @@ test("gestor crea producto, carga y publica condiciones, y consulta su PDF insti
     product.id,
     "terms-active",
     "manager-token",
+  );
+});
+
+test("documentos: confirma 'Documento guardado' y traduce el 503 de almacenamiento", async () => {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <DocumentsPage />
+    </MemoryRouter>,
+  );
+  const input = (await screen.findByLabelText(
+    "PDF personal",
+  )) as HTMLInputElement;
+  const form = input.closest("form")!;
+  await user.upload(
+    input,
+    new File(["%PDF-1.4"], "a.pdf", { type: "application/pdf" }),
+  );
+  fireEvent.submit(form);
+  expect(await screen.findByText("Documento guardado")).toBeInTheDocument();
+
+  jest.mocked(insurance.uploadPrivateDocument).mockRejectedValueOnce(
+    new ApiError("http", "crudo", {
+      status: 503,
+      code: "DOCUMENT_STORAGE_UNAVAILABLE",
+    }),
+  );
+  await user.upload(
+    screen.getByLabelText("PDF personal"),
+    new File(["%PDF-1.4"], "b.pdf", { type: "application/pdf" }),
+  );
+  fireEvent.submit(form);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "No pudimos guardar el documento en el almacenamiento privado. Inténtelo de nuevo; si persiste, contacte a soporte.",
   );
 });

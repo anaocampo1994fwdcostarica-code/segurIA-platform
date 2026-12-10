@@ -353,8 +353,8 @@ describe("ruta y rol", () => {
       await screen.findByRole("heading", { name: "Notificaciones" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Notificaciones" }),
-    ).toHaveAttribute("aria-current", "page");
+      screen.getByRole("button", { name: /Notificaciones/ }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 

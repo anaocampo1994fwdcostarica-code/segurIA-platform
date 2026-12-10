@@ -1,21 +1,19 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  FormField,
-  Spinner,
-} from "../../components/design-system";
+import { useState, type FormEvent } from "react";
+import { Alert, Button, Card, FormField } from "../../components/design-system";
+import LoadState from "../../components/intelligence/LoadState";
+import PdfFilePicker from "../../components/pdf/PdfFilePicker";
+import PdfViewer from "../../components/pdf/PdfViewer";
+import ProductEditor from "../../components/private/ProductEditor";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
-import { describeApiError } from "../../services/apiErrors";
+import {
+  describeApiError,
+  describeUploadError,
+} from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
+import { listCatalog } from "../../services/catalogService";
+import { useResource } from "../../hooks/useResource";
+import { formatDate } from "../../utils/format";
 
 const TYPE_LABELS: Record<insurance.PolicyType, string> = {
   medical: "Médico",
@@ -25,46 +23,31 @@ const TYPE_LABELS: Record<insurance.PolicyType, string> = {
   home: "Hogar",
 };
 
+const loadProducts = (token: string) => insurance.listInsuranceProducts(token);
+const loadCategories = (token: string) =>
+  listCatalog(token, "product_category");
+
 export default function InsuranceProductsPage() {
   const { authorized } = useAuth();
-  const [products, setProducts] = useState<
-    insurance.InsuranceProductSummary[] | null
-  >(null);
+  const productsResource = useResource(
+    loadProducts,
+    "No pudimos cargar los productos de su organización.",
+  );
+  const products = productsResource.data?.products;
+  const categories = useResource(
+    loadCategories,
+    "No pudimos cargar las categorías de producto.",
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    try {
-      const result = await authorized((token) =>
-        insurance.listInsuranceProducts(token),
-      );
-      if (mounted.current) setProducts(result.products);
-    } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError)) {
-        setError(
-          describeApiError(
-            e,
-            "No pudimos cargar los productos de su organización.",
-          ),
-        );
-        setProducts((current) => current ?? []);
-      }
-    }
-  }, [authorized]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
+  const [uploadState, setUploadState] = useState<{
+    productId: string;
+    status: "saving" | "saved";
+  } | null>(null);
+  const [viewing, setViewing] = useState<{
+    productId: string;
+    versionId: string;
+  } | null>(null);
 
   async function createProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -80,13 +63,16 @@ export default function InsuranceProductsPage() {
               policyType: data.get("policyType") as insurance.PolicyType,
               name: String(data.get("name") ?? ""),
               productCode: String(data.get("productCode") ?? ""),
+              ...(data.get("categoryItemId") && {
+                categoryItemId: String(data.get("categoryItemId")),
+              }),
             },
             token,
           ),
         { safeToRepeat: false },
       );
       formElement.reset();
-      await load();
+      await productsResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
         setError(describeApiError(e, "No pudimos crear el producto."));
@@ -110,6 +96,7 @@ export default function InsuranceProductsPage() {
     }
     setBusy(true);
     setError(null);
+    setUploadState({ productId, status: "saving" });
     try {
       await authorized(
         (token) =>
@@ -122,10 +109,12 @@ export default function InsuranceProductsPage() {
         { safeToRepeat: false },
       );
       formElement.reset();
-      await load();
+      setUploadState({ productId, status: "saved" });
+      await productsResource.reload();
     } catch (e) {
+      setUploadState(null);
       if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos cargar las condiciones."));
+        setError(describeUploadError(e, "No pudimos cargar las condiciones."));
     } finally {
       setBusy(false);
     }
@@ -138,7 +127,7 @@ export default function InsuranceProductsPage() {
         (token) => insurance.publishProductTerms(productId, versionId, token),
         { safeToRepeat: false },
       );
-      await load();
+      await productsResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
         setError(
@@ -147,21 +136,6 @@ export default function InsuranceProductsPage() {
             "No se pudo publicar esta versión. Los PDF sin texto requieren revisión.",
           ),
         );
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function viewTerms(productId: string, versionId: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const blob = await authorized((token) =>
-        insurance.downloadProductTerms(productId, versionId, token),
-      );
-      setPreview(URL.createObjectURL(blob));
-    } catch (e) {
-      if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos abrir las condiciones."));
     } finally {
       setBusy(false);
     }
@@ -205,6 +179,27 @@ export default function InsuranceProductsPage() {
             maxLength={60}
             required
           />
+          <label>
+            Categoría (opcional)
+            <select
+              name="categoryItemId"
+              defaultValue=""
+              aria-describedby="product-category-help"
+            >
+              <option value="">Sin categoría</option>
+              {categories.data?.items.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <small id="product-category-help">
+            {categories.error ??
+              (categories.data?.items.length === 0
+                ? "Aún no hay categorías. Puede crearlas en Catálogos."
+                : "Las categorías se administran en Catálogos.")}
+          </small>
           <Button type="submit" disabled={busy}>
             {busy ? "Guardando…" : "Crear producto"}
           </Button>
@@ -212,9 +207,14 @@ export default function InsuranceProductsPage() {
       </Card>
       <section aria-labelledby="products-title">
         <h2 id="products-title">Productos de la organización</h2>
-        {products === null ? (
-          <Spinner label="Cargando productos" />
-        ) : products.length === 0 ? (
+        {(productsResource.error || !products) && (
+          <LoadState
+            error={productsResource.error}
+            label="Cargando productos"
+            onRetry={() => void productsResource.reload()}
+          />
+        )}
+        {!products ? null : products.length === 0 ? (
           <Card>
             <p>Aún no hay productos.</p>
           </Card>
@@ -228,10 +228,20 @@ export default function InsuranceProductsPage() {
                       {TYPE_LABELS[product.policyType]}
                     </span>
                     <h3>{product.name}</h3>
+                    {product.category && (
+                      <p>Categoría: {product.category.label}</p>
+                    )}
                     <p>
                       Código {product.productCode} ·{" "}
                       {product.isActive ? "Activo" : "Inactivo"}
                     </p>
+                    <ProductEditor
+                      product={product}
+                      categories={categories.data?.items}
+                      categoriesError={categories.error}
+                      onRetryCategories={() => void categories.reload()}
+                      onSaved={() => void productsResource.reload()}
+                    />
                     <h4>Versiones de condiciones</h4>
                     {product.termsVersions.length === 0 ? (
                       <p>No hay condiciones publicadas.</p>
@@ -240,7 +250,7 @@ export default function InsuranceProductsPage() {
                         {product.termsVersions.map((version) => (
                           <li key={version.id}>
                             Versión {version.versionNumber} · vigencia{" "}
-                            {version.effectiveFrom} ·{" "}
+                            {formatDate(version.effectiveFrom)} ·{" "}
                             {version.status === "active"
                               ? "Publicada"
                               : version.status === "draft"
@@ -251,12 +261,15 @@ export default function InsuranceProductsPage() {
                               variant="secondary"
                               size="sm"
                               onClick={() =>
-                                void viewTerms(product.id, version.id)
+                                setViewing({
+                                  productId: product.id,
+                                  versionId: version.id,
+                                })
                               }
                             >
                               Ver PDF
                             </Button>{" "}
-                            {version.status === "draft" && (
+                            {version.status === "draft" && product.isActive && (
                               <Button
                                 type="button"
                                 size="sm"
@@ -273,61 +286,63 @@ export default function InsuranceProductsPage() {
                       </ol>
                     )}
                   </div>
-                  <form
-                    className="insurance-form"
-                    onSubmit={(event) => void addTerms(event, product.id)}
-                  >
-                    <FormField
-                      label="Vigencia de condiciones"
-                      name="effectiveFrom"
-                      type="date"
-                      required
-                    />
-                    <label className="insurance-form__file">
-                      PDF institucional
-                      <input
-                        name="file"
-                        type="file"
-                        accept="application/pdf,.pdf"
+                  {product.isActive ? (
+                    <form
+                      className="insurance-form"
+                      onSubmit={(event) => void addTerms(event, product.id)}
+                    >
+                      <FormField
+                        label="Vigencia de condiciones"
+                        name="effectiveFrom"
+                        type="date"
                         required
                       />
-                    </label>
-                    <Button type="submit" disabled={busy}>
-                      Agregar versión
-                    </Button>
-                  </form>
+                      <PdfFilePicker
+                        label="PDF institucional"
+                        required
+                        status={
+                          uploadState?.productId === product.id
+                            ? uploadState.status
+                            : "idle"
+                        }
+                        onFileChange={() => setUploadState(null)}
+                      />
+                      <Button
+                        className="pdf-submit"
+                        type="submit"
+                        disabled={busy}
+                      >
+                        Agregar versión
+                      </Button>
+                    </form>
+                  ) : (
+                    <p className="ds-note">
+                      Producto inactivo: reactívelo para agregar o publicar
+                      condiciones.
+                    </p>
+                  )}
                 </Card>
               </li>
             ))}
           </ul>
         )}
       </section>
-      {preview && (
-        <div
-          className="insurance-viewer"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Condiciones del producto"
-        >
-          <div>
-            <h2>Condiciones institucionales</h2>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                URL.revokeObjectURL(preview);
-                setPreview(null);
-              }}
-            >
-              Cerrar vista
-            </Button>
-          </div>
-          <iframe
-            title="Vista de condiciones institucionales"
-            src={preview}
-            sandbox="allow-scripts"
-          />
-        </div>
+      {viewing && (
+        <PdfViewer
+          title="Condiciones institucionales"
+          filename="Condiciones institucionales"
+          dialogLabel="Condiciones del producto"
+          loadBlob={() =>
+            authorized((token) =>
+              insurance.downloadProductTerms(
+                viewing.productId,
+                viewing.versionId,
+                token,
+              ),
+            )
+          }
+          onClose={() => setViewing(null)}
+        />
       )}
     </div>
   );

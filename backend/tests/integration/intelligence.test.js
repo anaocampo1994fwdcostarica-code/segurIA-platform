@@ -1,6 +1,9 @@
 // Fases 3 y 4: flujo completo con PDF sintético y proveedor SIMULADO contra seguria_test.
+// ADR 0034: este archivo prueba los agentes en directo; sin vaciado en segundo plano que mezcle llamadas.
+process.env.AGENT_JOBS_ENABLED = 'false';
 const { Op } = require('sequelize');
 const request = require('supertest');
+const { contextFromToken, isLegacyAgentRoute, legacyAgentCall } = require('../support/legacy-agent-calls');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
 const models = require('../../src/database/models');
@@ -77,9 +80,13 @@ async function createAccount(local, role = 'insured', organizationId = null) {
   tokens[local] = response.body.accessToken;
 }
 
+// ADR 0034: las rutas HTTP por agente se retiraron; esas llamadas invocan el servicio del agente.
+const legacy = (who, method, url, body) =>
+  isLegacyAgentRoute(method, url) ? legacyAgentCall(contextFromToken(tokens[who]), method, url, body) : null;
 const as = (who) => ({
-  get: (url) => request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
-  post: (url, body) => request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  get: (url) => legacy(who, 'get', url) ?? request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
+  post: (url, body) =>
+    legacy(who, 'post', url, body) ?? request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   delete: (url) => request(app).delete(url).set('Authorization', `Bearer ${tokens[who]}`),
 });
@@ -149,12 +156,61 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(reprocessed.body.clauses).toHaveLength(again.body.clauses.length);
   });
 
-  test('confirma y bloquea el reproceso posterior', async () => {
+  test('confirma; el reanálisis conserva lo vigente y sus citas, y confirmar intercambia el análisis (ADR 0033)', async () => {
     const confirmed = await as('titular').post(`${base(target)}/analysis/confirm`, {});
     expect(confirmed.body.confirmed).toBe(true);
     expect(confirmed.body.clauses.every((c) => c.confirmed)).toBe(true);
+    const oldIds = confirmed.body.clauses.map((c) => c.id);
+
+    // Una respuesta anterior cita una cláusula vigente.
+    const answer = await as('titular').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
+    const cited = answer.body.result.points[0].citations[0];
+    expect(oldIds).toContain(cited.id);
+    const citationRows = () => models.AiCitation.count({ where: { extractedClauseId: cited.id } });
+    const citationsBefore = await citationRows();
+    expect(citationsBefore).toBeGreaterThanOrEqual(1);
+
+    // Reanálisis: lo nuevo queda pendiente; lo vigente sigue siendo lo único que consultan los agentes.
     const response = await as('titular').post(`${base(target)}/analysis`, { reprocess: true });
-    expect(response.body.error).toBe('ANALYSIS_ALREADY_CONFIRMED');
+    expect(response.body).toMatchObject({ status: 'needs_review', confirmed: false });
+    expect(response.body.clauses.every((c) => !c.confirmed && c.state === 'pending')).toBe(true);
+    expect(response.body.currentClauses.map((c) => c.id).sort()).toEqual([...oldIds].sort());
+    expect(
+      (await as('titular').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' })).body.status,
+    ).toBe('answered');
+    expect(await citationRows()).toBeGreaterThanOrEqual(citationsBefore);
+
+    // Confirmar: intercambio atómico; las cláusulas anteriores y sus citas se conservan como histórico.
+    const swapped = await as('titular').post(`${base(target)}/analysis/confirm`, {});
+    expect(swapped.body).toMatchObject({ status: 'succeeded', confirmed: true });
+    expect(swapped.body.clauses.every((c) => c.state === 'current')).toBe(true);
+    expect(swapped.body.clauses.some((c) => oldIds.includes(c.id))).toBe(false);
+    const history = await models.ExtractedClause.findAll({ where: { id: oldIds } });
+    expect(history).toHaveLength(oldIds.length);
+    expect(history.every((row) => row.supersededAt && row.confirmedAt)).toBe(true);
+    expect(await citationRows()).toBeGreaterThanOrEqual(citationsBefore);
+    const old = await models.ExtractedClause.findByPk(cited.id);
+    expect(old.pageNumber).toBe(cited.pageNumber);
+
+    // La interfaz de citas históricas distingue lo sustituido de lo vigente y no cruza titulares.
+    const exported = await as('titular').get('/api/privacy/export');
+    const exportedCitation = exported.body.aiInteractions
+      .flatMap((item) => item.citations)
+      .find((item) => item.extractedClauseId === cited.id);
+    expect(exportedCitation.clause).toMatchObject({ state: 'superseded', pageNumber: cited.pageNumber });
+    const versionExport = exported.body.policies.flatMap((p) => p.versions).find((v) => v.id === target.versionId);
+    expect(versionExport.clauses.map((c) => c.state)).toEqual(expect.arrayContaining(['current', 'superseded']));
+    const otherExport = await as('otro').get('/api/privacy/export');
+    expect(JSON.stringify(otherExport.body)).not.toContain(cited.id);
+  });
+
+  test('la base impide un estado inconsistente: solo lo confirmado puede quedar sustituido', async () => {
+    const [row] = await models.ExtractedClause.findAll({ where: { policyVersionId: target.versionId }, limit: 1 });
+    await expect(
+      sequelize.query('UPDATE extracted_clauses SET confirmed_at = NULL, superseded_at = now() WHERE id = :id', {
+        replacements: { id: row.id },
+      }),
+    ).rejects.toThrow(/extracted_clauses_superseded_ck/);
   });
 
   test('CoverageAI y ExclusionAI responden con citas de su versión', async () => {

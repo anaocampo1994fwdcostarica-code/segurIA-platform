@@ -29,6 +29,8 @@ function createFakeDb(names, relations = {}) {
   // Única consulta SQL directa que usan los servicios de IA: la generación de memoria del titular.
   const generations = new Map();
   sequelize.query = async (sql, { replacements: { userId } }) => {
+    // Bandeja de eventos (outbox, ADR 0034): se prueba contra PostgreSQL en integración.
+    if (sql.includes('INTO agent_events')) return [{ id: 'evento' }];
     if (!sql.includes('memory_generation')) throw new Error('SQL no simulado');
     if (sql.startsWith('UPDATE')) generations.set(userId, (generations.get(userId) ?? 0) + 1);
     return [{ generation: generations.get(userId) ?? 0 }];

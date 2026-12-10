@@ -1,52 +1,48 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { Alert, Button, Card, Spinner } from "../../components/design-system";
+import { useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
+import { Alert, Button, Card } from "../../components/design-system";
+import LoadState from "../../components/intelligence/LoadState";
+import DocumentReviewStatus from "../../components/insights/DocumentReviewStatus";
+import PdfFilePicker from "../../components/pdf/PdfFilePicker";
+import PdfViewer from "../../components/pdf/PdfViewer";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
-import { describeApiError } from "../../services/apiErrors";
+import { describeUploadError } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
+import { getDocumentInsights } from "../../services/insightsService";
+import type { DocumentInsightItem } from "../../types/insights";
+import { useResource } from "../../hooks/useResource";
+
+const loadDocuments = (token: string) => insurance.listDocuments(token);
+const loadReviews = (token: string) => getDocumentInsights(token);
 
 export default function DocumentsPage() {
   const { authorized, user } = useAuth();
   const institutional = user?.role === "insurer_manager";
-  const [documents, setDocuments] = useState<
-    insurance.ManagedDocument[] | null
-  >(null);
+  const documentsResource = useResource(
+    loadDocuments,
+    "No pudimos cargar sus documentos.",
+  );
+  // Solo lectura de lo ya revisado; nunca pide una revisión nueva. Si falla, no estorba.
+  const reviewsResource = useResource(
+    institutional ? null : loadReviews,
+    "No pudimos consultar la revisión documental.",
+  );
+  const documents = documentsResource.data?.documents;
+  const reviews = useMemo(
+    () =>
+      new Map<string, DocumentInsightItem>(
+        reviewsResource.data?.items?.map((entry) => [entry.documentId, entry]),
+      ),
+    [reviewsResource.data],
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    try {
-      const result = await authorized((token) =>
-        insurance.listDocuments(token),
-      );
-      if (mounted.current) setDocuments(result.documents);
-    } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError)) {
-        setError(describeApiError(e, "No pudimos cargar sus documentos."));
-        setDocuments((current) => current ?? []);
-      }
-    }
-  }, [authorized]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
+  const [saved, setSaved] = useState(false);
+  const [viewer, setViewer] = useState<{
+    id: string;
+    filename: string;
+  } | null>(null);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -59,6 +55,7 @@ export default function DocumentsPage() {
     }
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
       await authorized(
         (token) =>
@@ -70,29 +67,20 @@ export default function DocumentsPage() {
         { safeToRepeat: false },
       );
       formElement.reset();
-      await load();
+      setSaved(true);
+      await documentsResource.reload();
+      void reviewsResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos guardar el documento."));
+        setError(describeUploadError(e, "No pudimos guardar el documento."));
     } finally {
       setBusy(false);
     }
   }
-  async function open(id: string) {
-    setBusy(true);
-    setError(null);
-    try {
-      const blob = await authorized((token) =>
-        insurance.downloadDocument(id, token),
-      );
-      setPreview(URL.createObjectURL(blob));
-    } catch (e) {
-      if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos abrir el documento."));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const open = (id: string) => {
+    const selected = documents?.find((doc) => doc.id === id);
+    setViewer({ id, filename: selected?.filename ?? "Documento PDF" });
+  };
   return (
     <div className="insurance-page">
       <p className="private-portal__eyebrow">
@@ -115,25 +103,27 @@ export default function DocumentsPage() {
           className="insurance-form"
           onSubmit={(event) => void submit(event)}
         >
-          <label className="insurance-form__file">
-            {institutional ? "PDF institucional" : "PDF personal"}
-            <input
-              name="file"
-              type="file"
-              accept="application/pdf,.pdf"
-              required
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
+          <PdfFilePicker
+            label={institutional ? "PDF institucional" : "PDF personal"}
+            required
+            status={busy ? "saving" : saved ? "saved" : "idle"}
+            onFileChange={() => setSaved(false)}
+          />
+          <Button className="pdf-submit" type="submit" disabled={busy}>
             {busy ? "Guardando…" : "Guardar documento"}
           </Button>
         </form>
       </Card>
       <section aria-labelledby="documents-title">
         <h2 id="documents-title">Documentos disponibles</h2>
-        {documents === null ? (
-          <Spinner label="Cargando documentos" />
-        ) : documents.length === 0 ? (
+        {(documentsResource.error || !documents) && (
+          <LoadState
+            error={documentsResource.error}
+            label="Cargando documentos"
+            onRetry={() => void documentsResource.reload()}
+          />
+        )}
+        {!documents ? null : documents.length === 0 ? (
           <Card>
             <p>Aún no hay documentos.</p>
           </Card>
@@ -158,11 +148,23 @@ export default function DocumentsPage() {
                         : "Documento validado"}{" "}
                       · {Math.ceil(doc.sizeBytes / 1024)} KB
                     </p>
+                    {reviews.get(doc.id) && (
+                      <DocumentReviewStatus
+                        item={reviews.get(doc.id) as DocumentInsightItem}
+                      />
+                    )}
+                    {reviews.get(doc.id)?.context.type === "claim" && (
+                      <p>
+                        <Link to="/asegurado/reembolsos">
+                          Ver qué le falta entregar en Reembolsos
+                        </Link>
+                      </p>
+                    )}
                   </div>
                   <Button
                     type="button"
                     variant="secondary"
-                    onClick={() => void open(doc.id)}
+                    onClick={() => open(doc.id)}
                   >
                     Ver PDF
                   </Button>
@@ -172,32 +174,16 @@ export default function DocumentsPage() {
           </ul>
         )}
       </section>
-      {preview && (
-        <div
-          className="insurance-viewer"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Vista del PDF"
-        >
-          <div>
-            <h2>Documento original</h2>
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                URL.revokeObjectURL(preview);
-                setPreview(null);
-              }}
-            >
-              Cerrar vista
-            </Button>
-          </div>
-          <iframe
-            title="Vista del documento PDF original"
-            src={preview}
-            sandbox="allow-scripts"
-          />
-        </div>
+      {viewer && (
+        <PdfViewer
+          title={viewer.filename}
+          dialogLabel="Vista del PDF"
+          filename={viewer.filename}
+          loadBlob={() =>
+            authorized((token) => insurance.downloadDocument(viewer.id, token))
+          }
+          onClose={() => setViewer(null)}
+        />
       )}
     </div>
   );

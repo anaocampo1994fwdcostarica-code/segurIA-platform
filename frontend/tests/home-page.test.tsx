@@ -1,6 +1,32 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import HomePage from "../src/pages/public/HomePage";
+import { getPublicCatalog } from "../src/services/catalogService";
+
+jest.mock("../src/config", () => ({
+  API_BASE_URL: "",
+  API_TIMEOUT_MS: 10_000,
+}));
+jest.mock("../src/services/catalogService");
+
+beforeEach(() => {
+  jest.mocked(getPublicCatalog).mockResolvedValue({
+    items: [
+      {
+        code: "que-es-seguria",
+        label: "¿Qué es SegurIA?",
+        value: "Una plataforma de autoservicio.",
+        source: null,
+      },
+      {
+        code: "es-aseguradora",
+        label: "¿SegurIA es una compañía aseguradora?",
+        value: "No. SegurIA no comercializa seguros.",
+        source: null,
+      },
+    ],
+  });
+});
 
 describe("HomePage", () => {
   it("presenta la propuesta pública y las cinco categorías oficiales", () => {
@@ -74,7 +100,7 @@ describe("HomePage", () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Pausar categorías" }));
     await user.click(screen.getAllByRole("button", { name: /Categor/ })[1]!);
-    const faq = screen.getByRole("button", {
+    const faq = await screen.findByRole("button", {
       name: "¿SegurIA es una compañía aseguradora?",
     });
     await user.click(faq);

@@ -1,19 +1,30 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+// Páginas de Reembolsos y Finanzas. Datos sintéticos; los servicios están simulados.
+// Abrir, filtrar o registrar nunca pide un análisis: solo lo hace el botón explícito.
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import ClaimsPage from "../src/pages/private/ClaimsPage";
 import FinancePage from "../src/pages/private/FinancePage";
 import { ApiError } from "../src/services/api";
-import type {
-  Answer,
-  DocumentCheckReply,
-} from "../src/services/intelligenceService";
-import type { FinancialInsights } from "../src/services/financeService";
 import * as claims from "../src/services/claimsService";
+import * as catalogs from "../src/services/catalogService";
 import * as finance from "../src/services/financeService";
 import * as insurance from "../src/services/insuranceService";
+import * as insights from "../src/services/insightsService";
+import type {
+  DocumentCheckData,
+  FinancialData,
+  GuidanceData,
+  InsightView,
+} from "../src/types/insights";
 
-const mockAuthorized = jest.fn((action: (token: string) => unknown) =>
-  action("synthetic-token"),
-);
+const mockAuthorized = jest.fn();
 jest.mock("../src/auth/useAuth", () => ({
   useAuth: () => ({ authorized: mockAuthorized }),
 }));
@@ -28,134 +39,106 @@ jest.mock("../src/config", () => ({
   API_TIMEOUT_MS: 10_000,
 }));
 jest.mock("../src/services/claimsService");
+jest.mock("../src/services/catalogService");
 jest.mock("../src/services/financeService");
 jest.mock("../src/services/insuranceService");
+jest.mock("../src/services/insightsService");
 
 const policy = {
-  id: "policy-1",
+  id: "policy-synthetic",
   policyType: "medical",
   policyNumberMasked: "••••1234",
-  startDate: null,
-  endDate: null,
-  renewalDate: null,
-  insurerName: null,
   status: "active",
   currentVersion: null,
-  createdAt: "2026-12-01T00:00:00Z",
-};
-const requirement = {
-  id: "requirement-1",
-  sourceClauseId: "clause-1",
-  title: "Factura",
-  description: "Adjunte la factura sintética",
-  fulfilled: false,
-  fulfilledAt: null,
-};
-const claim = {
-  id: "claim-1",
+} as unknown as insurance.PolicySummary;
+const claim: claims.ClaimTracking = {
+  id: "claim-synthetic",
   policyId: policy.id,
   policyType: "medical",
-  claimType: "reimbursement" as const,
+  claimType: "reimbursement",
   title: "Reembolso sintético",
   description: null,
-  status: "partially_approved" as const,
+  status: "draft",
   eventDate: "2026-12-01",
   submittedAt: null,
-  nextDeadline: "2026-12-20",
-  deadlineDays: 13,
-  deadlineStatus: "upcoming" as const,
-  amountRequested: "150.00",
-  amountApproved: "100.00",
-  amountReceived: "25.00",
-  currency: "CRC" as const,
+  nextDeadline: null,
+  deadlineDays: null,
+  deadlineStatus: "none",
+  amountRequested: "20.00",
+  amountApproved: null,
+  amountReceived: "0.00",
+  currency: "CRC",
   externalReference: null,
-  requirements: [requirement],
+  requirements: [],
   documents: [],
-  receipts: [
-    {
-      id: "receipt-1",
-      amount: "25.00",
-      currency: "CRC",
-      receivedOn: "2026-12-03",
-      reference: null,
-      createdAt: "2026-12-03T12:00:00Z",
-    },
-  ],
-  history: [
-    {
-      id: "step-1",
-      fromStatus: "submitted",
-      toStatus: "partially_approved",
-      note: "Actualización sintética",
-      occurredAt: "2026-12-02T12:00:00Z",
-    },
-  ],
+  receipts: [],
+  history: [],
   createdAt: "2026-12-01T00:00:00Z",
-  updatedAt: "2026-12-02T12:00:00Z",
+  updatedAt: "2026-12-01T00:00:00Z",
 };
-const document = {
-  id: "document-1",
-  classification: "personal_private",
-  category: "invoice",
-  filename: "factura-sintetica.pdf",
-  mimeType: "application/pdf",
-  sizeBytes: 2048,
-  sha256: "synthetic-hash",
+const citation = {
+  ref: "C1",
+  type: "clause" as const,
+  id: "clause-1",
+  quote: "Presentar factura",
+  title: "Factura",
+  pageNumber: 3,
+  sectionRef: null,
+  sourceUrl: null,
+  verifiedAt: null,
+};
+
+const view = <T,>(
+  kind: InsightView["kind"],
+  overrides: Partial<InsightView<T>> = {},
+): InsightView<T> => ({
+  kind,
   status: "ready",
-  processingStatus: null,
-  createdAt: "2026-12-02T00:00:00Z",
-};
-const answer: Answer = {
-  status: "answered",
+  reason: null,
+  stale: false,
+  generatedAt: "2026-12-05T15:00:00.000Z",
   mode: "simulated",
-  result: {
-    points: [
-      {
-        statement: "Reúna la factura sintética.",
-        citations: [
-          {
-            ref: "C1",
-            type: "clause",
-            id: "clause-1",
-            quote: "Presentar factura",
-            title: "Factura",
-            pageNumber: 3,
-            sectionRef: null,
-            sourceUrl: null,
-            verifiedAt: null,
-          },
-        ],
-      },
-    ],
-    notFound: ["Sin plazo indicado."],
-    needsConfirmation: [],
-  },
-  disclaimer: "Orientación sobre el reclamo.",
+  canRequest: true,
+  data: null,
+  ...overrides,
+});
+const notStarted = <T,>(kind: InsightView["kind"]) =>
+  view<T>(kind, { status: "not_started", mode: null, generatedAt: null });
+
+const claimInsights = (
+  overrides: Partial<insights.ClaimInsights> = {},
+): insights.ClaimInsights => ({
+  documentCheck: notStarted<DocumentCheckData>("document_check"),
+  guidance: notStarted<GuidanceData>("claim_guidance"),
+  contacts: [],
+  ...overrides,
+});
+const financeReply = (
+  insight: InsightView<FinancialData> = notStarted("financial"),
+): insights.FinanceInsights => ({ filters: {}, insights: insight });
+const financialData = (
+  overrides: Partial<FinancialData> = {},
+): FinancialData => ({
+  summary: "",
+  observations: [],
+  disclaimer: "No es asesoría financiera.",
+  ...overrides,
+});
+
+const emptyExpedient = {
+  insurer: { name: null, verification: "not_verified" as const },
+  documents: [],
+  versions: [],
 };
-const check: DocumentCheckReply = {
-  status: "answered",
-  mode: "none",
-  provided: [],
-  missing: [
-    {
-      requirementClauseId: "clause-1",
-      title: "Factura pendiente",
-      pageNumber: 3,
-      quote: "Presentar factura",
-    },
-  ],
-  notes: [],
-  disclaimer: "Lista orientativa.",
-};
-const emptySummary = {
+const emptySummary: finance.FinanceSummary = {
   from: null,
   to: null,
   policyId: null,
   currencies: [],
   monthly: [],
-  methodology: "CRC y USD se mantienen separados.",
+  methodology: "Los registros se mantienen separados por moneda.",
 };
-const currencySummary = {
+const colones = {
   currency: "CRC" as const,
   expenses: "120.00",
   premiums: "100.00",
@@ -167,42 +150,329 @@ const currencySummary = {
   totalOutflow: "120.00",
 };
 
-const insights: FinancialInsights = {
-  status: "answered",
-  mode: "simulated",
-  metrics: { ...emptySummary, currencies: [currencySummary] },
-  summary: "Los gastos registrados suman CRC 120.00.",
-  observations: [
-    { statement: "Abonos recibidos: CRC 25.00.", source: "currencies" },
-  ],
-  disclaimer: "No es asesoría financiera.",
-};
-const SIMULATED = "Modo simulado: no se consultó ningún modelo de IA";
+/** Valor mostrado junto a un término de las tarjetas de totales. */
+const total = (term: string, scope: HTMLElement = document.body) =>
+  within(scope).getByText(term, { selector: "dt" }).nextElementSibling;
+const card = (heading: string) =>
+  within(screen.getByRole("heading", { name: heading }).closest("section")!);
+const cardOf = (heading: string) =>
+  within(screen.getByRole("heading", { name: heading }).parentElement!);
+const change = (element: HTMLElement, value: string) =>
+  fireEvent.change(element, { target: { value } });
+
+// InsightPanel enlaza con el Centro de Privacidad: las páginas necesitan un router.
+const renderClaims = () =>
+  render(
+    <MemoryRouter>
+      <ClaimsPage />
+    </MemoryRouter>,
+  );
+const renderFinance = () =>
+  render(
+    <MemoryRouter>
+      <FinancePage />
+    </MemoryRouter>,
+  );
+async function openClaim() {
+  const title = await screen.findByText("Reembolso sintético");
+  fireEvent.click(title.closest("summary")!);
+}
+function chooseSyntheticPdf() {
+  const file = new File(["%PDF-1.7 synthetic"], "factura.pdf", {
+    type: "application/pdf",
+  });
+  fireEvent.change(screen.getByLabelText("Agregar archivos al expediente"), {
+    target: { files: [file] },
+  });
+  return file;
+}
 
 beforeEach(() => {
-  jest.clearAllMocks();
-  mockAuthorized.mockImplementation((action) => action("synthetic-token"));
+  jest.resetAllMocks();
+  mockAuthorized.mockImplementation((action: (token: string) => unknown) =>
+    action("synthetic-token"),
+  );
   jest.mocked(claims.listClaims).mockResolvedValue({ claims: [claim] });
   jest.mocked(claims.listOwnPolicies).mockResolvedValue({ policies: [policy] });
-  jest.mocked(claims.createClaim).mockReturnValue(async () => ({ claim }));
-  jest.mocked(claims.updateClaim).mockReturnValue(async () => ({ claim }));
   jest
-    .mocked(claims.fulfillRequirement)
-    .mockReturnValue(async () => ({ claim }));
+    .mocked(claims.listClaimExpedient)
+    .mockResolvedValue({ expedient: emptyExpedient });
   jest
-    .mocked(claims.attachClaimDocument)
-    .mockReturnValue(async () => ({ claim }));
-  jest.mocked(claims.checkClaimDocuments).mockReturnValue(async () => check);
-  jest.mocked(claims.askClaimAssistant).mockReturnValue(async () => answer);
-  jest.mocked(claims.recordReceipt).mockReturnValue(async () => ({ claim }));
-  jest
-    .mocked(insurance.listDocuments)
-    .mockResolvedValue({ documents: [document] });
+    .mocked(claims.uploadClaimExpedientFiles)
+    .mockResolvedValue({ expedient: emptyExpedient });
+  jest.mocked(catalogs.listCatalog).mockResolvedValue({
+    items: [
+      { id: "type-other", code: "other", label: "Otro documento" } as never,
+    ],
+  });
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [policy] });
+  jest
+    .mocked(finance.getFinanceSummary)
+    .mockResolvedValue({ summary: emptySummary });
+  jest.mocked(finance.listExpenses).mockResolvedValue({ expenses: [] });
+  jest.mocked(insights.getClaimInsights).mockResolvedValue(claimInsights());
+  jest.mocked(insights.getFinanceInsights).mockResolvedValue(financeReply());
+});
+
+test("sube un PDF sintético al expediente sin solicitar IA", async () => {
+  renderClaims();
+  await openClaim();
+  // La categoría por defecto se asigna al elegir el archivo: el catálogo ya debe haber cargado.
+  await waitFor(() =>
+    expect(screen.queryByText(/Cargando documentos del trámite/)).toBeNull(),
+  );
+  const file = chooseSyntheticPdf();
+  expect(await screen.findByText(/factura.pdf/)).toBeInTheDocument();
+  // Seleccionar no guarda nada: el original se envía solo al confirmarlo.
+  expect(claims.uploadClaimExpedientFiles).not.toHaveBeenCalled();
+  expect(screen.getByLabelText("Categoría")).toHaveValue("type-other");
+  fireEvent.click(screen.getByRole("button", { name: "Guardar originales" }));
+  expect(
+    await screen.findByText("Los originales se guardaron en el expediente."),
+  ).toBeInTheDocument();
+  expect(claims.uploadClaimExpedientFiles).toHaveBeenCalledWith(
+    claim.id,
+    [file],
+    ["type-other"],
+    "synthetic-token",
+  );
+  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
+    safeToRepeat: false,
+  });
+  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
+});
+
+test("al abrir un reembolso, solo lee los resultados de análisis ya guardados", async () => {
+  renderClaims();
+  await openClaim();
+  await waitFor(() =>
+    expect(insights.getClaimInsights).toHaveBeenCalledWith(
+      "synthetic-token",
+      claim.id,
+    ),
+  );
+  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
+});
+
+test("muestra plazo, requisitos y análisis con su origen, y filtra los trámites", async () => {
+  jest.mocked(claims.listClaims).mockResolvedValue({
+    claims: [
+      {
+        ...claim,
+        status: "partially_approved",
+        deadlineStatus: "upcoming",
+        amountApproved: "15.00",
+        requirements: [
+          {
+            id: "requirement-1",
+            sourceClauseId: "clause-1",
+            title: "Factura",
+            description: "Adjunte la factura sintética",
+            fulfilled: false,
+            fulfilledAt: null,
+          },
+        ],
+      },
+    ],
+  });
+  const analysis = claimInsights({
+    documentCheck: view<DocumentCheckData>("document_check", {
+      mode: "none",
+      data: {
+        items: [
+          {
+            requirementId: "clause-1",
+            label: "Factura pendiente",
+            status: "missing",
+            citations: [citation],
+          },
+        ],
+        missingCount: 1,
+        disclaimer: "Lista orientativa.",
+      },
+    }),
+    guidance: view<GuidanceData>("claim_guidance", {
+      data: {
+        points: [
+          { statement: "Reúna la factura sintética.", citations: [citation] },
+        ],
+        nextSteps: [],
+        needsConfirmation: ["Sin plazo indicado."],
+        disclaimer: "Orientación sobre el reclamo.",
+      },
+    }),
+  });
+  jest.mocked(insights.getClaimInsights).mockResolvedValue(analysis);
+  jest.mocked(insights.refreshClaimInsights).mockResolvedValue(analysis);
+  const page = renderClaims();
+
+  expect(await screen.findByText("Próximo plazo")).toBeInTheDocument();
+  await openClaim();
+  expect(screen.getByText("Requisitos de la póliza")).toBeInTheDocument();
+  const missing = await screen.findByRole("list", {
+    name: "Requisitos documentales",
+  });
+  expect(missing).toHaveTextContent("Factura pendiente · Falta");
+  expect(missing).toHaveTextContent("Página 3");
+  expect(screen.getByText("Le falta 1 requisito.")).toBeInTheDocument();
+  expect(screen.getByText("Reúna la factura sintética.")).toBeInTheDocument();
+  expect(screen.getByText("Sin plazo indicado.")).toBeInTheDocument();
+  expect(
+    screen.getByText(/sin consultar un modelo de inteligencia artificial/),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Simulado")).toBeInTheDocument();
+  expect(screen.getByText(/^Resultado simulado/)).toBeInTheDocument();
+  expect(page.container.querySelector("pre")).toBeNull();
+  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
+
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole("button", { name: "Actualizar análisis" }),
+    );
+  });
+  await waitFor(() =>
+    expect(insights.refreshClaimInsights).toHaveBeenCalledWith(
+      "synthetic-token",
+      claim.id,
+    ),
+  );
+  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
+    safeToRepeat: false,
+  });
+
+  const list = () => cardOf("Mis trámites");
+  change(list().getByLabelText("Estado"), "approved");
+  change(list().getByLabelText("Buscar"), "sintético");
+  change(list().getByLabelText("Tipo"), "indemnity");
+  change(list().getByLabelText("Desde"), "01122026");
+  change(list().getByLabelText("Hasta"), "09122026");
+  await waitFor(() =>
+    expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
+      q: "sintético",
+      status: "approved",
+      claimType: "indemnity",
+      from: "2026-12-01",
+      to: "2026-12-09",
+    }),
+  );
+  expect(insights.refreshClaimInsights).toHaveBeenCalledTimes(1);
+});
+
+test("avisa cuando no hay pólizas propias y registra el seguimiento una vez que existe una", async () => {
+  jest.mocked(claims.listOwnPolicies).mockResolvedValueOnce({ policies: [] });
+  const create = jest.fn().mockResolvedValue({ claim });
+  jest.mocked(claims.createClaim).mockReturnValue(create);
+  const first = renderClaims();
+  expect(
+    await screen.findByText(
+      "Primero agregue una póliza para asociar su seguimiento.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Guardar seguimiento" }),
+  ).toBeNull();
+  // Al volver a la pantalla con una póliza ya registrada, aparece el formulario.
+  first.unmount();
+  renderClaims();
+  await screen.findByRole("button", { name: "Guardar seguimiento" });
+  const form = cardOf("Nuevo seguimiento");
+  change(form.getByLabelText("Póliza"), policy.id);
+  change(form.getByLabelText("Título"), "Caso sintético");
+  change(form.getByLabelText("Fecha del evento"), "01122026");
+  change(form.getByLabelText("Monto solicitado"), "20.00");
+  await screen.findByText("Reembolso sintético");
+  const reads = jest.mocked(claims.listClaims).mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Guardar seguimiento" }));
+  await waitFor(() =>
+    expect(claims.listClaims).toHaveBeenCalledTimes(reads + 1),
+  );
+  expect(claims.createClaim).toHaveBeenCalledWith({
+    policyId: policy.id,
+    claimType: "reimbursement",
+    title: "Caso sintético",
+    description: "",
+    eventDate: "2026-12-01",
+    amountRequested: "20.00",
+    currency: "CRC",
+    externalReference: "",
+  });
+  expect(create).toHaveBeenCalledWith("synthetic-token");
+  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
+    safeToRepeat: false,
+  });
+  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
+});
+
+test.each([true, false])(
+  "las citas del análisis se pueden verificar solo con una versión vigente (%s)",
+  async (hasActiveVersion) => {
+    jest.mocked(claims.listOwnPolicies).mockResolvedValue({
+      policies: [
+        {
+          ...policy,
+          currentVersion: hasActiveVersion
+            ? ({ id: "version-1", versionNumber: 1, status: "active" } as never)
+            : null,
+        },
+      ],
+    });
+    jest.mocked(insights.getClaimInsights).mockResolvedValue(
+      claimInsights({
+        documentCheck: view<DocumentCheckData>("document_check", {
+          status: "waiting_user",
+          reason: "NO_REQUIREMENTS",
+          mode: null,
+          generatedAt: null,
+          canRequest: false,
+        }),
+        guidance: view<GuidanceData>("claim_guidance", {
+          data: {
+            points: [
+              {
+                statement: "Reúna la factura sintética.",
+                citations: [citation],
+              },
+            ],
+            nextSteps: [],
+            needsConfirmation: [],
+            disclaimer: "Orientación sobre el reclamo.",
+          },
+        }),
+      }),
+    );
+    renderClaims();
+    await openClaim();
+    expect(
+      await screen.findByText(/no tiene requisitos documentales confirmados/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Sin información suficiente")).toBeInTheDocument();
+    expect(screen.getByText("Presentar factura")).toBeInTheDocument();
+    const verify = screen.queryByRole("button", {
+      name: "Verificar en página 3",
+    });
+    expect(Boolean(verify)).toBe(hasActiveVersion);
+    expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
+  },
+);
+
+test("finanzas carga el resumen sin solicitar una explicación automáticamente", async () => {
+  renderFinance();
+  expect(
+    await screen.findByText("No hay movimientos en el período seleccionado."),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByText("No hay gastos pagados registrados."),
+  ).toBeInTheDocument();
+  expect(finance.getFinanceSummary).toHaveBeenCalledWith("synthetic-token", {});
+  expect(insights.getFinanceInsights).toHaveBeenCalled();
+  expect(insights.requestFinanceInsights).not.toHaveBeenCalled();
+});
+
+test("muestra finanzas por moneda, registra un pago y filtra sin pedir explicaciones", async () => {
   jest.mocked(finance.getFinanceSummary).mockResolvedValue({
     summary: {
       ...emptySummary,
-      currencies: [currencySummary],
+      currencies: [colones, { ...colones, currency: "USD", expenses: "7.00" }],
       monthly: [
         {
           month: "2026-12",
@@ -214,308 +484,207 @@ beforeEach(() => {
       ],
     },
   });
-  jest.mocked(finance.listExpenses).mockResolvedValue({
-    expenses: [
-      {
-        id: "expense-1",
-        policyId: policy.id,
-        claimTrackingId: null,
-        expenseType: "premium",
-        description: "Prima sintética",
-        amount: "100.00",
-        currency: "CRC",
-        incurredOn: "2026-12-01",
-        createdAt: "2026-12-01T00:00:00Z",
-      },
-    ],
-  });
-  jest
-    .mocked(finance.createExpense)
-    .mockReturnValue(async () => ({ expense: {} as never }));
-  jest.mocked(finance.getFinancialInsights).mockResolvedValue(insights);
-});
+  const create = jest.fn().mockResolvedValue({ expense: {} });
+  jest.mocked(finance.createExpense).mockReturnValue(create);
+  renderFinance();
 
-it("permite filtrar, registrar y revisar el seguimiento personal con documentos y agentes", async () => {
-  const view = render(<ClaimsPage />);
-  expect(await screen.findByText("Reembolso sintético")).toBeInTheDocument();
-  expect(screen.getByText("Próximo plazo")).toBeInTheDocument();
-  fireEvent.click(screen.getByText("Reembolso sintético"));
-  expect(screen.getByText("Requisitos de la póliza")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText(/Documento para/), {
-    target: { value: document.id },
-  });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Consultar DocumentCheck" }),
+  const crc = await screen.findByRole("heading", { name: "CRC", level: 3 });
+  const usd = screen.getByRole("heading", { name: "USD", level: 3 });
+  expect(total("Gastos registrados", crc.parentElement!)).toHaveTextContent(
+    /₡\s?120,00/,
   );
-  expect(await screen.findByText("Factura pendiente")).toBeInTheDocument();
-  expect(screen.getByText(/^Agente determinista:/)).toBeInTheDocument();
-  expect(screen.getByText("Página 3")).toBeInTheDocument();
-  expect(claims.attachClaimDocument).toHaveBeenCalledWith(
-    claim.id,
-    document.id,
+  expect(total("Gastos registrados", usd.parentElement!)).toHaveTextContent(
+    /USD\s?7,00/,
   );
-  await waitFor(() => expect(claims.listClaims).toHaveBeenCalledTimes(2));
-  await waitFor(() =>
-    expect(screen.getByRole("button", { name: "Consultar" })).toBeEnabled(),
-  );
-  fireEvent.change(screen.getByLabelText(/Consulta sobre pasos/), {
-    target: { value: "¿Qué paso sigue?" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Consultar" }));
-  expect(
-    await screen.findByText("Reúna la factura sintética."),
-  ).toBeInTheDocument();
-  expect(screen.getByText(SIMULATED)).toBeInTheDocument();
-  expect(view.container.querySelector("pre")).toBeNull();
-  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
-    safeToRepeat: false,
-  });
-  fireEvent.change(screen.getByLabelText("Estado"), {
-    target: { value: "approved" },
-  });
-  fireEvent.change(screen.getByLabelText("Buscar"), {
-    target: { value: "sintético" },
-  });
-  await waitFor(() => expect(claims.listClaims).toHaveBeenCalledTimes(5));
-});
-
-it("registra un reembolso sintético y presenta el aviso cuando no existen pólizas propias", async () => {
-  jest
-    .mocked(claims.listOwnPolicies)
-    .mockResolvedValueOnce({ policies: [] })
-    .mockResolvedValue({ policies: [policy] });
-  render(<ClaimsPage />);
-  expect(
-    await screen.findByText(
-      "Primero agregue una póliza para asociar su seguimiento.",
-    ),
-  ).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Buscar"), {
-    target: { value: "sintético" },
-  });
-  await screen.findByLabelText("Póliza");
-  fireEvent.change(screen.getByLabelText("Póliza"), {
-    target: { value: policy.id },
-  });
-  fireEvent.change(screen.getByLabelText("Título"), {
-    target: { value: "Caso sintético" },
-  });
-  fireEvent.change(screen.getByLabelText("Fecha del evento"), {
-    target: { value: "2026-12-01" },
-  });
-  fireEvent.change(screen.getByLabelText("Monto solicitado"), {
-    target: { value: "20.00" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Guardar seguimiento" }));
-  await waitFor(() => expect(claims.createClaim).toHaveBeenCalled());
-});
-
-it("muestra finanzas por moneda, registra pagos y consulta explicaciones simuladas", async () => {
-  render(<FinancePage />);
-  expect(await screen.findByText("120.00")).toBeInTheDocument();
   expect(screen.getByLabelText(/Comparación mensual/)).toBeInTheDocument();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Consultar FinancialInsights" }),
+
+  const form = card("Registrar un gasto");
+  change(form.getByLabelText("Descripción"), "Prima sintética");
+  change(form.getByLabelText("Monto pagado"), "10.20");
+  change(form.getByLabelText("Fecha del movimiento"), "04122026");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
+  await waitFor(() =>
+    expect(finance.getFinanceSummary).toHaveBeenCalledTimes(2),
   );
-  expect(await screen.findByText(SIMULATED)).toBeInTheDocument();
-  expect(screen.getByText(/Abonos recibidos: CRC 25.00/)).toHaveTextContent(
-    "fuente: totales por moneda",
-  );
-  expect(screen.queryByText(/modo simulated/)).not.toBeInTheDocument();
+  expect(finance.listExpenses).toHaveBeenCalledTimes(2);
+  expect(finance.createExpense).toHaveBeenCalledWith({
+    policyId: null,
+    claimTrackingId: null,
+    expenseType: "premium",
+    description: "Prima sintética",
+    amount: "10.20",
+    currency: "CRC",
+    incurredOn: "2026-12-04",
+  });
+  expect(create).toHaveBeenCalledWith("synthetic-token");
   expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
     safeToRepeat: false,
   });
-  fireEvent.change(screen.getByLabelText("Descripción"), {
-    target: { value: "Copago sintético" },
-  });
-  fireEvent.change(screen.getByLabelText("Monto pagado"), {
-    target: { value: "10.20" },
-  });
-  fireEvent.change(screen.getByLabelText("Fecha del movimiento"), {
-    target: { value: "2026-12-04" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
-  await waitFor(() => expect(finance.createExpense).toHaveBeenCalled());
-  fireEvent.change(screen.getAllByLabelText("Moneda")[1], {
-    target: { value: "USD" },
+
+  change(card("Resumen financiero").getByLabelText("Moneda"), "USD");
+  await waitFor(() =>
+    expect(finance.getFinanceSummary).toHaveBeenLastCalledWith(
+      "synthetic-token",
+      { currency: "USD" },
+    ),
+  );
+  expect(finance.listExpenses).toHaveBeenLastCalledWith("synthetic-token", {
+    currency: "USD",
   });
   await waitFor(() =>
-    expect(finance.getFinanceSummary).toHaveBeenCalledWith("synthetic-token", {
-      currency: "USD",
-    }),
+    expect(insights.getFinanceInsights).toHaveBeenLastCalledWith(
+      "synthetic-token",
+      expect.objectContaining({ currency: "USD" }),
+    ),
   );
+  expect(insights.requestFinanceInsights).not.toHaveBeenCalled();
 });
 
-it("representa el estado vacío de finanzas sin inventar movimientos", async () => {
-  jest
-    .mocked(finance.getFinanceSummary)
-    .mockResolvedValue({ summary: emptySummary });
-  jest.mocked(finance.listExpenses).mockResolvedValue({ expenses: [] });
-  render(<FinancePage />);
-  expect(
-    await screen.findByText("No hay movimientos en el período seleccionado."),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText("No hay gastos pagados registrados."),
-  ).toBeInTheDocument();
-});
-
-it("muestra Otros gastos por separado de los gastos de bolsillo", async () => {
+test("muestra Otros gastos por separado de los gastos de bolsillo", async () => {
   jest.mocked(finance.getFinanceSummary).mockResolvedValue({
     summary: {
       ...emptySummary,
-      currencies: [
-        {
-          ...currencySummary,
-          outOfPocket: "7.75",
-          other: "3.25",
-        },
-      ],
+      currencies: [{ ...colones, outOfPocket: "7.75", other: "3.25" }],
     },
   });
-  render(<FinancePage />);
-  await screen.findByText("Otros gastos");
-  expect(screen.getByText("Otros gastos").nextElementSibling).toHaveTextContent(
-    "3.25",
-  );
-  expect(
-    screen.getByText("Otros gastos").nextElementSibling,
-  ).not.toHaveTextContent("7.75 +");
-  expect(
-    screen.getByText("Gasto directo", { selector: "dt" }).nextElementSibling,
-  ).toHaveTextContent("7.75");
+  renderFinance();
+  await screen.findByRole("heading", { name: "CRC", level: 3 });
+  expect(total("Otros gastos")).toHaveTextContent(/^₡\s?3,25$/);
+  expect(total("Gasto directo")).toHaveTextContent(/^₡\s?7,75$/);
 });
 
-it.each([
-  ["live", "answered", "DeepSeek real"],
-  ["none", "answered", /^Agente determinista:/],
-  ["none", "provider_error", "Proveedor no disponible"],
-  ["live", "blocked_by_validator", /explicación se descartó/],
-  ["none", "insufficient_info", /No hay información suficiente/],
-] as const)(
-  "identifica FinancialInsights en modo %s con estado %s",
-  async (mode, status, expected) => {
-    jest.mocked(finance.getFinancialInsights).mockResolvedValue({
-      ...insights,
-      mode,
-      status,
-      summary: "",
-      observations: [],
-      ...(status === "provider_error" && {
-        errorCode: "AI_QUOTA_EXCEEDED",
-        notice: "Alcanzó su cuota diaria: no hubo explicación.",
-        metrics: emptySummary,
-      }),
-    });
-    render(<FinancePage />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Consultar FinancialInsights" }),
-    );
-    expect(await screen.findByText(expected)).toBeInTheDocument();
-    if (status === "provider_error") {
-      expect(screen.getByText(/Alcanzó su cuota diaria/)).toBeInTheDocument();
-      expect(screen.queryByText("DeepSeek real")).not.toBeInTheDocument();
-    }
-  },
-);
+async function requestExplanation() {
+  const button = await screen.findByRole("button", {
+    name: "Solicitar análisis",
+  });
+  // `act` deja resolver la solicitud simulada antes de seguir.
+  await act(async () => {
+    fireEvent.click(button);
+  });
+}
 
-it.each([
+test("pide la explicación solo con el botón y rotula su origen y fuente", async () => {
+  jest.mocked(insights.requestFinanceInsights).mockResolvedValue(
+    financeReply(
+      view<FinancialData>("financial", {
+        data: financialData({
+          summary: "Los gastos registrados suman CRC 120.00.",
+          observations: [
+            {
+              statement: "Abonos recibidos: CRC 25.00.",
+              source: "currencies",
+            },
+          ],
+        }),
+      }),
+    ),
+  );
+  renderFinance();
+  await requestExplanation();
+  expect(await screen.findByText("Simulado")).toBeInTheDocument();
+  expect(screen.getByText(/^Resultado simulado/)).toBeInTheDocument();
+  expect(screen.getByText(/Abonos recibidos: CRC 25.00/)).toHaveTextContent(
+    "origen: totales por moneda",
+  );
+  expect(screen.queryByText(/modo simulated/)).toBeNull();
+  expect(insights.requestFinanceInsights).toHaveBeenCalledTimes(1);
+  expect(insights.requestFinanceInsights).toHaveBeenCalledWith(
+    "synthetic-token",
+    {},
+  );
+  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
+    safeToRepeat: false,
+  });
+});
+
+const LIVE_NOTE = /^Procesado con inteligencia artificial/;
+const DISCARDED =
+  "La explicación se descartó porque no coincide con los indicadores.";
+
+test.each<
+  [string, Partial<InsightView<FinancialData>>, Array<string | RegExp>]
+>([
+  ["respuesta del modelo real", { mode: "live" }, [LIVE_NOTE]],
+  [
+    "respuesta sin modelo",
+    { mode: "none" },
+    [/sin consultar un modelo de inteligencia artificial/],
+  ],
+  [
+    "error del proveedor",
+    { status: "failed", reason: "PROVIDER_ERROR", mode: "none" },
+    ["No se completó", /No pudimos completar el análisis/],
+  ],
+  [
+    "explicación descartada por el validador",
+    { mode: "live", data: financialData({ summary: DISCARDED }) },
+    [DISCARDED],
+  ],
+  [
+    "sin información suficiente",
+    {
+      status: "waiting_user",
+      reason: "NO_DATA",
+      mode: null,
+      generatedAt: null,
+      canRequest: false,
+      data: null,
+    },
+    ["Sin información suficiente", /No hay información suficiente/],
+  ],
+])("presenta la explicación financiera: %s", async (_case, state, expected) => {
+  jest
+    .mocked(insights.requestFinanceInsights)
+    .mockResolvedValue(
+      financeReply(
+        view<FinancialData>("financial", { data: financialData(), ...state }),
+      ),
+    );
+  renderFinance();
+  await requestExplanation();
+  for (const text of expected)
+    expect(await screen.findByText(text)).toBeInTheDocument();
+  if (state.mode !== "live") expect(screen.queryByText(LIVE_NOTE)).toBeNull();
+  expect(screen.queryByText("Simulado")).toBeNull();
+  expect(screen.queryByRole("list", { name: "Observaciones" })).toBeNull();
+  if (state.status === "failed")
+    expect(
+      screen.getByRole("button", { name: "Reintentar análisis" }),
+    ).toBeEnabled();
+  if (state.canRequest === false)
+    expect(
+      screen.queryByRole("button", { name: /(Solicitar|Actualizar) análisis/ }),
+    ).toBeNull();
+  expect(insights.requestFinanceInsights).toHaveBeenCalledTimes(1);
+});
+
+test.each([
   [429, "AI_BUDGET_EXHAUSTED", /presupuesto/],
   [429, "AI_QUOTA_EXCEEDED", /límite diario/],
   [429, "RATE_LIMITED", /Demasiadas solicitudes/],
-  [403, "AI_CONSENT_REQUIRED", /en la sección Agentes IA/],
+  [403, "AI_CONSENT_REQUIRED", /Debe autorizar el procesamiento con IA/],
 ])(
-  "muestra el error %i %s en finanzas y reembolsos",
+  "muestra el error %i %s en finanzas y reembolsos sin repetir la solicitud",
   async (status, code, expected) => {
     const failure = new ApiError("http", "texto del servidor", {
       status,
       code,
     });
-    jest.mocked(finance.getFinancialInsights).mockRejectedValue(failure);
-    jest.mocked(claims.askClaimAssistant).mockReturnValue(async () => {
-      throw failure;
-    });
-    jest.mocked(claims.checkClaimDocuments).mockReturnValue(async () => {
-      throw failure;
-    });
-    const view = render(<FinancePage />);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Consultar FinancialInsights" }),
-    );
-    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
-    view.unmount();
+    jest.mocked(insights.requestFinanceInsights).mockRejectedValue(failure);
+    jest.mocked(insights.refreshClaimInsights).mockRejectedValue(failure);
 
-    render(<ClaimsPage />);
-    fireEvent.click(await screen.findByText("Reembolso sintético"));
-    fireEvent.change(screen.getByLabelText(/Consulta sobre pasos/), {
-      target: { value: "¿Qué paso sigue?" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar" }));
+    const financePage = renderFinance();
+    await requestExplanation();
     expect(await screen.findByRole("alert")).toHaveTextContent(expected);
-    fireEvent.click(
-      screen.getByRole("button", { name: "Consultar DocumentCheck" }),
-    );
-    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    expect(screen.queryByText(/texto del servidor/)).toBeNull();
+    expect(insights.requestFinanceInsights).toHaveBeenCalledTimes(1);
+    financePage.unmount();
+
+    renderClaims();
+    await openClaim();
+    await requestExplanation();
+    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
+    expect(screen.queryByText(/texto del servidor/)).toBeNull();
+    expect(insights.refreshClaimInsights).toHaveBeenCalledTimes(1);
   },
 );
-
-it("abre la cita en la versión vigente y avisa si no hay requisitos confirmados", async () => {
-  jest.mocked(claims.listOwnPolicies).mockResolvedValue({
-    policies: [
-      {
-        ...policy,
-        currentVersion: {
-          id: "version-1",
-          versionNumber: 1,
-          effectiveFrom: "2026-01-01",
-          status: "active",
-          document,
-        },
-      },
-    ],
-  });
-  jest.mocked(claims.listClaims).mockResolvedValue({
-    claims: [
-      {
-        ...claim,
-        requirements: [{ ...requirement, sourceClauseId: null }],
-      },
-    ],
-  });
-  render(<ClaimsPage />);
-  fireEvent.click(await screen.findByText("Reembolso sintético"));
-  fireEvent.click(
-    screen.getByRole("button", { name: "Consultar DocumentCheck" }),
-  );
-  expect(
-    screen.getByText(/no tiene requisitos documentales confirmados/),
-  ).toBeInTheDocument();
-  expect(claims.checkClaimDocuments).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText(/Consulta sobre pasos/), {
-    target: { value: "¿Qué paso sigue?" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Consultar" }));
-  expect(
-    await screen.findByRole("button", { name: "Verificar en página 3" }),
-  ).toBeInTheDocument();
-});
-
-it("adjunta un documento al trámite sin consultar IA y traduce el tipo de póliza", async () => {
-  render(<ClaimsPage />);
-  fireEvent.click(await screen.findByText("Reembolso sintético"));
-  expect(
-    screen.getByRole("option", { name: "Médico · ••••1234" }),
-  ).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Documento a adjuntar"), {
-    target: { value: document.id },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Adjuntar documento" }));
-  expect(
-    await screen.findByText("Documento adjuntado al seguimiento."),
-  ).toBeInTheDocument();
-  expect(claims.attachClaimDocument).toHaveBeenCalledWith(
-    claim.id,
-    document.id,
-  );
-  expect(claims.checkClaimDocuments).not.toHaveBeenCalled();
-});

@@ -1,57 +1,139 @@
-import { useCallback } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card } from "../../components/design-system";
+import EmptyState from "../../components/dashboard/EmptyState";
+import ModuleTiles, {
+  type ModuleTile,
+} from "../../components/dashboard/ModuleTiles";
+import PortalHero from "../../components/dashboard/PortalHero";
+import StatCard from "../../components/dashboard/StatCard";
+import { Alert, Button, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import { policyTypeLabel } from "../../components/intelligence/labels";
+import Icon from "../../components/private/Icon";
 import { useResource } from "../../hooks/useResource";
+import { ApiError } from "../../services/api";
 import { getBusinessDashboard } from "../../services/businessService";
 
+const modules: readonly ModuleTile[] = [
+  {
+    to: "/aseguradora/productos",
+    label: "Productos y condiciones",
+    icon: "product",
+    description: "Catálogo institucional y sus condiciones.",
+  },
+  {
+    to: "/aseguradora/proveedores",
+    label: "Proveedores y contactos",
+    icon: "providers",
+    description: "Directorio de su organización y sus fuentes.",
+  },
+  {
+    to: "/aseguradora/conocimiento",
+    label: "Guías y Knowledge",
+    icon: "knowledge",
+    description: "Artículos y fuentes institucionales.",
+  },
+  {
+    to: "/aseguradora/documentos",
+    label: "Documentos institucionales",
+    icon: "document",
+    description: "Documentos de su organización.",
+  },
+];
+
+/** El backend responde 403 si la cuenta no tiene una aseguradora activa. */
+async function loadDashboard(token: string) {
+  try {
+    return await getBusinessDashboard(token);
+  } catch (error) {
+    if (error instanceof ApiError && error.code === "ORGANIZATION_REQUIRED")
+      return { dashboard: null };
+    throw error;
+  }
+}
+
 export default function BusinessDashboardPage() {
-  const load = useCallback((token: string) => getBusinessDashboard(token), []);
   const resource = useResource(
-    load,
+    loadDashboard,
     "No pudimos cargar el portal de su organización.",
   );
   const data = resource.data?.dashboard;
+  if (resource.data && !data)
+    return (
+      <div className="phase-page dashboard-page">
+        <PortalHero
+          eyebrow="SegurIA Business · Portal institucional"
+          title="SegurIA Business"
+          lead="La gestión institucional requiere una aseguradora activa asociada a su cuenta."
+        />
+        <Alert tone="warning">
+          Su cuenta no está asociada a una aseguradora activa. Contacte al
+          Administrador de SegurIA.
+        </Alert>
+        <div>
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => void resource.reload()}
+          >
+            Volver a comprobar
+          </Button>
+        </div>
+      </div>
+    );
   if (!data)
     return (
-      <main className="phase-page">
+      <div className="phase-page">
         <h1>SegurIA Business</h1>
         <LoadState
           error={resource.error}
           label="Cargando información institucional"
           onRetry={() => void resource.reload()}
         />
-      </main>
+      </div>
     );
   return (
-    <main className="phase-page dashboard-page">
-      <header>
-        <p className="phase-muted">Portal institucional</p>
-        <h1>{data.organization?.name ?? "SegurIA Business"}</h1>
-        <p>
-          Gestione información institucional de su organización. Las pólizas
-          personales y datos privados no están disponibles en este portal.
-        </p>
-      </header>
+    <div className="phase-page dashboard-page">
+      <PortalHero
+        eyebrow="SegurIA Business · Portal institucional"
+        title={data.organization?.name ?? "SegurIA Business"}
+        lead="Gestione información institucional de su organización. Las pólizas personales y datos privados no están disponibles en este portal."
+      >
+        {data.organization?.isActive && (
+          <span className="portal-hero__chip">
+            <Icon name="building" />
+            Organización activa
+          </span>
+        )}
+      </PortalHero>
       {resource.error && <Alert tone="error">{resource.error}</Alert>}
-      <section className="dashboard-metrics">
-        <Card>
-          <span>Productos institucionales</span>
-          <strong>{data.products.active}</strong>
-          <small>activos de {data.products.total}</small>
-        </Card>
-        <Card>
-          <span>Proveedores</span>
-          <strong>{data.providers.active}</strong>
-          <small>activos de {data.providers.total}</small>
-        </Card>
-        <Card>
-          <span>Artículos de Knowledge</span>
-          <strong>{data.knowledge.published}</strong>
-          <small>publicados de {data.knowledge.total}</small>
-        </Card>
+      <section className="stat-grid" aria-label="Indicadores institucionales">
+        <StatCard
+          icon="product"
+          label="Productos institucionales"
+          value={data.products.active}
+          hint={`activos de ${data.products.total}`}
+          to="/aseguradora/productos"
+          linkLabel="Ver catálogo"
+        />
+        <StatCard
+          icon="providers"
+          label="Proveedores"
+          value={data.providers.active}
+          hint={`activos de ${data.providers.total}`}
+          to="/aseguradora/proveedores"
+          linkLabel="Ver directorio"
+        />
+        <StatCard
+          icon="knowledge"
+          label="Artículos de Knowledge"
+          value={data.knowledge.published}
+          hint={`publicados de ${data.knowledge.total}`}
+          to="/aseguradora/conocimiento"
+          linkLabel="Ver artículos"
+        />
       </section>
+      <h2 className="dashboard-section">Gestión institucional</h2>
+      <ModuleTiles label="Módulos institucionales" tiles={modules} />
       <Card>
         <h2>Estadísticas agregadas</h2>
         {data.statistics.available ? (
@@ -91,7 +173,10 @@ export default function BusinessDashboardPage() {
               ))}
             </ul>
           ) : (
-            <p>Aún no hay productos institucionales.</p>
+            <EmptyState
+              icon="product"
+              message="Aún no hay productos institucionales."
+            />
           )}
         </Card>
         <Card>
@@ -112,7 +197,10 @@ export default function BusinessDashboardPage() {
               ))}
             </ul>
           ) : (
-            <p>No hay proveedores institucionales registrados.</p>
+            <EmptyState
+              icon="providers"
+              message="No hay proveedores institucionales registrados."
+            />
           )}
         </Card>
       </div>
@@ -126,12 +214,6 @@ export default function BusinessDashboardPage() {
         <Link to="/aseguradora/conocimiento">Gestionar fuentes y guías</Link>
       </Card>
       <Alert tone="info">{data.privacy}</Alert>
-      <nav className="dashboard-links" aria-label="Módulos institucionales">
-        <Link to="/aseguradora/productos">Productos y condiciones</Link>
-        <Link to="/aseguradora/proveedores">Proveedores y contactos</Link>
-        <Link to="/aseguradora/conocimiento">Guías y Knowledge</Link>
-        <Link to="/aseguradora/documentos">Documentos institucionales</Link>
-      </nav>
-    </main>
+    </div>
   );
 }

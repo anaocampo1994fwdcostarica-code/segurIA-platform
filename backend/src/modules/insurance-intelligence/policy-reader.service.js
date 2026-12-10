@@ -9,6 +9,8 @@ const interactions = require('./interaction.service');
 const { runAgent } = require('./agents/runtime');
 const { getAgent } = require('./agents/definitions');
 const memories = require('./agents/memory-policies');
+const agentMemory = require('./agent-memory.service');
+const outbox = require('./orchestration/outbox');
 const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require('./text-safety');
 
 const MAX_PAGES = 30;
@@ -21,15 +23,32 @@ async function getAnalysis(ctx, policyId, versionId) {
     clauses.listForVersion(ctx, policyId, versionId),
     interactions.findLatestResult(ctx, 'policy_reader', versionId),
   ]);
+  const pending = list.filter((c) => c.state === 'pending');
+  const current = list.filter((c) => c.state === 'current');
+  // Reanálisis interrumpido: se informa lo que realmente existe, no un «failed» engañoso (ADR 0033).
+  const interrupted = job?.stale === true;
+  const status = interrupted
+    ? pending.length
+      ? 'needs_review'
+      : current.length
+        ? 'succeeded'
+        : 'failed'
+    : job?.status;
   return {
-    status: job?.status ?? 'not_started',
+    status: status ?? 'not_started',
     attempts: job?.attempts ?? 0,
-    errorCode: job?.lastErrorCode ?? null,
-    confirmed: job?.status === 'succeeded',
+    errorCode: interrupted ? 'ANALYSIS_INTERRUPTED' : (job?.lastErrorCode ?? null),
+    confirmed: status === 'succeeded',
     policyVersion: { id: version.versionId, versionNumber: version.versionNumber },
     mode: latest ? (latest.row.isSimulated ? 'simulated' : 'live') : null,
+    // Solo se expone lo ya registrado de la ejecución que produjo este resultado.
+    model: latest && !latest.row.isSimulated ? (latest.row.model ?? null) : null,
+    analyzedAt: latest ? latest.row.createdAt : null,
     summary: latest?.result.summary ?? [],
-    clauses: list,
+    // En revisión se muestra el resultado pendiente; lo vigente (si lo hay) sigue en `currentClauses`
+    // y es lo único que consultan Copilot y los agentes hasta confirmar el nuevo.
+    clauses: pending.length ? pending : current,
+    currentClauses: pending.length ? current : [],
   };
 }
 
@@ -72,7 +91,11 @@ async function readRedactedPages(ctx, version) {
   return { pages: pages.map((p) => ({ pageNumber: p.pageNumber, text: redact(p.text, version) })), characterCount };
 }
 
-async function runReading(ctx, version, hadReview, memoryGeneration) {
+/**
+ * previous: estado que se conserva si no se obtiene un resultado nuevo ('needs_review' | 'succeeded' | null).
+ * @returns {Promise<{ runId: string, interactionId: string }>} la ejecución y la interacción reales
+ */
+async function runReading(ctx, version, previous, memoryGeneration) {
   const { pages, characterCount } = await readRedactedPages(ctx, version);
   if (characterCount === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraíble (posible documento escaneado)');
@@ -81,9 +104,11 @@ async function runReading(ctx, version, hadReview, memoryGeneration) {
   const found = reading.clauses.length > 0;
 
   // La llamada externa queda FUERA de la transacción de escritura.
-  await sequelize.transaction(async (transaction) => {
-    if (found) await clauses.replaceUnconfirmed(ctx, version.policyId, version.versionId, reading.clauses, transaction);
-    await interactions.record(
+  const interactionId = await sequelize.transaction(async (transaction) => {
+    // El resultado nuevo queda PENDIENTE: lo vigente (y la memoria que depende de ello) no cambia
+    // hasta que el titular confirme (ADR 0033).
+    if (found) await clauses.replacePending(ctx, version.policyId, version.versionId, reading.clauses, transaction);
+    const interaction = await interactions.record(
       ctx,
       {
         ...trace,
@@ -96,13 +121,14 @@ async function runReading(ctx, version, hadReview, memoryGeneration) {
       ctx,
       version.documentId,
       {
-        status: found || hadReview ? 'needs_review' : 'failed',
+        status: found ? 'needs_review' : (previous ?? 'failed'),
         errorCode: found ? null : 'NO_CITABLE_CLAUSES',
         pageCount: pages.length,
         characterCount,
       },
       transaction,
     );
+    return interaction.id;
   });
   if (found)
     await memories.remember(
@@ -115,6 +141,7 @@ async function runReading(ctx, version, hadReview, memoryGeneration) {
       },
       runId,
     );
+  return { runId, interactionId };
 }
 
 const incomplete = (run) =>
@@ -158,25 +185,44 @@ async function readWithAgent(ctx, version, pages, characterCount) {
   };
 }
 
-async function analyze(ctx, policyId, versionId, { reprocess = false } = {}) {
+/**
+ * Análisis con la traza real de la ejecución. `run` es null cuando no hubo lectura nueva (otro proceso
+ * ya la tiene o el análisis ya existía): no se inventa un vínculo.
+ * @returns {Promise<{ analysis: object, run: { runId: string, interactionId: string } | null }>}
+ */
+async function analyzeTracked(ctx, policyId, versionId, { reprocess = false } = {}) {
   const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
-  const { claimed, hadReview = false } = await documents.claimReadingJob(ctx, version.documentId, { reprocess });
+  const { claimed } = await documents.claimReadingJob(ctx, version.documentId, { reprocess });
+  let run = null;
   if (claimed) {
+    // Se deduce de los datos, no del estado del trabajo: tras un proceso interrumpido el estado
+    // quedó en «processing» y no dice qué análisis sigue vigente.
+    const existing = await clauses.stateForVersion(ctx, policyId, versionId);
+    const previous = existing.hasPending ? 'needs_review' : existing.hasCurrent ? 'succeeded' : null;
     try {
-      await runReading(ctx, version, hadReview, memoryGeneration);
+      run = await runReading(ctx, version, previous, memoryGeneration);
     } catch (error) {
       // El intento solo se devuelve si el proveedor no llegó a generar (no hubo gasto).
-      const unavailable = !(error instanceof AppError) || error.status >= 500 || error.status === 429;
+      // ADR 0035: un rechazo por falta de autorización no envió nada y no debe agotar los intentos.
+      const unavailable =
+        !(error instanceof AppError) ||
+        error.status >= 500 ||
+        error.status === 429 ||
+        error.code === 'AI_REAL_NOT_AUTHORIZED';
       await documents.finishReadingJob(ctx, version.documentId, {
-        status: hadReview ? 'needs_review' : 'failed',
+        status: previous ?? 'failed',
         errorCode: error instanceof AppError ? error.code.slice(0, 40) : 'PROCESSING_ERROR',
         refundAttempt: unavailable && !(error.usage?.output > 0),
       });
       throw error;
     }
   }
-  return getAnalysis(ctx, policyId, versionId);
+  return { analysis: await getAnalysis(ctx, policyId, versionId), run };
+}
+
+async function analyze(ctx, policyId, versionId, options) {
+  return (await analyzeTracked(ctx, policyId, versionId, options)).analysis;
 }
 
 async function confirm(ctx, policyId, versionId) {
@@ -187,8 +233,18 @@ async function confirm(ctx, policyId, versionId) {
     if (status === 'succeeded') return;
     if (status !== 'needs_review')
       throw new AppError(409, 'ANALYSIS_NOT_READY', 'No hay un análisis pendiente de confirmación');
-    await clauses.confirmForVersion(ctx, policyId, versionId, transaction);
+    const { confirmed, replaced } = await clauses.confirmForVersion(ctx, policyId, versionId, transaction);
+    if (confirmed === 0) throw new AppError(409, 'ANALYSIS_NOT_READY', 'No hay un análisis pendiente de confirmación');
+    // Intercambio atómico del análisis vigente: lo recordado sobre el anterior ya no vale.
+    if (replaced > 0) await agentMemory.invalidateForVersion(ctx, version.versionId, transaction);
     await documents.finishReadingJob(ctx, version.documentId, { status: 'succeeded' }, transaction);
+    // ADR 0034: perfil de coberturas y exclusiones; el evento se confirma junto con el análisis.
+    await outbox.record(
+      ctx,
+      'analysis_confirmed',
+      { policyId, versionId },
+      { transaction, detail: { confirmedAt: new Date().toISOString() } },
+    );
   });
   return getAnalysis(ctx, policyId, versionId);
 }
@@ -202,4 +258,4 @@ async function getPage(ctx, policyId, versionId, pageNumber) {
   return { pageNumber, pageCount: pages.length, text: page.text };
 }
 
-module.exports = { analyze, confirm, getAnalysis, getPage, validateReading };
+module.exports = { analyze, analyzeTracked, confirm, getAnalysis, getPage, validateReading };

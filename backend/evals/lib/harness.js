@@ -1,6 +1,9 @@
 // Arnés sintético sobre la aplicación REAL (HTTP con supertest) y seguria_test. Lo comparten el
 // ejecutor de evaluaciones y las pruebas de concurrencia. El entorno debe estar cargado ANTES de
 // requerir este módulo.
+// ADR 0034: las evaluaciones miden cada agente por separado; el vaciado automático en segundo plano
+// mezclaría sus llamadas al proveedor con las del caso en curso.
+process.env.AGENT_JOBS_ENABLED = 'false';
 const request = require('supertest');
 const { Op } = require('sequelize');
 const app = require('../../src/app');
@@ -10,6 +13,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const storage = require('../../src/modules/document-management/document-storage.service');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const { isLegacyAgentRoute, legacyAgentCall } = require('../../tests/support/legacy-agent-calls');
 const { withTestDatabase } = require('../../tests/support/assert-test-database');
 const { deleteAuthArtifacts } = require('../../tests/support/auth-fixtures');
 
@@ -83,12 +87,17 @@ function createHarness(domain) {
     created.add(user.id);
     let token;
     const auth = (call) => call.set('Authorization', `Bearer ${token}`);
+    const ctx = Object.freeze({ userId: user.id, role: 'insured', organizationId: null });
     const account = {
       id: user.id,
       email,
-      ctx: Object.freeze({ userId: user.id, role: 'insured', organizationId: null }),
-      get: (url) => auth(request(app).get(url)),
-      post: (url, body) => auth(request(app).post(url)).send(body),
+      ctx,
+      // ADR 0034: las rutas HTTP por agente se retiraron; esas llamadas invocan el servicio del agente.
+      get: (url) => (isLegacyAgentRoute('get', url) ? legacyAgentCall(ctx, 'get', url) : auth(request(app).get(url))),
+      post: (url, body) =>
+        isLegacyAgentRoute('post', url)
+          ? legacyAgentCall(ctx, 'post', url, body)
+          : auth(request(app).post(url)).send(body),
       put: (url, body) => auth(request(app).put(url)).send(body),
       patch: (url, body) => auth(request(app).patch(url)).send(body),
       delete: (url) => auth(request(app).delete(url)),

@@ -195,6 +195,7 @@ export async function apiUpload<T>(
   form: FormData,
   token: string,
 ): Promise<T> {
+  const timeoutSignal = AbortSignal.timeout(API_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
@@ -203,10 +204,13 @@ export async function apiUpload<T>(
       cache: "no-store",
       headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
       body: form,
-      signal: AbortSignal.timeout(API_TIMEOUT_MS),
+      signal: timeoutSignal,
     });
   } catch {
-    throw new ApiError("network", "No se pudo conectar con el servidor.");
+    throw (
+      abortError(undefined, timeoutSignal) ??
+      new ApiError("network", "No se pudo conectar con el servidor.")
+    );
   }
   let data: unknown;
   try {
@@ -216,12 +220,15 @@ export async function apiUpload<T>(
   }
   if (!response.ok) {
     const error = isErrorBody(data) ? data : undefined;
+    // Se conservan código y detalles para que la interfaz distinga la causa (describeUploadError).
     throw new ApiError(
       "http",
       error?.message ?? "El servidor respondió con un error.",
       {
         status: response.status,
         code: error?.error,
+        detalles: error?.detalles,
+        retryAfterSeconds: retryAfter(response),
         body: data,
       },
     );
@@ -260,5 +267,59 @@ export async function apiDownload(path: string, token: string): Promise<Blob> {
       },
     );
   }
+  return response.blob();
+}
+
+/** Vista previa local autenticada generada por el servidor; conserva los errores de API. */
+export async function apiDownloadPost(
+  path: string,
+  body: unknown,
+  token: string,
+): Promise<Blob> {
+  const timeoutSignal = AbortSignal.timeout(API_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: {
+        Accept: "application/pdf",
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+      signal: timeoutSignal,
+    });
+  } catch {
+    throw (
+      abortError(undefined, timeoutSignal) ??
+      new ApiError("network", "No se pudo conectar con el servidor.")
+    );
+  }
+  if (!response.ok) {
+    let data: unknown;
+    try {
+      data = await response.json();
+    } catch {
+      data = undefined;
+    }
+    const error = isErrorBody(data) ? data : undefined;
+    throw new ApiError(
+      "http",
+      error?.message ?? "No se pudo preparar la vista previa.",
+      {
+        status: response.status,
+        code: error?.error,
+        detalles: error?.detalles,
+        body: data,
+      },
+    );
+  }
+  const contentType = response.headers.get("content-type") ?? "";
+  if (!/^application\/pdf\b/i.test(contentType))
+    throw new ApiError("invalid_response", "La vista previa no es un PDF.", {
+      status: response.status,
+    });
   return response.blob();
 }

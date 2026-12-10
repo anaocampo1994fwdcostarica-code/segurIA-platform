@@ -14,7 +14,6 @@ export const ROLE_ROUTES = {
     "/asegurado/polizas/:policyId",
     "/asegurado/polizas/:policyId/analisis",
     "/asegurado/copilot",
-    "/asegurado/agentes",
     "/asegurado/conocimiento",
     "/asegurado/documentos",
     "/asegurado/notificaciones",
@@ -27,9 +26,15 @@ export const ROLE_ROUTES = {
     "/aseguradora/productos",
     "/aseguradora/documentos",
     "/aseguradora/conocimiento",
+    "/aseguradora/catalogos",
     "/aseguradora/perfil",
   ],
-  platform_admin: ["/admin", "/admin/conocimiento", "/admin/perfil"],
+  platform_admin: [
+    "/admin",
+    "/admin/conocimiento",
+    "/admin/catalogos",
+    "/admin/perfil",
+  ],
 } as const satisfies Record<UserRole, readonly string[]>;
 
 export type RolePath = (typeof ROLE_ROUTES)[UserRole][number];

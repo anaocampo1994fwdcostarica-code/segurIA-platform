@@ -1,6 +1,6 @@
 # 25 · Exposición de la API por entorno
 
-Fecha: 2026-12-08. Fuente: las rutas **realmente registradas** en Express, comparadas con
+Fecha: 2026-12-08; actualizado el 2026-12-09 por el ADR 0034 (rutas de agentes reubicadas). Fuente: las rutas **realmente registradas** en Express, comparadas con
 `backend/tests/support/endpoint-matrix.js`; una ruta o un manejador montado nuevo, sin clasificar, hace fallar las pruebas.
 Ocultar una URL no cuenta como control: cada clase tiene una barrera verificada.
 
@@ -12,7 +12,7 @@ Ocultar una URL no cuenta como control: cada clase tiene una barrera verificada.
 | Documentación | 1 (más la interfaz `/api/docs/`) | no se registra en demo ni producción |
 | Cookie de sesión | 3 | cookie HttpOnly; `refresh` y `logout` exigen además origen y CSRF; `csrf` es quien emite ese token |
 | Cualquier rol | 4 | JWT y sesión viva en la base |
-| Restringida por rol | 94 | JWT, rol leído de la base y propiedad del recurso |
+| Restringida por rol | 96 | JWT, rol leído de la base y propiedad del recurso |
 | Interna n8n | 3 | HMAC con marca de tiempo, anti-repetición, sin cuerpo |
 | Webhook de correo | 1 | firma del proveedor y límite propio |
 | Captura manual | 2 (`/__manual/capture/*`) | solo entorno manual |
@@ -25,7 +25,8 @@ Ocultar una URL no cuenta como control: cada clase tiene una barrera verificada.
 | --- | --- | --- | --- | --- | --- |
 | Públicas de autenticación, legales, health y ready | Sí | Sí | Sí | Sí | Sí |
 | Autenticadas y por rol | Sí | Sí | Sí | Sí | Sí |
-| Agentes que invocan IA | apagada, simulada o real si se configuran clave y presupuesto | simulada (forzada en las pruebas) | apagada, simulada o real si se configura (hoy simulada) | apagada salvo ADR 0030 | apagada (el arranque rechaza otra cosa) |
+| Trabajos automáticos de agentes (`AGENT_JOBS_ENABLED`) | Sí (por defecto) | Sí (por defecto) | Sí (por defecto) | **No** (por defecto `false`) | **No** (por defecto `false`) |
+| Rutas que invocan IA (6) y trabajos automáticos | apagada, simulada o real si se configuran clave y presupuesto | simulada (forzada en las pruebas) | apagada, simulada o real si se configura (hoy simulada) | apagada salvo ADR 0030 | apagada (el arranque rechaza otra cosa) |
 | Swagger y OpenAPI | Sí | Sí | Sí (solo loopback) | **No** | **No** |
 | `/__manual/capture/*` | No | No | solo con activación explícita | **No** (el arranque la rechaza) | **No** (el arranque la rechaza) |
 | `/api/internal/*` | solo con `AUTOMATION_HMAC_SECRET`; sin él, 404 | igual | igual | igual | igual |
@@ -48,8 +49,10 @@ Ocultar una URL no cuenta como control: cada clase tiene una barrera verificada.
 
 ## 4. IA, memoria y herramientas
 
-- Toda ruta de `/api/ai` exige sesión y rol asegurado; lo ajeno responde 404.
-- Las nueve que pueden invocar al modelo exigen además consentimiento vigente.
+- Toda ruta de `/api/ai` y de resultados de agentes (`…/insights`, `…/cost-estimate(s)`, `/api/documents/insights`, `/api/finance/insights`) exige sesión y rol asegurado; lo ajeno responde 404. Gestor y administrador reciben 403.
+- Los agentes **no** tienen ruta propia: `GET /api/ai/agents` y los `POST /api/ai/<agente>` se retiraron (ADR 0034). Un agente se activa por un evento de negocio; las lecturas `GET …/insights` nunca llaman al modelo ni encolan.
+- Las seis rutas con `model: true` (mensaje del Asistente, análisis de póliza, `insights/refresh` de póliza y de trámite, `cost-estimate`, `POST /api/finance/insights`) exigen además consentimiento vigente y el límite de consumo. Los trabajos automáticos revalidan el consentimiento al encolar y al ejecutar; el evento de negocio se registra en `agent_events` dentro de la transacción del servicio de dominio (ADR 0034), de modo que no se pierde si el proceso cierra antes de encolar.
+- `GET /api/admin/ai-engine` es solo del administrador y devuelve agregados sin contenido, conversaciones, memoria ni prompts.
 - Consultar y borrar memoria, conversaciones e historial **no** exige consentimiento, a propósito:
   quien lo revoca conserva su derecho de acceso y supresión.
 - Las herramientas del motor son funciones internas: ninguna tiene ruta.
@@ -77,10 +80,13 @@ No se probó contra un entorno desplegado.
 
 ## 7. Inventario
 
+Generado a partir de `backend/tests/support/endpoint-matrix.js` (117 rutas; las dos de captura manual no están en la matriz).
+
 | Método | Ruta | Acceso | Nota |
 | --- | --- | --- | --- |
 | GET | `/api/account/profile` | cualquier rol autenticado |  |
 | PATCH | `/api/account/profile` | cualquier rol autenticado |  |
+| GET | `/api/admin/ai-engine` | administrador | agregados sin contenido |
 | GET | `/api/admin/audit-logs` | administrador |  |
 | GET | `/api/admin/automation-runs` | administrador |  |
 | GET | `/api/admin/dashboard` | administrador |  |
@@ -97,25 +103,17 @@ No se probó contra un entorno desplegado.
 | GET | `/api/admin/system-status` | administrador |  |
 | GET | `/api/admin/users` | administrador |  |
 | PUT | `/api/admin/users/:userId/access` | administrador |  |
-| GET | `/api/ai/agents` | asegurado |  |
-| POST | `/api/ai/claims/:claimId/assistant` | asegurado | invoca IA: consentimiento |
-| POST | `/api/ai/claims/:claimId/document-check` | asegurado | invoca IA: consentimiento |
 | GET | `/api/ai/conversations` | asegurado |  |
 | POST | `/api/ai/conversations` | asegurado |  |
 | DELETE | `/api/ai/conversations/:conversationId` | asegurado |  |
 | GET | `/api/ai/conversations/:conversationId` | asegurado |  |
-| POST | `/api/ai/conversations/:conversationId/messages` | asegurado | invoca IA: consentimiento |
-| POST | `/api/ai/cost-advisor` | asegurado | invoca IA: consentimiento |
-| POST | `/api/ai/coverage` | asegurado | invoca IA: consentimiento |
-| POST | `/api/ai/document-check` | asegurado | invoca IA: consentimiento |
-| POST | `/api/ai/exclusions` | asegurado | invoca IA: consentimiento |
-| GET | `/api/ai/financial-insights` | asegurado | invoca IA: consentimiento |
-| GET | `/api/ai/interactions` | asegurado |  |
+| POST | `/api/ai/conversations/:conversationId/messages` | asegurado | invoca IA (Asistente): consentimiento |
+| GET | `/api/ai/interactions` | asegurado | historial; sin consentimiento |
 | DELETE | `/api/ai/memory` | asegurado |  |
 | GET | `/api/ai/memory` | asegurado |  |
 | DELETE | `/api/ai/memory/:memoryId` | asegurado |  |
 | GET | `/api/ai/policies/:policyId/versions/:versionId/analysis` | asegurado |  |
-| POST | `/api/ai/policies/:policyId/versions/:versionId/analysis` | asegurado | invoca IA: consentimiento |
+| POST | `/api/ai/policies/:policyId/versions/:versionId/analysis` | asegurado | invoca IA en línea: consentimiento |
 | POST | `/api/ai/policies/:policyId/versions/:versionId/analysis/confirm` | asegurado |  |
 | GET | `/api/ai/policies/:policyId/versions/:versionId/pages/:pageNumber` | asegurado |  |
 | GET | `/api/assistance` | asegurado |  |
@@ -135,6 +133,8 @@ No se probó contra un entorno desplegado.
 | GET | `/api/claims/:claimId` | asegurado |  |
 | PATCH | `/api/claims/:claimId` | asegurado |  |
 | POST | `/api/claims/:claimId/documents` | asegurado |  |
+| GET | `/api/claims/:claimId/insights` | asegurado | lectura; nunca llama al modelo |
+| POST | `/api/claims/:claimId/insights/refresh` | asegurado | encola agentes (202) |
 | POST | `/api/claims/:claimId/receipts` | asegurado |  |
 | PATCH | `/api/claims/:claimId/requirements/:requirementId` | asegurado |  |
 | GET | `/api/dashboard` | asegurado |  |
@@ -142,8 +142,11 @@ No se probó contra un entorno desplegado.
 | GET | `/api/documents` | asegurado, gestor |  |
 | POST | `/api/documents` | asegurado, gestor |  |
 | GET | `/api/documents/:documentId/content` | asegurado, gestor |  |
+| GET | `/api/documents/insights` | asegurado | lectura; nunca llama al modelo |
 | GET | `/api/finance/expenses` | asegurado |  |
 | POST | `/api/finance/expenses` | asegurado |  |
+| GET | `/api/finance/insights` | asegurado | lectura; nunca llama al modelo |
+| POST | `/api/finance/insights` | asegurado | invoca IA en línea: consentimiento |
 | GET | `/api/finance/policies/:policyId/summary` | asegurado |  |
 | GET | `/api/finance/summary` | asegurado |  |
 | GET | `/api/health` | pública |  |
@@ -178,9 +181,13 @@ No se probó contra un entorno desplegado.
 | GET | `/api/policies` | asegurado |  |
 | POST | `/api/policies` | asegurado |  |
 | GET | `/api/policies/:policyId` | asegurado |  |
+| POST | `/api/policies/:policyId/cost-estimate` | asegurado | invoca IA en línea: consentimiento |
+| GET | `/api/policies/:policyId/cost-estimates` | asegurado | lectura; nunca llama al modelo |
 | POST | `/api/policies/:policyId/versions` | asegurado |  |
 | POST | `/api/policies/:policyId/versions/:versionId/confirm` | asegurado |  |
 | GET | `/api/policies/:policyId/versions/:versionId/content` | asegurado |  |
+| GET | `/api/policies/:policyId/versions/:versionId/insights` | asegurado | lectura; nunca llama al modelo |
+| POST | `/api/policies/:policyId/versions/:versionId/insights/refresh` | asegurado | encola agentes (202) |
 | GET | `/api/privacy/consents` | asegurado |  |
 | GET | `/api/privacy/consents/ai_processing` | asegurado |  |
 | PUT | `/api/privacy/consents/ai_processing` | asegurado |  |

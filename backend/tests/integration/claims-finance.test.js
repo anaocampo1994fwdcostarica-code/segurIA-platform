@@ -1,6 +1,9 @@
 // Fases 5 y 6: seguimiento, movimientos y agentes con datos sintéticos contra seguria_test.
+// ADR 0034: este archivo prueba los agentes en directo; sin vaciado en segundo plano que mezcle llamadas.
+process.env.AGENT_JOBS_ENABLED = 'false';
 const { Op } = require('sequelize');
 const request = require('supertest');
+const { contextFromToken, isLegacyAgentRoute, legacyAgentCall } = require('../support/legacy-agent-calls');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
 const models = require('../../src/database/models');
@@ -107,9 +110,13 @@ async function tokenFor(local) {
   return response.body.accessToken;
 }
 
+// ADR 0034: las rutas HTTP por agente se retiraron; esas llamadas invocan el servicio del agente.
+const legacy = (who, method, url, body) =>
+  isLegacyAgentRoute(method, url) ? legacyAgentCall(contextFromToken(tokens[who]), method, url, body) : null;
 const as = (who) => ({
-  get: (url) => request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
-  post: (url, body) => request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  get: (url) => legacy(who, 'get', url) ?? request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
+  post: (url, body) =>
+    legacy(who, 'post', url, body) ?? request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   patch: (url, body) => request(app).patch(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
 });
@@ -318,11 +325,9 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
     mode: 'simulated',
     metrics: { currencies: [expect.objectContaining({ reimbursementsReceived: '120.00' })] },
   });
-  expect(
-    (await as('insured').get('/api/ai/agents')).body.agents
-      .filter((a) => ['claim_assistant', 'financial_insights'].includes(a.id))
-      .every((a) => a.available),
-  ).toBe(true);
+  // ADR 0034: el catálogo de agentes se retiró; los resultados se leen en las rutas de negocio.
+  expect((await as('insured').get('/api/ai/agents')).status).toBe(404);
+  expect((await as('insured').get(`/api/claims/${claimId}/insights`)).status).toBe(200);
 
   const exported = await as('insured').get('/api/privacy/export');
   expect(exported.body).toMatchObject({

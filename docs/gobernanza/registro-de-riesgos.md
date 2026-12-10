@@ -372,3 +372,25 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 - **R131 (abierto, bajo):** `GET /api/auth/csrf` admite 30 solicitudes por IP cada 15 minutos y cada recarga de página gasta una; superado el límite no se restaura la sesión. Ocurrió durante la validación automatizada. No se modificó el control; evitar recargas repetidas en la demostración y revisar el valor antes de desplegar (junto con R117).
 - **R132 (abierto, bajo):** el equipo de desarrollo entra en Modern Standby y deja pruebas sin respuesta; fue la causa comprobada de un tiempo agotado en integración (82 s suspendido frente a un límite de 60 s).
 - R122 (alto), R123 (medio), R129 (bajo) y RNF-14 (parcial) **sin cambios**.
+
+### Actualización 2026-12-09 · reanálisis controlado de pólizas (ADR 0033)
+
+- **R133 (abierto, bajo):** `ai_citations.extracted_clause_id` conserva `ON DELETE CASCADE`. La conservación de las citas históricas depende de que el código nunca borre cláusulas vigentes ni sustituidas (solo el resultado pendiente y la baja de cuenta); `intelligence.test.js` lo verifica. Valorar `RESTRICT` reordenando los borrados.
+- **R134 (abierto, bajo):** el histórico de cláusulas sustituidas es dato personal y crece con cada reanálisis (máximo 3 intentos por documento). Se elimina con la baja de cuenta (verificado en `account-deletion.test.js`) y se incluye en la exportación del titular; no hay purga por antigüedad.
+- **R135 (abierto, bajo):** al agotarse los 3 intentos no hay reintento por API; la recuperación es una nueva versión de la póliza o el procedimiento operativo documentado en el ADR 0033 (restablecer el contador con respaldo previo).
+- **Pendiente de despliegue:** la migración `20261216000001` está aplicada solo en `seguria_test`; falta `seguria_dev`, `seguria_manual` y Supabase demo (con respaldo y backend detenido). La reversión se detiene si ya hay histórico.
+
+### Actualización 2026-12-09 · primer intento real con DeepSeek y corrección del protocolo del bucle
+
+- **R122 (abierto, alto; actualizado):** la primera evaluación real (COV-01, `backend/evals/reports/real-20261209T1705.json`) **falló**: 4 llamadas, 6 801 tokens de entrada, estado `insufficient_info` por `step_limit` y una llamada a herramienta inexistente. Causas halladas en el motor (no en el modelo): en el último turno se retiraban las herramientas de consulta sin avisar al modelo, que seguía viendo `buscar_clausulas` en su historial y la pedía de nuevo (`UNKNOWN_TOOL`); no se detectaban consultas equivalentes (solo firma exacta) ni se les respondía con el resultado previo; el error de herramienta inexistente no traía la lista de funciones válidas ni la forma de terminar; las instrucciones no decían cuándo detenerse ni cómo cerrar; la descripción de `buscar_clausulas` invitaba a repetirla; y un `arguments` que no era JSON se reenviaba tal cual al proveedor en el mensaje `assistant`. Corregido y probado con proveedor guionizado (`agent-real-protocol.test.js`); **sigue sin validarse con el modelo real**.
+- **R136 (abierto, medio):** los turnos de corrección (consulta repetida contestada o error de protocolo, hasta 3 por ejecución) no gastan pasos propios del agente, aunque sí cuentan en el tope global (7 decisiones, 10 llamadas, tokens y USD 0,10). El peor caso por consulta pasa de 4 a 7 llamadas de un agente puntual. Medir en la validación real; si el modelo real las usa a menudo, es señal de instrucciones insuficientes, no de que haga falta subir topes.
+- **R137 (abierto, medio):** el gasto real se limita ahora con un tope TOTAL de USD 0,10 entre `seguria_manual` y `seguria_test` (hasta esta fecha ≈ USD 0,026), verificado antes de iniciar (`backend/evals/lib/spend.js`, `npm run ai:spend`). La verificación es de planificación (peor caso extrapolado linealmente); el tope duro es la reserva atómica con el remanente. Si una base no se puede leer o falta la estimación, no se inicia. No cubre gasto hecho fuera de SegurIA.
+
+## Riesgos del control de consumo y los catálogos (2026-12-09, ADR 0035 y 0036)
+
+| ID | Riesgo | Probabilidad | Impacto | Mitigación y estado |
+|---|---|---|---|---|
+| R123 | El libro compartido de gasto solo cubre un equipo | Media | Alto | Demo y producción en `AI_REAL_EXECUTION=off`; base central propuesta. Abierto |
+| R124 | En `automatic`, el arranque procesa el atraso acumulado | Baja | Medio | `off` por defecto; los pendientes obsoletos se cierran. Abierto |
+| R125 | La autorización de una persona se pierde al reiniciar | Media | Bajo | El trabajo queda pendiente y visible; se vuelve a pedir. Aceptación pendiente |
+| R126 | Provincias sin fuente oficial y catálogos sin consumidor | Media | Bajo | Marcado en pantalla y ADR 0036. Abierto |

@@ -33,8 +33,15 @@ function createWorkingMemory({ objective, evidence = createEvidenceRegistry(), a
     facts,
     decisions: 0,
     toolCalls: 0,
-    signatures: new Map(),
+    // Resultados ya obtenidos por firma canónica: una consulta equivalente no se vuelve a ejecutar.
+    results: new Map(),
+    repeats: 0,
     invalid: 0,
+    protocol: 0,
+    // Turnos de corrección que no cuentan como pasos productivos del agente.
+    free: 0,
+    // Motivo por el que el siguiente turno solo admite decisiones de control (null = no).
+    closing: null,
     stopReason: null,
   };
 }

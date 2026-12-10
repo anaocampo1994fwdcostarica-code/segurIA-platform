@@ -3,7 +3,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import ActivityLog from "../src/components/intelligence/ActivityLog";
-import AnswerResult from "../src/components/intelligence/AnswerResult";
 import MemoryPanel from "../src/components/intelligence/MemoryPanel";
 import { useResource } from "../src/hooks/useResource";
 import * as ai from "../src/services/intelligenceService";
@@ -24,72 +23,6 @@ beforeEach(() => {
   jest.resetAllMocks();
   authorized.mockImplementation((operation) => operation("token"));
   mockAuthHook.mockReturnValue({ authorized });
-});
-
-const answer: ai.Answer = {
-  status: "insufficient_info",
-  mode: "simulated",
-  disclaimer: "Orientación sintética.",
-  result: {
-    points: [],
-    notFound: [],
-    needsConfirmation: ["¿A qué cobertura se refiere?"],
-  },
-};
-
-describe("respuesta de un agente", () => {
-  it("muestra acciones, aclaración sin repetirla y el cálculo determinista", async () => {
-    const user = userEvent.setup();
-    render(
-      <AnswerResult
-        answer={{
-          ...answer,
-          clarification: "¿A qué cobertura se refiere?",
-          activity: [
-            {
-              tool: "calcular_estimacion",
-              label: "Herramienta de cálculo ejecutada",
-              agent: "cost_advisor",
-            },
-          ],
-          calculation: {
-            currency: "CRC",
-            amount: "1000.00",
-            deductibleApplied: "100.00",
-            copayApplied: "90.00",
-            excessOverLimit: "0.00",
-            estimatedInsurer: "810.00",
-            estimatedOutOfPocket: "190.00",
-          },
-        }}
-      />,
-    );
-    expect(
-      screen.getByRole("heading", { name: "Se necesita una aclaración" }),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("¿A qué cobertura se refiere?")).toHaveLength(1);
-    expect(
-      screen.getByText(/calculada por el código de SegurIA/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("CRC 810.00")).toBeInTheDocument();
-    const summary = screen.getByText("Herramientas usadas (1)");
-    expect(summary.closest("details")).not.toHaveAttribute("open");
-    await user.click(summary);
-    expect(screen.getByText("Herramienta de cálculo ejecutada")).toBeVisible();
-    expect(screen.getByText("· CostAdvisor")).toBeInTheDocument();
-    expect(
-      screen.getByText("Modo simulado: no se consultó ningún modelo de IA"),
-    ).toBeInTheDocument();
-  });
-
-  it("admite mensajes antiguos sin actividad, aclaración ni cálculo", () => {
-    render(<AnswerResult answer={answer} />);
-    expect(screen.queryByText(/Herramientas usadas/)).not.toBeInTheDocument();
-    expect(screen.queryByText("Estimación de costo")).not.toBeInTheDocument();
-    expect(
-      screen.getByText("¿A qué cobertura se refiere?"),
-    ).toBeInTheDocument();
-  });
 });
 
 /** Valor junto a un término del resumen; null si la fila no aparece. */
@@ -130,13 +63,15 @@ describe("resumen verificable de la ejecución", () => {
       />,
     );
     expect(
-      screen.getByRole("group", { name: "Cómo se obtuvo esta respuesta" }),
+      screen.getByText("Cómo se obtuvo esta respuesta"),
     ).toBeInTheDocument();
-    expect(fact("Agentes")).toBe("SeguroChat, CoverageAI");
+    expect(fact("Áreas que intervinieron")).toBe(
+      "SegurIA Asistente, Análisis de coberturas",
+    );
     expect(fact("Memoria")).toBe("Consultó la memoria");
     expect(fact("Fuentes citadas")).toBe("2");
-    expect(fact("Modo")).toBe("Real (con modelo de IA)");
-    expect(fact("Cierre")).toBe("Respuesta completada");
+    expect(fact("Modo")).toBe("Procesado con inteligencia artificial");
+    expect(fact("Estado de la respuesta")).toBe("Respuesta completada");
   });
 
   it("cuenta el análisis anterior como memoria y distingue si no se consultó", () => {
@@ -146,9 +81,9 @@ describe("resumen verificable de la ejecución", () => {
         mode="simulated"
       />,
     );
-    expect(fact("Agentes")).toBe("PolicyReader");
+    expect(fact("Áreas que intervinieron")).toBe("Lectura de su póliza");
     expect(fact("Memoria")).toBe("Consultó la memoria");
-    expect(fact("Modo")).toBe("Simulada (sin modelo de IA)");
+    expect(fact("Modo")).toBe("Simulado (no lo produjo un modelo de IA real)");
     rerender(
       <ActivityLog
         activity={[step("consultar_poliza", "coverage_ai")]}
@@ -158,14 +93,19 @@ describe("resumen verificable de la ejecución", () => {
     );
     expect(fact("Memoria")).toBe("No consultó la memoria");
     expect(fact("Fuentes citadas")).toBe("Ninguna");
-    expect(fact("Modo")).toBe("Sin llamada a un modelo de IA");
+    expect(fact("Modo")).toBe("Preparado por SegurIA, sin modelo de IA");
   });
 
   it("no inventa datos que la respuesta no trae", () => {
     render(<ActivityLog mode="none" />);
-    for (const term of ["Agentes", "Memoria", "Fuentes citadas", "Cierre"])
+    for (const term of [
+      "Áreas que intervinieron",
+      "Memoria",
+      "Fuentes citadas",
+      "Cierre",
+    ])
       expect(fact(term)).toBeNull();
-    expect(screen.queryByText(/Herramientas usadas/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Consultas realizadas/)).not.toBeInTheDocument();
   });
 
   it.each<[ai.StopReason, string]>([
@@ -182,7 +122,7 @@ describe("resumen verificable de la ejecución", () => {
     ],
   ])("describe el cierre %s", (stopReason, text) => {
     render(<ActivityLog mode="live" stopReason={stopReason} />);
-    expect(fact("Cierre")).toBe(text);
+    expect(fact("Estado de la respuesta")).toBe(text);
   });
 
   it("no presenta como completada una respuesta descartada por el validador", () => {
@@ -193,7 +133,9 @@ describe("resumen verificable de la ejecución", () => {
         stopReason="final"
       />,
     );
-    expect(fact("Cierre")).toBe("Terminó, pero el validador descartó el texto");
+    expect(fact("Estado de la respuesta")).toBe(
+      "Terminó, pero el texto no superó la verificación",
+    );
   });
 });
 
@@ -219,7 +161,7 @@ function Panel() {
   return <MemoryPanel memory={resource} />;
 }
 
-describe("memoria de los agentes", () => {
+describe("lo que SegurIA recuerda", () => {
   it("lista con vigencia y resumen, y borra una y todas con confirmación", async () => {
     const user = userEvent.setup();
     jest.mocked(ai.listMemories).mockResolvedValue({
@@ -246,7 +188,9 @@ describe("memoria de los agentes", () => {
     expect(screen.queryByText(/secreto/)).not.toBeInTheDocument();
 
     const trigger = () =>
-      screen.getByRole("button", { name: /^Borrar memoria de CoverageAI/ });
+      screen.getByRole("button", {
+        name: /^Borrar recuerdo de Análisis de coberturas/,
+      });
     await user.click(trigger());
     const cancel = screen.getByRole("button", { name: "Cancelar" });
     expect(cancel).toHaveFocus();
@@ -262,13 +206,17 @@ describe("memoria de los agentes", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 
     await user.click(
-      screen.getByRole("button", { name: "Borrar toda la memoria" }),
+      screen.getByRole("button", {
+        name: "Borrar todo lo que SegurIA recuerda",
+      }),
     );
     await user.click(
       screen.getByRole("button", { name: "Confirmar borrado total" }),
     );
     expect(
-      await screen.findByText("Los agentes no tienen memoria guardada."),
+      await screen.findByText(
+        "SegurIA no tiene nada guardado de sus consultas.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -283,7 +231,9 @@ describe("memoria de los agentes", () => {
 
     await user.click(await screen.findByRole("button", { name: "Reintentar" }));
     await user.click(
-      await screen.findByRole("button", { name: "Borrar toda la memoria" }),
+      await screen.findByRole("button", {
+        name: "Borrar todo lo que SegurIA recuerda",
+      }),
     );
     await user.click(
       screen.getByRole("button", { name: "Confirmar borrado total" }),

@@ -1,22 +1,18 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
-import {
-  Alert,
-  Button,
-  Card,
-  FormField,
-  Spinner,
-} from "../../components/design-system";
+import { Alert, Button, Card, FormField } from "../../components/design-system";
+import LoadState from "../../components/intelligence/LoadState";
+import PdfFilePicker from "../../components/pdf/PdfFilePicker";
+import PdfViewer from "../../components/pdf/PdfViewer";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
-import { describeApiError } from "../../services/apiErrors";
+import {
+  describeApiError,
+  describeUploadError,
+} from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
+import { useResource } from "../../hooks/useResource";
+import { formatDate, formatMoney } from "../../utils/format";
 
 const TYPES: Record<insurance.PolicyType, string> = {
   medical: "Médico",
@@ -26,46 +22,25 @@ const TYPES: Record<insurance.PolicyType, string> = {
   home: "Hogar",
 };
 
+const loadPolicies = (token: string) => insurance.listPolicies(token);
+const loadProducts = (token: string) => insurance.listInsuranceProducts(token);
+
 export function PoliciesPage() {
   const { authorized } = useAuth();
-  const [policies, setPolicies] = useState<insurance.PolicySummary[] | null>(
-    null,
+  const policiesResource = useResource(
+    loadPolicies,
+    "No pudimos cargar sus pólizas.",
   );
-  const [products, setProducts] = useState<insurance.InsuranceProductSummary[]>(
-    [],
+  const productsResource = useResource(
+    loadProducts,
+    "No pudimos cargar los productos aseguradores.",
   );
+  const policies = policiesResource.data?.policies;
+  const products = productsResource.data?.products ?? [];
   const [policyType, setPolicyType] = useState<insurance.PolicyType>("medical");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const result = await authorized(async (token) => {
-        const [policyResult, productResult] = await Promise.all([
-          insurance.listPolicies(token),
-          insurance.listInsuranceProducts(token),
-        ]);
-        return { policyResult, productResult };
-      });
-      if (mounted.current) {
-        setPolicies(result.policyResult.policies);
-        setProducts(result.productResult.products);
-      }
-    } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError)) {
-        setError(describeApiError(e, "No pudimos cargar sus pólizas."));
-        setPolicies((current) => current ?? []);
-      }
-    }
-  }, [authorized]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
+  const [saved, setSaved] = useState(false);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -94,16 +69,18 @@ export function PoliciesPage() {
     };
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
       await authorized((token) => insurance.createPolicy(input, file, token), {
         safeToRepeat: false,
       });
       formElement.reset();
-      await load();
+      setSaved(true);
+      await policiesResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
         setError(
-          describeApiError(
+          describeUploadError(
             e,
             "No pudimos registrar la póliza. Revise los datos y el PDF.",
           ),
@@ -171,6 +148,13 @@ export function PoliciesPage() {
                 ))}
             </select>
           </label>
+          {productsResource.error && (
+            <LoadState
+              error={productsResource.error}
+              label="Cargando productos aseguradores"
+              onRetry={() => void productsResource.reload()}
+            />
+          )}
           <FormField
             label="Número de póliza"
             name="policyNumber"
@@ -186,25 +170,27 @@ export function PoliciesPage() {
             name="renewalDate"
             type="date"
           />
-          <label className="insurance-form__file">
-            PDF original
-            <input
-              name="file"
-              type="file"
-              accept="application/pdf,.pdf"
-              required
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
+          <PdfFilePicker
+            label="PDF original"
+            required
+            status={busy ? "saving" : saved ? "saved" : "idle"}
+            onFileChange={() => setSaved(false)}
+          />
+          <Button className="pdf-submit" type="submit" disabled={busy}>
             {busy ? "Guardando…" : "Guardar póliza"}
           </Button>
         </form>
       </Card>
       <section aria-labelledby="policy-list-title">
         <h2 id="policy-list-title">Pólizas registradas</h2>
-        {policies === null ? (
-          <Spinner label="Cargando pólizas" />
-        ) : policies.length === 0 ? (
+        {(policiesResource.error || !policies) && (
+          <LoadState
+            error={policiesResource.error}
+            label="Cargando pólizas"
+            onRetry={() => void policiesResource.reload()}
+          />
+        )}
+        {!policies ? null : policies.length === 0 ? (
           <Card>
             <p>Aún no hay pólizas registradas.</p>
           </Card>
@@ -257,36 +243,19 @@ export function PoliciesPage() {
 export function PolicyDetailPage() {
   const { policyId = "" } = useParams();
   const { authorized } = useAuth();
-  const [policy, setPolicy] = useState<insurance.PolicyDetail | null>(null);
+  const loadPolicy = useCallback(
+    (token: string) => insurance.getPolicy(policyId, token),
+    [policyId],
+  );
+  const policyResource = useResource(
+    loadPolicy,
+    "No pudimos cargar esta póliza.",
+  );
+  const policy = policyResource.data?.policy;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    try {
-      const result = await authorized((token) =>
-        insurance.getPolicy(policyId, token),
-      );
-      if (mounted.current) setPolicy(result.policy);
-    } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError)) {
-        setError(describeApiError(e, "No pudimos cargar esta póliza."));
-      }
-    }
-  }, [authorized, policyId]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
+  const [saved, setSaved] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -301,6 +270,7 @@ export function PolicyDetailPage() {
     }
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
       await authorized(
         (token) =>
@@ -313,10 +283,11 @@ export function PolicyDetailPage() {
         { safeToRepeat: false },
       );
       formElement.reset();
-      await load();
+      setSaved(true);
+      await policyResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos agregar la versión."));
+        setError(describeUploadError(e, "No pudimos agregar la versión."));
     } finally {
       setBusy(false);
     }
@@ -329,7 +300,7 @@ export function PolicyDetailPage() {
         (token) => insurance.confirmPolicyVersion(policyId, versionId, token),
         { safeToRepeat: false },
       );
-      await load();
+      await policyResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
         setError(
@@ -342,26 +313,17 @@ export function PolicyDetailPage() {
       setBusy(false);
     }
   }
-  async function showPdf(version: insurance.PolicyVersion) {
-    setBusy(true);
-    setError(null);
-    try {
-      const blob = await authorized((token) =>
-        insurance.downloadPolicyVersion(policyId, version.id, token),
-      );
-      setPreview(URL.createObjectURL(blob));
-    } catch (e) {
-      if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos abrir el documento."));
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (!policy && !error) return <Spinner label="Cargando póliza" />;
   return (
     <div className="insurance-page">
       <Link to="/asegurado/polizas">← Mis pólizas</Link>
       {error && <Alert tone="error">{error}</Alert>}
+      {(policyResource.error || !policy) && (
+        <LoadState
+          error={policyResource.error}
+          label="Cargando póliza"
+          onRetry={() => void policyResource.reload()}
+        />
+      )}
       {policy && (
         <>
           <header className="insurance-page__heading">
@@ -386,15 +348,25 @@ export function PolicyDetailPage() {
             <h2>Información de la póliza</h2>
             <dl className="insurance-details">
               <dt>Inicio</dt>
-              <dd>{policy.startDate || "No indicado"}</dd>
+              <dd>
+                {policy.startDate
+                  ? formatDate(policy.startDate)
+                  : "No indicado"}
+              </dd>
               <dt>Vencimiento</dt>
-              <dd>{policy.endDate || "No indicado"}</dd>
+              <dd>
+                {policy.endDate ? formatDate(policy.endDate) : "No indicado"}
+              </dd>
               <dt>Renovación</dt>
-              <dd>{policy.renewalDate || "No indicada"}</dd>
+              <dd>
+                {policy.renewalDate
+                  ? formatDate(policy.renewalDate)
+                  : "No indicada"}
+              </dd>
               <dt>Prima</dt>
               <dd>
                 {policy.premiumAmount
-                  ? `${policy.currency ?? ""} ${policy.premiumAmount}`
+                  ? formatMoney(policy.premiumAmount, policy.currency)
                   : "No indicada"}
               </dd>
             </dl>
@@ -407,7 +379,7 @@ export function PolicyDetailPage() {
                   <div>
                     <strong>Versión {version.versionNumber}</strong>
                     <p>
-                      Vigencia: {version.effectiveFrom} ·{" "}
+                      Vigencia: {formatDate(version.effectiveFrom)} ·{" "}
                       {version.status === "active"
                         ? "Confirmada"
                         : version.status === "superseded"
@@ -422,7 +394,7 @@ export function PolicyDetailPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => void showPdf(version)}
+                      onClick={() => setViewing(version.id)}
                     >
                       Ver PDF
                     </Button>
@@ -455,46 +427,29 @@ export function PolicyDetailPage() {
                 type="date"
                 required
               />
-              <label className="insurance-form__file">
-                PDF original
-                <input
-                  name="file"
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  required
-                />
-              </label>
-              <Button type="submit" disabled={busy}>
+              <PdfFilePicker
+                label="PDF original"
+                required
+                status={busy ? "saving" : saved ? "saved" : "idle"}
+                onFileChange={() => setSaved(false)}
+              />
+              <Button className="pdf-submit" type="submit" disabled={busy}>
                 {busy ? "Cargando…" : "Agregar versión"}
               </Button>
             </form>
           </Card>
-          {preview && (
-            <div
-              className="insurance-viewer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Vista del PDF original"
-            >
-              <div>
-                <h2>Documento original</h2>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    URL.revokeObjectURL(preview);
-                    setPreview(null);
-                  }}
-                >
-                  Cerrar vista
-                </Button>
-              </div>
-              <iframe
-                title="Vista del documento PDF original"
-                src={preview}
-                sandbox="allow-scripts"
-              />
-            </div>
+          {viewing && (
+            <PdfViewer
+              title="Póliza"
+              filename="Póliza"
+              dialogLabel="Vista del PDF original"
+              loadBlob={() =>
+                authorized((token) =>
+                  insurance.downloadPolicyVersion(policyId, viewing, token),
+                )
+              }
+              onClose={() => setViewing(null)}
+            />
           )}
         </>
       )}

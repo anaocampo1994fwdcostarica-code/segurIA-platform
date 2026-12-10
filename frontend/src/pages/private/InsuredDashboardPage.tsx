@@ -1,17 +1,18 @@
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
 import { claimStatusLabel } from "../../components/claims/claimLabels";
+import EmptyState from "../../components/dashboard/EmptyState";
+import ModuleTiles from "../../components/dashboard/ModuleTiles";
+import PortalHero from "../../components/dashboard/PortalHero";
+import StatCard from "../../components/dashboard/StatCard";
 import { Alert, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import UnreadNotifications from "../../components/notifications/UnreadNotifications";
+import type { IconName } from "../../components/private/Icon";
 import { useResource } from "../../hooks/useResource";
 import { getInsuredDashboard } from "../../services/dashboardService";
+import { formatDate, formatDateTime, formatMoney } from "../../utils/format";
 
-const money = (value: string, currency: string) => {
-  const [integer = "0", fraction = "00"] = value.split(".");
-  const grouped = new Intl.NumberFormat("es-CR").format(BigInt(integer));
-  return `${currency} ${grouped}.${fraction.padEnd(2, "0")}`;
-};
 const policyNames: Record<string, string> = {
   medical: "Médico",
   auto: "Automóvil",
@@ -20,61 +21,73 @@ const policyNames: Record<string, string> = {
   home: "Hogar",
 };
 
+// Icono de cada acceso rápido que entrega el backend.
+const linkIcons: Record<string, IconName> = {
+  "/asegurado/polizas": "policy",
+  "/asegurado/reembolsos": "refund",
+  "/asegurado/finanzas": "finance",
+  "/asegurado/copilot": "copilot",
+  "/asegurado/asistencia": "assistance",
+};
+
 export default function InsuredDashboardPage() {
   const load = useCallback((token: string) => getInsuredDashboard(token), []);
   const resource = useResource(load, "No pudimos cargar su resumen.");
   const dashboard = resource.data?.dashboard;
   if (!dashboard)
     return (
-      <main className="phase-page">
+      <div className="phase-page">
         <h1>Mi resumen</h1>
         <LoadState
           error={resource.error}
           label="Cargando su información"
           onRetry={() => void resource.reload()}
         />
-      </main>
+      </div>
     );
   return (
-    <main className="phase-page dashboard-page">
-      <header className="phase-heading-row">
-        <div>
-          <p className="phase-muted">Información personal</p>
-          <h1>Mi resumen</h1>
-          <p>
-            Un vistazo a sus pólizas y seguimientos. Los datos vienen de sus
-            módulos autorizados.
-          </p>
-        </div>
-        <span className="dashboard-updated">
-          Actualizado {new Date(dashboard.generatedAt).toLocaleString("es-CR")}
-        </span>
-      </header>
-      {resource.error && <Alert tone="error">{resource.error}</Alert>}
-      <section
-        className="dashboard-metrics"
-        aria-label="Indicadores personales"
+    <div className="phase-page dashboard-page">
+      <PortalHero
+        eyebrow="Información personal"
+        title="Mi resumen"
+        lead="Un vistazo a sus pólizas y seguimientos. Los datos vienen de sus módulos autorizados."
       >
-        <Card>
-          <span>Pólizas activas</span>
-          <strong>{dashboard.policies.active}</strong>
-          <small>de {dashboard.policies.total} registradas</small>
-        </Card>
-        <Card>
-          <span>Documentos</span>
-          <strong>{dashboard.documents.total}</strong>
-          <small>en su espacio privado</small>
-        </Card>
-        <Card>
-          <span>Reembolsos e indemnizaciones</span>
-          <strong>{dashboard.claims.total}</strong>
-          <small>seguimientos personales</small>
-        </Card>
-        <Card>
-          <span>Por revisar</span>
-          <strong>{dashboard.policies.pendingAnalysis}</strong>
-          <small>análisis de pólizas</small>
-        </Card>
+        <span className="portal-hero__chip">
+          Actualizado {formatDateTime(dashboard.generatedAt)}
+        </span>
+      </PortalHero>
+      {resource.error && <Alert tone="error">{resource.error}</Alert>}
+      <section className="stat-grid" aria-label="Indicadores personales">
+        <StatCard
+          icon="policy"
+          label="Pólizas activas"
+          value={dashboard.policies.active}
+          hint={`de ${dashboard.policies.total} registradas`}
+          to="/asegurado/polizas"
+          linkLabel="Ver mis pólizas"
+        />
+        <StatCard
+          icon="folder"
+          label="Documentos"
+          value={dashboard.documents.total}
+          hint="en su espacio privado"
+          to="/asegurado/documentos"
+          linkLabel="Ver mis documentos"
+        />
+        <StatCard
+          icon="refund"
+          label="Reembolsos e indemnizaciones"
+          value={dashboard.claims.total}
+          hint="seguimientos personales"
+          to="/asegurado/reembolsos"
+          linkLabel="Ver seguimientos"
+        />
+        <StatCard
+          icon="document"
+          label="Por revisar"
+          value={dashboard.policies.pendingAnalysis}
+          hint="análisis de pólizas"
+        />
       </section>
       <UnreadNotifications notifications={dashboard.notifications} />
       <div className="dashboard-columns">
@@ -89,15 +102,16 @@ export default function InsuredDashboardPage() {
                   </strong>
                   <span>
                     {item.insurerName ?? "Aseguradora no indicada"} ·{" "}
-                    {item.renewalDate}
+                    {item.renewalDate && formatDate(item.renewalDate)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="phase-muted">
-              No hay vencimientos próximos registrados.
-            </p>
+            <EmptyState
+              icon="policy"
+              message="No hay vencimientos próximos registrados."
+            />
           )}
         </Card>
         <Card>
@@ -108,15 +122,17 @@ export default function InsuredDashboardPage() {
                 <li key={item.id}>
                   <strong>{item.title}</strong>
                   <span>
-                    {claimStatusLabel(item.status)} · {item.nextDeadline}
+                    {claimStatusLabel(item.status)} ·{" "}
+                    {item.nextDeadline && formatDate(item.nextDeadline)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="phase-muted">
-              No hay fechas límite próximas registradas.
-            </p>
+            <EmptyState
+              icon="refund"
+              message="No hay fechas límite próximas registradas."
+            />
           )}
         </Card>
       </div>
@@ -125,7 +141,7 @@ export default function InsuredDashboardPage() {
           <div>
             <h2>Resumen financiero</h2>
             <p className="phase-muted">
-              Cifras calculadas por Finance; CRC y USD se conservan separados.
+              Cifras calculadas en Finanzas; CRC y USD se conservan separados.
             </p>
           </div>
           <Link to="/asegurado/finanzas">Ver detalle</Link>
@@ -137,35 +153,41 @@ export default function InsuredDashboardPage() {
                 <h3>{currency.currency}</h3>
                 <p>
                   Gastos registrados{" "}
-                  <strong>{money(currency.expenses, currency.currency)}</strong>
+                  <strong>
+                    {formatMoney(currency.expenses, currency.currency)}
+                  </strong>
                 </p>
                 <p>
                   Reembolsos recibidos{" "}
                   <strong>
-                    {money(currency.reimbursementsReceived, currency.currency)}
+                    {formatMoney(
+                      currency.reimbursementsReceived,
+                      currency.currency,
+                    )}
                   </strong>
                 </p>
               </section>
             ))}
           </div>
         ) : (
-          <p className="phase-muted">Aún no hay movimientos para resumir.</p>
+          <EmptyState
+            icon="finance"
+            message="Aún no hay movimientos para resumir."
+          />
         )}
       </Card>
-      <Card>
-        <h2>Accesos rápidos</h2>
-        <nav className="dashboard-links" aria-label="Módulos disponibles">
-          {dashboard.quickLinks.map((item) => (
-            <Link key={item.href} to={item.href}>
-              {item.label}
-              <span aria-hidden="true"> →</span>
-            </Link>
-          ))}
-        </nav>
-      </Card>
+      <h2 className="dashboard-section">Accesos rápidos</h2>
+      <ModuleTiles
+        label="Módulos disponibles"
+        tiles={dashboard.quickLinks.map((item) => ({
+          to: item.href,
+          label: item.label,
+          icon: linkIcons[item.href] ?? "document",
+        }))}
+      />
       <p className="phase-muted">
         El panel no hace consultas automáticas a inteligencia artificial.
       </p>
-    </main>
+    </div>
   );
 }

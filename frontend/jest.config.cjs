@@ -5,6 +5,7 @@ module.exports = {
   moduleFileExtensions: ["ts", "tsx", "js", "jsx"],
   moduleNameMapper: {
     "\\.(png|jpe?g|webp|ico)$": "<rootDir>/tests/mocks/fileMock.js",
+    "\\.css$": "<rootDir>/tests/mocks/fileMock.js",
   },
   testMatch: ["<rootDir>/tests/**/*.test.ts?(x)"],
   collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/vite-env.d.ts"],

@@ -1,13 +1,24 @@
-// Conversación de SeguroChat: historial, respuestas citadas y envío sin repetición automática.
-import { useCallback, useState, type FormEvent } from "react";
+// Conversación del Asistente: historial con desplazamiento propio, saludo inicial, envío sin
+// repetición automática y campo de escritura anclado al pie.
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button } from "../design-system";
 import { useAction } from "../../hooks/useAction";
+import { useAuth } from "../../auth/useAuth";
 import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
-import AnswerResult from "./AnswerResult";
+import AssistantAnswer from "./AssistantAnswer";
+import AssistantAvatar from "./AssistantAvatar";
+import AssistantWelcome from "./AssistantWelcome";
+import Composer from "./Composer";
 import LoadState from "./LoadState";
-import TextArea from "./TextArea";
-import { AGENT_NAMES, formatDate } from "./labels";
+import { ASSISTANT_NAME } from "./assistantLabels";
+import { formatDateTime } from "../../utils/format";
+
+const time = (value: string) =>
+  new Date(value).toLocaleTimeString("es-CR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 function Message({
   message,
@@ -16,61 +27,123 @@ function Message({
   message: ai.ChatMessage;
   target: ai.Target;
 }) {
+  if (message.role === "user")
+    return (
+      <li className="assistant-msg assistant-msg--user">
+        <div className="assistant-bubble">
+          <span className="assistant-sr">Usted: </span>
+          <p className="assistant-user-text">{message.text}</p>
+        </div>
+        <time
+          dateTime={message.createdAt}
+          title={formatDateTime(message.createdAt)}
+        >
+          {time(message.createdAt)}
+        </time>
+      </li>
+    );
   return (
-    <li className={`ai-message ai-message--${message.role}`}>
-      <p className="ds-note">
-        <strong>{message.role === "user" ? "Usted" : "SeguroChat"}</strong>
-        {message.role === "assistant"
-          ? ` · ${AGENT_NAMES[message.route] ?? message.route}`
-          : ""}{" "}
-        · {formatDate(message.createdAt)}
-      </p>
-      {message.role === "user" ? (
-        <p className="ai-message__text">{message.text}</p>
-      ) : (
-        <AnswerResult answer={message} target={target} />
-      )}
+    <li className="assistant-msg assistant-msg--assistant">
+      <AssistantAvatar />
+      <div className="assistant-msg__body">
+        <div className="assistant-bubble">
+          <span className="assistant-sr">{ASSISTANT_NAME}: </span>
+          <AssistantAnswer answer={message} target={target} />
+        </div>
+        <time
+          dateTime={message.createdAt}
+          title={formatDateTime(message.createdAt)}
+        >
+          {time(message.createdAt)}
+        </time>
+      </div>
     </li>
+  );
+}
+
+function Pending({ text }: { text: string }) {
+  return (
+    <>
+      <li className="assistant-msg assistant-msg--user">
+        <div className="assistant-bubble">
+          <span className="assistant-sr">Usted: </span>
+          <p className="assistant-user-text">{text}</p>
+        </div>
+      </li>
+      <li className="assistant-msg assistant-msg--assistant">
+        <AssistantAvatar />
+        <div
+          className="assistant-bubble assistant-bubble--typing"
+          role="status"
+        >
+          <span className="assistant-dots" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+          </span>
+          <span>Procesando su consulta…</span>
+        </div>
+      </li>
+    </>
   );
 }
 
 export default function ChatPanel({
   conversationId,
   canRun,
+  canStart = true,
+  onStart,
+  startError,
+  initialMessage,
 }: {
-  conversationId: string;
+  /** Sin conversación abierta se muestra el saludo y el primer mensaje la crea. */
+  conversationId: string | null;
   canRun: boolean;
+  canStart?: boolean;
+  onStart?: (message: string) => Promise<boolean>;
+  startError?: string | null;
+  /** Mensaje que se envía una sola vez al abrir una conversación recién creada. */
+  initialMessage?: string;
 }) {
+  const { user } = useAuth();
   const load = useCallback(
-    (token: string) => ai.getConversation(token, conversationId),
+    (token: string) =>
+      ai.getConversation(token, conversationId ?? "sin-conversacion"),
     [conversationId],
   );
-  const conversation = useResource(load, "No pudimos abrir la conversación.");
+  const conversation = useResource(
+    conversationId ? load : null,
+    "No pudimos abrir la conversación.",
+  );
   const action = useAction();
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const data = conversation.data?.conversation;
+  const end = useRef<HTMLDivElement>(null);
+  const started = useRef(false);
+  const messageCount = data?.messages.length ?? 0;
 
-  if (!data)
-    return (
-      <LoadState
-        error={conversation.error}
-        label="Abriendo la conversación"
-        onRetry={() => void conversation.reload()}
-      />
-    );
-  const target = { policyId: data.policyId, versionId: data.versionId };
+  useEffect(() => {
+    end.current?.scrollIntoView?.({ block: "end", behavior: "auto" });
+  }, [messageCount, pending]);
 
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    const message = text.trim();
-    if (!data || action.busy) return;
+  async function send(raw: string) {
+    const message = raw.trim();
+    if (action.busy || pending || !canRun) return;
     if (message.length < 3) {
       action.setError("Escriba un mensaje de al menos 3 caracteres.");
       return;
     }
+    if (!conversationId) {
+      if (!onStart || !canStart) return;
+      setPending(message);
+      const created = await onStart(message);
+      if (!created) setPending(null);
+      return;
+    }
+    if (!data) return;
     setPending(message);
-    await action.run(
+    const ok = await action.run(
       (token) => ai.sendMessage(token, conversationId, message),
       "No pudimos enviar su mensaje.",
       ({ reply }) => {
@@ -86,60 +159,84 @@ export default function ChatPanel({
             ],
           },
         });
-        setText("");
+        setText((current) => (current.trim() === message ? "" : current));
       },
     );
+    // Un envío fallido no pierde lo escrito: el texto vuelve al campo para reintentarlo.
+    if (!ok) setText((current) => current || message);
     setPending(null);
   }
 
+  // Primera consulta de una conversación creada a partir del saludo o de una sugerencia.
+  useEffect(() => {
+    if (!initialMessage || !data || started.current || !canRun) return;
+    started.current = true;
+    void send(initialMessage);
+  });
+
+  if (conversationId && !data)
+    return (
+      <LoadState
+        error={conversation.error}
+        label="Abriendo la conversación"
+        onRetry={() => void conversation.reload()}
+      />
+    );
+  const target = data && { policyId: data.policyId, versionId: data.versionId };
+  const empty = messageCount === 0 && !pending;
+  const error = action.error ?? startError ?? null;
+  const busy = action.busy || Boolean(pending);
+
   return (
-    <div className="ai-stack">
-      <div role="log" aria-live="polite" aria-label="Mensajes">
-        {data.messages.length === 0 && !pending && (
-          <p>
-            Aún no hay mensajes. Pregunte, por ejemplo, qué cubre o qué excluye
-            su póliza.
-          </p>
+    <div className="assistant-chat">
+      <div
+        className="assistant-scroll"
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions"
+        aria-label="Mensajes"
+        tabIndex={0}
+      >
+        {empty && (
+          <AssistantWelcome
+            fullName={user?.fullName}
+            disabled={!canRun || busy || (!conversationId && !canStart)}
+            onPick={(question) => void send(question)}
+          />
         )}
-        <ul className="ai-chat">
-          {data.messages.map((message) => (
-            <Message key={message.id} message={message} target={target} />
+        <ol className="assistant-thread">
+          {data?.messages.map((message) => (
+            <Message key={message.id} message={message} target={target!} />
           ))}
-          {pending && (
-            <li className="ai-message ai-message--user">
-              <p className="ai-message__text">{pending}</p>
-              <p className="ds-note">Consultando…</p>
-            </li>
-          )}
-        </ul>
+          {pending && <Pending text={pending} />}
+        </ol>
+        <div ref={end} />
       </div>
-      {action.error && (
-        <>
-          <Alert tone="error">{action.error}</Alert>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => void conversation.reload()}
-          >
-            Actualizar conversación
-          </Button>
-        </>
-      )}
-      <form className="ai-stack" onSubmit={(event) => void submit(event)}>
-        <TextArea
-          id="ai-message"
-          label="Su mensaje"
-          hint={`${text.length} de 800 caracteres. No incluya datos personales.`}
-          maxLength={800}
+      <div className="assistant-footer">
+        {error && (
+          <div className="assistant-error">
+            <Alert tone="error">{error}</Alert>
+            {conversationId && action.error && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void conversation.reload()}
+              >
+                Actualizar conversación
+              </Button>
+            )}
+          </div>
+        )}
+        <Composer
           value={text}
-          disabled={!canRun}
-          onChange={(event) => setText(event.target.value)}
+          onChange={setText}
+          onSubmit={() => void send(text)}
+          disabled={!canRun || (!conversationId && !canStart)}
+          busy={busy}
+          error={error}
         />
-        <Button type="submit" loading={action.busy} disabled={!canRun}>
-          Enviar
-        </Button>
-      </form>
+      </div>
     </div>
   );
 }

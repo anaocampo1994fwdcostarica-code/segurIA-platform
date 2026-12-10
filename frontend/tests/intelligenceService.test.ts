@@ -31,21 +31,10 @@ const BASE = "/api/ai/policies/p%201/versions/v1";
 
 it("usa 90 s y envía Bearer en las llamadas que consumen IA", async () => {
   await ai.analyzePolicy("t", target, true);
-  await ai.askQuestion("t", "exclusions", { ...target, question: "hola?" });
-  await ai.adviseCost("t", {
-    ...target,
-    currency: "USD",
-    amount: "1",
-    deductible: "0",
-  });
-  await ai.checkDocuments("t", { ...target, procedureType: "reimbursement" });
   await ai.sendMessage("t", "c1", "hola");
-  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(5).fill(90_000));
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(2).fill(90_000));
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     `${BASE}/analysis`,
-    "/api/ai/exclusions",
-    "/api/ai/cost-advisor",
-    "/api/ai/document-check",
     "/api/ai/conversations/c1/messages",
   ]);
   expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
@@ -58,7 +47,6 @@ it("usa 90 s y envía Bearer en las llamadas que consumen IA", async () => {
 it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
   await ai.getAiConsent("t");
   await ai.setAiConsent("t", "revoked");
-  await ai.getAgents("t");
   await ai.listInteractions("t");
   await ai.getAnalysis("t", target);
   await ai.confirmAnalysis("t", target);
@@ -71,7 +59,6 @@ it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
   ).toEqual([
     "GET /api/privacy/consents/ai_processing",
     "PUT /api/privacy/consents/ai_processing",
-    "GET /api/ai/agents",
     "GET /api/ai/interactions",
     `GET ${BASE}/analysis`,
     `POST ${BASE}/analysis/confirm`,

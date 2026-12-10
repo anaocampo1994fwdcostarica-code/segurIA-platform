@@ -140,7 +140,7 @@ describe('ayudantes de alcance', () => {
     const next = jest.fn();
     attachAccessContext()(req, {}, next);
     expect(next).toHaveBeenCalledWith();
-    expect(req.accessContext).toEqual(insured);
+    expect(req.accessContext).toEqual({ ...insured, initiator: 'person' });
     const bad = {};
     attachAccessContext()(bad, {}, next);
     expect(next).toHaveBeenLastCalledWith(expect.objectContaining({ status: 401 }));

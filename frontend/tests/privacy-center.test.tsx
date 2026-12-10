@@ -8,6 +8,7 @@ import RequireRole from "../src/auth/RequireRole";
 import PrivateLayout from "../src/components/private/PrivateLayout";
 import PrivacyCenterPage from "../src/pages/private/PrivacyCenterPage";
 import * as privacy from "../src/services/privacyService";
+import * as ai from "../src/services/intelligenceService";
 import type { UserRole } from "../src/types/auth";
 import { build, httpError, session } from "./helpers/auth";
 
@@ -16,6 +17,7 @@ jest.mock("../src/config", () => ({
   API_TIMEOUT_MS: 10_000,
 }));
 jest.mock("../src/services/privacyService");
+jest.mock("../src/services/intelligenceService");
 const api = privacy as jest.Mocked<typeof privacy>;
 
 const data = (
@@ -78,6 +80,14 @@ function renderAs(role: UserRole) {
 beforeEach(() => {
   jest.resetAllMocks();
   api.getMyData.mockResolvedValue(data());
+  jest.mocked(ai.getAiConsent).mockResolvedValue({
+    available: true,
+    granted: true,
+    document: { version: "1.0", content: "Texto sintético." },
+    decidedAt: "2026-12-01T12:00:00.000Z",
+  });
+  jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });
+  jest.mocked(ai.listMemories).mockResolvedValue({ memories: [] });
 });
 
 describe("Centro de Privacidad", () => {
@@ -95,6 +105,33 @@ describe("Centro de Privacidad", () => {
       screen.getByText("No ha registrado solicitudes."),
     ).toBeInTheDocument();
     expect(api.getMyData).toHaveBeenCalledWith("access-1");
+  });
+
+  it("incluye la sección de inteligencia artificial con historial y memoria comprensibles", async () => {
+    jest.mocked(ai.listInteractions).mockResolvedValue({
+      interactions: [
+        {
+          id: "i-1",
+          agent: "coverage_ai",
+          status: "answered",
+          mode: "simulated",
+          model: null,
+          promptVersion: "v1",
+          createdAt: "2026-12-01T12:00:00.000Z",
+        },
+      ],
+    });
+    renderAs("insured");
+    expect(
+      await screen.findByRole("heading", { name: "Historial de uso de IA" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Análisis de coberturas"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/CoverageAI/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Lo que SegurIA recuerda" }),
+    ).toBeInTheDocument();
   });
 
   it("no se muestra a otros roles ni consulta el backend", async () => {

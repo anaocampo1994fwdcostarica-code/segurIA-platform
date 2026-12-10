@@ -4,9 +4,11 @@ const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { encryptPolicyNumber, decryptPolicyNumber } = require('../../shared/crypto/policy-number-crypto');
 const documents = require('../document-management/document.service');
+const catalogs = require('../catalogs/catalog.service');
+const agentOutbox = require('../insurance-intelligence/agent-outbox.service');
 const organizations = require('../organizations/organization.service');
 const { parseCreate } = require('./policy.schema');
-const { parseCreateProduct } = require('./product.schema');
+const { parseCreateProduct, parseUpdateProduct } = require('./product.schema');
 
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const documentAttributes = ['id', 'category', 'originalFilename', 'sizeBytes', 'sha256', 'createdAt'];
@@ -151,6 +153,13 @@ async function create(ctx, body, file) {
         },
         { transaction },
       );
+      // ADR 0034: el evento viaja en la misma transacción que el alta (bandeja de salida).
+      await agentOutbox.recordEvent(
+        ctx,
+        'policy_created',
+        { policyId: policy.id, versionId: version.id },
+        { transaction },
+      );
       return {
         id: policy.id,
         versionId: version.id,
@@ -188,6 +197,7 @@ async function addVersion(ctx, policyId, effectiveFrom, file) {
         },
         { transaction },
       );
+      await agentOutbox.recordEvent(ctx, 'policy_version_added', { policyId, versionId: version.id }, { transaction });
       return {
         id: version.id,
         versionNumber: version.versionNumber,
@@ -221,6 +231,12 @@ async function confirmVersion(ctx, policyId, versionId) {
       throw new AppError(409, 'DOCUMENT_NEEDS_REVIEW', 'El PDF necesita revisión antes de confirmar esta versión');
     await PolicyVersion.update({ status: 'superseded' }, { where: { policyId, status: 'active' }, transaction });
     await version.update({ status: 'active' }, { transaction });
+    await agentOutbox.recordEvent(
+      ctx,
+      'analysis_confirmed',
+      { policyId, versionId: version.id },
+      { transaction, detail: { activatedAt: new Date().toISOString() } },
+    );
     return { id: version.id, versionNumber: version.versionNumber, status: version.status };
   });
 }
@@ -319,6 +335,7 @@ async function listProducts(ctx) {
     ],
     order: [['name', 'ASC']],
   });
+  const categories = await catalogs.labelsFor(products.map((product) => product.categoryItemId));
   return Promise.all(
     products.map(async (product) => {
       const organization = await organizations.getOrganization(product.organizationId);
@@ -329,6 +346,7 @@ async function listProducts(ctx) {
         policyType: product.policyType,
         name: product.name,
         productCode: product.productCode,
+        category: categories.get(product.categoryItemId) ?? null,
         isActive: product.isActive,
         termsVersions: product.termsVersions.map((version) => ({
           id: version.id,
@@ -347,6 +365,9 @@ async function createProduct(ctx, body) {
   const data = parseCreateProduct(body);
   if (!data) throw new AppError(400, 'INVALID_INSURANCE_PRODUCT', 'Revise los datos del producto');
   if (!(await organizations.getActiveOrganization(ctx.organizationId))) throw missing();
+  const category = data.categoryItemId
+    ? await catalogs.assertUsableItem('product_category', ctx.organizationId, data.categoryItemId)
+    : null;
   try {
     const row = await InsuranceProduct.create({ ...data, organizationId: ctx.organizationId, isActive: true });
     return {
@@ -355,6 +376,7 @@ async function createProduct(ctx, body) {
       policyType: row.policyType,
       name: row.name,
       productCode: row.productCode,
+      category,
       isActive: row.isActive,
     };
   } catch (error) {
@@ -362,6 +384,29 @@ async function createProduct(ctx, body) {
       throw new AppError(409, 'PRODUCT_CODE_EXISTS', 'Ya existe un producto con ese código en su organización');
     throw error;
   }
+}
+
+async function updateProduct(ctx, productId, body) {
+  if (ctx.role !== 'insurer_manager' || !ctx.organizationId) throw missing();
+  const data = parseUpdateProduct(body);
+  if (!data) throw new AppError(400, 'INVALID_INSURANCE_PRODUCT', 'Revise los datos del producto');
+  if (!(await organizations.getActiveOrganization(ctx.organizationId))) throw missing();
+  // El filtro por organización de la sesión impide editar productos de otra aseguradora.
+  const row = await InsuranceProduct.findOne({ where: { id: productId, organizationId: ctx.organizationId } });
+  if (!row) throw missing();
+  if (data.categoryItemId && data.categoryItemId !== row.categoryItemId)
+    await catalogs.assertUsableItem('product_category', ctx.organizationId, data.categoryItemId);
+  await row.update(data);
+  const categories = await catalogs.labelsFor([row.categoryItemId]);
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    policyType: row.policyType,
+    name: row.name,
+    productCode: row.productCode,
+    category: categories.get(row.categoryItemId) ?? null,
+    isActive: row.isActive,
+  };
 }
 
 async function addProductTerms(ctx, productId, effectiveFrom, file) {
@@ -482,6 +527,7 @@ module.exports = {
   confirmVersion,
   create,
   createProduct,
+  updateProduct,
   get,
   exportOwn,
   getOwnVersion,

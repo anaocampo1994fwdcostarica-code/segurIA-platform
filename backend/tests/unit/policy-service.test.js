@@ -40,6 +40,7 @@ jest.mock('../../src/modules/document-management/document.service', () => ({
   readInstitutionalDocument: jest.fn(),
   removePreparedFile: jest.fn(),
 }));
+jest.mock('../../src/modules/insurance-intelligence/agent-outbox.service', () => ({ recordEvent: jest.fn() }));
 jest.mock('../../src/modules/organizations/organization.service', () => ({
   getActiveOrganization: jest.fn(),
   getOrganization: jest.fn(),

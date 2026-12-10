@@ -46,10 +46,14 @@ presupuesto real. Usar DeepSeek en vivo es una decisión expresa de la responsab
 | ------ | --- | ------------ |
 | `asegurado.a@example.test` | Asegurado (principal) | — |
 | `asegurado.b@example.test` | Asegurado (prueba de aislamiento) | — |
-| `gestor.a@example.test` | Gestor | Aseguradora Ficticia Norte |
-| `gestor.b@example.test` | Gestor | Aseguradora Ficticia Sur |
-| `admin.plataforma@example.test` | Administrador | — |
+| `gestor.a@example.test` | Administrador de aseguradora | Aseguradora Altura |
+| `gestor.b@example.test` | Administrador de aseguradora | Aseguradora Brisanova |
+| `admin.plataforma@example.test` | Administrador de SegurIA | — |
 | `m16.a@example.test`, `m16.b@example.test` | Asegurados con avisos de automatización | — |
+
+Nombres visibles de demostración (ficticios; no representan clientes reales): Valeria Solís, Daniel Rojas,
+Andrés Vargas, Laura Méndez y Gabriel Navarro, en ese orden de cuentas A/B. Se aplican o revierten en
+`seguria_manual` con `npm run db:manual:identity -- status|apply|revert` (solo cambia nombres).
 
 Las cinco primeras tienen la contraseña en Windows Credential Manager; se copia sin mostrarla:
 
@@ -75,8 +79,10 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 ## 3 bis. Demostración de agentes (5 minutos, simulado)
 
 Seguir `docs/arquitectura/23-motor-de-agentes.md` §8: modelo (simulador, señalado en pantalla),
-herramientas, memoria entre sesiones y bucle con motivo de parada. Cerrar mostrando «Memoria de los
-agentes» y `cd backend; npm run eval -- --cases=SC-03,COV-08` (usa solo `seguria_test`).
+herramientas, memoria entre sesiones y bucle con motivo de parada. Cerrar mostrando la memoria del Asistente en Privacidad (antes «Memoria de los
+agentes») y `cd backend; npm run eval -- --cases=SC-03,COV-08` (usa solo `seguria_test`).
+
+**Guion de defensa por procesos de negocio** (póliza → coberturas y exclusiones, trámite → revisión documental, Finanzas, estimación, Asistente, panel del motor y revocación; ADR 0034): [guion-defensa-motor-interno.md](guion-defensa-motor-interno.md). En esta versión la sección «Agentes IA» ya no existe; la memoria del Asistente está en Privacidad.
 
 ## 4. Versión completa (30 minutos)
 
@@ -97,9 +103,9 @@ agentes» y `cd backend; npm run eval -- --cases=SC-03,COV-08` (usa solo `seguri
 | Knowledge | `/asegurado/conocimiento` | Filtrar por tipo y leer un artículo | Fuentes fechadas |
 | Notificaciones | `/asegurado/notificaciones` | Marcar leída; preferencias | Estados de lectura y entrega |
 | Privacidad | `/asegurado/privacidad` | Consultar datos y solicitudes | Política versionada y solicitudes propias |
-| Baja | `/cuenta/eliminar` | **Solo con la cuenta desechable**: reautenticar y eliminar | `/cuenta-eliminada`; ya no puede entrar |
+| Baja | Mi cuenta → Seguridad y privacidad (`/cuenta/eliminar`) | **Solo con la cuenta desechable**: reautenticar y eliminar | `/cuenta-eliminada`; ya no puede entrar |
 
-### 4.2 Gestor de aseguradora
+### 4.2 Administrador de aseguradora
 
 | Paso | Ruta | Resultado esperado |
 | ---- | ---- | ------------------ |

@@ -1,9 +1,4 @@
-import { apiRequest } from "./api";
-import {
-  AI_TIMEOUT_MS,
-  type Answer,
-  type DocumentCheckReply,
-} from "./intelligenceService";
+import { apiDownload, apiDownloadPost, apiRequest, apiUpload } from "./api";
 import type { PolicySummary } from "./insuranceService";
 
 export type ClaimStatus =
@@ -69,6 +64,48 @@ export interface ClaimTracking {
   createdAt: string;
   updatedAt: string;
 }
+export interface ExpedientPage {
+  sourcePage: number;
+  position: number;
+  included: boolean;
+  rotation: 0 | 90 | 180 | 270;
+}
+export interface ExpedientManifest {
+  schemaVersion: 1;
+  documents: Array<{
+    documentId: string;
+    position: number;
+    pages: ExpedientPage[];
+  }>;
+}
+export interface ExpedientDocument {
+  id: string;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  sha256: string;
+  status: string;
+  pageCount: number | null;
+  position: number;
+  included: boolean;
+  documentType: { id: string; code: string; label: string } | null;
+  createdAt: string;
+}
+export interface ExpedientVersion {
+  id: string;
+  documentId: string;
+  filename: string;
+  versionNumber: number;
+  sha256: string;
+  pageCount: number;
+  manifest: ExpedientManifest & { pageCount: number };
+  createdAt: string;
+}
+export interface ClaimExpedient {
+  insurer: { name: string | null; verification: "not_verified" };
+  documents: ExpedientDocument[];
+  versions: ExpedientVersion[];
+}
 export interface ClaimFilters {
   status?: ClaimStatus;
   claimType?: "reimbursement" | "indemnity";
@@ -130,6 +167,74 @@ export const attachClaimDocument =
       `/api/claims/${encodeURIComponent(claimId)}/documents`,
       { method: "POST", body: { documentId }, headers: auth(token) },
     );
+export const listClaimExpedient = (claimId: string, token: string) =>
+  apiRequest<{ expedient: ClaimExpedient }>(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient`,
+    { headers: auth(token) },
+  );
+export function uploadClaimExpedientFiles(
+  claimId: string,
+  files: File[],
+  documentTypeIds: string[],
+  token: string,
+) {
+  const form = new FormData();
+  files.forEach((file) => form.append("files", file));
+  form.append("documentTypeIds", JSON.stringify(documentTypeIds));
+  return apiUpload<{ expedient: ClaimExpedient }>(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient/files`,
+    form,
+    token,
+  );
+}
+export const updateClaimExpedientDocument = (
+  claimId: string,
+  documentId: string,
+  changes: {
+    position?: number;
+    includedInExpedient?: boolean;
+    documentTypeItemId?: string | null;
+  },
+  token: string,
+) =>
+  apiRequest<{ expedient: ClaimExpedient }>(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient/documents/${encodeURIComponent(documentId)}`,
+    { method: "PATCH", body: changes, headers: auth(token) },
+  );
+export const reorderClaimExpedientDocuments = (
+  claimId: string,
+  documentIds: string[],
+  token: string,
+) =>
+  apiRequest<{ expedient: ClaimExpedient }>(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient/order`,
+    { method: "PATCH", body: { documentIds }, headers: auth(token) },
+  );
+export const previewClaimExpedient = (
+  claimId: string,
+  manifest: ExpedientManifest,
+  token: string,
+) =>
+  apiDownloadPost(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient/preview`,
+    manifest,
+    token,
+  );
+export const generateClaimExpedient = (
+  claimId: string,
+  generationKey: string,
+  manifest: ExpedientManifest,
+  token: string,
+) =>
+  apiRequest<{ expedient: ClaimExpedient }>(
+    `/api/claims/${encodeURIComponent(claimId)}/expedient/generate`,
+    { method: "POST", body: { generationKey, manifest }, headers: auth(token) },
+  );
+export const downloadClaimExpedient = (documentId: string, token: string) =>
+  apiDownload(
+    `/api/documents/${encodeURIComponent(documentId)}/content`,
+    token,
+  );
 export const recordReceipt =
   (
     claimId: string,
@@ -144,29 +249,3 @@ export const listOwnPolicies = (token: string) =>
   apiRequest<{ policies: PolicySummary[] }>("/api/policies", {
     headers: auth(token),
   });
-export const checkClaimDocuments =
-  (
-    claimId: string,
-    items: Array<{ requirementClauseId: string; documentId: string | null }>,
-  ) =>
-  (token: string) =>
-    apiRequest<DocumentCheckReply>(
-      `/api/ai/claims/${encodeURIComponent(claimId)}/document-check`,
-      {
-        method: "POST",
-        body: { items },
-        headers: auth(token),
-        timeoutMs: AI_TIMEOUT_MS,
-      },
-    );
-export const askClaimAssistant =
-  (claimId: string, question: string) => (token: string) =>
-    apiRequest<Answer>(
-      `/api/ai/claims/${encodeURIComponent(claimId)}/assistant`,
-      {
-        method: "POST",
-        body: { question },
-        headers: auth(token),
-        timeoutMs: AI_TIMEOUT_MS,
-      },
-    );

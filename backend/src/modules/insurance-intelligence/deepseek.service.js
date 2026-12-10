@@ -15,6 +15,9 @@ const ENDPOINT = 'https://api.deepseek.com/chat/completions';
 const RETRYABLE = new Set([429, 500, 502, 503, 504]);
 // Rechazos previos a la generación: se asume que el proveedor no los factura.
 const NOT_BILLED = new Set([400, 401, 402, 422, 429]);
+// `required` solo es válido con el razonamiento desactivado (siempre lo está); `auto` deja al
+// modelo responder en texto, que el motor trata como respuesta sin llamada.
+const TOOL_CHOICES = new Set(['required', 'auto']);
 const MIN_RETRY_MS = 5_000;
 const MIN_CALL_MS = 1_000;
 let active = 0;
@@ -27,11 +30,25 @@ const isAbort = (error) => error?.name === 'TimeoutError' || error?.name === 'Ab
 
 const mode = () => ({ disabled: 'disabled', simulated: 'simulated', deepseek: 'live' })[env.LLM_PROVIDER];
 
+/**
+ * ADR 0035: ¿puede salir una llamada al proveedor REAL? `initiator` es 'person' solo cuando la
+ * solicitud la hizo una persona; arranque, reconciliación, reintentos y recuperados no lo llevan.
+ * El simulador no consume y no necesita autorización. Un rechazo nunca cae al simulador.
+ */
+const isAuthorized = (initiator) =>
+  env.LLM_PROVIDER !== 'deepseek' ||
+  env.AI_REAL_EXECUTION === 'automatic' ||
+  (env.AI_REAL_EXECUTION === 'manual' && initiator === 'person');
+
+const notAuthorized = () =>
+  new AppError(403, 'AI_REAL_NOT_AUTHORIZED', 'El procesamiento con IA real no está autorizado');
+
 /** Proveedor y modelo efectivos, para que la interfaz los identifique sin ambigüedad. */
 const describeProvider = () => ({
   mode: mode(),
   provider: { disabled: null, simulated: 'simulator', deepseek: 'deepseek' }[env.LLM_PROVIDER],
   model: env.LLM_PROVIDER === 'deepseek' ? env.LLM_MODEL : null,
+  realExecution: env.AI_REAL_EXECUTION,
 });
 
 /** Interpreta una decisión de agente (tool calling nativo, ADR 0032). */
@@ -182,9 +199,13 @@ async function generateDecision({
   beforeCall,
   deadline,
   simulation,
+  toolChoice = 'required',
   meter = createMeter(),
+  initiator,
 }) {
   if (env.LLM_PROVIDER === 'disabled') throw unavailable();
+  // Único punto de salida hacia el proveedor: sin autorización no se reserva ni se envía nada.
+  if (!isAuthorized(initiator)) throw notAuthorized();
   const inputTokens = inputTokenBound(JSON.stringify(messages), JSON.stringify(tools));
   if (inputTokens > env.AI_MAX_INPUT_TOKENS)
     throw new AppError(422, 'AI_INPUT_TOO_LARGE', 'El contenido supera el límite permitido para la IA');
@@ -211,7 +232,7 @@ async function generateDecision({
       throw Object.assign(new Error('Sin tiempo para otra llamada'), { code: 'RUN_LIMIT', limit: 'time' });
     const reply = await callProvider({
       agent,
-      payload: { messages, tools, tool_choice: 'required' },
+      payload: { messages, tools, tool_choice: TOOL_CHOICES.has(toolChoice) ? toolChoice : 'required' },
       maxTokens: limit,
       inputTokens,
       beforeCall,
@@ -249,4 +270,4 @@ async function logged(request, run) {
 
 const decide = (request) => logged(request, generateDecision);
 
-module.exports = { decide, describeProvider, mode };
+module.exports = { decide, describeProvider, isAuthorized, mode };
