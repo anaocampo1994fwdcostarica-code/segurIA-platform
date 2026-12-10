@@ -95,3 +95,17 @@ Lo que quedó sin hacer:
 - El encargo no pide literalmente retirar los eventos del backend; es la forma en que se cumplió.
 
 Recomendación: registrar una enmienda al ADR 0034 y actualizar las pruebas. Restaurar los eventos exigiría quitar la llamada que hoy hace la pantalla, para no ejecutar la lectura dos veces.
+
+## Segundo fallo: «El servidor tuvo un problema» tras el reinicio (10/12)
+
+**Petición:** la subida de la responsable **no figura** en el registro del 3001 y el archivo de errores quedó vacío; no existe stack trace del backend.
+
+**Causa comprobada del mecanismo:** `npm run manual:watch` (`node --watch`) se reinicia en Windows cuando cambian solo los metadatos de un archivo. Cambiar la fecha de último acceso de `src/app.js`, sin tocar contenido ni fecha de escritura, reinició el proceso. Leer archivos actualiza esa fecha. El registro mostraba varios reinicios sin cambios de código. Mientras el backend no escucha, el proxy responde 502 y la pantalla muestra ese mensaje.
+
+**Límite:** como la petición no dejó rastro, que coincidiera con un reinicio es una inferencia; no se conoce su hora exacta.
+
+**Descartado:** con el archivo reportado (14 320 204 bytes), en `seguria_test` y el código actual, `POST /api/policies` respondió 201 en 2,4 s. Datos de prueba eliminados.
+
+**Corrección:** el backend manual quedó con `npm run manual` (sin vigilancia), `AI_REAL_EXECUTION=off`. Con el mismo cambio de metadatos ya no se reinicia. Sin cambios de código ni de datos. Tras editar código hay que reiniciarlo a mano. Esto sustituye la recomendación anterior de usar `manual:watch`.
+
+**Al reintentar:** `seguria_manual` ya contiene ese mismo archivo como póliza desde el 9/12 (consulta de solo lectura; el lector contó 37 páginas, no 39). Desde la misma cuenta se espera 409 `DUPLICATE_POLICY_DOCUMENT` y que se abra el análisis existente, no 201.
