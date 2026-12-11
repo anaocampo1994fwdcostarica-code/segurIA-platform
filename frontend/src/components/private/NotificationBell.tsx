@@ -1,10 +1,10 @@
 import { Link } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { useResource } from "../../hooks/useResource";
 import { useAction } from "../../hooks/useAction";
 import * as notifications from "../../services/notificationService";
 import Icon from "./Icon";
 import { formatDateTime } from "../../utils/format";
+import { useNotifications } from "./notification-context";
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -22,23 +22,9 @@ export default function NotificationBell() {
     document.addEventListener("pointerdown", dismiss);
     return () => document.removeEventListener("pointerdown", dismiss);
   }, [open]);
-  const resource = useResource(
-    notifications.listNotifications,
-    "No pudimos consultar las notificaciones.",
-  );
+  const resource = useNotifications();
   const action = useAction();
-  const reload = useRef(resource.reload);
-  useEffect(() => {
-    reload.current = resource.reload;
-  });
-  useEffect(() => {
-    const refresh = () => void reload.current();
-    window.addEventListener("seguria-notifications-changed", refresh);
-    return () =>
-      window.removeEventListener("seguria-notifications-changed", refresh);
-  }, []);
-  const items = resource.data?.notifications ?? [];
-  const unread = items.filter((item) => !item.readAt).length;
+  const { items, unread } = resource;
   async function mark(id?: string) {
     await action.run(
       async (token) => {
@@ -82,7 +68,7 @@ export default function NotificationBell() {
           {(resource.error || action.error) && (
             <p role="alert">{resource.error || action.error}</p>
           )}
-          {!resource.data && !resource.error ? (
+          {resource.loading ? (
             <p role="status">Cargando notificaciones…</p>
           ) : items.length === 0 ? (
             <p>No tiene notificaciones por ahora.</p>

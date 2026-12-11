@@ -9,6 +9,7 @@ import { PORTALS } from "./portalIdentity";
 import { useDrawer } from "./useDrawer";
 import { useDrawerMode } from "./useDrawerMode";
 import { useSidebarCollapsed } from "./useSidebarCollapsed";
+import { NotificationsProvider } from "./NotificationsProvider";
 
 export default function PrivateLayout() {
   const { user, logout } = useAuth();
@@ -46,44 +47,46 @@ export default function PrivateLayout() {
     .join(" ");
 
   return (
-    <div className={classes}>
-      <a className="skip-link" href="#contenido" inert={menu.open}>
-        Saltar al contenido principal
-      </a>
-      {menu.open && (
-        <div
-          className="private-backdrop"
-          aria-hidden="true"
-          onClick={menu.close}
-        />
-      )}
-      <Sidebar
-        id={menuId}
-        role={user.role}
-        collapsed={collapsed}
-        drawer={drawer}
-        open={menu.open}
-        loggingOut={loggingOut}
-        panelRef={menu.panelRef}
-        closeRef={menu.closeRef}
-        onClose={menu.close}
-        onNavigate={menu.navigated}
-        onToggleCollapsed={toggleCollapsed}
-        onLogout={() => void endSession()}
-      />
-      <div className="private-column" inert={menu.open}>
-        <PrivateHeader
-          user={user}
+    <NotificationsProvider enabled={user.role === "insured"}>
+      <div className={classes}>
+        <a className="skip-link" href="#contenido" inert={menu.open}>
+          Saltar al contenido principal
+        </a>
+        {menu.open && (
+          <div
+            className="private-backdrop"
+            aria-hidden="true"
+            onClick={menu.close}
+          />
+        )}
+        <Sidebar
+          id={menuId}
+          role={user.role}
+          collapsed={collapsed}
           drawer={drawer}
           open={menu.open}
-          menuId={menuId}
-          menuButtonRef={menu.menuButtonRef}
-          onOpenMenu={menu.show}
+          loggingOut={loggingOut}
+          panelRef={menu.panelRef}
+          closeRef={menu.closeRef}
+          onClose={menu.close}
+          onNavigate={menu.navigated}
+          onToggleCollapsed={toggleCollapsed}
+          onLogout={() => void endSession()}
         />
-        <main id="contenido" className="private-main" tabIndex={-1}>
-          <Outlet />
-        </main>
+        <div className="private-column" inert={menu.open}>
+          <PrivateHeader
+            user={user}
+            drawer={drawer}
+            open={menu.open}
+            menuId={menuId}
+            menuButtonRef={menu.menuButtonRef}
+            onOpenMenu={menu.show}
+          />
+          <main id="contenido" className="private-main" tabIndex={-1}>
+            <Outlet />
+          </main>
+        </div>
       </div>
-    </div>
+    </NotificationsProvider>
   );
 }

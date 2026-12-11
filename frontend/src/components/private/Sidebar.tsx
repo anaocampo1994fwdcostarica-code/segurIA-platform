@@ -7,13 +7,16 @@ import type { UserRole } from "../../types/auth";
 import Icon, { type IconName } from "./Icon";
 import { NAVIGATION, PINNED, type NavItem } from "./navigation";
 import { tipHandlers } from "./sidebarTip";
+import { useNotifications } from "./notification-context";
 
 function SidebarLink({
   item,
   onNavigate,
+  unread,
 }: {
   item: NavItem;
   onNavigate: () => void;
+  unread?: number;
 }) {
   return (
     <li>
@@ -26,6 +29,14 @@ function SidebarLink({
       >
         <Icon name={item.icon} />
         <span className="sidebar-item__label">{item.label}</span>
+        {typeof unread === "number" && unread > 0 && (
+          <span
+            className="notification-bell__count"
+            aria-label={`${unread} sin leer`}
+          >
+            {unread}
+          </span>
+        )}
       </NavLink>
     </li>
   );
@@ -90,6 +101,7 @@ export default function Sidebar({
   onLogout: () => void;
 }) {
   const groupId = useId();
+  const { unread } = useNotifications();
   const modal = drawer && open;
   const groupedItems = NAVIGATION[role].flatMap((group) => group.items);
   const accountLinks = ACCOUNT_LINKS.filter(
@@ -136,6 +148,11 @@ export default function Sidebar({
                     key={`${item.to}:${item.label}`}
                     item={item}
                     onNavigate={onNavigate}
+                    unread={
+                      item.to === "/asegurado/notificaciones"
+                        ? unread
+                        : undefined
+                    }
                   />
                 ))}
               </ul>

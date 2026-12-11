@@ -6,6 +6,7 @@ import PrivateLayout from "../src/components/private/PrivateLayout";
 import ProfilePage from "../src/pages/private/ProfilePage";
 import { ROLE_ROUTES } from "../src/routes/roleRoutes";
 import { getProfile, updateProfile } from "../src/services/profileService";
+import { setNotificationPreference } from "../src/services/notificationService";
 import type { UserRole } from "../src/types/auth";
 import { build, httpError, makeApi, session, user } from "./helpers/auth";
 
@@ -17,9 +18,29 @@ jest.mock("../src/services/profileService", () => ({
   getProfile: jest.fn(),
   updateProfile: jest.fn(),
 }));
+jest.mock("../src/services/notificationService", () => ({
+  getNotificationPreferences: jest.fn().mockResolvedValue({
+    preferences: [
+      { type: "policy_processed", emailEnabled: false },
+      { type: "claim_deadline", emailEnabled: true },
+      { type: "policy_renewal", emailEnabled: false },
+    ],
+  }),
+  setNotificationPreference: jest.fn().mockResolvedValue({
+    preferences: [
+      { type: "policy_processed", emailEnabled: false },
+      { type: "claim_deadline", emailEnabled: true },
+      { type: "policy_renewal", emailEnabled: false },
+    ],
+  }),
+  listNotifications: jest.fn().mockResolvedValue({ notifications: [] }),
+  markNotificationRead: jest.fn(),
+  markAllNotificationsRead: jest.fn(),
+}));
 
 const getMock = jest.mocked(getProfile);
 const updateMock = jest.mocked(updateProfile);
+const setPreferenceMock = jest.mocked(setNotificationPreference);
 
 async function renderProfile(role: UserRole, path: string) {
   const api = makeApi();
@@ -51,6 +72,7 @@ const profile = (role: UserRole, fullName = "Persona Sintética") => ({
 beforeEach(() => {
   getMock.mockReset();
   updateMock.mockReset();
+  setPreferenceMock.mockClear();
 });
 
 test.each([
@@ -74,8 +96,15 @@ test.each([
     expect(screen.getByText("Rol").nextElementSibling).toHaveTextContent(
       new RegExp(roleText, "i"),
     );
-    // Solo el nombre es editable.
+    // El correo y el rol siguen siendo de solo lectura.
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    if (role === "insured") {
+      expect(
+        await screen.findByRole("group", {
+          name: "Avisos que desea recibir por correo",
+        }),
+      ).toBeInTheDocument();
+    }
   },
 );
 
@@ -96,6 +125,21 @@ test("al guardar actualiza el nombre de la cabecera sin recargar", async () => {
     within(screen.getByRole("banner")).getByText("Nombre Nuevo"),
   ).toBeInTheDocument();
   expect(coordinator.getState().user?.fullName).toBe("Nombre Nuevo");
+});
+
+test("el perfil del asegurado guarda sus preferencias de correo existentes", async () => {
+  const actor = userEvent.setup();
+  getMock.mockResolvedValue(profile("insured"));
+  await renderProfile("insured", "/asegurado/perfil");
+  const checkbox = await screen.findByRole("checkbox", {
+    name: "Renovación de pólizas",
+  });
+  expect(checkbox).not.toBeChecked();
+  await actor.click(checkbox);
+  expect(setPreferenceMock).toHaveBeenCalledWith(expect.any(String), {
+    type: "policy_renewal",
+    emailEnabled: true,
+  });
 });
 
 test("valida la longitud y explica los errores 400 y 429", async () => {

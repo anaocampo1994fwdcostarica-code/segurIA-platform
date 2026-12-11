@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import NotificationBell from "../src/components/private/NotificationBell";
+import { NotificationsProvider } from "../src/components/private/NotificationsProvider";
 import * as service from "../src/services/notificationService";
 
 jest.mock("../src/config", () => ({ API_BASE_URL: "", API_TIMEOUT_MS: 1000 }));
@@ -31,7 +32,9 @@ test("consulta avisos propios, presenta el contador real y lo actualiza al marca
   });
   render(
     <MemoryRouter>
-      <NotificationBell />
+      <NotificationsProvider enabled>
+        <NotificationBell />
+      </NotificationsProvider>
     </MemoryRouter>,
   );
   await user.click(

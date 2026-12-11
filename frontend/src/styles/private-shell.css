@@ -535,6 +535,14 @@ html[data-a11y-motion="reduced"] .sidebar-item {
   color: var(--color-primary-contrast);
   font-size: 0.75rem;
 }
+.sidebar-item {
+  position: relative;
+}
+.sidebar-item .notification-bell__count {
+  inset-block-start: 50%;
+  inset-inline-end: 0.5rem;
+  transform: translateY(-50%);
+}
 .notification-bell__panel {
   position: absolute;
   z-index: 70;

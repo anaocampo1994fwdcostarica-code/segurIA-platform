@@ -8,6 +8,7 @@ import LoadState from "../../components/intelligence/LoadState";
 import ProfileForm from "../../components/profile/ProfileForm";
 import { useResource } from "../../hooks/useResource";
 import { getProfile } from "../../services/profileService";
+import EmailPreferences from "../../components/notifications/EmailPreferences";
 
 export default function ProfilePage() {
   const { updateUserName } = useAuth();
@@ -18,8 +19,8 @@ export default function ProfilePage() {
       <Card>
         <h1>Mi perfil</h1>
         <p>
-          Puede actualizar su nombre. El correo y el rol no se modifican desde
-          esta página.
+          Puede actualizar su nombre y las preferencias de correo disponibles.
+          El correo y el rol no se modifican desde esta página.
         </p>
         {!profile ? (
           <LoadState
@@ -45,6 +46,7 @@ export default function ProfilePage() {
           </>
         )}
       </Card>
+      {profile?.role === "insured" && <EmailPreferences />}
       <Card>
         <h2>Seguridad y privacidad</h2>
         <p>Las opciones de privacidad y de su cuenta están en Mi cuenta.</p>

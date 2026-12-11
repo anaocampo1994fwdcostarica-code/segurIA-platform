@@ -13,6 +13,30 @@ jest.mock("../src/config", () => ({
   API_BASE_URL: "",
   API_TIMEOUT_MS: 10_000,
 }));
+jest.mock("../src/services/notificationService", () => ({
+  listNotifications: jest.fn().mockResolvedValue({
+    notifications: [
+      {
+        id: "n1",
+        title: "Aviso pendiente",
+        body: "",
+        readAt: null,
+        createdAt: "2026-01-01",
+        type: "policy_renewal",
+      },
+      {
+        id: "n2",
+        title: "Aviso leído",
+        body: "",
+        readAt: "2026-01-02",
+        createdAt: "2026-01-01",
+        type: "policy_renewal",
+      },
+    ],
+  }),
+  markNotificationRead: jest.fn(),
+  markAllNotificationsRead: jest.fn(),
+}));
 
 const setWidth = (width: number) =>
   Object.defineProperty(window, "innerWidth", {
@@ -75,6 +99,18 @@ test.each<UserRole>(["insured", "insurer_manager", "platform_admin"])(
     expect(screen.getAllByRole("main")).toHaveLength(1);
   },
 );
+test("el asegurado ve Notificaciones con el conteo de la bandeja compartida", async () => {
+  await renderShell("insured");
+  const link = await screen.findByRole("link", { name: /Notificaciones/ });
+  expect(link).toHaveAttribute("href", "/asegurado/notificaciones");
+  expect(within(link).getByText("1")).toHaveAttribute(
+    "aria-label",
+    "1 sin leer",
+  );
+  expect(within(nav()).queryByRole("link", { name: /Notificaciones/ })).toBe(
+    link,
+  );
+});
 test("marca la secciÃ³n activa", async () => {
   await renderShell("insured", "/asegurado/polizas/abc");
   expect(
