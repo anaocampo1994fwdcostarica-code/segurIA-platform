@@ -16,7 +16,7 @@ con las 9 primeras de las 32 migraciones y sin datos.
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
 | M01 Panel · M02 Pólizas · M09 Documentos | Sí | Almacenamiento duradero remoto; sin OCR (fuera de alcance) |
-| M03–M05 Inteligencia, Asistente y 8 agentes | Sí: motor de agentes con herramientas, memoria y bucle (ADR 0032), validado solo con el proveedor simulado, con 64 casos de evaluación (`docs/arquitectura/24-evaluacion-de-agentes.md`). DeepSeek real se validó con la versión anterior, sin bucle | Validación real del motor; validación jurídica |
+| M03–M05 Inteligencia, Asistente y 8 agentes | Parcial en conjunto: motor compartido y catálogo M05 implementados; recorridos dirigidos validados con simulador. M05 ofrece acceso guiado a los ocho agentes; quedan brechas de integración de PolicyReader y validación del proveedor real. (`docs/arquitectura/24-evaluacion-de-agentes.md`) | Estabilización de recorridos; validación real del motor; validación jurídica |
 | M06 Asistencia · M10 Knowledge · M11 Proveedores | Sí | Contactos sintéticos |
 | M07 Reembolsos · M08 Finanzas | Sí (control personal) | — |
 | M12 Notificaciones | Bandeja, preferencias y estado de entrega por aviso | Correo real desactivado; webhook de Resend inactivo («entregado» solo con eventos sintéticos) |
@@ -25,6 +25,8 @@ con las 9 primeras de las 32 migraciones y sin datos.
 | M16 Integraciones y automatizaciones | Tres workflows n8n ejecutados en local | Sin publicar |
 | Despliegue (HTTPS) | No | Programado después del segundo avance |
 | Respaldo y restauración (RNF-14) | Recuperación integral local desde respaldo cifrado | Sin copia externa, sin periodicidad y sin probar desplegado |
+
+La clasificación funcional y el alcance de las activaciones de M05 están en [ADR 0038](docs/adr/0038-clasificacion-funcional-ocho-agentes.md) y [el catálogo funcional](docs/agentes/catalogo-funcional-ocho-agentes.md). Los flujos de negocio siguen activando los motores internos según corresponda.
 
 Seguimiento detallado: [brechas](docs/auditoria/evaluaciones/2026-12-07-seguimiento-brechas.md),
 [riesgos](docs/gobernanza/registro-de-riesgos.md) y
