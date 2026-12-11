@@ -370,17 +370,17 @@ describe("revisión documental en Mis documentos", () => {
   });
 });
 
-describe("navegación sin «Agentes IA»", () => {
-  it("ya no figura en el menú ni en las rutas del asegurado", () => {
+describe("navegación M05 de Agentes IA", () => {
+  it("figura en el menú y en las rutas del asegurado", () => {
     const labels = NAVIGATION.insured.flatMap((group) =>
       group.items.map((item) => item.label),
     );
-    expect(labels).not.toContain("Agentes IA");
+    expect(labels).toContain("Agentes IA");
     expect(labels).toContain("SeguroChat");
     expect(labels).toContain("Mis beneficios");
     expect(labels).toContain("Estimar costos");
     expect(labels).toContain("Preanálisis");
-    expect(ROLE_ROUTES.insured).not.toContain("/asegurado/agentes");
+    expect(ROLE_ROUTES.insured).toContain("/asegurado/agentes");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/beneficios");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/estimar-costos");
   });

@@ -1,4 +1,4 @@
-// La antigua ruta /asegurado/agentes redirige para no romper marcadores.
+// M05 está disponible solo para el asegurado.
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -33,11 +33,11 @@ function renderAs(role: UserRole) {
 it("redirige al asegurado a Mis pólizas", async () => {
   renderAs("insured");
   expect(
-    await screen.findByRole("heading", { name: "Pantalla de pólizas" }),
+    await screen.findByRole("heading", { name: "Agentes IA" }),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("heading", { name: "Agentes IA" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("heading", { name: "PolicyReader" }),
+  ).toBeInTheDocument();
 });
 
 it("no abre la ruta a otros roles", async () => {
@@ -46,6 +46,6 @@ it("no abre la ruta a otros roles", async () => {
     await screen.findByText(/Administración|no tiene acceso|Restringido/i),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("heading", { name: "Pantalla de pólizas" }),
+    screen.queryByRole("heading", { name: "Agentes IA" }),
   ).not.toBeInTheDocument();
 });

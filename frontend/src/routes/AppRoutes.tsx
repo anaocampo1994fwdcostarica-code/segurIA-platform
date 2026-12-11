@@ -2,7 +2,7 @@
 // Tarea 1.6: los tres portales exigen sesión (RequireAuth) y rol (RequireRole). Es navegación:
 // la autorización real la decide siempre el backend.
 import { Suspense, type ComponentType, type ReactElement } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Route, Routes } from "react-router-dom";
 import AccessibilityShell from "../accessibility/AccessibilityShell";
 import StopSpeechOnLeave from "../accessibility/StopSpeechOnLeave";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
@@ -42,6 +42,7 @@ import ProfilePage from "../pages/private/ProfilePage";
 import PolicyBenefitsPage from "../pages/private/PolicyBenefitsPage";
 import CostEstimatePage from "../pages/private/CostEstimatePage";
 import PreAnalysisPage from "../pages/private/PreAnalysisPage";
+import AgentsPage from "../pages/private/AgentsPage";
 import type { UserRole } from "../types/auth";
 import { ROLE_ROUTES, type RolePath } from "./roleRoutes";
 
@@ -56,6 +57,7 @@ const ROLE_PAGES: Record<RolePath, ReactElement> = {
   "/asegurado/preanalisis": <PreAnalysisPage />,
   "/asegurado/reembolsos": <ClaimsPage />,
   "/asegurado/finanzas": <FinancePage />,
+  "/asegurado/agentes": <AgentsPage />,
   "/asegurado/polizas/:policyId": <PolicyDetailPage />,
   "/asegurado/polizas/:policyId/analisis": <PolicyAnalysisPage />,
   "/asegurado/copilot": <CopilotPage />,
@@ -113,14 +115,6 @@ export function AppRoutes({
           <Route element={<PrivateLayout />}>
             <Route path="/mi-cuenta" element={<MyAccountPage />} />
             <Route path="/cuenta/eliminar" element={<DeleteAccountPage />} />
-            {/* «Agentes IA» ya no existe: sus funciones viven en cada módulo. La ruta
-                antigua solo se conserva para no romper marcadores. */}
-            <Route element={<RequireRole roles={["insured"]} />}>
-              <Route
-                path="/asegurado/agentes"
-                element={<Navigate to="/asegurado/polizas" replace />}
-              />
-            </Route>
             {(Object.keys(ROLE_ROUTES) as UserRole[]).map((role) => (
               <Route key={role} element={<RequireRole roles={[role]} />}>
                 {ROLE_ROUTES[role].map((path) => (

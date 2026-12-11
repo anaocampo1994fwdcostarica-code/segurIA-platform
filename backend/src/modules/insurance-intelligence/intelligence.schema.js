@@ -8,6 +8,7 @@ const schemas = {
   confirmAnalysis: z.strictObject({ clauseId: z.uuid().optional() }),
   conversation: z.strictObject(target),
   message: z.strictObject({ message: z.string().trim().min(3).max(800) }),
+  agentQuestion: z.strictObject({ question: z.string().trim().min(3).max(800) }),
 };
 
 function parse(name, value) {

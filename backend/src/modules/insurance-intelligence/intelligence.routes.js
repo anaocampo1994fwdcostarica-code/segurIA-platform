@@ -12,6 +12,7 @@ const reader = require('./policy-reader.service');
 const chat = require('./chat.service');
 const interactions = require('./interaction.service');
 const memory = require('./agent-memory.service');
+const answers = require('./answer.service');
 const jobs = require('./orchestration/agent-jobs.service');
 const { consumption } = require('./consumption-limit');
 
@@ -58,6 +59,24 @@ router.post(
   handle(async (ctx, req, res) =>
     sendAnalysis(ctx, req, res, await reader.analyze(ctx, ...ids(req), schema.parse('analyze', req.body))),
   ),
+);
+router.post(
+  `${version}/coverage`,
+  consumption,
+  handle(async (ctx, req, res) => {
+    const [policyId, versionId] = ids(req);
+    const reply = await answers.askCoverage(ctx, { policyId, versionId, ...schema.parse('agentQuestion', req.body) });
+    return res.json(reply);
+  }),
+);
+router.post(
+  `${version}/exclusions`,
+  consumption,
+  handle(async (ctx, req, res) => {
+    const [policyId, versionId] = ids(req);
+    const reply = await answers.askExclusions(ctx, { policyId, versionId, ...schema.parse('agentQuestion', req.body) });
+    return res.json(reply);
+  }),
 );
 router.post(
   `${version}/analysis/confirm`,

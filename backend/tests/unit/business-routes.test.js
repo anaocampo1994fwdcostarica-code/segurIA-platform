@@ -22,6 +22,11 @@ jest.mock(
   }),
   { virtual: true },
 );
+jest.mock('../../src/modules/insurance-intelligence/answer.service', () => ({
+  DISCLAIMER: 'Orientación informativa.',
+  askCoverage: jest.fn(),
+  askExclusions: jest.fn(),
+}));
 jest.mock(
   '../../src/modules/insurance-intelligence/orchestration/ai-engine-metrics.service',
   () => ({ getEngineOverview: jest.fn() }),
@@ -41,6 +46,7 @@ const policies = require('../../src/modules/insurance-policies/policy.service');
 const claims = require('../../src/modules/claims-tracking/claims.service');
 const { canonicalKey } = require('../../src/modules/insurance-intelligence/orchestration/input-hash');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
+const answers = require('../../src/modules/insurance-intelligence/answer.service');
 
 const OWNER = randomUUID();
 const who = {
@@ -104,6 +110,8 @@ test('la revisión documental informa si el resultado fue simulado, real o sin r
 });
 
 const ROUTES = [
+  ['post', `/api/ai/policies/${P}/versions/${V}/coverage`, { question: 'consulta sintética' }],
+  ['post', `/api/ai/policies/${P}/versions/${V}/exclusions`, { question: 'consulta sintética' }],
   ['get', `/api/policies/${P}/versions/${V}/insights`, undefined],
   ['post', `/api/policies/${P}/versions/${V}/insights/refresh`, {}],
   ['post', `/api/policies/${P}/cost-estimate`, { amount: '100', currency: 'CRC' }],
@@ -144,6 +152,40 @@ describe('autorización', () => {
     ['post', `/api/ai/claims/${C}/document-check`],
   ])('ruta retirada %s %s: 404', async (m, url) => {
     expect((await as('owner', m, url, {})).status).toBe(404);
+  });
+
+  test.each([
+    ['coverage', 'askCoverage', 'coverage_ai'],
+    ['exclusions', 'askExclusions', 'exclusion_ai'],
+  ])('la ruta %s delega la consulta propia en el servicio compartido', async (path, method, agent) => {
+    answers[method].mockResolvedValue({
+      agent,
+      status: 'insufficient_info',
+      mode: 'simulated',
+      result: { points: [], notFound: ['No encontrado en el documento'], needsConfirmation: [] },
+      runId: 'run-synthetic',
+      policyVersion: { id: V, versionNumber: 1 },
+    });
+    const response = await as('owner', 'post', `/api/ai/policies/${P}/versions/${V}/${path}`, {
+      question: '¿Qué indica mi póliza?',
+    });
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({
+      agent,
+      status: 'insufficient_info',
+      mode: 'simulated',
+      runId: 'run-synthetic',
+    });
+    expect(answers[method]).toHaveBeenCalledWith(expect.objectContaining({ userId: OWNER }), {
+      policyId: P,
+      versionId: V,
+      question: '¿Qué indica mi póliza?',
+    });
+    const invalid = await as('owner', 'post', `/api/ai/policies/${P}/versions/${V}/${path}`, {
+      question: 'ok',
+      userId: randomUUID(),
+    });
+    expect(invalid.status).toBe(400);
   });
 });
 

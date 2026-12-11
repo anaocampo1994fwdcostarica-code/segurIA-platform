@@ -419,7 +419,7 @@ describe("M03 análisis de póliza", () => {
     expect(insights.refreshPolicyInsights).not.toHaveBeenCalled();
     expect(insights.estimateCost).not.toHaveBeenCalled();
     expect(
-      screen.queryByRole("link", { name: /Agentes IA/ }),
+      screen.queryByRole("link", { name: "Agentes IA" }),
     ).not.toBeInTheDocument();
   });
 
@@ -1026,9 +1026,14 @@ describe("utilidades y navegación", () => {
     );
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Agentes IA" }),
-    ).not.toBeInTheDocument();
+    if (role === "insured")
+      expect(
+        screen.getByRole("link", { name: "Agentes IA" }),
+      ).toBeInTheDocument();
+    else
+      expect(
+        screen.queryByRole("link", { name: "Agentes IA" }),
+      ).not.toBeInTheDocument();
   });
 });
 

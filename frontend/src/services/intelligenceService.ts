@@ -261,6 +261,26 @@ export const analyzePolicy = (
     { reprocess },
     AI_TIMEOUT_MS,
   );
+export const askCoverage = (token: string, target: Target, question: string) =>
+  call<Answer>(
+    token,
+    `${versionPath(target)}/coverage`,
+    "POST",
+    { question },
+    AI_TIMEOUT_MS,
+  );
+export const askExclusions = (
+  token: string,
+  target: Target,
+  question: string,
+) =>
+  call<Answer>(
+    token,
+    `${versionPath(target)}/exclusions`,
+    "POST",
+    { question },
+    AI_TIMEOUT_MS,
+  );
 /** `clauseId`: una cláusula que se tenía a la vista; si ya no está, el servidor responde 409. */
 export const confirmAnalysis = (
   token: string,

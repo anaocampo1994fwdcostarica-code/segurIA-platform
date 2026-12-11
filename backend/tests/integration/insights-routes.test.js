@@ -878,6 +878,8 @@ describe('aislamiento y roles', () => {
   const routes = () => [
     ['get', insightsUrl(policy)],
     ['post', `${insightsUrl(policy)}/refresh`, {}],
+    ['post', `${base(policy)}/coverage`, { question: '¿Qué cubre la hospitalización?' }],
+    ['post', `${base(policy)}/exclusions`, { question: '¿Qué exclusiones debo revisar?' }],
     ['post', `/api/policies/${policy.policyId}/cost-estimate`, { amount: '10.00', currency: 'CRC' }],
     ['get', `/api/policies/${policy.policyId}/cost-estimates`],
     ['get', `/api/claims/${claimId}/insights`],
