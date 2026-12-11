@@ -144,7 +144,7 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 | M09 Gestión documental           | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes.                                                                              |
 | M03 SegurIA Intelligence         | Parcial: análisis, cláusulas citadas, confirmación y consultas; modelo real sin ejercitar.                                                                                                                                       |
 | M04 SegurIA Asistente             | Parcial: conversación con citas y abstención; modelo real sin ejercitar.                                                                                                                                                         |
-| M05 Agentes IA                   | Parcial: ocho agentes catalogados; ClaimAssistant y FinancialInsights operan en modo simulado, sin proveedor real.                                                                                                               |
+| M05 Agentes IA                   | Parcial: catálogo de ocho agentes y formularios guiados implementados; ejecución y trazabilidad disponibles en los flujos existentes. Pendientes: estabilizar la integración de eventos de PolicyReader con los análisis y verificar el recorrido completo del asegurado; validación con proveedor real no realizada. Evidencia: `frontend/src/pages/private/AgentsPage.tsx`, `backend/src/modules/insurance-intelligence/orchestration/triggers.js`, informe de Fase 3. |
 | M10 SegurIA Knowledge            | Parcial: fuentes, versiones, visibilidad y gestión básica; sin procedimientos institucionales desde documentos.                                                                                                                  |
 | M07 Reembolsos                   | Implementado con seguimiento personal, requisitos, adjuntos privados, historial, estados y abonos. Recordatorios pendientes.                                                                                                     |
 | M08 SegurIA Finance              | Implementado con gastos, resumen determinista por CRC/USD y abonos desde una fuente única. IA real pendiente.                                                                                                                    |
@@ -152,6 +152,37 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 | M06 SegurIA Asistencia           | Implementado: orientación por póliza, Knowledge, 911 y estados vacíos; no diagnostica ni promete cobertura.                                                                                                                      |
 | M11 Red de proveedores/contactos | Implementado: fuente, fecha, vigencia, visibilidad y separación institucional/sintética; alcance del gestor restringido a su organización. La confirmación de fuente es institucional, no verificación independiente de SegurIA. |
 | M14 SegurIA Business             | Implementado: resumen de productos, proveedores y Knowledge; estadísticas de pólizas suprimidas bajo cinco titulares. No expone registros personales.                                                                            |
+
+### Estado del trabajo de los ocho agentes y ventana propuesta (2026-12-11)
+
+Versión breve para el plan maestro; el desglose de estado, evidencia y fechas está en `docs/cronograma/2026-12-11-estado-y-ventana-fase3.md`.
+
+Los estados siguientes describen evidencia local del repositorio, no una aceptación del profesor, una publicación ni una validación con proveedor real. **Hecho** significa que existe el flujo y evidencia dirigida; **Parcial** significa que existe una capacidad pero tiene una brecha de integración, estabilidad o validación; **Pendiente** significa que no hay evidencia de finalización.
+
+| Trabajo | Estado | Evidencia / brecha |
+|---|---|---|
+| ADR de clasificación funcional y propuesta de redacción RF/HU | Hecho en esta entrega documental | `docs/adr/0038-clasificacion-funcional-ocho-agentes.md` y `docs/agentes/anteproyecto-propuesta-rf-hu-m05.md`; pendiente de revisión del profesor. |
+| Catálogo M05 con ocho tarjetas, datos de entrada/salida y formularios por agente | Hecho | `frontend/src/pages/private/AgentsPage.tsx:42-95, 349-503`; pruebas dirigidas y suites en `docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md:8-24`. |
+| Conexión de los agentes a sus flujos y servicios existentes | Parcial | `orchestration/triggers.js:5-22`, `business.routes.js:35-89` y `orchestration/handlers/`; no se duplica lógica. Las pruebas amplias de `business-routes` e `insights-routes` consignan fallos relacionados con eventos/resultados de póliza (`docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md:25-28`). |
+| PolicyReader: análisis invocado y ciclo de estado visible extremo a extremo | Parcial | Servicio y manejador presentes (`contract-policy-reader.service.js`, `policy-reader.handler.js:10-37`); la suite de integración registrada presenta fallos en los escenarios dependientes de eventos (`docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md:25-28`). Falta estabilizar y demostrar el ciclo en navegador. |
+| CoverageAI, ExclusionAI, CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat: flujos dirigidos y protecciones | Hecho para los recorridos dirigidos probados; integración general sigue Parcial | Código en `orchestration/handlers/`, `business.routes.js`, `intelligence.routes.js`; informe de calidad Fase 3 registra pruebas dirigidas aprobadas y fallos de suites amplias. |
+| Pruebas de acceso, rechazo no autorizado, trazabilidad y abstención | Hecho en suites dirigidas | Informe `docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md`. Las fallas amplias se mantienen separadas; no se presentan como verdes. |
+| Validación funcional del modelo/proveedor real y gasto por recorrido | Pendiente | La evidencia actual de Fase 3 usa simulador; no se atribuye validación real a la versión actual. Requiere autorización y revisión de presupuesto por separado. |
+| Revisión académica de clasificación y texto RF/HU propuesto | Pendiente | Requiere comentario/aprobación del profesor; el PDF original no se modifica con esta entrega. |
+| Demostración integral del catálogo en navegador sobre datos de demo | Pendiente | Requiere verificar los ocho recorridos con sesión y datos propios de prueba en el entorno manual después de estabilizar PolicyReader. |
+
+#### Ventana de trabajo propuesta: 11–16 de diciembre de 2026
+
+Esta es una propuesta de planificación local y **no una fecha oficial de entrega**: el cronograma externo vigente no está disponible en el repositorio para comprobarlo.
+
+| Fechas propuestas | Trabajo | Resultado esperado |
+|---|---|---|
+| 11 dic | Alinear ADR, propuesta RF/HU, catálogo y cronograma con el commit vigente | Documentación coherente; revisión académica aún pendiente. |
+| 12–13 dic | Corregir/estabilizar el registro y consumo de eventos de análisis de póliza; repetir suite de integración pertinente | PolicyReader con estados de extremo a extremo y regresiones verificadas. |
+| 14 dic | Recorrido de navegador de los ocho agentes con datos sintéticos, permisos y resultados/citas | Evidencia de demostración y lista de fallos reproducibles. |
+| 15–16 dic | Cierre de brechas, repetir lint/pruebas/build relevantes y preparar demostración; revisar texto RF/HU con profesor si hay respuesta | Decisión documentada sobre pendientes; no implica despliegue ni prueba real del proveedor. |
+
+La ventana queda sujeta a disponibilidad del entorno, respuesta académica y decisión independiente sobre proveedor real; no se habilita proveedor ni se cambia configuración de IA por este cronograma.
 | M15 Administración del sistema   | Implementado: vistas agregadas de usuarios, organizaciones, privacidad, estado de servicios y consumo no sensible; auditoría consultable y n8n siguen pendientes.                                                                |
 
 # Condiciones de privacidad para la implementación
