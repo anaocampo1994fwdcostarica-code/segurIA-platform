@@ -45,14 +45,19 @@ router.get(
   '/interactions',
   handle(async (ctx, req, res) => res.json({ interactions: await interactions.list(ctx) })),
 );
+/** Toda respuesta de análisis al titular lleva la verificación de sus citas. */
+const sendAnalysis = async (ctx, req, res, analysis) =>
+  res.json(await reader.withCitationCheck(ctx, ...ids(req), analysis));
 router.get(
   `${version}/analysis`,
-  handle(async (ctx, req, res) => res.json(await reader.getAnalysis(ctx, ...ids(req)))),
+  handle(async (ctx, req, res) => sendAnalysis(ctx, req, res, await reader.getAnalysis(ctx, ...ids(req)))),
 );
 router.post(
   `${version}/analysis`,
   consumption,
-  handle(async (ctx, req, res) => res.json(await reader.analyze(ctx, ...ids(req), schema.parse('analyze', req.body)))),
+  handle(async (ctx, req, res) =>
+    sendAnalysis(ctx, req, res, await reader.analyze(ctx, ...ids(req), schema.parse('analyze', req.body))),
+  ),
 );
 router.post(
   `${version}/analysis/confirm`,
@@ -61,7 +66,7 @@ router.post(
     const confirmed = await reader.confirm(ctx, policyId, versionId);
     // Tras confirmar: perfil de coberturas y exclusiones. Nunca revierte ni retrasa la confirmación.
     await jobs.emitSafely(ctx, 'analysis_confirmed', { policyId, versionId });
-    return res.json(confirmed);
+    return sendAnalysis(ctx, req, res, confirmed);
   }),
 );
 router.get(

@@ -55,7 +55,15 @@ export interface ContractBenefit {
   name: string;
   selectionState: string;
   plan: string | null;
+  service?: string | null;
   limitAmount: string | null;
+  sublimitAmount?: string | null;
+  deductibleAmount?: string | null;
+  copayAmount?: string | null;
+  coinsurancePercent?: string | null;
+  frequency?: string | null;
+  effectiveFrom?: string | null;
+  effectiveTo?: string | null;
   currency: string | null;
   sourceContractDocumentId: string;
   sourcePage: number;

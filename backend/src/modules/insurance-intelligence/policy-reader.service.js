@@ -349,6 +349,31 @@ async function confirm(ctx, policyId, versionId) {
   return getAnalysis(ctx, policyId, versionId);
 }
 
+/**
+ * Marca cada cláusula mostrada según se encuentre hoy, literal, en el texto de su página.
+ * Es una comprobación local (sin IA) e independiente de la confirmación del titular.
+ * Si el documento no se puede leer, ninguna se presenta como verificada.
+ */
+async function withCitationCheck(ctx, policyId, versionId, analysis) {
+  if (!analysis.clauses?.length) return analysis;
+  let pages = [];
+  try {
+    // Todo dentro del try: tras confirmar, un fallo aquí no puede aparentar que no se confirmó.
+    const version = await policies.getOwnVersion(ctx, policyId, versionId);
+    ({ pages } = await readRedactedPages(ctx, version));
+  } catch {
+    // No se oculta el análisis: la pantalla advierte en cada cláusula que no se pudo verificar.
+  }
+  const text = new Map(pages.map((page) => [page.pageNumber, page.text]));
+  return {
+    ...analysis,
+    clauses: analysis.clauses.map((clause) => ({
+      ...clause,
+      quoteVerified: quoteMatches(text.get(clause.pageNumber) ?? '', clause.quote),
+    })),
+  };
+}
+
 /** Texto (minimizado) de una página, para verificar una referencia contra el original. */
 async function getPage(ctx, policyId, versionId, pageNumber) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
@@ -358,4 +383,4 @@ async function getPage(ctx, policyId, versionId, pageNumber) {
   return { pageNumber, pageCount: pages.length, text: page.text };
 }
 
-module.exports = { analyze, analyzeTracked, confirm, getAnalysis, getPage, validateReading };
+module.exports = { analyze, analyzeTracked, confirm, getAnalysis, getPage, validateReading, withCitationCheck };

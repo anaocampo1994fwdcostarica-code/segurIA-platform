@@ -145,6 +145,18 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(exclusion.pageNumber).toBe(2);
     const page = await as('titular').get(`${base(target)}/pages/2`);
     expect(page.body.text).toContain(exclusion.quote);
+    // La cita verificada es automática e independiente de la confirmación del titular.
+    expect(response.body.clauses.every((c) => c.quoteVerified === true && c.confirmed === false)).toBe(true);
+  });
+
+  test('una cita que no figura en el texto de su página no se presenta como verificada', async () => {
+    const before = (await as('titular').get(`${base(target)}/analysis`)).body.clauses;
+    const row = await models.ExtractedClause.findByPk(before[0].id);
+    const original = row.extractedValue;
+    await row.update({ extractedValue: 'Texto sintético que no consta en el documento' });
+    const after = (await as('titular').get(`${base(target)}/analysis`)).body.clauses;
+    await row.update({ extractedValue: original });
+    expect(after.filter((c) => c.quoteVerified === false).map((c) => c.id)).toEqual([before[0].id]);
   });
 
   test('es idempotente y no responde en el Copilot antes de confirmar', async () => {
@@ -160,7 +172,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
   test('confirma; el reanálisis conserva lo vigente y sus citas, y confirmar intercambia el análisis (ADR 0033)', async () => {
     const confirmed = await as('titular').post(`${base(target)}/analysis/confirm`, {});
     expect(confirmed.body.confirmed).toBe(true);
-    expect(confirmed.body.clauses.every((c) => c.confirmed)).toBe(true);
+    expect(confirmed.body.clauses.every((c) => c.confirmed && c.quoteVerified)).toBe(true);
     const oldIds = confirmed.body.clauses.map((c) => c.id);
 
     // Una respuesta anterior cita una cláusula vigente.

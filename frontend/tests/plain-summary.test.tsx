@@ -104,3 +104,36 @@ it("no muestra nada sin resumen", () => {
   );
   expect(container).toBeEmptyDOMElement();
 });
+
+it("sin modelo no repite como resumen lo que ya dicen las cláusulas", () => {
+  const clauses: Analysis["clauses"] = [
+    {
+      id: "c-1",
+      clauseType: "coverage",
+      title: "Cirugía ambulatoria",
+      sectionRef: null,
+      pageNumber: 2,
+      quote: "Cobertura de cirugía ambulatoria",
+      amount: null,
+      currency: null,
+      confirmed: false,
+      quoteVerified: true,
+    },
+  ];
+  const summary: Analysis["summary"] = [
+    { topic: "covers", statement: "Cirugía ambulatoria", pages: [2] },
+  ];
+  const { container, rerender } = render(
+    <PlainSummary
+      analysis={analysis({ mode: "simulated", clauses, summary })}
+    />,
+  );
+  expect(container).toBeEmptyDOMElement();
+  // Con el modelo real la explicación se conserva.
+  rerender(
+    <PlainSummary analysis={analysis({ mode: "live", clauses, summary })} />,
+  );
+  expect(
+    screen.getByRole("heading", { name: "En palabras sencillas" }),
+  ).toBeInTheDocument();
+});

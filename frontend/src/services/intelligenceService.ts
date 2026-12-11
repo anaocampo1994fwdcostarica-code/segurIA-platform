@@ -45,6 +45,8 @@ export interface Clause {
   amount: number | null;
   currency: string | null;
   confirmed: boolean;
+  /** Comprobación automática de la cita contra el texto de la página; no implica cobertura. */
+  quoteVerified: boolean;
 }
 export type SummaryTopic = "covers" | "you_pay" | "available" | "how_to_use";
 export interface SummaryItem {

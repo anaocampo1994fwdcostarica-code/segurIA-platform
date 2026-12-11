@@ -5,6 +5,7 @@ import type {
   SummaryItem,
   SummaryTopic,
 } from "../../services/intelligenceService";
+import { uniqueClauses } from "./clauseGroups";
 import { notFoundText } from "./labels";
 import QuoteDetails from "./QuoteDetails";
 
@@ -52,9 +53,25 @@ function Points({ items }: { items: SummaryItem[] }) {
   );
 }
 
+const normalize = (value: string) =>
+  value.toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Sin modelo, el «resumen» es el título de cada cláusula: no se muestra dos veces. */
+const repeatsClauses = ({ summary, mode, clauses }: Analysis) =>
+  mode === "simulated" &&
+  summary.every(({ statement }) => {
+    const text = normalize(statement);
+    // Se compara con lo que realmente se muestra en las tarjetas.
+    return uniqueClauses(clauses).some(
+      (clause) =>
+        normalize(clause.title).startsWith(text) ||
+        normalize(clause.quote).includes(text),
+    );
+  });
+
 export default function PlainSummary({ analysis }: { analysis: Analysis }) {
   const { summary, mode, processing } = analysis;
-  if (summary.length === 0) return null;
+  if (summary.length === 0 || repeatsClauses(analysis)) return null;
 
   // Análisis antiguos: sin tema no se pueden repartir entre las preguntas.
   if (!summary.some((item) => item.topic))

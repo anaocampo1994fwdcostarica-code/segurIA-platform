@@ -572,7 +572,6 @@ html[data-a11y-motion="reduced"] .sidebar-item {
   cursor: pointer;
 }
 .agent-history,
-.analysis-section,
 .assistance-faq {
   padding: 1rem;
   border: 1px solid var(--color-border);
@@ -580,15 +579,11 @@ html[data-a11y-motion="reduced"] .sidebar-item {
   background: var(--color-surface);
 }
 .agent-history > summary,
-.analysis-section > summary,
 .assistance-faq > summary,
 .ai-trace > summary {
   cursor: pointer;
   font-weight: 700;
   color: var(--color-heading, var(--color-primary));
-}
-.analysis-section {
-  margin-block: 0.75rem;
 }
 .phase-currency dl > div {
   padding: 0.6rem;

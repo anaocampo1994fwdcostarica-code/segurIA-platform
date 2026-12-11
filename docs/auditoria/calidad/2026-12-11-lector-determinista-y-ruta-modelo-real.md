@@ -72,3 +72,40 @@ Quedan **USD 0,021632** del tope de 0,10 (gastado 0,078368): alcanza para una co
 - La póliza de ASSA no se analizó con este lector.
 - La pantalla no se revisó en tamaño móvil.
 - Un análisis ya guardado no cambia: hay que pulsar «Volver a analizar» (máximo 3 intentos por documento).
+
+## Confirmación y citas en la pantalla de análisis (mismo día)
+
+La etiqueta «Sin confirmar» se repetía en cada cláusula y las mismas cláusulas aparecían dos o tres veces. La confirmación del titular se mantiene igual en el servidor.
+
+| Antes | Ahora |
+|---|---|
+| «Sin confirmar» por cláusula | «Cita verificada · página N»; advertencia solo si la cita no se puede verificar |
+| Confirmación al final de la lista | Una franja arriba, con casilla y botón únicos; después, «Confirmado por usted» |
+| Datos clave, resumen y «Cláusulas encontradas» repetidos | Montos y límites, beneficios, exclusiones, y requisitos y plazos; cada cláusula una vez |
+
+- **Dos conceptos separados:** `quoteVerified` se calcula en cada consulta, buscando la cita en el texto de su página (sin IA ni migración). Si el PDF no se puede leer, ninguna cita figura como verificada. No valida el título, el monto ni la cobertura.
+- Se mantienen los avisos: la confirmación no se puede deshacer y un reanálisis exige otra.
+- En modo sin modelo, «En palabras sencillas» se oculta cuando solo repite las cláusulas.
+- La revisión de código encontró y se corrigió: casilla que seguía marcada ante un análisis distinto, nombres de plan perdidos en títulos largos, listas plegadas antes de confirmar y fallos menores de accesibilidad.
+
+### Pruebas
+
+| Comprobación | Resultado |
+|---|---|
+| Frontend | 652 de 652 (68 suites); tipos, lint y build correctos |
+| Frontend, árbol de trabajo | La corrida incluyó cambios ajenos en curso sobre la pantalla de beneficios, que no forman parte de este commit |
+| Frontend, formato | 2 archivos ajenos a este cambio sin formato (`UnreadNotifications.tsx`, `InsuredDashboardPage.tsx`) |
+| Backend unitarias | 1584 de 1586; cobertura 86,3 % (ramas 76,19 %). Fallan 2 que ya fallaban |
+| Backend integración | 239 de 292 en la corrida completa (`seguria_test`); 6 suites fallan |
+| Integración, comparación | En 5 de esas suites fallan las mismas 49 pruebas con y sin el cambio. La sexta (`agent-evals`) excede su tiempo límite y no se comparó |
+| Integración de análisis | 16 de 16 sobre el código final |
+| Navegador (API simulada, 1280 y 320 px) | Sin «Sin confirmar», advertencia solo en la cita no verificada, foco correcto al confirmar, sin desplazamiento horizontal |
+
+### Pendiente
+
+- **Reiniciar el backend 3001 antes de usar la pantalla nueva:** un proceso anterior no envía `quoteVerified` y todas las cláusulas mostrarían la advertencia.
+- El servidor confirma lo que esté pendiente, sin comprobar que sea lo que el titular tenía en pantalla (ya ocurría). La pantalla desmarca la casilla al recibir otro análisis, pero no cubre un reanálisis desde otra pestaña sin recargar.
+- Cada consulta del análisis vuelve a leer el PDF; no hay caché ni límite propio para esa ruta.
+- No se probó la pantalla nueva contra un backend real ni con el PDF de demostración.
+
+No se activó DeepSeek, no se tocó `seguria_manual` y no hubo push.

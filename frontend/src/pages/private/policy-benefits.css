@@ -1,0 +1,212 @@
+.benefits-page {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+.benefits-page > h1 {
+  color: #07075c;
+}
+.benefits-page > p {
+  max-width: 70ch;
+}
+.benefits-policy {
+  margin: 1.5rem 0 1rem;
+  padding: 1.4rem;
+  color: white;
+  border-radius: 14px;
+  background: linear-gradient(120deg, #07075c, #0077aa);
+}
+.benefits-policy h2 {
+  color: white;
+  margin: 0.35rem 0;
+}
+.benefits-policy p {
+  margin: 0.25rem 0;
+}
+.benefits-policy span {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.benefits-picker,
+.benefits-date {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 32rem;
+  font-weight: 600;
+  margin-top: 1rem;
+}
+.benefits-picker select,
+.benefits-date input {
+  min-height: 42px;
+  padding: 0.55rem;
+  border: 1px solid #8194a6;
+  border-radius: 8px;
+  background: white;
+  color: #182534;
+}
+.benefits-date-toggle {
+  border: 0;
+  background: transparent;
+  color: #006d99;
+  padding: 0.5rem 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.benefits-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin: 1.25rem 0;
+}
+.benefits-summary > div {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 190px;
+  padding: 1rem;
+  border: 1px solid #d8e1e7;
+  border-radius: 10px;
+  background: #fff;
+}
+.benefits-summary strong {
+  font-size: 1.7rem;
+  color: #07075c;
+}
+.benefits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 1rem;
+}
+.benefits-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 205px;
+  padding: 1.2rem;
+  background: white;
+  border: 1px solid #d8e1e7;
+  border-radius: 12px;
+}
+.benefits-card__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #caf0f8;
+  color: #0077aa;
+  border-radius: 8px;
+}
+.benefits-card h3 {
+  margin: 0.8rem 0 0.3rem;
+  color: #07075c;
+}
+.benefits-card p {
+  margin: 0.35rem 0;
+}
+.benefits-card__value {
+  color: #006d99;
+  font-weight: 600;
+}
+.benefits-card button {
+  display: flex;
+  justify-content: space-between;
+  margin-top: auto;
+  padding: 0.8rem 0 0;
+  border: 0;
+  border-top: 1px solid #d8e1e7;
+  background: transparent;
+  color: #006d99;
+  cursor: pointer;
+  text-align: left;
+}
+.benefits-card button:hover,
+.benefits-date-toggle:hover {
+  color: #07075c;
+}
+.benefits-empty,
+.benefits-notice,
+.benefits-pending {
+  padding: 1.2rem;
+  margin: 1rem 0;
+  border-radius: 10px;
+  background: #edf8fb;
+}
+.benefits-notice {
+  border-left: 4px solid #0077aa;
+}
+.benefits-empty a {
+  display: inline-block;
+  margin-top: 0.5rem;
+  padding: 0.7rem 1rem;
+  color: white;
+  background: #07075c;
+  border-radius: 7px;
+}
+.benefits-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: #101725b8;
+}
+.benefits-detail {
+  position: relative;
+  width: min(100%, 680px);
+  max-height: 90vh;
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: 14px;
+  background: #1c1c1c;
+  color: #fff;
+}
+.benefits-detail h2,
+.benefits-detail h3 {
+  color: white;
+}
+.benefits-detail a {
+  color: #90e0ef;
+}
+.benefits-detail__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.8rem;
+  padding: 1rem 0;
+  border-block: 1px solid #555;
+}
+.benefits-detail__grid > div {
+  display: grid;
+  gap: 0.3rem;
+}
+.benefits-detail__grid span {
+  color: #d4d4d4;
+  font-size: 0.85rem;
+}
+.benefits-detail blockquote {
+  margin: 0.5rem 0 1rem;
+  padding: 0.8rem;
+  border-left: 3px solid #00b4d4;
+  background: #292929;
+}
+.benefits-detail__caution {
+  color: #d4d4d4;
+}
+.benefits-close {
+  position: absolute;
+  right: 1rem;
+  top: 0.7rem;
+  border: 0;
+  background: transparent;
+  color: white;
+  font-size: 2rem;
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .benefits-overlay {
+    padding: 0;
+  }
+  .benefits-detail {
+    align-self: end;
+    max-height: 95vh;
+    border-radius: 14px 14px 0 0;
+  }
+}

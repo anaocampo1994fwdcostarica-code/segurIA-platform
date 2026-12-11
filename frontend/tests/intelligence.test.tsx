@@ -44,13 +44,14 @@ const consent = (granted: boolean): ai.AiConsent => ({
 const clause: ai.Clause = {
   id: "clause-1",
   clauseType: "coverage",
-  title: "Hospitalización",
+  title: "Atención hospitalaria",
   sectionRef: "Sección 1",
   pageNumber: 2,
   quote,
   amount: 500000,
   currency: "CRC",
   confirmed: false,
+  quoteVerified: true,
 };
 const analysis = (overrides: Partial<ai.Analysis> = {}): ai.Analysis => ({
   status: "needs_review",
@@ -343,12 +344,41 @@ describe("M03 análisis de póliza", () => {
     });
 
     expect(
-      await screen.findByRole("heading", { name: "Hospitalización" }),
+      await screen.findByRole("heading", { name: "Atención hospitalaria" }),
     ).toBeInTheDocument();
-    const clauses = screen.getByRole("region", {
-      name: "Cláusulas encontradas",
+    // Una sola franja, un solo botón de confirmar y la cláusula una sola vez.
+    const banner = screen.getByRole("region", {
+      name: "Falta 1 paso: revise y confirme su análisis",
     });
-    expect(within(clauses).getByText("Sin confirmar")).toBeInTheDocument();
+    expect(banner).toHaveTextContent("no se puede deshacer");
+    expect(banner).toHaveTextContent("requerirá una nueva confirmación");
+    expect(banner).toHaveTextContent("solo usan lo que usted confirme");
+    expect(banner).toHaveTextContent(
+      "No significa que el beneficio esté cubierto ni garantizado",
+    );
+    expect(screen.getAllByText(quote)).toHaveLength(1);
+    expect(screen.getByText("Cita verificada · página 2")).toBeInTheDocument();
+    expect(screen.queryByText(/Sin confirmar/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No pudimos verificar/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole("checkbox")).toHaveLength(1);
+    await user.click(
+      within(banner).getByRole("button", {
+        name: "Ir al detalle para revisar",
+      }),
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Resumen claro de montos y límites",
+      }),
+    ).toHaveFocus();
+    await user.click(
+      screen.getByRole("button", { name: "Ir al paso de confirmación" }),
+    );
+    expect(
+      screen.getByRole("heading", {
+        name: "Falta 1 paso: revise y confirme su análisis",
+      }),
+    ).toHaveFocus();
     expect(
       screen.queryByRole("heading", {
         name: "Consultar cobertura o exclusiones",
@@ -365,6 +395,21 @@ describe("M03 análisis de póliza", () => {
     expect(
       await screen.findByRole("heading", { name: "Coberturas y exclusiones" }),
     ).toBeInTheDocument();
+    const done = screen.getByRole("heading", { name: "Confirmado por usted" });
+    expect(done).toHaveFocus();
+    expect(
+      screen.getByText("Su análisis quedó confirmado por usted."),
+    ).toHaveAttribute("role", "status");
+    expect(
+      screen.getByRole("region", { name: "Confirmado por usted" }),
+    ).toHaveTextContent("requerirá una nueva confirmación");
+    expect(
+      screen.getByRole("link", { name: "Preguntar a SegurIA Asistente" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Confirmar cláusulas" }),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Cláusulas confirmadas/)).not.toBeInTheDocument();
     // Abrir el análisis solo lee lo guardado: no se pidió ningún análisis nuevo.
     expect(insights.getPolicyInsights).toHaveBeenCalledWith(
       "token",
@@ -387,7 +432,7 @@ describe("M03 análisis de póliza", () => {
     });
     const view = renderAnalysis();
     const verify = await screen.findByRole("button", {
-      name: "Verificar en página 2",
+      name: /^Verificar en página 2/,
     });
     await user.click(verify);
     expect(
@@ -398,7 +443,7 @@ describe("M03 análisis de póliza", () => {
       quote.replace("por ", "por\n  "),
     );
     expect(view.container.querySelector("b")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Ocultar página 2" }));
+    await user.click(screen.getByRole("button", { name: /^Ocultar página 2/ }));
     expect(view.container.querySelector("mark")).toBeNull();
 
     jest.mocked(ai.getPolicyPage).mockResolvedValue({
@@ -407,7 +452,7 @@ describe("M03 análisis de póliza", () => {
       text: "Otro contenido",
     });
     await user.click(
-      screen.getByRole("button", { name: "Verificar en página 2" }),
+      screen.getByRole("button", { name: /^Verificar en página 2/ }),
     );
     expect(
       await screen.findByText(/No pudimos ubicar el fragmento exacto/),
@@ -486,9 +531,7 @@ describe("M03 análisis de póliza", () => {
     // Pendiente de revisión.
     const view = renderAnalysis();
     expect(
-      await screen.findByRole("button", {
-        name: "Revisar y confirmar información extraída",
-      }),
+      await screen.findByRole("button", { name: "Confirmar cláusulas" }),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Analizar póliza" }),
@@ -509,9 +552,7 @@ describe("M03 análisis de póliza", () => {
       name: "Volver a analizar con IA",
     });
     expect(
-      screen.queryByRole("button", {
-        name: "Revisar y confirmar información extraída",
-      }),
+      screen.queryByRole("button", { name: "Confirmar cláusulas" }),
     ).not.toBeInTheDocument();
     await user.click(redo);
     expect(ai.analyzePolicy).not.toHaveBeenCalled();
@@ -523,7 +564,9 @@ describe("M03 análisis de póliza", () => {
       screen.getByRole("button", { name: "Sí, volver a analizar" }),
     );
     expect(ai.analyzePolicy).toHaveBeenCalledWith("token", target, true);
-    expect(await screen.findByText("Pendiente de su revisión")).toBeVisible();
+    expect(
+      await screen.findByText("Pendiente de su confirmación"),
+    ).toBeVisible();
   });
 
   it("un reanálisis fallido conserva el análisis confirmado y lo explica", async () => {
@@ -540,7 +583,9 @@ describe("M03 análisis de póliza", () => {
       await screen.findByText(/La IA tardó demasiado en responder\./),
     ).toBeInTheDocument();
     expect(screen.getByText(/Se conserva el resultado anterior/)).toBeVisible();
-    expect(screen.getByText("Confirmado")).toBeVisible();
+    expect(
+      screen.getByText("Confirmado por usted", { selector: ".ds-badge" }),
+    ).toBeVisible();
   });
 
   it("indica el origen del análisis guardado: simulador, modelo real o sin registro", async () => {
@@ -567,6 +612,62 @@ describe("M03 análisis de póliza", () => {
     expect(await screen.findByTestId("analysis-origin")).toHaveTextContent(
       "No hay registro del origen",
     );
+  });
+
+  it("la franja cuenta las citas sin verificar", async () => {
+    jest.mocked(ai.getAnalysis).mockResolvedValue(
+      analysis({
+        clauses: [
+          { ...clause, quoteVerified: false },
+          // Copia idéntica: no se cuenta dos veces.
+          { ...clause, id: "clause-2" },
+        ],
+      }),
+    );
+    renderAnalysis();
+    expect(
+      await screen.findByText(/Hay 1 cita que no pudimos verificar/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/No pudimos verificar esta cita contra el texto/),
+    ).toBeInTheDocument();
+  });
+
+  it("la casilla vale solo para el análisis mostrado y un fallo al confirmar lo recarga", async () => {
+    const user = userEvent.setup();
+    const next = analysis({
+      analyzedAt: "2026-12-02T10:00:00.000Z",
+      clauses: [{ ...clause, id: "clause-9" }],
+    });
+    renderAnalysis();
+    const box = await screen.findByRole("checkbox", {
+      name: /Revisé las cláusulas/,
+    });
+    await user.click(box);
+    expect(box).toBeChecked();
+    jest.mocked(ai.getAnalysis).mockResolvedValue(next);
+    await user.click(
+      screen.getByRole("button", { name: "Consultar estado del análisis" }),
+    );
+    await waitFor(() => expect(box).not.toBeChecked());
+
+    await user.click(box);
+    jest
+      .mocked(ai.getAnalysis)
+      .mockResolvedValue({ ...next, analyzedAt: "2026-12-03T10:00:00.000Z" });
+    jest
+      .mocked(ai.confirmAnalysis)
+      .mockRejectedValue(apiError(409, "ANALYSIS_CHANGED"));
+    const reads = jest.mocked(ai.getAnalysis).mock.calls.length;
+    await user.click(
+      screen.getByRole("button", { name: "Confirmar cláusulas" }),
+    );
+    await waitFor(() => expect(box).not.toBeChecked());
+    expect(ai.getAnalysis).toHaveBeenCalledTimes(reads + 1);
+    expect(screen.getByRole("alert")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Confirmar cláusulas" }),
+    ).toBeDisabled();
   });
 
   it("rechaza una póliza ajena", async () => {
@@ -756,6 +857,13 @@ describe("utilidades y navegación", () => {
     expect(range && text.slice(...range)).toBe(
       "hospi-\n talización  está INCLUIDA",
     );
+    // Un guion que no une una palabra se conserva; «‹ ›» equivale a «< >».
+    expect(
+      findQuoteRange("Deducible -\nno aplica", "Deducible - no aplica"),
+    ).toEqual([0, 21]);
+    expect(findQuoteRange("Monto < 100 > 50", "monto ‹ 100 › 50")).toEqual([
+      0, 16,
+    ]);
     expect(findQuoteRange("Texto", "ausente")).toBeNull();
     expect(findQuoteRange("Texto", "   ")).toBeNull();
   });

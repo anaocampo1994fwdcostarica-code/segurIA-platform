@@ -651,9 +651,6 @@
   margin-block: 0 var(--space-2);
   font-size: 1rem;
 }
-.key-data__group h4 {
-  margin-block: var(--space-3) var(--space-1);
-}
 .key-data__list {
   margin: 0;
   padding: 0;
@@ -682,6 +679,75 @@
 .key-data__empty {
   color: var(--color-text-muted);
   font-style: italic;
+}
+/* Confirmación del análisis: borde y título distinguen el estado además del color. */
+.ai-page .review-banner {
+  border-inline-start: 0.5rem solid var(--color-warning);
+}
+.ai-page .review-banner--done {
+  border-inline-start-color: var(--color-success);
+}
+.review-banner h2 {
+  margin-top: 0;
+}
+.review-target {
+  scroll-margin-top: 6rem;
+}
+/* Cláusulas: una columna; el texto siempre se ve completo. */
+.clause-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.clause-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+}
+.clause-card p,
+.clause-card__title {
+  margin: 0;
+}
+.clause-card__title {
+  font-size: 1rem;
+}
+.ai-page .clause-card__quote {
+  margin: 0;
+}
+.clause-card__amount {
+  font-weight: 700;
+}
+.clause-card__section {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.clause-card__status {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.clause-card__status--ok {
+  color: var(--color-text-muted);
+}
+.clause-card__status--warning {
+  justify-self: stretch;
+  padding: var(--space-2);
+  color: var(--color-warning);
+  background: var(--color-warning-surface);
+  border-inline-start: 0.25rem solid currentColor;
+}
+.clause-card__icon {
+  flex: none;
+  font-weight: 800;
 }
 .ai-section {
   padding: var(--space-2) var(--space-3);
@@ -767,10 +833,6 @@
 }
 .ai-memory ul {
   margin-block: 0;
-}
-.ai-confirm {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border-soft);
 }
 .ai-columns {
   display: grid;

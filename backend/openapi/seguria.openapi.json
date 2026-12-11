@@ -4557,7 +4557,7 @@
     "/api/ai/policies/{policyId}/versions/{versionId}/analysis": {
       "get": {
         "tags": ["IA"],
-        "summary": "Estado, resumen y cláusulas del análisis",
+        "summary": "Estado, resumen y cláusulas del análisis; cada cláusula indica en quoteVerified si su cita figura literalmente en el texto de la página (comprobación local, distinta de la confirmación del titular)",
         "security": [
           {
             "bearerAuth": []

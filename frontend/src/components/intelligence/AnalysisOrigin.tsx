@@ -3,7 +3,7 @@ import { formatDateTime } from "../../utils/format";
 
 /**
  * Origen del resultado GUARDADO (no del proveedor activo ahora): simulador, modelo real o sin
- * registro. La verificación de cita y página la hace SegurIA sin modelo, y se dice aparte.
+ * registro. La verificación de cita y página se muestra en cada cláusula.
  */
 export default function AnalysisOrigin({
   analysis,
@@ -29,16 +29,8 @@ export default function AnalysisOrigin({
     }`;
   else origin = "No hay registro del origen de este análisis.";
   return (
-    <div className="ai-stack">
-      <p className="ds-note" data-testid="analysis-origin">
-        {origin}
-      </p>
-      {analysis.mode !== null && (
-        <p className="ds-note">
-          La cita y la página de cada cláusula las verificó SegurIA contra el
-          texto del documento, sin consultar un modelo.
-        </p>
-      )}
-    </div>
+    <p className="ds-note" data-testid="analysis-origin">
+      {origin}
+    </p>
   );
 }

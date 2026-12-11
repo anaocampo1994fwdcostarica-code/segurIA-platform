@@ -1,165 +1,134 @@
-// Datos clave de la póliza: solo reordena las cláusulas extraídas. No calcula ni infiere nada.
-import { Alert, Badge, Card } from "../design-system";
-import type { Analysis, Clause } from "../../services/intelligenceService";
-import { formatMoney } from "../../utils/format";
+// Contenido del análisis: cada cláusula aparece una sola vez, agrupada y ordenada.
+// Solo reordena lo extraído; no calcula ni infiere nada.
+import type { ReactNode } from "react";
+import { Alert, Card } from "../design-system";
+import type {
+  Analysis,
+  Clause,
+  Target,
+} from "../../services/intelligenceService";
+import type { NumberedClause } from "./ClauseCard";
+import ClauseGroup from "./ClauseGroup";
+import { copayKind, maximumFirst, uniqueClauses } from "./clauseGroups";
 import { notFoundText } from "./labels";
-import QuoteDetails from "./QuoteDetails";
 
-/** A partir de más elementos, la lista se puede plegar. */
-const COLLAPSE_OVER = 8;
-const LIMIT_IN_TITLE = /hasta|por año|por evento|por parto|consultas|sesiones/i;
-// Cifras como 8 000 000, 8.000.000 o 1,500.50 (la fracción no se captura en el grupo 1).
-const FIGURE = /(\d+(?:[\s.,]\d{3}(?!\d))*)([.,]\d{1,2}(?!\d))?/g;
+export const DETAIL_HEADING_ID = "key-data-title";
 
-// Decide el concepto de la fila («Copago por consulta»), no una mención suelta en sus condiciones.
-const conceptOf = (clause: Clause) => {
-  const head = clause.title.split(":")[0] ?? "";
-  return /coaseguro|copago/i.test(head)
-    ? head
-    : `${clause.title} ${clause.quote}`;
-};
-const isCoinsurance = (clause: Clause) => /coaseguro/i.test(conceptOf(clause));
-
-const titleShowsAmount = (title: string, amount: number) =>
-  [...title.matchAll(FIGURE)].some(([, whole = "", fraction = ""]) => {
-    const digits = whole.replace(/\D/g, "");
-    return Number(`${digits}.${fraction.slice(1)}`) === amount;
+function numbered(clauses: Clause[]): NumberedClause[] {
+  const counts = new Map<Clause["clauseType"], number>();
+  return clauses.map((clause) => {
+    const order = (counts.get(clause.clauseType) ?? 0) + 1;
+    counts.set(clause.clauseType, order);
+    return { ...clause, order };
   });
-
-interface Group {
-  title: string;
-  items: Clause[];
-  note?: string;
-  /** Nombre en plural para el control que pliega listas largas. */
-  noun?: string;
-  open?: boolean;
-  /** Coberturas con tope: se listan aparte, solo con título y página. */
-  benefitLimits?: Clause[];
 }
 
-function groups(clauses: Clause[]): Group[] {
-  const of = (...types: Clause["clauseType"][]) =>
-    clauses.filter((clause) => types.includes(clause.clauseType));
-  // Si el concepto nombra ambos, la cláusula aparece en los dos apartados.
-  const copays = of("copay").filter(
-    (clause) => !isCoinsurance(clause) || /copago/i.test(conceptOf(clause)),
-  );
-  return [
-    { title: "Beneficios", items: of("coverage"), noun: "beneficios" },
-    // Sin montos: una cifra aquí sería un tope o pertenecería a un copago; se lee en la cita.
+function amountGroups(clauses: NumberedClause[]) {
+  const of = (type: Clause["clauseType"]) =>
+    clauses.filter((clause) => clause.clauseType === type);
+  const shared = (kind: ReturnType<typeof copayKind>) =>
+    of("copay").filter((clause) => copayKind(clause) === kind);
+  const both = shared("both");
+  const groups = [
     {
-      title: "Coaseguro",
-      items: of("copay")
-        .filter(isCoinsurance)
-        .map((clause) => ({ ...clause, amount: null })),
-    },
-    // El copago no es un apartado fijo: solo aparece si el documento lo trae.
-    ...(copays.length > 0 ? [{ title: "Copago", items: copays }] : []),
-    { title: "Deducible", items: of("deductible") },
-    {
-      title: "Límites y disponible",
-      items: of("limit"),
+      title: "Suma máxima y límites",
+      items: maximumFirst(of("limit")),
       note: "El límite es el tope escrito en el documento; no indica cuánto le queda disponible.",
-      benefitLimits: of("coverage").filter(
-        (clause) => clause.amount !== null || LIMIT_IN_TITLE.test(clause.title),
-      ),
     },
-    {
-      title: "Exclusiones",
-      items: of("exclusion"),
-      noun: "exclusiones",
-      open: true,
-    },
-    {
-      title: "Requisitos y plazos",
-      items: of("requirement", "waiting_period"),
-      noun: "requisitos y plazos",
-    },
+    { title: "Deducible", items: of("deductible") },
+    { title: "Coaseguro", items: shared("coinsurance") },
+    { title: "Copagos", items: shared("copay") },
+  ];
+  if (both.length === 0) return groups;
+  // Con una cláusula que nombra ambos, no se afirma que el otro «no se encontró».
+  return [
+    ...groups.filter(
+      ({ title, items }) =>
+        items.length > 0 || (title !== "Coaseguro" && title !== "Copagos"),
+    ),
+    { title: "Coaseguro y copago", items: both },
   ];
 }
 
-function ClauseItems({ items }: { items: Clause[] }) {
-  return (
-    <ul className="key-data__list">
-      {items.map((clause) => (
-        <li key={clause.id}>
-          <strong>{clause.title}</strong>
-          {!clause.confirmed && <Badge tone="warning">Sin confirmar</Badge>}
-          {clause.amount !== null &&
-            !titleShowsAmount(clause.title, clause.amount) && (
-              <p>Monto: {formatMoney(clause.amount, clause.currency)}</p>
-            )}
-          <QuoteDetails
-            pageNumber={clause.pageNumber}
-            quote={clause.quote}
-            context={clause.title}
-          />
-        </li>
-      ))}
-    </ul>
-  );
-}
+const SECTIONS = [
+  { id: "benefits", title: "Beneficios", types: ["coverage"] },
+  { id: "exclusions", title: "Exclusiones", types: ["exclusion"], open: true },
+  {
+    id: "requirements",
+    title: "Requisitos y plazos",
+    types: ["requirement", "waiting_period"],
+  },
+];
 
-function GroupBody({ group, empty }: { group: Group; empty: string }) {
-  const { items, noun, open, benefitLimits = [] } = group;
-  if (items.length === 0 && benefitLimits.length === 0)
-    return <p className="key-data__empty">{empty}</p>;
-  return (
-    <>
-      {noun && items.length > COLLAPSE_OVER ? (
-        <details className="key-data__more" open={open}>
-          <summary>
-            {items.length} {noun}
-          </summary>
-          <ClauseItems items={items} />
-        </details>
-      ) : (
-        items.length > 0 && <ClauseItems items={items} />
-      )}
-      {benefitLimits.length > 0 && (
-        <>
-          <h4>Límites por beneficio</h4>
-          <ul className="key-data__list">
-            {benefitLimits.map((clause) => (
-              <li key={clause.id}>
-                <span>{clause.title}</span>
-                <span className="ds-note">Página {clause.pageNumber}</span>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
-  );
-}
-
-export default function KeyPolicyData({ analysis }: { analysis: Analysis }) {
-  const { status, clauses, mode, processing } = analysis;
-  if (status !== "needs_review" && status !== "succeeded") return null;
+export default function KeyPolicyData({
+  analysis,
+  target,
+  children,
+}: {
+  analysis: Analysis;
+  target: Target;
+  /** Se muestra a continuación del resumen de montos. */
+  children?: ReactNode;
+}) {
+  const { status, mode, processing } = analysis;
+  const clauses = numbered(uniqueClauses(analysis.clauses));
+  const hasResult =
+    status === "needs_review" ||
+    status === "succeeded" ||
+    (status !== "not_started" && clauses.length > 0);
+  if (!hasResult) return <>{children}</>;
   const empty = notFoundText(processing);
 
   return (
-    <Card aria-labelledby="key-data-title">
-      <h2 id="key-data-title">Datos clave de su póliza</h2>
-      {mode === "simulated" && (
-        <Alert tone="warning">
-          Leído sin modelo de IA: puede faltar información que esté redactada de
-          otra forma. Verifíquelo en su póliza.
-        </Alert>
-      )}
-      <p className="ds-note">
-        «No encontrado» se refiere a lo que identificó el análisis; verifíquelo
-        en su póliza.
-      </p>
-      <div className="key-data">
-        {groups(clauses).map((group) => (
-          <div key={group.title} className="key-data__group">
-            <h3>{group.title}</h3>
-            {group.note && <p className="ds-note">{group.note}</p>}
-            <GroupBody group={group} empty={empty} />
-          </div>
-        ))}
-      </div>
-    </Card>
+    <>
+      <Card aria-labelledby={DETAIL_HEADING_ID}>
+        <h2 id={DETAIL_HEADING_ID} className="review-target" tabIndex={-1}>
+          Resumen claro de montos y límites
+        </h2>
+        {mode === "simulated" && (
+          <Alert tone="warning">
+            Leído sin modelo de IA: puede faltar información que esté redactada
+            de otra forma. Verifíquelo en su póliza.
+          </Alert>
+        )}
+        <p className="ds-note">
+          «No encontrado» se refiere a lo que identificó el análisis;
+          verifíquelo en su póliza.
+        </p>
+        <div className="key-data">
+          {amountGroups(clauses).map(({ title, items, note }) => (
+            <div key={title} className="key-data__group">
+              <h3>{title}</h3>
+              {note && <p className="ds-note">{note}</p>}
+              <ClauseGroup
+                items={items}
+                target={target}
+                level={4}
+                empty={empty}
+              />
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      {children}
+
+      {SECTIONS.map(({ id, title, types, open }) => (
+        <Card key={id} aria-labelledby={`analysis-${id}-title`}>
+          <h2 id={`analysis-${id}-title`}>{title}</h2>
+          <ClauseGroup
+            items={clauses.filter((clause) =>
+              types.includes(clause.clauseType),
+            )}
+            target={target}
+            level={3}
+            empty={empty}
+            noun={title.toLowerCase()}
+            // No se confirma lo que no se ve: en revisión todo empieza abierto.
+            open={open || status === "needs_review"}
+          />
+        </Card>
+      ))}
+    </>
   );
 }

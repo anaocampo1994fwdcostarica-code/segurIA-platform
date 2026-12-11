@@ -68,7 +68,13 @@ function PageText({ target, pageNumber, quote }: Reference) {
   );
 }
 
-export default function PageVerifier(props: Reference) {
+export default function PageVerifier({
+  context,
+  ...props
+}: Reference & {
+  /** Distingue cada botón para quien usa lector de pantalla. */
+  context?: string;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <div className="ai-verifier">
@@ -80,6 +86,7 @@ export default function PageVerifier(props: Reference) {
         onClick={() => setOpen((value) => !value)}
       >
         {open ? "Ocultar" : "Verificar en"} página {props.pageNumber}
+        {context && <span className="a11y-sr-only">: {context}</span>}
       </Button>
       {open && <PageText {...props} />}
     </div>

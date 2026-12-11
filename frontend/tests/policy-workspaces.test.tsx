@@ -10,9 +10,7 @@ import type { PolicySelection } from "../src/hooks/usePolicySelection";
 jest.mock("../src/hooks/usePolicySelection", () => ({
   usePolicySelection: jest.fn(),
 }));
-jest.mock("../src/auth/useAuth", () => ({
-  useAuth: jest.fn(),
-}));
+jest.mock("../src/auth/useAuth", () => ({ useAuth: jest.fn() }));
 jest.mock("../src/services/insuranceService", () => ({
   resolvePolicyBenefits: jest.fn(),
 }));
@@ -24,13 +22,16 @@ jest.mock("../src/config", () => ({
 const selectionMock = jest.mocked(usePolicySelection);
 const authMock = jest.mocked(useAuth);
 const benefitsMock = jest.mocked(insurance.resolvePolicyBenefits);
-
+const authorized = async <T,>(callback: (token: string) => Promise<T>) =>
+  callback("synthetic-token");
 const selection = {
   policies: [
     {
       id: "policy-synthetic",
       policyType: "medical",
       policyNumberMasked: "****-42",
+      insurerName: "Aseguradora sintética",
+      status: "pending",
     },
   ],
   versions: [
@@ -54,48 +55,34 @@ const selection = {
   selectPolicy: jest.fn(),
   selectVersion: jest.fn(),
 } as unknown as PolicySelection;
+const benefit = {
+  id: "benefit-synthetic",
+  benefitKey: "consulta_general",
+  name: "Consulta general",
+  selectionState: "contracted",
+  plan: null,
+  limitAmount: "50000.00",
+  currency: "CRC",
+  sourceContractDocumentId: "contract-synthetic",
+  sourcePage: 2,
+  sourceQuote: "Consulta general hasta CRC 50000",
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
   selectionMock.mockReturnValue(selection);
-  authMock.mockReturnValue({
-    authorized: async (callback) => callback("synthetic-token"),
-  } as ReturnType<typeof useAuth>);
+  authMock.mockReturnValue({ authorized } as ReturnType<typeof useAuth>);
 });
 
-test("beneficios consulta evidencia por fecha y diferencia contratado de ofrecido", async () => {
+test("consulta automáticamente evidencia persistida y abre condiciones", async () => {
   benefitsMock.mockResolvedValue({
-    sources: { status: "resolved", conflicts: [], uncertain: [] },
+    sources: { status: "resolved_sources", conflicts: [], uncertain: [] },
     benefits: [
       {
         benefitKey: "consulta_general",
         status: "contracted_documented",
-        contracted: {
-          id: "benefit-synthetic",
-          benefitKey: "consulta_general",
-          name: "Consulta general",
-          selectionState: "selected",
-          plan: null,
-          limitAmount: "50000.00",
-          currency: "CRC",
-          sourceContractDocumentId: "contract-synthetic",
-          sourcePage: 2,
-          sourceQuote: "Consulta general hasta CRC 50000",
-        },
-        offered: [
-          {
-            id: "offered-synthetic",
-            benefitKey: "consulta_general",
-            name: "Consulta ampliada",
-            selectionState: "offered",
-            plan: null,
-            limitAmount: null,
-            currency: "CRC",
-            sourceContractDocumentId: "contract-synthetic",
-            sourcePage: 3,
-            sourceQuote: "Opción de plan ampliado",
-          },
-        ],
+        contracted: benefit,
+        offered: [],
       },
     ],
   });
@@ -104,14 +91,14 @@ test("beneficios consulta evidencia por fecha y diferencia contratado de ofrecid
       <PolicyBenefitsPage />
     </MemoryRouter>,
   );
-
-  fireEvent.click(screen.getByRole("button", { name: "Consultar beneficios" }));
-
   expect(await screen.findByText("Consulta general")).toBeInTheDocument();
-  expect(screen.getByText("Documentado como contratado")).toBeInTheDocument();
   expect(
-    screen.getByText(/opción\(es\) ofrecida\(s\), no acreditadas/),
-  ).toBeInTheDocument();
+    screen.queryByRole("button", { name: "Consultar beneficios" }),
+  ).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Ver condiciones/ }));
+  expect(screen.getByRole("dialog")).toHaveTextContent(
+    "Consulta general hasta CRC 50000",
+  );
   expect(benefitsMock).toHaveBeenCalledWith(
     "policy-synthetic",
     expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
@@ -119,16 +106,36 @@ test("beneficios consulta evidencia por fecha y diferencia contratado de ofrecid
   );
 });
 
-test("un error de resolución se muestra y no reemplaza los beneficios con datos simulados", async () => {
+test("no presenta como contratado un beneficio ofrecido", async () => {
+  benefitsMock.mockResolvedValue({
+    sources: { status: "resolved_sources", conflicts: [], uncertain: [] },
+    benefits: [
+      {
+        benefitKey: "consulta_general",
+        status: "contract_not_established",
+        contracted: null,
+        offered: [benefit],
+      },
+    ],
+  });
+  render(
+    <MemoryRouter>
+      <PolicyBenefitsPage />
+    </MemoryRouter>,
+  );
+  expect(
+    await screen.findByText(/Todavía no tenemos beneficios contratados/),
+  ).toBeInTheDocument();
+  expect(screen.queryByText("Consulta general")).not.toBeInTheDocument();
+});
+
+test("muestra error de resolución sin datos simulados", async () => {
   benefitsMock.mockRejectedValue(new Error("sin conexión"));
   render(
     <MemoryRouter>
       <PolicyBenefitsPage />
     </MemoryRouter>,
   );
-
-  fireEvent.click(screen.getByRole("button", { name: "Consultar beneficios" }));
-
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "No pudimos consultar los beneficios.",
   );
@@ -141,7 +148,6 @@ test("preanálisis enlaza a la versión seleccionada sin ejecutar un agente al a
       <PreAnalysisPage />
     </MemoryRouter>,
   );
-
   await waitFor(() =>
     expect(
       screen.getByRole("link", { name: "Abrir preanálisis de esta póliza" }),

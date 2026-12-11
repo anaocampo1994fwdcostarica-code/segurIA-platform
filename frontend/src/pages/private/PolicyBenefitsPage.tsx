@@ -1,124 +1,352 @@
-import { useState, type FormEvent } from "react";
-import { Alert, Button, Card, FormField } from "../../components/design-system";
-import PolicyWorkspaceSelector from "../../components/insurance/PolicyWorkspaceSelector";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
 import { localIsoDate } from "../../utils/format";
+import { POLICY_TYPES } from "../../components/intelligence/labels";
+import "./policy-benefits.css";
 
-const statusLabel: Record<string, string> = {
-  contracted_documented: "Documentado como contratado",
-  conflict: "Fuentes en conflicto; requiere revisión",
-  offered_only: "Ofrecido; no consta contratado",
-  not_contracted: "No consta como contratado",
-  unknown: "No se pudo determinar con estas fuentes",
+const reasonLabels: Record<string, string> = {
+  vigencia_no_consta: "No consta la vigencia de un documento.",
+  documento_sin_confirmar: "Hay un documento pendiente de confirmar.",
+  alcance_de_modificacion_no_consta:
+    "No consta el alcance de una modificación contractual.",
+  documento_modificado_no_disponible:
+    "No está disponible el documento modificado.",
+  fuentes_del_mismo_tipo_sin_precedencia:
+    "Hay documentos contradictorios sin precedencia confirmada.",
 };
+const money = (amount: string, currency: string | null) =>
+  `${new Intl.NumberFormat("es-CR", { maximumFractionDigits: 2 }).format(Number(amount))} ${currency ?? "(moneda no registrada)"}`;
 
 export default function PolicyBenefitsPage() {
   const selection = usePolicySelection();
   const { authorized } = useAuth();
   const [asOf, setAsOf] = useState(localIsoDate());
+  const [showDate, setShowDate] = useState(false);
   const [resolution, setResolution] =
     useState<insurance.BenefitResolution | null>(null);
+  const [selected, setSelected] = useState<insurance.ContractBenefit | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const policy = selection.policies?.find(
+    (item) => item.id === selection.policyId,
+  );
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selection.policyId || !asOf) return;
-    setBusy(true);
-    setError(null);
-    setResolution(null);
-    try {
-      const result = await authorized((token) =>
-        insurance.resolvePolicyBenefits(selection.policyId, asOf, token),
-      );
-      setResolution(result);
-    } catch (cause) {
-      if (!(cause instanceof StaleSessionError))
-        setError(
-          describeApiError(cause, "No pudimos consultar los beneficios."),
-        );
-    } finally {
-      setBusy(false);
-    }
-  }
+  useEffect(() => {
+    if (!selection.policyId) return;
+    let cancelled = false;
+    const policyId = selection.policyId;
+    // Esta lectura usa únicamente resultados contractuales persistidos.
+    Promise.resolve().then(() => {
+      if (cancelled) return;
+      setBusy(true);
+      setError(null);
+      setResolution(null);
+      setSelected(null);
+      void authorized((token) =>
+        insurance.resolvePolicyBenefits(policyId, asOf, token),
+      )
+        .then((result) => {
+          if (!cancelled) setResolution(result);
+        })
+        .catch((cause) => {
+          if (!cancelled && !(cause instanceof StaleSessionError))
+            setError(
+              describeApiError(cause, "No pudimos consultar los beneficios."),
+            );
+        })
+        .finally(() => {
+          if (!cancelled) setBusy(false);
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [selection.policyId, asOf, authorized]);
+
+  const contracted =
+    resolution?.benefits.filter(
+      (item) => item.status === "contracted_documented" && item.contracted,
+    ) ?? [];
+  const pending =
+    resolution?.benefits.filter(
+      (item) =>
+        item.status === "conflict" ||
+        item.status === "contract_not_established",
+    ) ?? [];
 
   return (
-    <div className="insurance-page phase-page">
-      <p className="private-portal__eyebrow">Mis seguros</p>
+    <main className="insurance-page phase-page benefits-page">
       <h1>Mis beneficios</h1>
       <p>
-        Consulte la evidencia contractual para una fecha. Las opciones ofrecidas
-        se muestran separadas de los beneficios documentados como contratados.
+        Conozca los servicios que cubre su seguro, cuánto puede utilizar y qué
+        requisitos debe cumplir para aprovechar sus beneficios.
       </p>
-      <PolicyWorkspaceSelector selection={selection} />
-      {selection.policyId && selection.versionId && (
-        <Card>
-          <form
-            className="insurance-form"
-            onSubmit={(event) => void submit(event)}
-          >
-            <FormField
-              label="Fecha del servicio o incidente"
-              name="asOf"
-              type="date"
-              required
-              value={asOf}
-              onChange={(event) => setAsOf(event.target.value)}
-            />
-            <Button type="submit" loading={busy}>
-              Consultar beneficios
-            </Button>
-          </form>
-          {error && <Alert tone="error">{error}</Alert>}
-          {resolution && (
-            <section aria-live="polite" aria-label="Beneficios para la fecha">
-              <p>Estado de las fuentes: {resolution.sources.status}.</p>
-              {resolution.sources.conflicts.map((conflict, index) => (
-                <Alert tone="warning" key={`${conflict.reason}-${index}`}>
-                  {conflict.reason}
-                </Alert>
-              ))}
-              {resolution.benefits.length === 0 ? (
-                <p>No hay beneficios documentados para esta fecha.</p>
-              ) : (
-                <ul className="dashboard-list">
-                  {resolution.benefits.map((benefit) => (
-                    <li key={benefit.benefitKey}>
-                      <strong>
-                        {benefit.contracted?.name ?? benefit.benefitKey}
-                      </strong>
-                      <span>
-                        {statusLabel[benefit.status] ?? statusLabel.unknown}
-                      </span>
-                      {benefit.contracted?.limitAmount && (
-                        <span>
-                          Límite registrado: {benefit.contracted.limitAmount}{" "}
-                          {benefit.contracted.currency ?? ""}
-                        </span>
-                      )}
-                      {benefit.offered.length > 0 && (
-                        <span>
-                          {benefit.offered.length} opción(es) ofrecida(s), no
-                          acreditadas como contratadas.
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {resolution.sources.uncertain.map((source) => (
-                <Alert tone="warning" key={source.id}>
-                  Fuente pendiente de aclaración: {source.reason}
-                </Alert>
-              ))}
-            </section>
-          )}
-        </Card>
+      {selection.error && (
+        <div role="alert">
+          {selection.error}{" "}
+          <button type="button" onClick={selection.reload}>
+            Reintentar
+          </button>
+        </div>
       )}
-    </div>
+      {!selection.policies && !selection.error && (
+        <p role="status">Cargando sus seguros…</p>
+      )}
+      {selection.policies?.length === 0 && (
+        <div className="benefits-empty">
+          <p>
+            Todavía no tenemos información sobre los beneficios de su seguro.
+            Analice el documento de su póliza para conocer las coberturas y
+            condiciones identificadas.
+          </p>
+          <Link to="/asegurado/polizas">Analizar mi póliza</Link>
+        </div>
+      )}
+      {selection.policies && selection.policies.length > 1 && (
+        <label className="benefits-picker">
+          Seguro que desea consultar
+          <select
+            value={selection.policyId}
+            onChange={(event) => selection.selectPolicy(event.target.value)}
+          >
+            {selection.policies.map((item) => (
+              <option key={item.id} value={item.id}>
+                {POLICY_TYPES[item.policyType] ?? item.policyType} ·{" "}
+                {item.insurerName ?? "Aseguradora no registrada"} ·{" "}
+                {item.policyNumberMasked}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {policy && (
+        <>
+          <section className="benefits-policy" aria-label="Seguro seleccionado">
+            <span>{POLICY_TYPES[policy.policyType] ?? policy.policyType}</span>
+            <h2>{policy.insurerName ?? "Aseguradora no registrada"}</h2>
+            <p>
+              Póliza {policy.policyNumberMasked} · Estado: {policy.status}
+            </p>
+            {policy.startDate && (
+              <p>
+                Desde {policy.startDate}
+                {policy.endDate ? ` hasta ${policy.endDate}` : ""}
+              </p>
+            )}
+          </section>
+          <button
+            className="benefits-date-toggle"
+            type="button"
+            onClick={() => setShowDate(!showDate)}
+            aria-expanded={showDate}
+          >
+            Consultar beneficios para otra fecha
+          </button>
+          {showDate && (
+            <label className="benefits-date">
+              Fecha de consulta
+              <input
+                type="date"
+                value={asOf}
+                onChange={(event) => setAsOf(event.target.value)}
+              />
+            </label>
+          )}
+          {busy && <p role="status">Consultando beneficios documentados…</p>}
+          {error && (
+            <div role="alert">
+              {error}{" "}
+              <button type="button" onClick={() => setAsOf(localIsoDate())}>
+                Reintentar para hoy
+              </button>
+            </div>
+          )}
+          {resolution && (
+            <>
+              {resolution.sources.status !== "resolved_sources" && (
+                <div className="benefits-notice" role="status">
+                  La información contractual para esta fecha requiere
+                  confirmación. No podemos asegurar que todas las condiciones
+                  estén vigentes.
+                </div>
+              )}
+              {resolution.sources.conflicts.map((item, index) => (
+                <div className="benefits-notice" role="alert" key={index}>
+                  {reasonLabels[item.reason] ?? item.reason}
+                </div>
+              ))}
+              {resolution.sources.uncertain.map((item) => (
+                <div className="benefits-notice" key={item.id}>
+                  {reasonLabels[item.reason] ?? item.reason}
+                </div>
+              ))}
+              <div className="benefits-summary">
+                <div>
+                  <strong>{contracted.length}</strong>
+                  <span>Beneficios contratados identificados</span>
+                </div>
+                {pending.length > 0 && (
+                  <div>
+                    <strong>{pending.length}</strong>
+                    <span>Beneficios pendientes de confirmar</span>
+                  </div>
+                )}
+              </div>
+              {contracted.length === 0 ? (
+                <div className="benefits-empty">
+                  <p>
+                    Todavía no tenemos beneficios contratados confirmados para
+                    esta fecha. El análisis de la póliza puede estar pendiente o
+                    no contener información suficiente.
+                  </p>
+                  <Link to={`/asegurado/polizas/${policy.id}/analisis`}>
+                    Analizar mi póliza
+                  </Link>
+                </div>
+              ) : (
+                <section aria-label="Beneficios contratados">
+                  <h2>Beneficios documentados</h2>
+                  <div className="benefits-grid">
+                    {contracted.map(
+                      ({ contracted: benefit }) =>
+                        benefit && (
+                          <article className="benefits-card" key={benefit.id}>
+                            <span
+                              className="benefits-card__icon"
+                              aria-hidden="true"
+                            >
+                              ✦
+                            </span>
+                            <h3>{benefit.name}</h3>
+                            {benefit.service && <p>{benefit.service}</p>}
+                            {benefit.limitAmount != null && (
+                              <p className="benefits-card__value">
+                                Límite registrado:{" "}
+                                {money(benefit.limitAmount, benefit.currency)}
+                              </p>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setSelected(benefit)}
+                            >
+                              Ver condiciones <span aria-hidden="true">→</span>
+                            </button>
+                          </article>
+                        ),
+                    )}
+                  </div>
+                </section>
+              )}
+              {pending.length > 0 && (
+                <section className="benefits-pending">
+                  <h2>Información pendiente de confirmar</h2>
+                  <p>
+                    {pending.length} beneficio(s) requieren revisión
+                    contractual. No se presentan como contratados.
+                  </p>
+                </section>
+              )}
+            </>
+          )}
+        </>
+      )}
+      {selected && (
+        <div
+          className="benefits-overlay"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelected(null);
+          }}
+        >
+          <section
+            className="benefits-detail"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Condiciones de ${selected.name}`}
+          >
+            <button
+              className="benefits-close"
+              type="button"
+              onClick={() => setSelected(null)}
+              aria-label="Cerrar detalle"
+            >
+              ×
+            </button>
+            <h2>{selected.name}</h2>
+            <p>
+              Beneficio documentado como contratado ·{" "}
+              {policy?.insurerName ?? "Seguro seleccionado"}
+            </p>
+            {selected.service && <p>{selected.service}</p>}
+            <div className="benefits-detail__grid">
+              {selected.limitAmount != null && (
+                <div>
+                  <span>Límite registrado</span>
+                  <strong>
+                    {money(selected.limitAmount, selected.currency)}
+                  </strong>
+                </div>
+              )}
+              {selected.sublimitAmount != null && (
+                <div>
+                  <span>Sublímite</span>
+                  <strong>
+                    {money(selected.sublimitAmount, selected.currency)}
+                  </strong>
+                </div>
+              )}
+              {selected.deductibleAmount != null && (
+                <div>
+                  <span>Deducible</span>
+                  <strong>
+                    {money(selected.deductibleAmount, selected.currency)}
+                  </strong>
+                </div>
+              )}
+              {selected.copayAmount != null && (
+                <div>
+                  <span>Copago</span>
+                  <strong>
+                    {money(selected.copayAmount, selected.currency)}
+                  </strong>
+                </div>
+              )}
+              {selected.coinsurancePercent != null && (
+                <div>
+                  <span>Coaseguro</span>
+                  <strong>{selected.coinsurancePercent} %</strong>
+                </div>
+              )}
+            </div>
+            {selected.frequency && (
+              <p>Período registrado: {selected.frequency}</p>
+            )}
+            {(selected.effectiveFrom || selected.effectiveTo) && (
+              <p>
+                Vigencia del beneficio:{" "}
+                {selected.effectiveFrom ?? "sin inicio registrado"} –{" "}
+                {selected.effectiveTo ?? "sin fin registrado"}
+              </p>
+            )}
+            <h3>Origen de la información</h3>
+            <p>Documento contractual · página {selected.sourcePage}</p>
+            <blockquote>{selected.sourceQuote}</blockquote>
+            <p className="benefits-detail__caution">
+              La utilización personal y el saldo oficial de este beneficio aún
+              no están disponibles.
+            </p>
+            <Link to={`/asegurado/polizas/${selection.policyId}`}>
+              Consultar documento de la póliza
+            </Link>
+          </section>
+        </div>
+      )}
+    </main>
   );
 }
