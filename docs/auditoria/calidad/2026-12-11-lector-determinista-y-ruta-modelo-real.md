@@ -93,7 +93,7 @@ La etiqueta «Sin confirmar» se repetía en cada cláusula y las mismas cláusu
 | Comprobación | Resultado |
 |---|---|
 | Frontend | 652 de 652 (68 suites); tipos, lint y build correctos |
-| Frontend, árbol de trabajo | La corrida incluyó cambios ajenos en curso sobre la pantalla de beneficios, que no forman parte de este commit |
+| Frontend, árbol de trabajo | La corrida incluyó cambios ajenos en curso sobre la pantalla de beneficios, hechos por otro proceso. Ambos trabajos quedaron en el commit `dd200b0`, cuyo mensaje solo menciona beneficios |
 | Frontend, formato | 2 archivos ajenos a este cambio sin formato (`UnreadNotifications.tsx`, `InsuredDashboardPage.tsx`) |
 | Backend unitarias | 1584 de 1586; cobertura 86,3 % (ramas 76,19 %). Fallan 2 que ya fallaban |
 | Backend integración | 239 de 292 en la corrida completa (`seguria_test`); 6 suites fallan |
