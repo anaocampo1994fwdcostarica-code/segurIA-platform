@@ -1,0 +1,116 @@
+const { readClauses } = require('../../src/modules/insurance-intelligence/deterministic-reader');
+const { quoteMatches } = require('../../src/modules/insurance-intelligence/text-safety');
+
+const primary = Array.from(
+  { length: 13 },
+  (_, index) => `Beneficio principal ${index + 1}\tHasta ₡ 100 000\t₡ 5 000\t20 %\t₡ 2 000`,
+);
+const additional = Array.from({ length: 5 }, (_, index) => `Beneficio adicional ${index + 1}\tHasta ₡ 50 000`);
+const exclusions = Array.from(
+  { length: 13 },
+  (_, index) => `8.${index + 1} Exclusión de ejemplo ${index + 1}, con su condición completa.`,
+);
+const pages = [
+  { pageNumber: 1, text: '1. Carátula\n\nPóliza ficticia Salud Vida Plena.' },
+  {
+    pageNumber: 2,
+    text: [
+      '2. Definiciones y glosario',
+      'Deducible: definición de ejemplo que no corresponde a los datos de esta póliza: ₡ 900 000 000.',
+      'Suma máxima asegurada anual: ₡ 900 000 000.',
+      '8.1 Definición de exclusión, solo glosario.',
+    ].join('\n'),
+  },
+  {
+    pageNumber: 3,
+    text: [
+      '4. Condiciones económicas',
+      'Concepto\tValor',
+      'Suma máxima asegurada anual\t₡ 40 000 000',
+      'Deducible general\t₡ 50 000',
+      'Coaseguro (porcentaje a cargo del',
+      'asegurado)\t20 %',
+      'Copago\tNo aplica (se reembolsa con',
+      'la presentación de factura)',
+    ].join('\n'),
+  },
+  {
+    pageNumber: 4,
+    text: ['5. Beneficios principales', 'Beneficio\tLímite anual\tDeducible\tCoaseguro\tCopago', ...primary].join('\n'),
+  },
+  {
+    pageNumber: 5,
+    text: ['6. Beneficios adicionales', 'Beneficio\tLímite anual', ...additional].join('\n'),
+  },
+  {
+    pageNumber: 6,
+    text: [
+      '7. Períodos de espera',
+      '7.1 Espera para atención A: 30 días.',
+      '7.2 Espera para atención B: 60 días.',
+      '7.3 Espera para atención C: 90 días.',
+      '7.4 Espera para atención D: 120 días.',
+      '8. Exclusiones',
+      ...exclusions,
+    ].join('\n'),
+  },
+  {
+    pageNumber: 7,
+    text: [
+      '9. Requisitos y obligaciones',
+      '9.1 El titular debe conservar las facturas y órdenes médicas.',
+      '10. Procedimiento de reclamo',
+      '10.1 El asegurado debe presentar el reclamo dentro de 90 días desde el evento.',
+      '10.2 La aseguradora responderá dentro de 3 días hábiles tras recibir los documentos.',
+    ].join('\n'),
+  },
+];
+
+const clauses = readClauses(pages, { rows: true });
+
+test('extrae todas las secciones y filas sin usar las definiciones del glosario', () => {
+  expect(clauses.filter((item) => item.clauseType === 'coverage')).toHaveLength(18);
+  expect(clauses.filter((item) => item.clauseType === 'exclusion')).toHaveLength(13);
+  expect(clauses.filter((item) => item.clauseType === 'waiting_period')).toHaveLength(4);
+  expect(clauses.some((item) => item.quote.includes('900 000 000'))).toBe(false);
+
+  const maximum = clauses.find((item) => item.clauseType === 'limit' && /suma máxima/i.test(item.title));
+  expect(maximum).toMatchObject({ amount: 40000000, currency: 'CRC', pageNumber: 3 });
+  expect(maximum.quote).toContain('₡ 40 000 000');
+
+  const benefitRow = clauses.find(
+    (item) => item.clauseType === 'coverage' && item.title.startsWith('Beneficio principal 1'),
+  );
+  expect(benefitRow.pageNumber).toBe(4);
+  expect(benefitRow.row.values.map((value) => value.label)).toEqual([
+    'Límite anual',
+    'Deducible',
+    'Coaseguro',
+    'Copago',
+  ]);
+  expect(
+    clauses.some((item) => item.clauseType === 'deductible' && item.pageNumber === 3 && item.amount === 50000),
+  ).toBe(true);
+  const coinsurance = clauses.find((item) => item.clauseType === 'copay' && item.quote.includes('Coaseguro'));
+  expect(coinsurance.quote).toContain('Coaseguro (porcentaje a cargo del asegurado)');
+  expect(coinsurance.pageNumber).toBe(3);
+  expect(
+    clauses.some(
+      (item) =>
+        item.clauseType === 'copay' && item.quote.includes('No aplica (se reembolsa con la presentación de factura)'),
+    ),
+  ).toBe(true);
+
+  const deadlines = clauses.filter(
+    (item) => item.clauseType === 'requirement' && /90 días|3 días hábiles/.test(item.quote),
+  );
+  expect(deadlines).toHaveLength(2);
+  expect(deadlines.map((item) => item.pageNumber)).toEqual([7, 7]);
+  for (const clause of clauses) expect(quoteMatches(pages[clause.pageNumber - 1].text, clause.quote)).toBe(true);
+});
+
+test('no trunca una cita larga para hacerla pasar por verificada', () => {
+  const long = `Beneficio: ${'texto contractual completo '.repeat(100)}`;
+  const result = readClauses([{ pageNumber: 1, text: `5. Beneficios\n\n${long}` }]);
+  expect(result).toEqual([]);
+});

@@ -8,13 +8,20 @@ const MIN_QUOTE = 12;
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
 const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
+const joinLine = (left, right) =>
+  left.endsWith('-') && /\p{L}$/u.test(left.slice(0, -1)) && /^\p{Ll}/u.test(right)
+    ? `${left.slice(0, -1)}${right}`
+    : `${left} ${right}`;
 
 // El orden importa: «Resumen de condiciones económicas» es económico, no una lista de coberturas.
 const SECTIONS = [
   ['exclusion', /exclusion|no se cubre|no cubre/],
   ['waiting_period', /(periodos?|plazos?) de (espera|carencia)/],
-  ['skip', /definicion|ejemplo|contacto|terminacion|glosario/],
-  ['economic', /resumen|datos clave|condiciones (particulares|economicas)|deducible|coaseguro|copago/],
+  ['skip', /definicion|glosario|terminologia|ejemplo|contacto|terminacion/],
+  [
+    'economic',
+    /resumen|datos clave|condiciones (particulares|economicas)|suma maxima|limites? asegurados?|montos? asegurados?|deducible|coaseguro|copago/,
+  ],
   ['requirement', /obligacion|requisito|reclamo|reembolso|autorizacion|procedimiento|como (usar|utilizar|presentar)/],
   ['coverage', /beneficio|cobertura/],
 ];
@@ -33,8 +40,9 @@ const LABELS = [
 
 // Concepto de una fila en una tabla económica; las demás filas (número, producto, prima) se omiten.
 const CONCEPTS = [
+  ['coverage', /^(beneficio|cobertura|servicio)/],
   ['deductible', /^deducible/],
-  ['copay', /coaseguro|^copago/],
+  ['copay', /coaseguro|copago/],
   ['limit', /suma (maxima|asegurada)|^limite|^maximo|^tope/],
   ['requirement', /periodo de gracia|^plazo|autorizacion|^aviso/],
 ];
@@ -44,7 +52,7 @@ const HEADING = /^(\d{1,2})\.\s+\p{Lu}/u;
 // «Sección III. Exclusiones», «Artículo 9: Coberturas».
 const NAMED_HEADING = /^(seccion|articulo|capitulo) +[\divxl]+\b/;
 const BARE_HEADING =
-  /^(exclusiones|coberturas|beneficios|periodos? de (espera|carencia)|requisitos|obligaciones)\b[^.:]*$/;
+  /^(exclusiones|coberturas|beneficios|periodos? de (espera|carencia)|requisitos|obligaciones|procedimiento de reclamo|glosario|definiciones)\b[^.:]*:?$/;
 const TABLE_HEADER = /^(concepto|beneficio|cobertura|dato clave|servicio|descripcion)s?$/;
 const MONEY = /(₡|CRC|US\$|USD)\s?(\d{1,3}(?:[\s.]\d{3})+|\d+)(?!\d)/g;
 
@@ -64,7 +72,7 @@ const sectionOf = (lower) => SECTIONS.find(([, pattern]) => pattern.test(lower))
  * de sección avanza respecto del anterior.
  */
 function headingOf(line, lastNumber) {
-  if (line.includes('\t') || line.length >= 90 || /[.:;,]$/.test(line.trim())) return null;
+  if (line.includes('\t') || line.length >= 140 || /[.;,]$/.test(line.trim())) return null;
   const lower = plain(line);
   if (NAMED_HEADING.test(lower)) return { section: sectionOf(lower) ?? 'skip', number: lastNumber };
   if (BARE_HEADING.test(lower)) return { section: sectionOf(lower) ?? 'skip', number: lastNumber };
@@ -82,12 +90,54 @@ function headingOf(line, lastNumber) {
 function blocksOf(text) {
   return text.split(/\n[ \t]*\n/).flatMap((block) => {
     const parts = [];
-    for (const line of block.split('\n')) {
-      const startsHeading = headingOf(line.trim(), null) !== null;
-      const afterHeading = parts.length > 0 && headingOf(parts.at(-1).trim(), null) !== null;
-      if (!parts.length || ITEM.test(line.trim()) || startsHeading || afterHeading) parts.push(line);
-      else parts[parts.length - 1] += `\n${line}`;
+    let current = '';
+    const flush = () => {
+      if (current.trim()) parts.push(current.trim());
+      current = '';
+    };
+    const lines = block
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+    for (let index = 0; index < lines.length; index += 1) {
+      const trimmed = lines[index];
+      if (!trimmed) continue;
+      const startsHeading = headingOf(trimmed, null) !== null;
+      const startsItem = ITEM.test(trimmed);
+      if (startsHeading || startsItem) {
+        flush();
+        current = trimmed;
+      } else if (trimmed.includes('\t')) {
+        if (current && headingOf(current, null)) flush();
+        if (current && !current.includes('\t')) current = joinLine(current, trimmed);
+        else {
+          flush();
+          current = trimmed;
+        }
+      } else if (current) {
+        const cells = current.split('\t');
+        const header = cells.length > 1 && TABLE_HEADER.test(plain(cells[0])) && !/\d/.test(current);
+        const tail = cells.at(-1) ?? '';
+        const incomplete =
+          /(?:\(|[-,;:]|\b(?:de|del|con|para|por|a|el|la|los|las|y|que|hasta|desde|seg[uú]n))\s*$/i.test(tail);
+        const continues = /^[\p{Ll})]/u.test(trimmed) || incomplete;
+        if (headingOf(current, null)) {
+          flush();
+          current = trimmed;
+        } else if (header) {
+          flush();
+          current = trimmed;
+        } else if (current.includes('\t') && !continues) {
+          flush();
+          current = trimmed;
+        } else {
+          current = joinLine(current, trimmed);
+        }
+      } else {
+        current = trimmed;
+      }
     }
+    flush();
     return parts.map((part) => part.trim()).filter(Boolean);
   });
 }
@@ -148,7 +198,7 @@ function readClauses(pages, { rows = false } = {}) {
   let number = null;
 
   const add = (clauseType, pageNumber, quote, title, amountSource, row) => {
-    if (quote.length < MIN_QUOTE || clauses.length >= MAX_CLAUSES) return;
+    if (quote.length < MIN_QUOTE || quote.length > 2000 || clauses.length >= MAX_CLAUSES) return;
     const numbers = numbersIn(quote).sort().join('|');
     const duplicate = clauses.some(
       (other) =>
@@ -181,12 +231,10 @@ function readClauses(pages, { rows = false } = {}) {
       const quote = flat(dehyphenate(block));
       const lower = plain(block);
       // En definiciones o ejemplos, «Deducible: …» explica el término; no es una condición.
-      const labelled = section !== 'skip' && LABELS.find(([, pattern]) => pattern.test(lower));
+      const labelled = section && section !== 'skip' && LABELS.find(([, pattern]) => pattern.test(lower));
       if (labelled) {
-        for (const line of block.split('\n').map(flat)) {
-          const label = LABELS.find(([, pattern]) => pattern.test(plain(line)));
-          if (label) add(label[0], pageNumber, line, line.slice(line.indexOf(':') + 1).trim(), line);
-        }
+        const label = LABELS.find(([, pattern]) => pattern.test(plain(quote)));
+        if (label) add(label[0], pageNumber, quote, quote.slice(quote.indexOf(':') + 1).trim(), quote);
         continue;
       }
       const opened = !block.includes('\n') && headingOf(block, number);
@@ -227,8 +275,10 @@ function readClauses(pages, { rows = false } = {}) {
       if (!isRow && !isItem && quote.endsWith(':') && !/\d/.test(quote)) continue;
       if (section === 'coverage' && !isRow && !isItem) continue;
       const several = isRow && severalValues(cells, columns);
+      const tabularConcept = isRow && CONCEPTS.find(([, pattern]) => pattern.test(plain(cells[0])));
       const type =
-        section === 'coverage' && isRow && !several && NOT_COVERED.test(plain(cells[1])) ? 'exclusion' : section;
+        tabularConcept?.[0] ??
+        (section === 'coverage' && isRow && !several && NOT_COVERED.test(plain(cells[1])) ? 'exclusion' : section);
       const amountSource = several ? '' : isRow ? cells[1] : quote;
       add(
         type,
