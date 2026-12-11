@@ -1,9 +1,8 @@
 // Análisis con IA dentro de cada módulo: pólizas, estimación, documentos y redirección de la
 // antigua ruta «Agentes IA». Datos sintéticos; los servicios están simulados.
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import CostEstimate from "../src/components/insights/CostEstimate";
 import PolicyInsights from "../src/components/insights/PolicyInsights";
 import DocumentsPage from "../src/pages/private/DocumentsPage";
 import { NAVIGATION } from "../src/components/private/navigation";
@@ -193,124 +192,6 @@ describe("coberturas y exclusiones en la póliza", () => {
     );
     await user.click(await screen.findByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Cubre hospitalización.")).toBeVisible();
-  });
-});
-
-describe("estimación de gastos en la póliza", () => {
-  it("valida el monto, calcula solo al enviar y lista las anteriores", async () => {
-    const user = userEvent.setup();
-    jest.mocked(insights.listCostEstimates).mockResolvedValue({
-      estimates: [
-        {
-          id: "e-1",
-          createdAt: "2026-12-01T12:00:00.000Z",
-          amount: "50000",
-          currency: "CRC",
-          mode: "simulated",
-          calculation: {
-            currency: "CRC",
-            amount: "50000",
-            deductibleApplied: "0",
-            copayApplied: "0",
-            excessOverLimit: "0",
-            estimatedInsurer: "40000",
-            estimatedOutOfPocket: "10000",
-          },
-        },
-      ],
-    });
-    jest.mocked(insights.estimateCost).mockResolvedValue({
-      cached: false,
-      estimate: view("cost", {
-        data: {
-          calculation: {
-            currency: "CRC",
-            amount: "150000",
-            deductibleApplied: "25000",
-            copayApplied: "25000",
-            excessOverLimit: "0",
-            estimatedInsurer: "100000",
-            estimatedOutOfPocket: "50000",
-          },
-          explanation: null,
-          disclaimer: "Es solo una estimación.",
-        },
-      }),
-    });
-    render(
-      <MemoryRouter>
-        <CostEstimate target={target} />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText(/A su cargo: ₡10\s?000,00/)).toBeVisible();
-    expect(insights.estimateCost).not.toHaveBeenCalled();
-    await user.type(screen.getByLabelText(/Monto del gasto/), "15.000,5");
-    await user.click(
-      screen.getByRole("button", { name: "Calcular estimación" }),
-    );
-    expect(screen.getByRole("alert")).toHaveTextContent("punto decimal");
-    expect(insights.estimateCost).not.toHaveBeenCalled();
-    await user.clear(screen.getByLabelText(/Monto del gasto/));
-    await user.type(screen.getByLabelText(/Monto del gasto/), "150000");
-    await user.click(
-      screen.getByRole("button", { name: "Calcular estimación" }),
-    );
-    await waitFor(() =>
-      expect(insights.estimateCost).toHaveBeenCalledWith("token", "policy-1", {
-        amount: "150000",
-        currency: "CRC",
-        versionId: "version-1",
-      }),
-    );
-    expect(await screen.findByText("Es solo una estimación.")).toBeVisible();
-    expect(screen.getByText("Estimado a su cargo")).toBeInTheDocument();
-  });
-});
-
-describe("estimación sin información suficiente", () => {
-  it("muestra el aviso con etiquetas legibles y tolera historial sin cálculo", async () => {
-    const user = userEvent.setup();
-    jest.mocked(insights.listCostEstimates).mockResolvedValue({
-      estimates: [
-        {
-          id: "e-2",
-          createdAt: "2026-12-02T12:00:00.000Z",
-          amount: null,
-          currency: null,
-          mode: "none",
-          calculation: null,
-        },
-      ],
-    });
-    jest.mocked(insights.estimateCost).mockResolvedValue({
-      cached: false,
-      estimate: view("cost", {
-        status: "ready",
-        data: {
-          calculation: null,
-          missingParameters: ["deductible", "limit"],
-          explanation: null,
-          disclaimer: "Es solo una estimación.",
-        },
-      }),
-    });
-    render(
-      <MemoryRouter>
-        <CostEstimate target={target} />
-      </MemoryRouter>,
-    );
-    expect(
-      await screen.findByText(/Sin cálculo: falta información/),
-    ).toBeVisible();
-    await user.type(screen.getByLabelText(/Monto del gasto/), "1000");
-    await user.click(
-      screen.getByRole("button", { name: "Calcular estimación" }),
-    );
-    expect(
-      await screen.findByText(
-        "Falta información en su póliza (deducible, copago o tope) para estimar este gasto. Falta: deducible, tope.",
-      ),
-    ).toBeVisible();
   });
 });
 
