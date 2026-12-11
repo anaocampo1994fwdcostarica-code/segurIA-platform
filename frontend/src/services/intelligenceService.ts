@@ -103,6 +103,56 @@ export interface Analysis {
     coverageReason: string | null;
   } | null;
 }
+/** Límite de un beneficio tal como lo dice el documento: usos, dinero o texto. */
+export interface BenefitLimit {
+  kind: "count" | "money" | "text";
+  text: string;
+  quantity?: number;
+  unit?: string;
+  period?: string;
+}
+export interface BenefitCoverage {
+  /** "policy_coinsurance" y "benefit_coinsurance" se derivan del coaseguro; no son un % propio. */
+  kind:
+    | "explicit"
+    | "benefit_coinsurance"
+    | "policy_coinsurance"
+    | "no_coinsurance"
+    | "no_cost";
+  percent: number | null;
+  outOfNetworkPercent?: number | null;
+  page?: number;
+  label: string | null;
+}
+export interface BenefitOverviewItem {
+  key: string;
+  name: string;
+  page: number;
+  section: "table" | "additional";
+  optional: boolean;
+  limit: BenefitLimit | null;
+  conditions: string[];
+  coverage: BenefitCoverage | null;
+  quote: string;
+  quoteVerified: boolean;
+  usage: {
+    benefitId: string | null;
+    registeredCount: number;
+    used: number | null;
+    available: number | null;
+  };
+}
+/** Beneficios leídos del PDF vigente (sin modelo, sin confirmar el análisis). */
+export interface BenefitOverview {
+  documentData: DocumentData | null;
+  policyCoinsurance: {
+    page: number;
+    quote: string;
+    inNetwork: number;
+    outOfNetwork: number;
+  } | null;
+  benefits: BenefitOverviewItem[];
+}
 export interface PolicyPage {
   pageNumber: number;
   pageCount: number;
@@ -249,6 +299,8 @@ export const listInteractions = (token: string) =>
 
 export const getAnalysis = (token: string, target: Target) =>
   call<Analysis>(token, `${versionPath(target)}/analysis`);
+export const getBenefitOverview = (token: string, target: Target) =>
+  call<BenefitOverview>(token, `${versionPath(target)}/benefits`);
 export const analyzePolicy = (
   token: string,
   target: Target,

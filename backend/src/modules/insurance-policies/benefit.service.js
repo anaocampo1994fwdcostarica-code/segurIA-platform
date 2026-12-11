@@ -250,4 +250,23 @@ async function resolveForDate(ctx, policyId, asOf) {
   return { sources, benefits, guidance };
 }
 
-module.exports = { add, list, resolveBenefits, resolveForDate };
+/** Usos que la persona registró por beneficio contratado (nunca un saldo oficial). */
+async function usageSummary(ctx, policyId) {
+  const rows = (await list(ctx, policyId)).filter((row) => row.selectionState === 'contracted');
+  if (rows.length === 0) return [];
+  const totals = await BenefitUsage.findAll({
+    attributes: ['benefitId', [fn('COUNT', col('id')), 'registeredCount'], [fn('SUM', col('quantity')), 'quantityUsed']],
+    where: { benefitId: { [Op.in]: rows.map((row) => row.id) }, policyId, ownerUserId: ctx.userId, deletedAt: null },
+    group: ['benefitId'],
+    raw: true,
+  });
+  const byId = new Map(totals.map((row) => [row.benefitId, row]));
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    registeredCount: Number(byId.get(row.id)?.registeredCount ?? 0),
+    quantityUsed: byId.get(row.id)?.quantityUsed ?? '0',
+  }));
+}
+
+module.exports = { add, list, resolveBenefits, resolveForDate, usageSummary };

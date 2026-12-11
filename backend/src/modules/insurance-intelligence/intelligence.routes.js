@@ -88,6 +88,12 @@ router.post(
     return sendAnalysis(ctx, req, res, confirmed);
   }),
 );
+// Lectura local del PDF vigente (sin modelo ni persistencia): beneficios, límites y coaseguro.
+router.get(
+  `${version}/benefits`,
+  pageReads,
+  handle(async (ctx, req, res) => res.json(await reader.getBenefitOverview(ctx, ...ids(req)))),
+);
 router.get(
   `${version}/pages/:pageNumber`,
   pageReads,

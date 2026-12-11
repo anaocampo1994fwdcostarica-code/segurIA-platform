@@ -16,7 +16,7 @@ export default function BenefitUsageTracker({
   benefit,
 }: {
   policyId: string;
-  benefit: insurance.ContractBenefit;
+  benefit: Pick<insurance.ContractBenefit, "id" | "unit">;
 }) {
   const { authorized } = useAuth();
   const [usages, setUsages] = useState<insurance.BenefitUsage[]>([]);

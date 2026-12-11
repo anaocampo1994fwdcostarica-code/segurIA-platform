@@ -15,6 +15,8 @@ const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require
 const { segmentPages } = require('./policy-reader-segments');
 const deterministic = require('./deterministic-reader');
 const { policyData, tableRows } = require('./document-facts');
+const benefitUsage = require('../insurance-policies/benefit.service');
+const { buildBenefitOverview, withUsage } = require('./benefit-overview');
 
 /**
  * Única fuente del estado: la consulta y la confirmación usan esta misma regla. Manda lo que
@@ -421,8 +423,22 @@ async function getPage(ctx, policyId, versionId, pageNumber) {
   return { pageNumber, pageCount: pages.length, text: page.text };
 }
 
+/**
+ * «Mis beneficios»: beneficios y coaseguro leídos del PDF vigente, más lo que la persona registró.
+ * Solo lectura local: no llama al modelo, no guarda nada y no exige confirmar el análisis.
+ */
+async function getBenefitOverview(ctx, policyId, versionId) {
+  const version = await policies.getOwnVersion(ctx, policyId, versionId);
+  const [{ pages }, records] = await Promise.all([
+    readRedactedPages(ctx, version),
+    benefitUsage.usageSummary(ctx, policyId),
+  ]);
+  return withUsage(buildBenefitOverview(pages, version), records);
+}
+
 module.exports = {
   analysisStatus,
+  getBenefitOverview,
   analyze,
   analyzeTracked,
   confirm,

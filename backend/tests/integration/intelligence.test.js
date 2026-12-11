@@ -149,6 +149,20 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(response.body.clauses.every((c) => c.quoteVerified === true && c.confirmed === false)).toBe(true);
   });
 
+  test('Mis beneficios se lee del PDF sin modelo, sin confirmar y sin crear interacciones de IA', async () => {
+    const before = await models.AiInteraction.count();
+    const response = await as('titular').get(`${base(target)}/benefits`);
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body.benefits)).toBe(true);
+    expect(response.body).toHaveProperty('documentData');
+    for (const benefit of response.body.benefits) {
+      expect(benefit.quoteVerified).toBe(true);
+      expect(benefit.page).toBeGreaterThan(0);
+      expect(benefit.usage).toHaveProperty('registeredCount');
+    }
+    expect(await models.AiInteraction.count()).toBe(before);
+  });
+
   test('una cita que no figura en el texto de su página no se presenta como verificada', async () => {
     const before = (await as('titular').get(`${base(target)}/analysis`)).body.clauses;
     const row = await models.ExtractedClause.findByPk(before[0].id);
@@ -311,6 +325,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
       as('otro').post(`${base(target)}/analysis`, {}),
       as('otro').post(`${base(target)}/analysis/confirm`, {}),
       as('otro').get(`${base(target)}/pages/1`),
+      as('otro').get(`${base(target)}/benefits`),
       as('otro').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' }),
       as('otro').post('/api/ai/conversations', target),
       as('otro').get(`/api/ai/conversations/${ids.conversation}`),
@@ -320,6 +335,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     for (const response of await Promise.all(attempts)) expect(response.status).toBe(404);
     for (const who of ['gestor', 'admin']) {
       expect((await as(who).get(`${base(target)}/analysis`)).status).toBe(403);
+      expect((await as(who).get(`${base(target)}/benefits`)).status).toBe(403);
       expect((await as(who).get('/api/ai/conversations')).status).toBe(403);
     }
   });

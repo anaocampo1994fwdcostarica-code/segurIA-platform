@@ -1,0 +1,250 @@
+// «Mis beneficios»: beneficios, límites y coaseguro leídos del PDF con el lector determinista.
+// Lectura local y de solo consulta: no llama a ningún modelo, no guarda nada y no calcula saldos
+// oficiales. Cada beneficio conserva su página y su cita literal; lo que el documento no dice
+// queda en null (la pantalla lo muestra como «No consta en el documento»).
+const { readClauses } = require('./deterministic-reader');
+const { policyData } = require('./document-facts');
+const { quoteMatches, stripAccents } = require('./text-safety');
+
+const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
+const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
+
+// «20 sesiones por año», «12 consultas por año», «1 por año».
+const COUNT =
+  /^(?:hasta\s+)?(\d{1,4})\s+(sesion(?:es)?|consultas?|visitas?|chequeos?|usos?|veces)?\s*(?:por|al|cada)\s+(a[ñn]o|vigencia|mes)\b/i;
+const MONEY = /(?:hasta\s+)?(?:₡|US\$|\$)\s?\d[\d\u00a0\u202f .,]*\d(?:\s+por\s+(?:año|evento|parto|vigencia|viaje))?/i;
+const EXPLICIT_COVERAGE = /(?<!no\s)(?:cobertura|cubre|cubierto)[^.;]{0,60}?\b(\d{1,3})\s*%/i;
+const BENEFIT_COINSURANCE = /coaseguro(?:\s+(?:del|de))?\s+(\d{1,3})\s*%/i;
+const NO_COINSURANCE = /sin\s+(?:deducible\s+ni\s+)?coaseguro/i;
+const NO_COST = /sin\s+costo/i;
+
+const UNITS = {
+  sesion: ['sesión', 'sesiones'],
+  consulta: ['consulta', 'consultas'],
+  visita: ['visita', 'visitas'],
+  chequeo: ['chequeo', 'chequeos'],
+  uso: ['uso', 'usos'],
+  vez: ['vez', 'veces'],
+  vec: ['vez', 'veces'],
+};
+const unitOf = (word, quantity) => {
+  const key = word ? plain(word).replace(/es$/, '').replace(/s$/, '') : 'uso';
+  return (UNITS[key] ?? UNITS.uso)[quantity === 1 ? 0 : 1];
+};
+
+/** Interpreta el límite sin completar nada: solo cantidades de uso o dinero que el texto dice. */
+function parseLimit(text) {
+  const literal = flat(text ?? '');
+  if (!literal) return null;
+  const count = COUNT.exec(literal);
+  if (count) {
+    const quantity = Number(count[1]);
+    return { kind: 'count', quantity, unit: unitOf(count[2], quantity), period: plain(count[3]), text: literal };
+  }
+  const money = MONEY.exec(literal);
+  if (money) return { kind: 'money', text: flat(money[0]) };
+  return { kind: 'text', text: literal };
+}
+
+const capitalize = (value) => value.charAt(0).toUpperCase() + value.slice(1);
+const isContinuation = (name) => /^[a-zñáéíóúü(]/.test(name.trim());
+
+/** Filas del PDF → beneficios; las filas partidas por el salto de línea se unen a la anterior. */
+function readBenefits(pages) {
+  const byPage = new Map(pages.map((page) => [page.pageNumber, page.text]));
+  const items = [];
+  let previous = null;
+  for (const clause of readClauses(pages, { rows: true })) {
+    if (clause.clauseType !== 'coverage' && clause.clauseType !== 'limit') continue;
+    const { row } = clause;
+    if (row) {
+      const [first, ...rest] = row.values.map(({ value }) => flat(value));
+      if (previous && previous.page === clause.pageNumber && isContinuation(row.name)) {
+        // «Hasta ₡ 5 000 000 por» + «evento»; «Hasta ₡ 40 000 000» + «(suma máxima)».
+        previous.limitText = flat(`${previous.limitText} ${row.name}`);
+        previous.conditions.push(...[first, ...rest].filter(Boolean));
+        previous.quotes.push(clause.quote);
+        continue;
+      }
+      if (clause.clauseType !== 'coverage' || isContinuation(row.name)) {
+        previous = null;
+        continue;
+      }
+      previous = {
+        name: flat(row.name),
+        page: clause.pageNumber,
+        section: 'table',
+        limitText: first ?? '',
+        conditions: rest,
+        quotes: [clause.quote],
+      };
+      items.push(previous);
+      continue;
+    }
+    previous = null;
+    // Beneficio adicional redactado como frase: «Vacunas del esquema recomendado. Hasta ₡ 150 000…».
+    const dot = clause.title.indexOf('. ');
+    if (clause.clauseType !== 'coverage' || dot < 3) continue;
+    items.push({
+      name: flat(clause.title.slice(0, dot)),
+      page: clause.pageNumber,
+      section: 'additional',
+      detail: flat(clause.title.slice(dot + 2)),
+      limitText: '',
+      conditions: [],
+      quotes: [clause.quote],
+    });
+  }
+  return items.map((item) => {
+    const pageText = byPage.get(item.page) ?? '';
+    const detail = item.detail ?? '';
+    // Con varias cifras (prima y tope) se prefiere la que dice «hasta»: es el límite de la cobertura.
+    const amounts =
+      item.section === 'additional' ? [...detail.matchAll(new RegExp(MONEY.source, 'gi'))].map(([m]) => m) : [];
+    const money = amounts.find((amount) => /^hasta/i.test(amount)) ?? (amounts.length === 1 ? amounts[0] : null);
+    const limitText = item.section === 'additional' ? (money ? capitalize(flat(money)) : detail) : item.limitText;
+    return {
+      ...item,
+      limitText,
+      conditions: detail ? [detail] : item.conditions,
+      quoteVerified: item.quotes.every((quote) => quoteMatches(pageText, quote)),
+    };
+  });
+}
+
+/** Coaseguro general de la póliza, solo si el documento rotula red y fuera de la red. */
+function readPolicyCoinsurance(pages) {
+  for (const { pageNumber, text } of pages) {
+    const compact = flat(text);
+    const summary =
+      /coaseguro[^%]{0,80}?red preferente\s*\/\s*fuera de la red\)?\s*(\d{1,3})\s*%\s*\/\s*(\d{1,3})\s*%/i.exec(
+        compact,
+      );
+    if (summary)
+      return {
+        page: pageNumber,
+        quote: flat(summary[0]),
+        inNetwork: Number(summary[1]),
+        outOfNetwork: Number(summary[2]),
+      };
+  }
+  for (const clause of readClauses(pages, { rows: true })) {
+    const percents = clause.row?.values.map(({ value }) => /^(\d{1,3})\s*%$/.exec(flat(value))?.[1]);
+    if (
+      !clause.row ||
+      !/^coaseguro/.test(plain(clause.row.name)) ||
+      percents.length !== 2 ||
+      percents.includes(undefined)
+    )
+      continue;
+    const text = flat(pages.find((page) => page.pageNumber === clause.pageNumber)?.text ?? '');
+    const network = plain(text).indexOf('red preferente');
+    const outside = plain(text).indexOf('fuera de la red');
+    if (network >= 0 && outside > network)
+      return {
+        page: clause.pageNumber,
+        quote: clause.quote,
+        inNetwork: Number(percents[0]),
+        outOfNetwork: Number(percents[1]),
+      };
+  }
+  return null;
+}
+
+const complement = (percent) => (percent >= 0 && percent <= 100 ? 100 - percent : null);
+
+/** Porcentaje de cobertura: el propio del beneficio o, rotulado como tal, el derivado del coaseguro. */
+function coverageOf(item, policy) {
+  const text = flat([item.limitText, ...item.conditions].join(' '));
+  const explicit = EXPLICIT_COVERAGE.exec(text);
+  if (explicit && Number(explicit[1]) <= 100 && !/coaseguro|copago|deducible/i.test(explicit[0]))
+    return { kind: 'explicit', percent: Number(explicit[1]), label: null };
+  const own = BENEFIT_COINSURANCE.exec(text);
+  if (own && complement(Number(own[1])) !== null)
+    return {
+      kind: 'benefit_coinsurance',
+      percent: complement(Number(own[1])),
+      label: 'según el coaseguro indicado para este beneficio',
+    };
+  if (NO_COINSURANCE.test(text))
+    return { kind: 'no_coinsurance', percent: null, label: 'sin coaseguro según el documento' };
+  if (NO_COST.test(text))
+    return { kind: 'no_cost', percent: null, label: 'sin costo para el asegurado según el documento' };
+  if (policy && complement(policy.inNetwork) !== null)
+    return {
+      kind: 'policy_coinsurance',
+      percent: complement(policy.inNetwork),
+      outOfNetworkPercent: complement(policy.outOfNetwork),
+      page: policy.page,
+      label: 'según el coaseguro de su póliza',
+    };
+  return null;
+}
+
+const slug = (value) =>
+  plain(value)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+function buildBenefitOverview(pages, version = {}) {
+  const policy = readPolicyCoinsurance(pages);
+  const benefits = readBenefits(pages)
+    .filter((item) => item.quoteVerified)
+    .map((item) => ({
+      key: `${slug(item.name)}-p${item.page}`,
+      name: item.name,
+      page: item.page,
+      section: item.section,
+      optional: /\bopcional\b/i.test(item.name) || /prima adicional/i.test(item.limitText),
+      limit: parseLimit(item.limitText),
+      conditions: item.conditions,
+      coverage: coverageOf(item, policy),
+      quote: flat(item.quotes.join(' ')),
+      quoteVerified: true,
+    }))
+    // Una misma fila no se muestra dos veces.
+    .filter((item, index, all) => all.findIndex((other) => other.key === item.key) === index);
+  return { documentData: pages.length ? policyData(pages, version) : null, policyCoinsurance: policy, benefits };
+}
+
+/** «Mi consumo»: lo registrado por la persona; nunca un saldo oficial de la aseguradora. */
+function withUsage(overview, records) {
+  const registered = records.map((record) => ({ ...record, plain: plain(record.name) }));
+  const taken = new Set();
+  // Igualdad exacta primero; la inclusión solo vale si es inequívoca (un único candidato libre).
+  const matchFor = (name) => {
+    const exact = registered.find((record) => record.plain === name && !taken.has(record.id));
+    if (exact) return exact;
+    const close = (record, other) =>
+      Math.min(record.plain.length, other.length) >= 6 &&
+      (record.plain.includes(other) || other.includes(record.plain));
+    // Un registro que se parece a varios beneficios es ambiguo: no se asigna a ninguno.
+    const near = registered.filter(
+      (record) =>
+        !taken.has(record.id) &&
+        close(record, name) &&
+        overview.benefits.filter((item) => close(record, plain(item.name))).length === 1,
+    );
+    return near.length === 1 ? near[0] : null;
+  };
+  return {
+    ...overview,
+    benefits: overview.benefits.map((item) => {
+      const match = matchFor(plain(item.name));
+      if (match) taken.add(match.id);
+      const used = match ? Number(match.quantityUsed ?? 0) : 0;
+      const contracted = item.limit?.kind === 'count' ? item.limit.quantity : null;
+      return {
+        ...item,
+        usage: {
+          benefitId: match?.id ?? null,
+          registeredCount: match ? Number(match.registeredCount ?? 0) : 0,
+          used: contracted === null ? null : used,
+          available: contracted === null ? null : Math.max(0, contracted - used),
+        },
+      };
+    }),
+  };
+}
+
+module.exports = { buildBenefitOverview, parseLimit, withUsage };

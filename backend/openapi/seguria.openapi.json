@@ -4811,6 +4811,58 @@
         }
       }
     },
+    "/api/ai/policies/{policyId}/versions/{versionId}/benefits": {
+      "get": {
+        "tags": ["IA"],
+        "summary": "Beneficios, límites y coaseguro leídos del PDF vigente (sin modelo ni persistencia)",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Operación correcta",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
+        }
+      }
+    },
     "/api/ai/conversations": {
       "get": {
         "tags": ["Copilot"],
