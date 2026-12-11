@@ -31,7 +31,7 @@ const SCOPES = {
 };
 
 /** scope: 'active' (predeterminado: vigentes y pendientes) | 'current' | 'pending' | 'all'. */
-async function listForVersion(ctx, policyId, versionId, { scope = 'active' } = {}) {
+async function listForVersion(ctx, policyId, versionId, { scope = 'active', transaction } = {}) {
   await policies.getOwnVersion(ctx, policyId, versionId);
   const rows = await ExtractedClause.findAll({
     where: { policyVersionId: versionId, ...SCOPES[scope] },
@@ -40,6 +40,7 @@ async function listForVersion(ctx, policyId, versionId, { scope = 'active' } = {
       ['createdAt', 'ASC'],
       ['id', 'ASC'],
     ],
+    transaction,
   });
   return rows.map(serialize);
 }

@@ -73,3 +73,12 @@ export function formatMoney(
     maximumFractionDigits: digits,
   }).format(text as Intl.StringNumericLiteral);
 }
+
+/**
+ * Une con espacio de no separación el símbolo y los grupos de miles, para que un monto no se
+ * parta en dos líneas. Solo al mostrar: las citas que se comparan con el PDF no cambian.
+ */
+export const keepAmounts = (text: string): string =>
+  text
+    .replace(/(₡|CRC|US\$|USD) +(?=\d)/g, "$1\u00a0")
+    .replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0");

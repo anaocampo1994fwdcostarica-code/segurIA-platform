@@ -389,17 +389,19 @@ async function assertOwnPolicyDocument(ctx, documentId, options = {}) {
   if (!row) throw notFound();
 }
 
+const summarizeJob = (job) => ({
+  status: job.status,
+  attempts: job.attempts,
+  attemptsExhausted: job.attempts >= MAX_ATTEMPTS,
+  lastErrorCode: job.lastErrorCode,
+  // Un «processing» sin actividad reciente es una ejecución interrumpida (ADR 0033).
+  stale: job.status === 'processing' && Date.now() - new Date(job.updatedAt).getTime() >= STALE_PROCESSING_MS,
+});
+
 async function getReadingJob(ctx, documentId) {
   await assertOwnPolicyDocument(ctx, documentId);
   const job = await DocumentProcessingJob.findOne({ where: { documentId, jobType: 'policy_reading' } });
-  if (!job) return null;
-  return {
-    status: job.status,
-    attempts: job.attempts,
-    lastErrorCode: job.lastErrorCode,
-    // Un «processing» sin actividad reciente es una ejecución interrumpida (ADR 0033).
-    stale: job.status === 'processing' && Date.now() - new Date(job.updatedAt).getTime() >= STALE_PROCESSING_MS,
-  };
+  return job ? summarizeJob(job) : null;
 }
 
 /**
@@ -434,11 +436,11 @@ async function claimReadingJob(ctx, documentId, { reprocess = false, now = Date.
   });
 }
 
-/** Bloquea el documento propio dentro de la transacción y devuelve el estado de su lectura. */
+/** Bloquea el documento propio dentro de la transacción y devuelve su lectura. */
 async function lockReadingJob(ctx, documentId, transaction) {
   await assertOwnPolicyDocument(ctx, documentId, { lock: transaction.LOCK.UPDATE, transaction });
   const job = await DocumentProcessingJob.findOne({ where: { documentId, jobType: 'policy_reading' }, transaction });
-  return job?.status ?? null;
+  return job ? summarizeJob(job) : null;
 }
 
 /** refundAttempt: una indisponibilidad del proveedor no consume intentos del documento. */

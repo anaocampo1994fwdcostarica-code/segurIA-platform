@@ -27,12 +27,15 @@ export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
     "La póliza no tiene una versión vigente para consultar.",
   RATE_LIMITED: "Demasiadas solicitudes. Espere un momento e intente de nuevo.",
   PROCESSING_IN_PROGRESS:
-    "El análisis ya está en proceso. Use «Consultar estado del análisis» en unos momentos.",
+    "El análisis ya está en proceso. El resumen aparecerá cuando termine.",
   ANALYSIS_ALREADY_CONFIRMED:
     "El análisis ya estaba confirmado. Use «Volver a analizar con IA» si desea una nueva lectura.",
   PROCESSING_ATTEMPTS_EXCEEDED:
-    "Se alcanzó el máximo de intentos de análisis para este documento.",
+    "Alcanzó el límite de análisis de este documento.",
   ANALYSIS_NOT_READY: "No hay un análisis pendiente de confirmación.",
+  ANALYSIS_CHANGED:
+    "El análisis cambió mientras lo veía. Revise el resumen actual antes de confirmar.",
+  ANALYSIS_INTERRUPTED: "El análisis se interrumpió antes de terminar.",
   CONVERSATION_LIMIT:
     "Alcanzó el máximo de conversaciones. Elimine alguna para crear otra.",
   CONVERSATION_FULL:

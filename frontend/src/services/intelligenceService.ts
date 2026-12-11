@@ -47,6 +47,21 @@ export interface Clause {
   confirmed: boolean;
   /** Comprobación automática de la cita contra el texto de la página; no implica cobertura. */
   quoteVerified: boolean;
+  /** Columnas de la tabla del PDF; null con modelo real o si el texto no venía en tabla. */
+  row: ClauseRow | null;
+}
+export interface ClauseRow {
+  name: string;
+  values: Array<{ label: string | null; value: string }>;
+}
+/** Dato leído de la portada de la póliza, con su página. */
+export type DocumentFact = { value: string; pageNumber: number } | null;
+export interface DocumentData {
+  insurer: DocumentFact;
+  product: DocumentFact;
+  /** Llega ya enmascarado. */
+  policyNumber: DocumentFact;
+  validity: DocumentFact;
 }
 export type SummaryTopic = "covers" | "you_pay" | "available" | "how_to_use";
 export interface SummaryItem {
@@ -59,7 +74,12 @@ export interface SummaryItem {
 export interface Analysis {
   status:
     "not_started" | "processing" | "needs_review" | "succeeded" | "failed";
+  /** Control interno de costo: no se muestra al asegurado. */
   attempts: number;
+  /** El documento ya no admite más análisis. */
+  attemptsExhausted: boolean;
+  /** `null` si el servidor no pudo leer el PDF. */
+  documentData?: DocumentData | null;
   errorCode: string | null;
   confirmed: boolean;
   policyVersion: { id: string; versionNumber: number };
@@ -241,8 +261,15 @@ export const analyzePolicy = (
     { reprocess },
     AI_TIMEOUT_MS,
   );
-export const confirmAnalysis = (token: string, target: Target) =>
-  call<Analysis>(token, `${versionPath(target)}/analysis/confirm`, "POST", {});
+/** `clauseId`: una cláusula que se tenía a la vista; si ya no está, el servidor responde 409. */
+export const confirmAnalysis = (
+  token: string,
+  target: Target,
+  clauseId?: string,
+) =>
+  call<Analysis>(token, `${versionPath(target)}/analysis/confirm`, "POST", {
+    clauseId,
+  });
 export const getPolicyPage = (
   token: string,
   target: Target,

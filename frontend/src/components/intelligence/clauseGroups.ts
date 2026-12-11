@@ -41,6 +41,7 @@ export function uniqueClauses(clauses: Clause[]): Clause[] {
       sectionRef: first.sectionRef ?? clause.sectionRef,
       amount: money.amount,
       currency: money.currency,
+      row: first.row ?? clause.row,
       quoteVerified: isVerified(first) && isVerified(clause),
     });
   }
@@ -49,19 +50,28 @@ export function uniqueClauses(clauses: Clause[]): Clause[] {
   );
 }
 
+// Encabezados que no dicen qué es el valor: no se muestran como rótulo.
+const GENERIC_LABEL = /^\s*(detalle|valor|descripci[oó]n)\s*$/i;
+export const isGenericLabel = (label: string | null) =>
+  GENERIC_LABEL.test(label ?? "");
+const withoutGenericLabels = (title: string) =>
+  title.replace(/([:;]\s+)(?:detalle|valor|descripci[oó]n):\s+/gi, "$1");
+
 // Sin dos puntos ni espacios: «Concepto: valor» es lo mismo que «Concepto valor».
 const loose = (value: string) =>
   normalize(dehyphenate(value)).replace(/[\s:]/g, "");
 
 /** ¿El título dice algo que la cita no? Si la cita ya lo contiene, no se repite. */
 export function hasOwnTitle({ title, quote }: Clause): boolean {
-  const text = loose(title.replace(/(…|\.{3})$/, ""));
+  const text = loose(withoutGenericLabels(title).replace(/(…|\.{3})$/, ""));
   return text !== "" && !loose(quote).includes(text);
 }
 
 /** El servidor corta los títulos a 200 caracteres: el corte se señala. */
-export const shownTitle = ({ title }: Clause) =>
-  title.length >= 200 && !title.endsWith("…") ? `${title}…` : title;
+export const shownTitle = ({ title }: Clause) => {
+  const shown = withoutGenericLabels(title);
+  return title.length >= 200 && !title.endsWith("…") ? `${shown}…` : shown;
+};
 
 // Decide el concepto de la fila («Copago por consulta»), no una mención suelta en sus condiciones.
 const conceptOf = ({ title, quote }: Clause) => {
@@ -80,10 +90,16 @@ export function copayKind(clause: Clause): CopayKind {
   return /copago/i.test(concept) ? "both" : "coinsurance";
 }
 
-const MAXIMUM = /suma\s+(m[aá]xima|asegurada)|m[aá]xim[oa]/i;
-const namesMaximum = (clause: Clause) =>
-  Number(MAXIMUM.test(`${clause.title} ${clause.quote}`));
+const SUM_INSURED = /suma\s+(m[aá]xima|asegurada)/i;
+// «Máximo anual…» solo cuenta si es el concepto de la fila, no una mención en otro beneficio.
+const OVERALL_MAXIMUM =
+  /^\s*((l[ií]mite|monto)\s+)?m[aá]ximo\s+(anual|vitalicio|por\s+(persona|asegurado|p[oó]liza))/i;
+/** Cláusula de límite que nombra la suma máxima o asegurada de la póliza. */
+export const namesSumInsured = ({ title, quote }: Clause) =>
+  SUM_INSURED.test(`${title} ${quote}`) || OVERALL_MAXIMUM.test(title);
 
-/** Primero las que nombran la suma máxima o asegurada; el resto conserva su orden. */
-export const maximumFirst = <T extends Clause>(clauses: T[]) =>
-  [...clauses].sort((a, b) => namesMaximum(b) - namesMaximum(a));
+// Solo expresiones de saldo; «disponible hasta/para» describe un tope, no lo que queda.
+const BALANCE =
+  /(saldo\s+disponible(?!\s+(hasta|para))|(monto|suma|importe)\s+disponible\s+(a\s+la\s+fecha|actual|al\s+\d))[^.\n]{0,40}?(₡|CRC|US\$|USD)\s?\d/i;
+/** Solo si el documento escribe literalmente un saldo disponible; nunca se calcula. */
+export const statesAvailable = ({ quote }: Clause) => BALANCE.test(quote);

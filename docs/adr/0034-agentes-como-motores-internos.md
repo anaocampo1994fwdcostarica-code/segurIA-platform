@@ -64,3 +64,15 @@ El encargo académico indica que los agentes deben ser **motores internos** del 
 4. Retiro de los endpoints del punto 9: ya aplicado en la rama Ana (un único consumidor).
 5. **Criterio a confirmar con el profesor (no resuelto aquí).** RF-29 a RF-36 y HU-29 a HU-36 del anteproyecto dicen «ejecutar <agente>». Este ADR cambia el modo de activación (eventos) y conserva los criterios de aceptación; la lectura de «ejecutar» como acción directa se cubre con las acciones explícitas (`28` §19). El anteproyecto no se modifica: la evolución y el criterio se documentan aquí y en el doc 28.
 6. **Validación real pendiente.** Nada de esta orquestación está validado con DeepSeek; requiere autorización independiente de la responsable.
+
+## Enmienda del 2026-12-11 · Resumen inmediato y confirmación opcional
+
+Autorizada por la responsable el 2026-12-11. Sustituye la última parte del punto 5 («la pantalla muestra el estado pendiente de su confirmación»). El resto de este ADR no cambia.
+
+1. **El resumen se muestra en cuanto termina la lectura**, sin pedir confirmación. La pantalla lleva un aviso único («Resumen generado automáticamente; verifíquelo con su póliza») y un botón para confirmar.
+2. **Confirmar es opcional para ver y sigue siendo necesario para usar.** Coverage, Exclusion, el Asistente y la estimación de gastos consultan solo cláusulas confirmadas (ADR 0002, punto 5, y ADR 0033). Activar una versión de póliza sigue exigiendo el análisis confirmado.
+3. **La confirmación sigue siendo irreversible**; un reanálisis exige confirmar de nuevo. Se retira la casilla previa: la acción es un solo botón con esa advertencia a la vista.
+4. **«Cita verificada» no es confirmación.** Es una comprobación local de que la cita figura en el texto de su página. No valida título, monto ni cobertura.
+5. **Los intentos no se muestran al asegurado.** El máximo de 3 por documento se mantiene como control de costo y solo se informa al agotarse.
+6. **Una sola regla de estado** (`analysisStatus`) para la consulta y la confirmación: una lectura viva es `processing`; si no, mandan las cláusulas existentes (pendientes, vigentes) y solo sin ellas el trabajo (`failed`, `not_started`). La confirmación recibe la cláusula que el titular tenía en pantalla y responde `409 ANALYSIS_CHANGED` si el análisis cambió.
+7. **Análisis al subir o al autorizar.** Se ejecuta como consecuencia de una acción del titular (subir la póliza, o autorizar la IA con la póliza abierta sin analizar). Ninguna lectura, recarga ni navegación llama al proveedor.

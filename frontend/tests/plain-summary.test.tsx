@@ -6,6 +6,7 @@ import type { Analysis } from "../src/services/intelligenceService";
 const analysis = (overrides: Partial<Analysis> = {}): Analysis => ({
   status: "succeeded",
   attempts: 1,
+  attemptsExhausted: false,
   errorCode: null,
   confirmed: true,
   policyVersion: { id: "v-1", versionNumber: 1 },
@@ -64,20 +65,13 @@ it("ordena los puntos en cuatro preguntas fijas, con página y cita plegada", ()
   ).toBeInTheDocument();
 });
 
-it("con lectura parcial y sin modelo lo dice", () => {
+it("con lectura parcial y sin registro de origen no afirma nada de más", () => {
   render(
-    <PlainSummary
-      analysis={analysis({ mode: "simulated", processing: null })}
-    />,
+    <PlainSummary analysis={analysis({ mode: null, processing: null })} />,
   );
   expect(
     question("¿Cuánto queda disponible?").getByText(
       "No encontrado en las páginas leídas",
-    ),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      "Sin modelo de IA: se muestran los datos tal como aparecen en el documento.",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/redactado con IA/)).not.toBeInTheDocument();
@@ -103,37 +97,4 @@ it("no muestra nada sin resumen", () => {
     <PlainSummary analysis={analysis({ summary: [] })} />,
   );
   expect(container).toBeEmptyDOMElement();
-});
-
-it("sin modelo no repite como resumen lo que ya dicen las cláusulas", () => {
-  const clauses: Analysis["clauses"] = [
-    {
-      id: "c-1",
-      clauseType: "coverage",
-      title: "Cirugía ambulatoria",
-      sectionRef: null,
-      pageNumber: 2,
-      quote: "Cobertura de cirugía ambulatoria",
-      amount: null,
-      currency: null,
-      confirmed: false,
-      quoteVerified: true,
-    },
-  ];
-  const summary: Analysis["summary"] = [
-    { topic: "covers", statement: "Cirugía ambulatoria", pages: [2] },
-  ];
-  const { container, rerender } = render(
-    <PlainSummary
-      analysis={analysis({ mode: "simulated", clauses, summary })}
-    />,
-  );
-  expect(container).toBeEmptyDOMElement();
-  // Con el modelo real la explicación se conserva.
-  rerender(
-    <PlainSummary analysis={analysis({ mode: "live", clauses, summary })} />,
-  );
-  expect(
-    screen.getByRole("heading", { name: "En palabras sencillas" }),
-  ).toBeInTheDocument();
 });

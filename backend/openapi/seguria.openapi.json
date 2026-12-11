@@ -4698,7 +4698,7 @@
     "/api/ai/policies/{policyId}/versions/{versionId}/analysis/confirm": {
       "post": {
         "tags": ["IA"],
-        "summary": "Confirmar las cláusulas extraídas (intercambia atómicamente el análisis vigente; el anterior se conserva como histórico y se invalida la memoria dependiente)",
+        "summary": "Confirmar las cláusulas extraídas; opcional para ver el resumen. Acepta clauseId (una cláusula en pantalla) y responde 409 ANALYSIS_CHANGED si el análisis cambió (intercambia atómicamente el análisis vigente; el anterior se conserva como histórico y se invalida la memoria dependiente)",
         "security": [
           {
             "bearerAuth": []

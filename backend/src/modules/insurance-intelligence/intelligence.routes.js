@@ -63,7 +63,7 @@ router.post(
   `${version}/analysis/confirm`,
   handle(async (ctx, req, res) => {
     const [policyId, versionId] = ids(req);
-    const confirmed = await reader.confirm(ctx, policyId, versionId);
+    const confirmed = await reader.confirm(ctx, policyId, versionId, schema.parse('confirmAnalysis', req.body ?? {}));
     // Tras confirmar: perfil de coberturas y exclusiones. Nunca revierte ni retrasa la confirmación.
     await jobs.emitSafely(ctx, 'analysis_confirmed', { policyId, versionId });
     return sendAnalysis(ctx, req, res, confirmed);

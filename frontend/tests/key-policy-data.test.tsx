@@ -1,5 +1,6 @@
 // Cláusulas agrupadas del análisis. Datos sintéticos que viven solo en las pruebas.
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import KeyPolicyData from "../src/components/intelligence/KeyPolicyData";
 import type { Analysis, Clause } from "../src/services/intelligenceService";
 
@@ -20,11 +21,13 @@ const clause = (overrides: Partial<Clause> = {}): Clause => ({
   currency: null,
   confirmed: true,
   quoteVerified: true,
+  row: null,
   ...overrides,
 });
 const analysis = (overrides: Partial<Analysis> = {}): Analysis => ({
   status: "succeeded",
   attempts: 1,
+  attemptsExhausted: false,
   errorCode: null,
   confirmed: true,
   policyVersion: { id: "v-1", versionNumber: 1 },
@@ -75,16 +78,16 @@ it("ordena el resumen de montos y los apartados, con página, sección, cita y m
     ],
   });
   expect(names(2)).toEqual([
-    "Resumen claro de montos y límites",
+    "Datos de la póliza",
+    "En palabras sencillas",
+    "Suma máxima y disponible",
     "Beneficios",
+    "Coaseguro y deducible",
+    "Copagos",
     "Exclusiones",
-    "Requisitos y plazos",
+    "Períodos de espera",
+    "Requisitos",
   ]);
-  expect(
-    section("Resumen claro de montos y límites")
-      .getAllByRole("heading", { level: 3 })
-      .map((item) => item.textContent),
-  ).toEqual(["Suma máxima y límites", "Deducible", "Coaseguro", "Copagos"]);
   const benefits = section("Beneficios");
   expect(benefits.getByText(clause().quote)).toBeVisible();
   expect(benefits.getByText("Sección: Sección 1")).toBeInTheDocument();
@@ -149,10 +152,10 @@ it("muestra cada cláusula una sola vez y no esconde la advertencia de una copia
     1,
   );
   expect(screen.getByText(WARNING)).toBeInTheDocument();
-  expect(screen.queryByText(/Cita verificada/)).toBeNull();
+  expect(screen.queryByText(/Cita verificada ·/)).toBeNull();
   // Una cobertura con monto ya no se repite bajo los límites.
   expect(
-    group("Suma máxima y límites").getByText("No encontrado en el documento"),
+    group("Suma máxima").getByText("No encontrado en el documento"),
   ).toBeInTheDocument();
 });
 
@@ -221,7 +224,7 @@ it("distingue los botones de dos cláusulas de la misma página", () => {
   ]);
 });
 
-it("en revisión las listas largas empiezan abiertas", () => {
+it("sin confirmar, las listas largas empiezan abiertas", () => {
   view({
     status: "needs_review",
     clauses: Array.from({ length: 9 }, (_, index) =>
@@ -256,8 +259,8 @@ it("dice que una categoría ausente no está en el documento y aclara el límite
     section("Exclusiones").getByText("No encontrado en el documento"),
   ).toBeInTheDocument();
   expect(
-    group("Suma máxima y límites").getByText(
-      /no indica cuánto le queda disponible/,
+    group("Disponible").getByText(
+      "No consta en el documento: depende de lo ya pagado.",
     ),
   ).toBeInTheDocument();
   expect(screen.queryByText(/simulador/)).not.toBeInTheDocument();
@@ -282,13 +285,6 @@ it("con lectura parcial no afirma que el dato falte en el documento", () => {
   ).not.toBeInTheDocument();
 });
 
-it("en modo simulado advierte que no encontrar un dato no significa que no exista", () => {
-  view({ mode: "simulated" });
-  expect(screen.getByRole("status")).toHaveTextContent(
-    "Leído sin modelo de IA: puede faltar información que esté redactada de otra forma. Verifíquelo en su póliza.",
-  );
-});
-
 it("separa el coaseguro del copago y no muestra montos en el coaseguro", () => {
   view({
     clauses: [
@@ -311,7 +307,7 @@ it("separa el coaseguro del copago y no muestra montos en el coaseguro", () => {
   expect(group("Coaseguro").getByText("Participación")).toBeInTheDocument();
   expect(group("Coaseguro").queryByText(/Monto/)).toBeNull();
   expect(group("Coaseguro").queryByText("Atención externa")).toBeNull();
-  expect(group("Copagos").getByText("Atención externa")).toBeInTheDocument();
+  expect(section("Copagos").getByText("Atención externa")).toBeInTheDocument();
 });
 
 it("una cláusula que nombra coaseguro y copago aparece en un solo apartado", () => {
@@ -332,8 +328,8 @@ it("una cláusula que nombra coaseguro y copago aparece en un solo apartado", ()
     screen.queryByRole("heading", { name: "Coaseguro" }),
   ).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("heading", { name: "Copagos" }),
-  ).not.toBeInTheDocument();
+    section("Copagos").getByText(/junto con el coaseguro/),
+  ).toBeInTheDocument();
 });
 
 it("una fila de copago que solo menciona el coaseguro queda bajo Copagos", () => {
@@ -349,11 +345,11 @@ it("una fila de copago que solo menciona el coaseguro queda bajo Copagos", () =>
   });
   expect(group("Coaseguro").getByText(/No encontrado/)).toBeInTheDocument();
   expect(
-    group("Copagos").getByRole("heading", { name: /Copago por consulta:/ }),
+    section("Copagos").getByRole("heading", { name: /Copago por consulta:/ }),
   ).toBeInTheDocument();
 });
 
-it("pone primero la suma máxima entre los límites", () => {
+it("separa la suma máxima de los demás límites y no calcula lo disponible", () => {
   view({
     clauses: [
       clause({
@@ -370,11 +366,149 @@ it("pone primero la suma máxima entre los límites", () => {
       }),
     ],
   });
+  const heading = (name: string) =>
+    group(name).getByRole("heading", { level: 4 }).textContent;
+  expect(heading("Suma máxima")).toBe("Tope general");
+  expect(heading("Otros límites")).toBe("Terapia: 10 sesiones");
+  expect(group("Disponible").queryByText(/50000000/)).toBeNull();
+});
+
+it("muestra como disponible solo una cifra que el documento escribe", () => {
+  view({
+    clauses: [
+      clause({
+        clauseType: "limit",
+        title: "Saldo",
+        quote: "Monto disponible a la fecha: CRC 40000",
+      }),
+    ],
+  });
+  expect(group("Disponible").getByText(/CRC 40000/)).toBeInTheDocument();
+});
+
+const row = (
+  name: string,
+  values: Array<[string | null, string]>,
+  overrides: Partial<Clause> = {},
+) =>
+  clause({
+    id: name,
+    title: name,
+    quote: [name, ...values.map(([, value]) => value)].join(" "),
+    row: { name, values: values.map(([label, value]) => ({ label, value })) },
+    ...overrides,
+  });
+
+it("arma la tabla de beneficios con sus columnas y dice lo no indicado", async () => {
+  view({
+    clauses: [
+      row("Consulta externa", [
+        ["Límite", "CRC 100 000"],
+        ["Condiciones", "Con orden médica. Aplica copago de CRC 5 000."],
+      ]),
+      row("Ambulancia", [
+        ["Límite", "2 traslados"],
+        ["Deducible", "No aplica"],
+      ]),
+      clause({ id: "extra", quote: "9.1 Chequeo anual preventivo" }),
+    ],
+  });
+  const table = screen.getByRole("table", {
+    name: "Beneficios, límites y condiciones según su póliza",
+  });
   expect(
-    group("Suma máxima y límites")
-      .getAllByRole("heading", { level: 4 })
-      .map((item) => item.textContent),
-  ).toEqual(["Tope general", "Terapia: 10 sesiones"]);
+    within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent),
+  ).toEqual([
+    "Beneficio",
+    "Límite",
+    "Coaseguro o copago",
+    "Deducible",
+    "Condiciones",
+    "Página",
+  ]);
+  const cells = (name: string) =>
+    within(within(table).getByRole("rowheader", { name }).parentElement!)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent?.replace(/\u00a0/g, " "));
+  const none = "No indicado para este beneficio";
+  // Los montos usan espacio de no separación: se comparan ya normalizados.
+  expect(cells("Consulta externa").slice(0, 4)).toEqual([
+    "CRC 100 000",
+    "Ver Condiciones",
+    none,
+    "Con orden médica. Aplica copago de CRC 5 000.",
+  ]);
+  expect(cells("Ambulancia").slice(0, 4)).toEqual([
+    "2 traslados",
+    none,
+    "No aplica",
+    none,
+  ]);
+  expect(cells("Ambulancia")[4]).toContain("Cita verificada · página 2");
+  // Sin fila de tabla, el texto completo va aparte, sin celdas vacías.
+  expect(
+    section("Beneficios").getByRole("heading", {
+      name: "Beneficios adicionales",
+    }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("9.1 Chequeo anual preventivo")).toBeVisible();
+
+  await userEvent.click(
+    within(table).getByRole("button", { name: /^Ver cita ?: Ambulancia/ }),
+  );
+  expect(
+    within(table).getByRole("button", { name: /^Verificar en página 2/ }),
+  ).toBeInTheDocument();
+});
+
+it("muestra las columnas de red y fuera de red del coaseguro", () => {
+  view({
+    clauses: [
+      row(
+        "Coaseguro",
+        [
+          ["Dentro de la red", "10 %"],
+          ["Fuera de la red", "30 %"],
+        ],
+        { clauseType: "copay" },
+      ),
+    ],
+  });
+  const coinsurance = group("Coaseguro");
+  expect(coinsurance.getByText("Dentro de la red")).toBeVisible();
+  expect(coinsurance.getByText("30 %")).toBeVisible();
+  expect(coinsurance.getByText("Cita verificada · página 2")).toBeVisible();
+  expect(
+    coinsurance.getByRole("button", { name: /^Verificar en página 2/ }),
+  ).toBeInTheDocument();
+});
+
+it("muestra los datos de la póliza con su página y dice cuáles faltan", () => {
+  view({
+    mode: "simulated",
+    documentData: {
+      insurer: { value: "Aseguradora Sintética, S. A.", pageNumber: 1 },
+      product: null,
+      policyNumber: { value: "••••1234", pageNumber: 1 },
+      validity: null,
+    },
+  });
+  const data = section("Datos de la póliza");
+  expect(data.getByText("Aseguradora Sintética, S. A.")).toBeVisible();
+  expect(data.getByText("••••1234")).toBeVisible();
+  expect(data.getAllByText("Página 1")).toHaveLength(2);
+  expect(data.getAllByText("No encontrado en el documento")).toHaveLength(2);
+  const summary = section("En palabras sencillas");
+  expect(
+    summary.getByText(
+      "En el documento figura: aseguradora Aseguradora Sintética, S. A. (página 1).",
+    ),
+  ).toBeVisible();
+  expect(
+    summary.getByText("En la lectura se identificaron: 1 beneficio."),
+  ).toBeVisible();
 });
 
 it("no aparece mientras no hay un resultado", () => {
@@ -407,7 +541,81 @@ it("pliega las listas largas, sin esconder las advertencias", () => {
   const details = (text: string) => screen.getByText(text).closest("details");
   expect(details("9 beneficios")).not.toHaveAttribute("open");
   expect(details("13 exclusiones")).toHaveAttribute("open");
-  expect(details("9 requisitos y plazos · 9 sin verificar")).toHaveAttribute(
-    "open",
+  expect(details("9 requisitos · 9 sin verificar")).toHaveAttribute("open");
+});
+
+it("remite a Condiciones sin copiar ni recortar frases", () => {
+  const conditions = "Deducible y coaseguro 20 %, máx. US$ 500 por evento.";
+  view({ clauses: [row("Cirugía", [["Condiciones", conditions]])] });
+  const table = screen.getByRole("table");
+  expect(within(table).getAllByText("Ver Condiciones")).toHaveLength(2);
+  expect(within(table).getAllByText(/máx\./)).toHaveLength(1);
+});
+
+it.each([
+  "Suma disponible hasta CRC 40000 por evento",
+  "Saldo disponible para terapias: CRC 40000",
+  "Ambulancia disponible: CRC 40000",
+])("no presenta como disponible «%s»", (quote) => {
+  view({ clauses: [clause({ clauseType: "limit", title: quote, quote })] });
+  expect(group("Disponible").getByText(/No consta/)).toBeInTheDocument();
+  expect(
+    group("Otros límites").getByText(quote.replace("CRC ", "CRC "), {
+      selector: "blockquote",
+    }),
+  ).toBeInTheDocument();
+});
+
+it("no toma como suma máxima un máximo mencionado dentro de un beneficio", () => {
+  view({
+    clauses: [
+      clause({
+        id: "l-1",
+        clauseType: "limit",
+        title: "Terapia: máximo anual 10 sesiones",
+        quote: "Terapia máximo anual 10 sesiones",
+      }),
+      clause({
+        id: "l-2",
+        clauseType: "limit",
+        title: "Máximo anual por persona",
+        quote: "Máximo anual por persona CRC 900000",
+      }),
+    ],
+  });
+  expect(group("Suma máxima").getByText(/CRC.900000/)).toBeInTheDocument();
+  expect(group("Suma máxima").queryByText(/Terapia/)).toBeNull();
+  expect(group("Otros límites").getAllByText(/Terapia/)).not.toHaveLength(0);
+});
+
+it("si no se pudo leer el PDF no dice que los datos falten en el documento", () => {
+  view({ documentData: null });
+  const data = section("Datos de la póliza");
+  expect(data.getAllByText("No se pudo leer el documento")).toHaveLength(4);
+  expect(data.queryByText(/No encontrado/)).toBeNull();
+});
+
+it("no parte los montos ni muestra rótulos genéricos de columna", () => {
+  view({
+    mode: "simulated",
+    clauses: [
+      row("Suma máxima por persona", [["Detalle", "₡ 40 000 000"]], {
+        clauseType: "limit",
+        title: "Suma máxima por persona: Detalle: ₡ 40 000 000",
+      }),
+      row("Consulta", [["Valor", "₡ 8 000"]]),
+    ],
+  });
+  expect(document.body).not.toHaveTextContent(/Detalle:|Valor:/);
+  expect(screen.queryByText("Detalle")).toBeNull();
+  const sentence = section("En palabras sencillas").getByText(
+    /Suma máxima, tal/,
   );
+  expect(sentence.textContent).toContain(
+    "«Suma máxima por persona: ₡\u00a040\u00a0000\u00a0000»",
+  );
+  const amount = group("Suma máxima").getByText("₡ 40 000 000", {
+    selector: "p",
+  });
+  expect(amount.textContent).toBe("₡\u00a040\u00a0000\u00a0000");
 });

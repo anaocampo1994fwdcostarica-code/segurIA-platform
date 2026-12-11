@@ -15,7 +15,7 @@ export default function ConsentGate({
 }: {
   children: (granted: boolean) => ReactNode;
   /** Se llama después de autorizar o revocar con éxito. */
-  onDecision?: () => void;
+  onDecision?: (decision: "granted" | "revoked") => void;
 }) {
   const consent = useResource(
     ai.getAiConsent,
@@ -33,7 +33,7 @@ export default function ConsentGate({
       (result) => {
         setAccepted(false);
         consent.setData(result);
-        onDecision?.();
+        onDecision?.(decision);
       },
     );
 

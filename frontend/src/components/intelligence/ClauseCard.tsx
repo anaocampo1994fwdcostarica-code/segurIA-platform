@@ -1,7 +1,14 @@
 // Una cláusula, una sola vez: texto, monto, sección, estado de la cita y verificación en página.
 import type { Clause, Target } from "../../services/intelligenceService";
-import { formatMoney } from "../../utils/format";
-import { copayKind, hasOwnTitle, isVerified, shownTitle } from "./clauseGroups";
+import { formatMoney, keepAmounts } from "../../utils/format";
+import { tableRow } from "./benefitRows";
+import CitationStatus from "./CitationStatus";
+import {
+  copayKind,
+  hasOwnTitle,
+  isGenericLabel,
+  shownTitle,
+} from "./clauseGroups";
 import { CLAUSE_TYPES } from "./labels";
 import PageVerifier from "./PageVerifier";
 
@@ -13,24 +20,6 @@ const showsAmount = (text: string, amount: number) =>
     const digits = whole.replace(/\D/g, "");
     return Number(`${digits}.${fraction.slice(1)}`) === amount;
   });
-
-function QuoteStatus({ clause }: { clause: Clause }) {
-  const verified = isVerified(clause);
-  return (
-    <p
-      className={`clause-card__status clause-card__status--${verified ? "ok" : "warning"}`}
-    >
-      <span className="clause-card__icon" aria-hidden="true">
-        {verified ? "✓" : "!"}
-      </span>
-      <span>
-        {verified
-          ? `Cita verificada · página ${clause.pageNumber}`
-          : `No pudimos verificar esta cita contra el texto · página ${clause.pageNumber}. Compárela con su PDF.`}
-      </span>
-    </p>
-  );
-}
 
 /** Cláusula con su número de orden dentro de su tipo. */
 export type NumberedClause = Clause & { order: number };
@@ -46,11 +35,14 @@ export default function ClauseCard({
 }) {
   const reference = `${CLAUSE_TYPES[clause.clauseType]}, cláusula ${clause.order}`;
   const Heading = level === 3 ? "h3" : "h4";
-  const titled = hasOwnTitle(clause);
+  // Fila de una tabla con encabezados (p. ej. dentro y fuera de la red): columnas separadas.
+  const row = tableRow(clause);
+  const titled = row !== null || hasOwnTitle(clause);
   // En coaseguro no se muestran montos: la cifra sería un tope o de un copago; se lee en la cita.
   const coinsurance =
     clause.clauseType === "copay" && copayKind(clause) !== "copay";
   const amount =
+    !row &&
     !coinsurance &&
     clause.amount !== null &&
     !showsAmount(titled ? clause.title : clause.quote, clause.amount)
@@ -60,16 +52,50 @@ export default function ClauseCard({
   return (
     <li className="clause-card">
       <Heading className={titled ? "clause-card__title" : "a11y-sr-only"}>
-        {titled
-          ? shownTitle(clause)
-          : `${reference}, página ${clause.pageNumber}`}
+        {row
+          ? keepAmounts(row.name)
+          : titled
+            ? keepAmounts(shownTitle(clause))
+            : `${reference}, página ${clause.pageNumber}`}
       </Heading>
-      <blockquote className="clause-card__quote">{clause.quote}</blockquote>
+      {row ? (
+        <>
+          {row.values
+            .filter(({ label }) => isGenericLabel(label))
+            .map(({ value }, index) => (
+              <p key={index}>{keepAmounts(value)}</p>
+            ))}
+          {row.values.some(({ label }) => !isGenericLabel(label)) && (
+            <dl className="clause-card__columns">
+              {row.values
+                .filter(({ label }) => !isGenericLabel(label))
+                .map(({ label, value }, index) => (
+                  <div key={index}>
+                    <dt>{label}</dt>
+                    <dd>{keepAmounts(value)}</dd>
+                  </div>
+                ))}
+            </dl>
+          )}
+          <details className="quote-details">
+            <summary>
+              Ver cita<span className="a11y-sr-only">: {reference}</span>
+            </summary>
+            <blockquote className="clause-card__quote">
+              {keepAmounts(clause.quote)}
+            </blockquote>
+          </details>
+        </>
+      ) : (
+        <blockquote className="clause-card__quote">
+          {keepAmounts(clause.quote)}
+        </blockquote>
+      )}
       {amount && <p className="clause-card__amount">Monto: {amount}</p>}
       {clause.sectionRef && (
         <p className="clause-card__section">Sección: {clause.sectionRef}</p>
       )}
-      <QuoteStatus clause={clause} />
+      <CitationStatus clause={clause} />
       <PageVerifier
         target={target}
         pageNumber={clause.pageNumber}

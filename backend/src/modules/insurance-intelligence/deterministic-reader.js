@@ -119,7 +119,17 @@ function titleOf(type, cells, columns) {
   return severalValues(cells, columns) ? `${cells[0]}: ${cells.slice(1).join('; ')}` : `${cells[0]}: ${cells[1]}`;
 }
 
-function readClauses(pages) {
+/** Nombre de la fila y sus valores; sin encabezado que coincida, las columnas quedan sin rótulo. */
+const rowOf = (cells, columns) => ({
+  name: cells[0],
+  values: cells.slice(1).map((value, index) => ({
+    label: columns?.length === cells.length ? columns[index + 1] : null,
+    value,
+  })),
+});
+
+/** rows: añade a cada fila de tabla sus columnas { label, value } (solo para mostrarlas). */
+function readClauses(pages, { rows = false } = {}) {
   const clauses = [];
   // Encabezados y pies repetidos en las páginas no son contenido.
   const repeated = new Map();
@@ -132,10 +142,12 @@ function readClauses(pages) {
   let section = null;
   let heading = null;
   let columns = null;
+  // Rótulos para mostrar columnas: solo valen dentro de la misma tabla que su encabezado.
+  let rowColumns = null;
   let summary = false;
   let number = null;
 
-  const add = (clauseType, pageNumber, quote, title, amountSource) => {
+  const add = (clauseType, pageNumber, quote, title, amountSource, row) => {
     if (quote.length < MIN_QUOTE || clauses.length >= MAX_CLAUSES) return;
     const numbers = numbersIn(quote).sort().join('|');
     const duplicate = clauses.some(
@@ -156,6 +168,7 @@ function readClauses(pages) {
       pageNumber,
       quote: quote.slice(0, 2000),
       ...money,
+      ...(rows && row && { row }),
     });
   };
 
@@ -182,19 +195,32 @@ function readClauses(pages) {
         summary = SUMMARY_SECTION.test(lower);
         heading = { text: quote, pageNumber };
         columns = null;
+        rowColumns = null;
         continue;
       }
       if (!section || section === 'skip') continue;
       const cells = cellsOf(block);
       if (block.includes('\t') && TABLE_HEADER.test(plain(cells[0])) && !/\d/.test(block)) {
         columns = cells;
+        rowColumns = cells;
         continue;
       }
+      // Un párrafo o lo que parece otro encabezado cierran la tabla: ante la duda, sin rótulo.
+      const otherHeader = cells.length > 2 && !/\d/.test(block) && cells.every((cell) => cell.length < 30);
+      if (!block.includes('\t') || otherHeader) rowColumns = null;
       const isRow = cells.length > 1;
       const isItem = ITEM.test(block);
       if (section === 'economic') {
         const concept = isRow && CONCEPTS.find(([, pattern]) => pattern.test(plain(cells[0])));
-        if (concept) add(concept[0], pageNumber, quote, titleOf(concept[0], cells, columns), cells.slice(1).join(' '));
+        if (concept)
+          add(
+            concept[0],
+            pageNumber,
+            quote,
+            titleOf(concept[0], cells, columns),
+            cells.slice(1).join(' '),
+            rowOf(cells, rowColumns),
+          );
         continue;
       }
       // La frase introductoria de una lista («lo siguiente:») no es una cláusula.
@@ -203,7 +229,15 @@ function readClauses(pages) {
       const several = isRow && severalValues(cells, columns);
       const type =
         section === 'coverage' && isRow && !several && NOT_COVERED.test(plain(cells[1])) ? 'exclusion' : section;
-      add(type, pageNumber, quote, titleOf(type, cells, columns), several ? '' : isRow ? cells[1] : quote);
+      const amountSource = several ? '' : isRow ? cells[1] : quote;
+      add(
+        type,
+        pageNumber,
+        quote,
+        titleOf(type, cells, columns),
+        amountSource,
+        isRow ? rowOf(cells, rowColumns) : null,
+      );
     }
   }
   return clauses;

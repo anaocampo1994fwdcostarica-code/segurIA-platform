@@ -43,3 +43,15 @@ test('sin cláusulas no abre el documento', async () => {
   await check({ status: 'not_started', clauses: [] });
   expect(read).not.toHaveBeenCalled();
 });
+
+test('regresión: el estado mostrado y el que valida la confirmación salen de la misma regla', () => {
+  const { analysisStatus } = require('../../src/modules/insurance-intelligence/policy-reader.service');
+  const pending = { hasPending: true, hasCurrent: false };
+  // Reanálisis interrumpido o fallido con resultado anterior: sigue siendo confirmable.
+  expect(analysisStatus({ status: 'processing', stale: true }, pending)).toBe('needs_review');
+  expect(analysisStatus({ status: 'failed' }, pending)).toBe('needs_review');
+  expect(analysisStatus({ status: 'processing', stale: false }, pending)).toBe('processing');
+  expect(analysisStatus({ status: 'failed' }, { hasPending: false, hasCurrent: true })).toBe('succeeded');
+  expect(analysisStatus({ status: 'failed' }, { hasPending: false, hasCurrent: false })).toBe('failed');
+  expect(analysisStatus(null, { hasPending: false, hasCurrent: false })).toBe('not_started');
+});

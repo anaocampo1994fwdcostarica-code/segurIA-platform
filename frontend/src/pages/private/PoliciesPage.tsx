@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, FormField } from "../../components/design-system";
+import {
+  Alert,
+  Button,
+  Card,
+  FormField,
+  Spinner,
+} from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import PdfFilePicker from "../../components/pdf/PdfFilePicker";
 import PdfViewer from "../../components/pdf/PdfViewer";
@@ -36,6 +42,7 @@ export function PoliciesPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -67,7 +74,8 @@ export function PoliciesPage() {
       await authorized(
         async (token) => {
           const consent = await ai.getAiConsent(token);
-          if (consent.available && consent.granted)
+          if (consent.available && consent.granted) {
+            setAnalyzing(true);
             await ai.analyzePolicy(
               token,
               {
@@ -76,6 +84,7 @@ export function PoliciesPage() {
               },
               false,
             );
+          }
         },
         { safeToRepeat: false },
       ).catch(() => undefined);
@@ -97,18 +106,23 @@ export function PoliciesPage() {
               policyId: details.policyId,
               versionId: details.versionId,
             };
-            await authorized(async (token) => {
-              const [consent, existing] = await Promise.all([
-                ai.getAiConsent(token),
-                ai.getAnalysis(token, target),
-              ]);
-              if (
-                consent.available &&
-                consent.granted &&
-                existing.status === "not_started"
-              )
-                await ai.analyzePolicy(token, target, false);
-            });
+            await authorized(
+              async (token) => {
+                const [consent, existing] = await Promise.all([
+                  ai.getAiConsent(token),
+                  ai.getAnalysis(token, target),
+                ]);
+                if (
+                  consent.available &&
+                  consent.granted &&
+                  existing.status === "not_started"
+                ) {
+                  setAnalyzing(true);
+                  await ai.analyzePolicy(token, target, false);
+                }
+              },
+              { safeToRepeat: false },
+            );
             navigate(
               `/asegurado/polizas/${target.policyId}/analisis?versionId=${encodeURIComponent(target.versionId)}`,
             );
@@ -131,6 +145,7 @@ export function PoliciesPage() {
         );
     } finally {
       setBusy(false);
+      setAnalyzing(false);
     }
   }
   return (
@@ -163,9 +178,23 @@ export function PoliciesPage() {
             admitido: 15 MB.
           </p>
           <Button className="pdf-submit" type="submit" disabled={busy}>
-            {busy ? "Preparando análisis…" : "Analizar mi póliza"}
+            {analyzing
+              ? "Analizando su póliza…"
+              : busy
+                ? "Preparando análisis…"
+                : "Analizar mi póliza"}
           </Button>
         </form>
+        <div role="status">
+          {analyzing && (
+            <p className="ai-loading">
+              <Spinner label="Analizando" />
+              <span>
+                Analizando su póliza… Al terminar verá aquí mismo su resumen.
+              </span>
+            </p>
+          )}
+        </div>
       </Card>
       <Card>
         <h2>¿Qué información podrá conocer?</h2>
@@ -211,7 +240,7 @@ export function PoliciesPage() {
                           ? "Vigente"
                           : policy.status === "needs_review"
                             ? "Requiere revisión"
-                            : "Pendiente de confirmar"}
+                            : "Registrada"}
                       </p>
                     </div>
                     <div className="insurance-actions">

@@ -1,3 +1,5 @@
+import { keepAmounts } from "../../utils/format";
+
 // Página de un dato y su cita textual, plegada para no repetir el texto a la vista.
 export default function QuoteDetails({
   pageNumber,
@@ -15,7 +17,7 @@ export default function QuoteDetails({
         <span>Página {pageNumber}</span> · Ver cita
         <span className="a11y-sr-only">: {context}</span>
       </summary>
-      <blockquote>{quote}</blockquote>
+      <blockquote>{keepAmounts(quote)}</blockquote>
     </details>
   );
 }

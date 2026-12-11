@@ -49,7 +49,7 @@ it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
   await ai.setAiConsent("t", "revoked");
   await ai.listInteractions("t");
   await ai.getAnalysis("t", target);
-  await ai.confirmAnalysis("t", target);
+  await ai.confirmAnalysis("t", target, "clause-1");
   await ai.getPolicyPage("t", target, 3);
   await ai.listConversations("t");
   await ai.createConversation("t", target);
@@ -67,6 +67,12 @@ it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
     "POST /api/ai/conversations",
     "GET /api/ai/conversations/c1",
   ]);
+  const confirm = fetchMock.mock.calls.find(([url]) =>
+    String(url).endsWith("/analysis/confirm"),
+  );
+  expect(JSON.parse(String(confirm?.[1].body))).toEqual({
+    clauseId: "clause-1",
+  });
 });
 
 it("elimina una conversación aceptando 204 sin cuerpo", async () => {

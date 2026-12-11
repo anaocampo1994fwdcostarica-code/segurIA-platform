@@ -1,0 +1,79 @@
+// Datos que la pantalla toma del documento al consultar: portada de la póliza y columnas de sus
+// tablas. Lectura local y determinista (sin modelo); nada se guarda ni se infiere.
+const { readClauses } = require('./deterministic-reader');
+const { stripAccents } = require('./text-safety');
+
+const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
+const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
+
+const LABELS = {
+  insurer: /^(aseguradora|compania aseguradora|entidad aseguradora)$/,
+  product: /^(producto|plan|nombre del producto|producto contratado)$/,
+  policyNumber: /^(numero de poliza|no\.? de poliza|poliza (n\.?|no\.?|numero))$/,
+  validity: /^(vigencia|periodo de vigencia|vigencia de la poliza)$/,
+};
+// «ASEGURADORA EJEMPLO, S. A.» como línea propia de la portada.
+const INSURER_LINE = /^(aseguradora|seguros)\b.{2,80}\bs\.? ?a\.?$/;
+
+// Un encabezado de tabla o la definición de un glosario no son el dato.
+const NOT_A_VALUE =
+  /^((detalle|valor|prima|descripcion|datos?)$|(es|significa|se refiere|la entidad|la persona|persona)\b)/;
+const STARTS_ENTRY = /\t|^[^:\t]{3,40}:\s/;
+
+/** Líneas de un bloque, uniendo a cada dato las que solo continúan su valor. */
+function entries(block) {
+  const list = [];
+  for (const line of block.split('\n')) {
+    if (!list.length || STARTS_ENTRY.test(line)) list.push(line);
+    else list[list.length - 1] += ` ${line}`;
+  }
+  return list;
+}
+
+/** «Etiqueta ⇥ valor» o «Etiqueta: valor». */
+function pair(entry) {
+  const cells = entry.split('\t').map(flat).filter(Boolean);
+  if (cells.length === 2) return cells;
+  const match = /^([^:]{3,40}):\s+(.+)$/.exec(flat(entry));
+  return cells.length === 1 && match ? [match[1], match[2]] : null;
+}
+
+/** El número se muestra enmascarado, como en el resto de la plataforma. */
+const mask = (value) => `••••${value.replace(/[^\p{L}\p{N}]/gu, '').slice(-4)}`;
+
+/** Solo las dos primeras páginas (allí van las condiciones particulares); manda la portada. */
+function policyData(pages, { policyNumber } = {}) {
+  const found = { insurer: null, product: null, policyNumber: null, validity: null };
+  const put = (key, value, pageNumber) => {
+    if (!NOT_A_VALUE.test(plain(value))) found[key] ??= { value: value.slice(0, 200), pageNumber };
+  };
+  for (const { pageNumber, text } of pages.filter((page) => page.pageNumber <= 2)) {
+    for (const entry of text.split(/\n[ \t]*\n/).flatMap(entries)) {
+      const labelled = pair(entry);
+      if (!labelled) continue;
+      const label = plain(labelled[0]);
+      for (const [key, pattern] of Object.entries(LABELS))
+        if (pattern.test(label)) put(key, flat(labelled[1]), pageNumber);
+    }
+    for (const line of text.split('\n'))
+      if (!line.includes('\t') && INSURER_LINE.test(plain(line))) put('insurer', flat(line), pageNumber);
+  }
+  if (found.policyNumber) {
+    // Las páginas llegan minimizadas: si el número ya venía registrado, se usa ese.
+    const written = found.policyNumber.value;
+    const known = written.includes('[PÓLIZA]') ? policyNumber : written.split(' ').find((word) => /\d/.test(word));
+    found.policyNumber = known ? { ...found.policyNumber, value: mask(known) } : null;
+  }
+  return found;
+}
+
+const key = (clause) => `${clause.pageNumber}:${plain(clause.quote)}`;
+
+/** Columnas de cada fila de tabla, indexadas por página y cita. */
+function tableRows(pages) {
+  const rows = new Map();
+  for (const clause of readClauses(pages, { rows: true })) if (clause.row) rows.set(key(clause), clause.row);
+  return (clause) => rows.get(key(clause)) ?? null;
+}
+
+module.exports = { policyData, tableRows };

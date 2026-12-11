@@ -169,6 +169,29 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(reprocessed.body.clauses).toHaveLength(again.body.clauses.length);
   });
 
+  test('regresión: un reanálisis interrumpido conserva el anterior y la confirmación coincide con lo mostrado', async () => {
+    const url = `${base(target)}/analysis`;
+    const shown = (await as('titular').get(url)).body;
+    // El proceso murió a mitad del reanálisis: el trabajo quedó en «processing».
+    const version = await models.PolicyVersion.findByPk(target.versionId);
+    const where = { documentId: version.documentId, jobType: 'policy_reading' };
+    await sequelize.query(
+      `UPDATE document_processing_jobs SET status = 'processing', updated_at = now() - interval '1 hour'
+       WHERE document_id = :documentId AND job_type = 'policy_reading'`,
+      { replacements: where },
+    );
+    const interrupted = (await as('titular').get(url)).body;
+    expect(interrupted).toMatchObject({ status: 'needs_review', errorCode: 'ANALYSIS_INTERRUPTED' });
+    expect(interrupted.clauses.map((c) => c.id)).toEqual(shown.clauses.map((c) => c.id));
+    expect(interrupted.summary).toEqual(shown.summary);
+
+    const changed = await as('titular').post(`${url}/confirm`, { clauseId: '00000000-0000-4000-8000-000000000000' });
+    expect(changed.body.error).toBe('ANALYSIS_CHANGED');
+    const confirmed = await as('titular').post(`${url}/confirm`, { clauseId: shown.clauses[0].id });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body).toMatchObject({ status: 'succeeded', confirmed: true, errorCode: null });
+  });
+
   test('confirma; el reanálisis conserva lo vigente y sus citas, y confirmar intercambia el análisis (ADR 0033)', async () => {
     const confirmed = await as('titular').post(`${base(target)}/analysis/confirm`, {});
     expect(confirmed.body.confirmed).toBe(true);

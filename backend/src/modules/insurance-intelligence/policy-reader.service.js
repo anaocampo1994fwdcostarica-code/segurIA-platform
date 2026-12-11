@@ -14,30 +14,45 @@ const outbox = require('./orchestration/outbox');
 const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require('./text-safety');
 const { segmentPages } = require('./policy-reader-segments');
 const deterministic = require('./deterministic-reader');
+const { policyData, tableRows } = require('./document-facts');
+
+/**
+ * Única fuente del estado: la consulta y la confirmación usan esta misma regla. Manda lo que
+ * existe (cláusulas pendientes o vigentes); el trabajo solo decide mientras hay una lectura viva.
+ */
+function analysisStatus(job, { hasPending, hasCurrent }) {
+  if (job?.status === 'processing' && !job.stale) return 'processing';
+  if (hasPending) return 'needs_review';
+  if (hasCurrent) return 'succeeded';
+  return job ? 'failed' : 'not_started';
+}
 
 async function getAnalysis(ctx, policyId, versionId) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
-  const [job, list, latest] = await Promise.all([
+  const [job, list] = await Promise.all([
     documents.getReadingJob(ctx, version.documentId),
     clauses.listForVersion(ctx, policyId, versionId),
-    interactions.findLatestResult(ctx, 'policy_reader', versionId),
   ]);
+  // Con cláusulas a la vista, un reanálisis sin resultado no debe vaciar el resumen anterior.
+  const latest = await interactions.findLatestResult(
+    ctx,
+    'policy_reader',
+    versionId,
+    list.length ? { status: 'answered' } : {},
+  );
   const pending = list.filter((c) => c.state === 'pending');
   const current = list.filter((c) => c.state === 'current');
-  // Reanálisis interrumpido: se informa lo que realmente existe, no un «failed» engañoso (ADR 0033).
+  const status = analysisStatus(job, { hasPending: pending.length > 0, hasCurrent: current.length > 0 });
+  // Reanálisis interrumpido: se informa, y se conserva lo que existía (ADR 0033).
   const interrupted = job?.stale === true;
-  const status = interrupted
-    ? pending.length
-      ? 'needs_review'
-      : current.length
-        ? 'succeeded'
-        : 'failed'
-    : job?.status;
   return {
-    status: status ?? 'not_started',
+    status,
+    // Control interno de costo: al asegurado solo se le informa cuando se agota.
     attempts: job?.attempts ?? 0,
+    attemptsExhausted: job?.attemptsExhausted ?? false,
     errorCode: interrupted ? 'ANALYSIS_INTERRUPTED' : (job?.lastErrorCode ?? null),
-    confirmed: status === 'succeeded',
+    // Mientras corre un reanálisis, lo ya confirmado sigue vigente (ADR 0033).
+    confirmed: status === 'succeeded' || (status === 'processing' && current.length > 0 && !pending.length),
     policyVersion: { id: version.versionId, versionNumber: version.versionNumber },
     mode: latest ? (latest.row.isSimulated ? 'simulated' : 'live') : null,
     // Solo se expone lo ya registrado de la ejecución que produjo este resultado.
@@ -293,7 +308,11 @@ async function readWithAgent(ctx, version, segment, documentPageCount, segmentCo
 async function analyzeTracked(ctx, policyId, versionId, { reprocess = false } = {}) {
   const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
-  const { claimed } = await documents.claimReadingJob(ctx, version.documentId, { reprocess });
+  const before = await clauses.stateForVersion(ctx, policyId, versionId);
+  const { claimed } =
+    !reprocess && (before.hasPending || before.hasCurrent)
+      ? { claimed: false }
+      : await documents.claimReadingJob(ctx, version.documentId, { reprocess });
   let run = null;
   if (claimed) {
     // Se deduce de los datos, no del estado del trabajo: tras un proceso interrumpido el estado
@@ -325,12 +344,27 @@ async function analyze(ctx, policyId, versionId, options) {
   return (await analyzeTracked(ctx, policyId, versionId, options)).analysis;
 }
 
-async function confirm(ctx, policyId, versionId) {
+/** clauseId: una cláusula que el titular tenía en pantalla; si ya no está pendiente, cambió el análisis. */
+async function confirm(ctx, policyId, versionId, { clauseId } = {}) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
   // El estado se lee con el documento bloqueado: un reproceso simultáneo no puede intercalarse.
   await sequelize.transaction(async (transaction) => {
-    const status = await documents.lockReadingJob(ctx, version.documentId, transaction);
-    if (status === 'succeeded') return;
+    const job = await documents.lockReadingJob(ctx, version.documentId, transaction);
+    const list = await clauses.listForVersion(ctx, policyId, versionId, { transaction });
+    const pending = list.filter((c) => c.state === 'pending');
+    const status = analysisStatus(job, {
+      hasPending: pending.length > 0,
+      hasCurrent: list.some((c) => c.state === 'current'),
+    });
+    const shown = pending.length ? pending : list;
+    if (clauseId && !shown.some((c) => c.id === clauseId))
+      throw new AppError(409, 'ANALYSIS_CHANGED', 'El análisis cambió; revise la versión actual antes de confirmar');
+    if (status === 'succeeded') {
+      // Un trabajo interrumpido queda coherente con lo que se muestra como confirmado.
+      if (job?.status !== 'succeeded')
+        await documents.finishReadingJob(ctx, version.documentId, { status: 'succeeded' }, transaction);
+      return;
+    }
     if (status !== 'needs_review')
       throw new AppError(409, 'ANALYSIS_NOT_READY', 'No hay un análisis pendiente de confirmación');
     const { confirmed, replaced } = await clauses.confirmForVersion(ctx, policyId, versionId, transaction);
@@ -357,20 +391,24 @@ async function confirm(ctx, policyId, versionId) {
 async function withCitationCheck(ctx, policyId, versionId, analysis) {
   if (!analysis.clauses?.length) return analysis;
   let pages = [];
+  let version = {};
   try {
     // Todo dentro del try: tras confirmar, un fallo aquí no puede aparentar que no se confirmó.
-    const version = await policies.getOwnVersion(ctx, policyId, versionId);
+    version = await policies.getOwnVersion(ctx, policyId, versionId);
     ({ pages } = await readRedactedPages(ctx, version));
   } catch {
     // No se oculta el análisis: la pantalla advierte en cada cláusula que no se pudo verificar.
   }
   const text = new Map(pages.map((page) => [page.pageNumber, page.text]));
+  const rowOf = tableRows(pages);
   return {
     ...analysis,
-    clauses: analysis.clauses.map((clause) => ({
-      ...clause,
-      quoteVerified: quoteMatches(text.get(clause.pageNumber) ?? '', clause.quote),
-    })),
+    // null: no se pudo leer el PDF, que es distinto de «el documento no lo dice».
+    documentData: pages.length ? policyData(pages, version) : null,
+    clauses: analysis.clauses.map((clause) => {
+      const quoteVerified = quoteMatches(text.get(clause.pageNumber) ?? '', clause.quote);
+      return { ...clause, quoteVerified, row: quoteVerified ? rowOf(clause) : null };
+    }),
   };
 }
 
@@ -383,4 +421,13 @@ async function getPage(ctx, policyId, versionId, pageNumber) {
   return { pageNumber, pageCount: pages.length, text: page.text };
 }
 
-module.exports = { analyze, analyzeTracked, confirm, getAnalysis, getPage, validateReading, withCitationCheck };
+module.exports = {
+  analysisStatus,
+  analyze,
+  analyzeTracked,
+  confirm,
+  getAnalysis,
+  getPage,
+  validateReading,
+  withCitationCheck,
+};

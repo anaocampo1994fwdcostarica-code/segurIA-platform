@@ -17,3 +17,7 @@
 - La verificación comprueba que las citas existan, que las cifras consten en ellas y que no haya lenguaje prohibido. **No comprueba el significado** de la explicación.
 - El lector depende del formato: sin secciones reconocibles puede no encontrar nada. No hay OCR.
 - No se calcula saldo disponible: el documento da topes, no consumo.
+
+## Nota del 2026-12-11
+
+Al consultar el análisis, el lector determinista aporta además, sin guardar nada ni llamar a un modelo, los datos de portada (aseguradora, producto, número enmascarado y vigencia) y las columnas de las filas de tabla. Lo que el documento no dice queda vacío. El saldo disponible no se calcula.

@@ -102,3 +102,7 @@ nuevo análisis hay dos caminos, ninguno automático ni expuesto por API:
   `npm run db:migrate` (dev) y `npm run db:manual:migrate` (manual). Reversión: `npm run db:migrate:undo` y
   `npm run db:manual:migrate:undo`.
 - Supabase demo: pendiente (`npm run db:demo:migrate`), no aplicada.
+
+## Nota del 2026-12-11
+
+El estado mostrado y el que valida la confirmación salen de la misma regla, basada en las cláusulas existentes (ADR 0034, enmienda del 2026-12-11, punto 6). Antes, un reanálisis interrumpido mostraba un resultado pendiente que la confirmación rechazaba. Sin petición expresa de reanalizar, una versión con resultado no se vuelve a leer.

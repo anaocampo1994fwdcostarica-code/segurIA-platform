@@ -1,5 +1,6 @@
-// M03 SegurIA Intelligence: análisis de una versión de póliza, revisión de las cláusulas
-// citadas, confirmación obligatoria y consultas de cobertura y exclusiones.
+// M03 SegurIA Intelligence: informe de una versión de póliza con sus citas, confirmación
+// opcional del titular y consultas de cobertura y exclusiones.
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Alert } from "../../components/design-system";
 import AnalysisView from "../../components/intelligence/AnalysisView";
@@ -13,6 +14,9 @@ export default function PolicyAnalysisPage() {
   const [params] = useSearchParams();
   const selection = usePolicySelection(policyId, params.get("versionId") ?? "");
   const { policies, error, versionId } = selection;
+  // Versión para la que el titular acaba de autorizar la IA: solo ese clic inicia el análisis.
+  const [requested, setRequested] = useState<string | null>(null);
+  if (requested !== null && requested !== versionId) setRequested(null);
 
   function content() {
     // La póliza de la URL debe ser propia: nunca se analiza otra en su lugar.
@@ -31,12 +35,18 @@ export default function PolicyAnalysisPage() {
     return (
       <>
         <VersionSelect selection={selection} />
-        <ConsentGate>
+        <ConsentGate
+          onDecision={(decision) =>
+            setRequested(decision === "granted" ? versionId : null)
+          }
+        >
           {(granted) => (
             <AnalysisView
               key={versionId}
               target={{ policyId, versionId }}
               canRun={granted}
+              startRequested={requested === versionId}
+              onStartHandled={() => setRequested(null)}
             />
           )}
         </ConsentGate>

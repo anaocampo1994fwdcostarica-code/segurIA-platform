@@ -1,11 +1,12 @@
-// Resumen del análisis ordenado en cuatro preguntas. Solo muestra lo que envía el servidor.
+// Resumen redactado por el modelo, ordenado en cuatro preguntas. Solo muestra lo que envía el
+// servidor; sin modelo se usa `SimpleSummary`.
 import { Card } from "../design-system";
 import type {
   Analysis,
   SummaryItem,
   SummaryTopic,
 } from "../../services/intelligenceService";
-import { uniqueClauses } from "./clauseGroups";
+import { keepAmounts } from "../../utils/format";
 import { notFoundText } from "./labels";
 import QuoteDetails from "./QuoteDetails";
 
@@ -21,18 +22,12 @@ const QUESTIONS: Array<{ topic: SummaryTopic; title: string; note?: string }> =
     { topic: "how_to_use", title: "¿Qué debe hacer para usarla?" },
   ];
 
-const ORIGIN = {
-  live: "Texto redactado con IA: revíselo contra las citas.",
-  simulated:
-    "Sin modelo de IA: se muestran los datos tal como aparecen en el documento.",
-};
-
 function Points({ items }: { items: SummaryItem[] }) {
   return (
     <ul className="key-data__list">
       {items.map((item, index) => (
         <li key={index}>
-          <p>{item.statement}</p>
+          <p>{keepAmounts(item.statement)}</p>
           {item.sources?.length ? (
             item.sources.map((source, position) => (
               <QuoteDetails
@@ -53,25 +48,9 @@ function Points({ items }: { items: SummaryItem[] }) {
   );
 }
 
-const normalize = (value: string) =>
-  value.toLowerCase().replace(/\s+/g, " ").trim();
-
-/** Sin modelo, el «resumen» es el título de cada cláusula: no se muestra dos veces. */
-const repeatsClauses = ({ summary, mode, clauses }: Analysis) =>
-  mode === "simulated" &&
-  summary.every(({ statement }) => {
-    const text = normalize(statement);
-    // Se compara con lo que realmente se muestra en las tarjetas.
-    return uniqueClauses(clauses).some(
-      (clause) =>
-        normalize(clause.title).startsWith(text) ||
-        normalize(clause.quote).includes(text),
-    );
-  });
-
 export default function PlainSummary({ analysis }: { analysis: Analysis }) {
   const { summary, mode, processing } = analysis;
-  if (summary.length === 0 || repeatsClauses(analysis)) return null;
+  if (summary.length === 0) return null;
 
   // Análisis antiguos: sin tema no se pueden repartir entre las preguntas.
   if (!summary.some((item) => item.topic))
@@ -81,7 +60,7 @@ export default function PlainSummary({ analysis }: { analysis: Analysis }) {
         <ul>
           {summary.map((item, index) => (
             <li key={index}>
-              {item.statement}{" "}
+              {keepAmounts(item.statement)}{" "}
               <span className="ds-note">
                 (páginas: {item.pages.join(", ")})
               </span>
@@ -96,7 +75,11 @@ export default function PlainSummary({ analysis }: { analysis: Analysis }) {
   return (
     <Card aria-labelledby="analysis-summary-title">
       <h2 id="analysis-summary-title">En palabras sencillas</h2>
-      {mode && <p className="ds-note">{ORIGIN[mode]}</p>}
+      {mode === "live" && (
+        <p className="ds-note">
+          Texto redactado con IA: revíselo contra las citas.
+        </p>
+      )}
       <div className="key-data">
         {QUESTIONS.map(({ topic, title, note }) => {
           const items = summary.filter((item) => item.topic === topic);

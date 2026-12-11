@@ -5,6 +5,7 @@ const AppError = require('../../shared/errors/AppError');
 const target = { policyId: z.uuid(), versionId: z.uuid() };
 const schemas = {
   analyze: z.strictObject({ reprocess: z.boolean().default(false) }),
+  confirmAnalysis: z.strictObject({ clauseId: z.uuid().optional() }),
   conversation: z.strictObject(target),
   message: z.strictObject({ message: z.string().trim().min(3).max(800) }),
 };
