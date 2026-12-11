@@ -160,6 +160,10 @@ async function resolveForDate(ctx, policyId, asOf) {
   const sources = await resolution.resolve(ctx, policyId, asOf);
   const resolved = resolveBenefits(await list(ctx, policyId), sources, asOf);
   const clauseGroups = clauses.resolveClauses(await clauses.list(ctx, policyId), sources, asOf);
+  const sourceDocuments = sources.applicable.length
+    ? await contractDocuments.list(ctx, policyId)
+    : [];
+  const documentNames = new Map(sourceDocuments.map((item) => [item.id, item.document?.filename ?? null]));
   const contractedIds = resolved
     .filter((entry) => entry.status === 'contracted_documented')
     .map((entry) => entry.contracted.id);
@@ -196,14 +200,52 @@ async function resolveForDate(ctx, policyId, asOf) {
         ? clauseGroups
             .filter((group) => group.clauseKey === entry.benefitKey && group.status === 'documented')
             .flatMap((group) => group.effective)
-            .filter((clause) => ['requirement', 'procedure', 'exclusion', 'exception', 'waiting_period', 'network_condition', 'special_condition', 'territorial_restriction'].includes(clause.clauseType))
+            .filter((clause) =>
+              [
+                'requirement',
+                'procedure',
+                'exclusion',
+                'exception',
+                'waiting_period',
+                'network_condition',
+                'special_condition',
+                'territorial_restriction',
+              ].includes(clause.clauseType),
+            )
+            .map((clause) => ({
+              ...clause,
+              documentName: documentNames.get(clause.sourceContractDocumentId),
+            }))
         : [],
+    citation: entry.contracted && entry.status === 'contracted_documented'
+      ? {
+          documentName: documentNames.get(entry.contracted.sourceContractDocumentId) ?? null,
+          page: entry.contracted.sourcePage,
+          quote: entry.contracted.sourceQuote,
+          effectiveFrom: entry.contracted.effectiveFrom,
+          effectiveTo: entry.contracted.effectiveTo,
+        }
+      : null,
+    guidance: [],
   }));
   const versionIds = [...new Set(sources.applicable.map((item) => item.legacyVersionId).filter(Boolean))];
   let guidance = [];
   if (sources.status === 'resolved_sources' && versionIds.length === 1) {
     const agents = require('../insurance-intelligence/agent-events.service');
     guidance = await agents.readPolicyGuidance(ctx, versionIds[0]);
+  }
+  const related = benefits.filter((item) => item.contracted && item.status === 'contracted_documented');
+  for (const item of related) {
+    const matchingClauses = item.conditions ?? [];
+    item.guidance = guidance.flatMap((view) => (view.data?.points ?? []).flatMap((point) => {
+      const citations = (point.citations ?? []).filter((citation) =>
+        matchingClauses.some((clause) =>
+          citation.pageNumber === clause.sourcePage &&
+          norm(citation.quote).includes(norm(clause.sourceQuote))
+        )
+      );
+      return citations.length ? [{ kind: view.kind, statement: point.statement, citations }] : [];
+    }));
   }
   return { sources, benefits, guidance };
 }

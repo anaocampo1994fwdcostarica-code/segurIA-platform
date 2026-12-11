@@ -18,7 +18,7 @@ export default function CopilotPage() {
         <p>Su asistente inteligente en seguros</p>
       </header>
       <ConsentGate>
-        {(granted) => <Conversations selection={selection} canRun={granted} />}
+        {(granted) => <Conversations selection={selection} canRun={granted} benefitContext={params.get("benefitId") ?? undefined} />}
       </ConsentGate>
     </div>
   );

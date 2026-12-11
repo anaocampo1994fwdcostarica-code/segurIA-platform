@@ -74,8 +74,10 @@ export default function AssistancePage() {
     (token: string) =>
       manager
         ? assistance.listManagedProviders(token)
-        : assistance.getProviders(token),
-    [manager],
+        : assistance.getProviders(token, {
+            service: params.get("service") ?? undefined,
+          }),
+    [manager, params],
   );
   const loadManaged = useCallback(
     (token: string) => assistance.listManagedProviders(token),

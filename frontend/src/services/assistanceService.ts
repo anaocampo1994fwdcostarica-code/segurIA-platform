@@ -72,7 +72,7 @@ export const getAssistance = (token: string, policyType?: PolicyType) =>
   );
 export const getProviders = (
   token: string,
-  filters: { category?: string; q?: string } = {},
+  filters: { category?: string; q?: string; service?: string } = {},
 ) => {
   const query = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => Boolean(value)) as Array<

@@ -1,10 +1,12 @@
 import ConsentGate from "../../components/intelligence/ConsentGate";
+import { useSearchParams } from "react-router-dom";
 import CostEstimate from "../../components/insights/CostEstimate";
 import PolicyWorkspaceSelector from "../../components/insurance/PolicyWorkspaceSelector";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
 
 export default function CostEstimatePage() {
-  const selection = usePolicySelection();
+  const [params] = useSearchParams();
+  const selection = usePolicySelection(params.get("policyId") ?? "", params.get("versionId") ?? "");
   return (
     <div className="insurance-page phase-page">
       <p className="private-portal__eyebrow">Mis seguros</p>

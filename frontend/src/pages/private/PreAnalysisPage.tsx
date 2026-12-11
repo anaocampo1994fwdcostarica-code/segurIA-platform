@@ -1,10 +1,11 @@
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Card } from "../../components/design-system";
 import PolicyWorkspaceSelector from "../../components/insurance/PolicyWorkspaceSelector";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
 
 export default function PreAnalysisPage() {
-  const selection = usePolicySelection();
+  const [params] = useSearchParams();
+  const selection = usePolicySelection(params.get("policyId") ?? "", params.get("versionId") ?? "");
   return (
     <div className="insurance-page phase-page">
       <p className="private-portal__eyebrow">Mis trámites</p>

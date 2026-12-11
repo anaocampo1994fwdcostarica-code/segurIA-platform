@@ -95,6 +95,7 @@ export default function ChatPanel({
   onStart,
   startError,
   initialMessage,
+  initialPrompt,
 }: {
   /** Sin conversación abierta se muestra el saludo y el primer mensaje la crea. */
   conversationId: string | null;
@@ -104,6 +105,7 @@ export default function ChatPanel({
   startError?: string | null;
   /** Mensaje que se envía una sola vez al abrir una conversación recién creada. */
   initialMessage?: string;
+  initialPrompt?: string;
 }) {
   const { user } = useAuth();
   const load = useCallback(
@@ -198,11 +200,17 @@ export default function ChatPanel({
         tabIndex={0}
       >
         {empty && (
-          <AssistantWelcome
-            fullName={user?.fullName}
-            disabled={!canRun || busy || (!conversationId && !canStart)}
-            onPick={(question) => void send(question)}
-          />
+          initialPrompt ? (
+            <div className="assistant-welcome">
+              <AssistantAvatar />
+              <p>Consulta sobre el beneficio seleccionado</p>
+              <Button type="button" disabled={!canRun || busy || (!conversationId && !canStart)} onClick={() => void send(initialPrompt)}>Consultar ahora</Button>
+            </div>
+          ) : <AssistantWelcome
+              fullName={user?.fullName}
+              disabled={!canRun || busy || (!conversationId && !canStart)}
+              onPick={(question) => void send(question)}
+            />
         )}
         <ol className="assistant-thread">
           {data?.messages.map((message) => (

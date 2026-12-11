@@ -15,9 +15,11 @@ import { formatDateTime } from "../../utils/format";
 export default function Conversations({
   selection,
   canRun,
+  benefitContext,
 }: {
   selection: PolicySelection;
   canRun: boolean;
+  benefitContext?: string;
 }) {
   const list = useResource(
     ai.listConversations,
@@ -188,6 +190,7 @@ export default function Conversations({
           onStart={start}
           startError={selected ? null : action.error}
           initialMessage={initial?.id === selected ? initial?.text : undefined}
+          initialPrompt={benefitContext ? `Quiero consultar sobre el beneficio seleccionado en Mis beneficios. Referencia: ${benefitContext}.` : undefined}
         />
       </section>
     </div>

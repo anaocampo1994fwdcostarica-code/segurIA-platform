@@ -82,6 +82,8 @@ export interface BenefitResolution {
     benefitKey: string;
     status: string;
     contracted: ContractBenefit | null;
+    citation?: { documentName: string | null; page: number; quote: string; effectiveFrom: string | null; effectiveTo: string | null } | null;
+    guidance?: Array<{ kind: "coverage" | "exclusions"; statement: string; citations: Array<{ title: string; pageNumber: number | null; quote: string }> }>;
     offered: ContractBenefit[];
     conditions?: Array<{
       id: string;
@@ -90,6 +92,7 @@ export interface BenefitResolution {
       sectionRef: string | null;
       sourcePage: number;
       sourceQuote: string;
+      documentName?: string | null;
     }>;
     tracking?: { registeredCount: number; quantityUsed: string } | null;
   }>;

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
+import * as insights from "../../services/insightsService";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
@@ -37,11 +38,14 @@ export default function PolicyBenefitsPage() {
   const [selected, setSelected] = useState<
     | (insurance.ContractBenefit & {
         conditions?: insurance.BenefitResolution["benefits"][number]["conditions"];
+        citation?: insurance.BenefitResolution["benefits"][number]["citation"];
       })
     | null
   >(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refreshBusy, setRefreshBusy] = useState(false);
+  const [refreshMessage, setRefreshMessage] = useState<string | null>(null);
   const policy = selection.policies?.find(
     (item) => item.id === selection.policyId,
   );
@@ -99,6 +103,20 @@ export default function PolicyBenefitsPage() {
   const trackedCount = contracted.filter(
     (item) => item.tracking?.registeredCount,
   ).length;
+
+  async function refreshGuidance() {
+    if (!selection.policyId || !selection.versionId) return;
+    setRefreshBusy(true);
+    setRefreshMessage(null);
+    try {
+      await authorized((token) => insights.refreshPolicyInsights(token, selection.policyId, selection.versionId));
+      const result = await authorized((token) => insurance.resolvePolicyBenefits(selection.policyId, asOf, token));
+      setResolution(result);
+      setRefreshMessage("Orientación actualizada.");
+    } catch (cause) {
+      if (!(cause instanceof StaleSessionError)) setRefreshMessage(describeApiError(cause, "No se pudo actualizar la orientación."));
+    } finally { setRefreshBusy(false); }
+  }
 
   return (
     <main className="insurance-page phase-page benefits-page">
@@ -276,10 +294,11 @@ export default function PolicyBenefitsPage() {
                                 usted
                               </p>
                             )}
+                            {tracking && !benefit.frequency && <p>Consumo no confirmado: el contrato no establece un período de consumo.</p>}
                             <button
                               type="button"
                               onClick={() =>
-                                setSelected({ ...benefit, conditions })
+                              setSelected({ ...benefit, conditions, citation: contracted.find((item) => item.contracted?.id === benefit.id)?.citation })
                               }
                             >
                               Ver condiciones <span aria-hidden="true">→</span>
@@ -299,61 +318,13 @@ export default function PolicyBenefitsPage() {
                   </p>
                 </section>
               )}
-              {resolution.guidance?.some(
-                (item) =>
-                  item.status === "ready" &&
-                  !item.stale &&
-                  item.data?.points.length,
-              ) && (
-                <section
-                  className="benefits-guidance"
-                  aria-label="Orientación del análisis"
-                >
-                  <h2>Orientación del análisis de su póliza</h2>
-                  <p>
-                    Esta orientación complementa las condiciones documentadas.
-                    La aseguradora debe confirmar cómo se aplican a su caso.
-                  </p>
-                  {resolution.guidance
-                    .filter(
-                      (item) =>
-                        item.status === "ready" &&
-                        !item.stale &&
-                        item.data?.points.length,
-                    )
-                    .map((item) => (
-                      <div key={item.kind}>
-                        <h3>
-                          {item.kind === "coverage"
-                            ? "Coberturas"
-                            : "Restricciones y exclusiones"}
-                        </h3>
-                        {item.mode === "simulated" && (
-                          <p>
-                            Resultado de demostración: no constituye información
-                            contractual real.
-                          </p>
-                        )}
-                        <ul>
-                          {item.data?.points.map((point, index) => (
-                            <li key={index}>
-                              {point.statement}
-                              <small>
-                                {" "}
-                                {point.citations
-                                  .map(
-                                    (citation) =>
-                                      `${citation.title}${citation.pageNumber ? `, página ${citation.pageNumber}` : ""}`,
-                                  )
-                                  .join("; ")}
-                              </small>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ))}
-                </section>
-              )}
+              {contracted.some((item) => item.guidance?.length) && <section className="benefits-guidance" aria-label="Orientación del análisis">
+                <h2>Orientación relacionada con sus beneficios</h2>
+                <p>Esta orientación procede del análisis guardado de la póliza; revise las citas antes de usarla. La aseguradora confirma cómo se aplica a su caso.</p>
+                <button type="button" disabled={refreshBusy} onClick={() => void refreshGuidance()}>{refreshBusy ? "Actualizando…" : "Actualizar orientación"}</button>
+                {refreshMessage && <p role="status">{refreshMessage}</p>}
+                {contracted.flatMap((item) => (item.guidance ?? []).map((point, index) => <article key={`${item.contracted?.id}-${point.kind}-${index}`}><h3>{item.contracted?.name} · {point.kind === "coverage" ? "Cobertura" : "Restricción"}</h3><p>{point.statement}</p>{point.citations.map((citation, citationIndex) => <blockquote key={citationIndex}>{citation.quote}{citation.pageNumber ? ` · Página ${citation.pageNumber}` : " · Página no encontrada en el análisis"}</blockquote>)}</article>))}
+              </section>}
             </>
           )}
         </>
@@ -449,7 +420,7 @@ export default function PolicyBenefitsPage() {
                   {selected.conditions.map((condition) => (
                     <li key={condition.id}>
                       <strong>{condition.title}</strong> · página{" "}
-                      {condition.sourcePage}
+                      {condition.sourcePage}{condition.documentName ? ` · ${condition.documentName}` : " · Documento fuente no encontrado"}
                       <blockquote>{condition.sourceQuote}</blockquote>
                     </li>
                   ))}
@@ -464,8 +435,9 @@ export default function PolicyBenefitsPage() {
               </p>
             )}
             <h3>Origen de la información</h3>
-            <p>Documento contractual · página {selected.sourcePage}</p>
-            <blockquote>{selected.sourceQuote}</blockquote>
+            <p>{selected.citation?.documentName ?? "Documento contractual"} · página {selected.citation?.page ?? selected.sourcePage}</p>
+            <blockquote>{selected.citation?.quote ?? selected.sourceQuote}</blockquote>
+            <p>Vigencia citada: {selected.citation?.effectiveFrom ?? "No encontrada en el documento"} – {selected.citation?.effectiveTo ?? "No encontrada en el documento"}</p>
             <BenefitUsageTracker
               policyId={selection.policyId}
               benefit={selected}
@@ -483,6 +455,7 @@ export default function PolicyBenefitsPage() {
                 </p>
               </div>
             )}
+            {selected.service && <Link to={`/asegurado/copilot?policyId=${encodeURIComponent(selection.policyId)}&versionId=${encodeURIComponent(selection.versionId)}&benefitId=${encodeURIComponent(selected.id)}`}>Consultar a SeguroChat</Link>}
             <Link to={`/asegurado/polizas/${selection.policyId}`}>
               Consultar documento de la póliza
             </Link>
