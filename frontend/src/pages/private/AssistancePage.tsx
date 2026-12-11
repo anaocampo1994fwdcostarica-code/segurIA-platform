@@ -10,7 +10,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, FormField } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import { policyTypeLabel } from "../../components/intelligence/labels";
@@ -46,6 +46,7 @@ const typeName: Record<string, string> = {
 };
 
 export default function AssistancePage() {
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const manager = user?.role === "insurer_manager";
   const directory = useLocation().pathname.endsWith("/proveedores");
@@ -56,7 +57,9 @@ export default function AssistancePage() {
   const [organization, setOrganization] = useState("");
   const [province, setProvince] = useState("");
   const [specialty, setSpecialty] = useState("");
-  const [service, setService] = useState("");
+  const [service, setService] = useState(
+    (params.get("service") ?? "").slice(0, 160),
+  );
   const loadOverview = useCallback(
     (token: string) =>
       assistance.getAssistance(

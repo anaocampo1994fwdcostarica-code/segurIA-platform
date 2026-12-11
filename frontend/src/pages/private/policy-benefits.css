@@ -210,3 +210,51 @@
     border-radius: 14px 14px 0 0;
   }
 }
+.benefits-tracker {
+  border-block: 1px solid #555;
+  margin: 1rem 0;
+  padding: 1rem 0;
+}
+.benefits-tracker ul {
+  list-style: none;
+  padding: 0;
+}
+.benefits-tracker li {
+  border-bottom: 1px solid #555;
+  padding: 0.65rem 0;
+}
+.benefits-tracker li button {
+  margin: 0.35rem 0.5rem 0 0;
+}
+.benefits-tracker form {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 420px;
+}
+.benefits-tracker label {
+  display: grid;
+  gap: 0.25rem;
+}
+.benefits-tracker input,
+.benefits-tracker select,
+.benefits-tracker textarea {
+  min-height: 38px;
+  padding: 0.4rem;
+  background: white;
+  color: #111;
+  border: 1px solid #777;
+  border-radius: 5px;
+}
+.benefits-tracker button {
+  width: fit-content;
+  padding: 0.5rem 0.8rem;
+  color: #fff;
+  background: #0077aa;
+  border: 1px solid #90e0ef;
+  border-radius: 5px;
+  cursor: pointer;
+}
+.benefits-tracker button:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}

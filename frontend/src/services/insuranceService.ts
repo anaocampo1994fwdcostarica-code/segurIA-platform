@@ -24,6 +24,7 @@ export interface PolicySummary {
   endDate: string | null;
   renewalDate: string | null;
   insurerName: string | null;
+  productName?: string | null;
   status: string;
   currentVersion: PolicyVersion | null;
   createdAt: string;
@@ -56,11 +57,13 @@ export interface ContractBenefit {
   selectionState: string;
   plan: string | null;
   service?: string | null;
+  unit?: string | null;
   limitAmount: string | null;
   sublimitAmount?: string | null;
   deductibleAmount?: string | null;
   copayAmount?: string | null;
   coinsurancePercent?: string | null;
+  coveragePercent?: string | null;
   frequency?: string | null;
   effectiveFrom?: string | null;
   effectiveTo?: string | null;
@@ -80,8 +83,101 @@ export interface BenefitResolution {
     status: string;
     contracted: ContractBenefit | null;
     offered: ContractBenefit[];
+    conditions?: Array<{
+      id: string;
+      clauseType: string;
+      title: string;
+      sectionRef: string | null;
+      sourcePage: number;
+      sourceQuote: string;
+    }>;
+    tracking?: { registeredCount: number; quantityUsed: string } | null;
+  }>;
+  guidance?: Array<{
+    kind: "coverage" | "exclusions";
+    status: string;
+    stale: boolean;
+    mode: "simulated" | "live" | "none" | null;
+    data: {
+      points: Array<{
+        statement: string;
+        citations: Array<{
+          id: string;
+          title: string;
+          pageNumber: number | null;
+          quote: string;
+        }>;
+      }>;
+    } | null;
   }>;
 }
+export interface BenefitUsage {
+  id: string;
+  benefitId: string;
+  usedOn: string;
+  quantity: string;
+  amountPaid: string | null;
+  currency: "CRC" | "USD" | null;
+  provider: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+export interface BenefitUsageInput {
+  usedOn: string;
+  quantity: string;
+  amountPaid?: string;
+  currency?: "CRC" | "USD";
+  provider?: string;
+  notes?: string;
+}
+const benefitUsagePath = (policyId: string, benefitId: string) =>
+  `/api/policies/${encodeURIComponent(policyId)}/benefits/${encodeURIComponent(benefitId)}/usages`;
+export const listBenefitUsages = (
+  policyId: string,
+  benefitId: string,
+  token: string,
+) =>
+  apiRequest<{ usages: BenefitUsage[] }>(
+    benefitUsagePath(policyId, benefitId),
+    { headers: { Authorization: `Bearer ${token}` } },
+  );
+export const createBenefitUsage = (
+  policyId: string,
+  benefitId: string,
+  input: BenefitUsageInput & { clientKey: string },
+  token: string,
+) =>
+  apiRequest<{ usage: BenefitUsage }>(benefitUsagePath(policyId, benefitId), {
+    method: "POST",
+    body: input,
+    headers: { Authorization: `Bearer ${token}` },
+  });
+export const updateBenefitUsage = (
+  policyId: string,
+  benefitId: string,
+  usageId: string,
+  input: BenefitUsageInput,
+  token: string,
+) =>
+  apiRequest<{ usage: BenefitUsage }>(
+    `${benefitUsagePath(policyId, benefitId)}/${encodeURIComponent(usageId)}`,
+    {
+      method: "PATCH",
+      body: input,
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+export const deleteBenefitUsage = (
+  policyId: string,
+  benefitId: string,
+  usageId: string,
+  token: string,
+) =>
+  apiRequest<void>(
+    `${benefitUsagePath(policyId, benefitId)}/${encodeURIComponent(usageId)}`,
+    { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+  );
 export interface ContractClause {
   id: string;
   sourceContractDocumentId: string;

@@ -13,6 +13,7 @@ jest.mock("../src/hooks/usePolicySelection", () => ({
 jest.mock("../src/auth/useAuth", () => ({ useAuth: jest.fn() }));
 jest.mock("../src/services/insuranceService", () => ({
   resolvePolicyBenefits: jest.fn(),
+  listBenefitUsages: jest.fn(),
 }));
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -70,6 +71,7 @@ const benefit = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(insurance.listBenefitUsages).mockResolvedValue({ usages: [] });
   selectionMock.mockReturnValue(selection);
   authMock.mockReturnValue({ authorized } as ReturnType<typeof useAuth>);
 });
@@ -99,6 +101,7 @@ test("consulta automáticamente evidencia persistida y abre condiciones", async 
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Consulta general hasta CRC 50000",
   );
+  await screen.findByText(/Consumo no confirmado/);
   expect(benefitsMock).toHaveBeenCalledWith(
     "policy-synthetic",
     expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),

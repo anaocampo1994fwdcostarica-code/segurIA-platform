@@ -7,6 +7,7 @@ import * as insurance from "../../services/insuranceService";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
 import { localIsoDate } from "../../utils/format";
 import { POLICY_TYPES } from "../../components/intelligence/labels";
+import BenefitUsageTracker from "./BenefitUsageTracker";
 import "./policy-benefits.css";
 
 const reasonLabels: Record<string, string> = {
@@ -21,6 +22,10 @@ const reasonLabels: Record<string, string> = {
 };
 const money = (amount: string, currency: string | null) =>
   `${new Intl.NumberFormat("es-CR", { maximumFractionDigits: 2 }).format(Number(amount))} ${currency ?? "(moneda no registrada)"}`;
+const benefitLimit = (amount: string, benefit: insurance.ContractBenefit) =>
+  benefit.unit && !benefit.currency
+    ? `${amount} ${benefit.unit}`
+    : money(amount, benefit.currency);
 
 export default function PolicyBenefitsPage() {
   const selection = usePolicySelection();
@@ -29,14 +34,25 @@ export default function PolicyBenefitsPage() {
   const [showDate, setShowDate] = useState(false);
   const [resolution, setResolution] =
     useState<insurance.BenefitResolution | null>(null);
-  const [selected, setSelected] = useState<insurance.ContractBenefit | null>(
-    null,
-  );
+  const [selected, setSelected] = useState<
+    | (insurance.ContractBenefit & {
+        conditions?: insurance.BenefitResolution["benefits"][number]["conditions"];
+      })
+    | null
+  >(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const policy = selection.policies?.find(
     (item) => item.id === selection.policyId,
   );
+  useEffect(() => {
+    if (!selected) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelected(null);
+    };
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [selected]);
 
   useEffect(() => {
     if (!selection.policyId) return;
@@ -80,6 +96,9 @@ export default function PolicyBenefitsPage() {
         item.status === "conflict" ||
         item.status === "contract_not_established",
     ) ?? [];
+  const trackedCount = contracted.filter(
+    (item) => item.tracking?.registeredCount,
+  ).length;
 
   return (
     <main className="insurance-page phase-page benefits-page">
@@ -120,6 +139,7 @@ export default function PolicyBenefitsPage() {
               <option key={item.id} value={item.id}>
                 {POLICY_TYPES[item.policyType] ?? item.policyType} ·{" "}
                 {item.insurerName ?? "Aseguradora no registrada"} ·{" "}
+                {item.productName ? `${item.productName} · ` : ""}
                 {item.policyNumberMasked}
               </option>
             ))}
@@ -131,6 +151,7 @@ export default function PolicyBenefitsPage() {
           <section className="benefits-policy" aria-label="Seguro seleccionado">
             <span>{POLICY_TYPES[policy.policyType] ?? policy.policyType}</span>
             <h2>{policy.insurerName ?? "Aseguradora no registrada"}</h2>
+            {policy.productName && <p>{policy.productName}</p>}
             <p>
               Póliza {policy.policyNumberMasked} · Estado: {policy.status}
             </p>
@@ -187,24 +208,34 @@ export default function PolicyBenefitsPage() {
                   {reasonLabels[item.reason] ?? item.reason}
                 </div>
               ))}
-              <div className="benefits-summary">
-                <div>
-                  <strong>{contracted.length}</strong>
-                  <span>Beneficios contratados identificados</span>
+              {(contracted.length > 0 || pending.length > 0) && (
+                <div className="benefits-summary">
+                  {contracted.length > 0 && (
+                    <div>
+                      <strong>{contracted.length}</strong>
+                      <span>Beneficios contratados identificados</span>
+                    </div>
+                  )}
+                  {pending.length > 0 && (
+                    <div>
+                      <strong>{pending.length}</strong>
+                      <span>Beneficios pendientes de confirmar</span>
+                    </div>
+                  )}
+                  {trackedCount > 0 && (
+                    <div>
+                      <strong>{trackedCount}</strong>
+                      <span>Beneficios con seguimiento personal</span>
+                    </div>
+                  )}
                 </div>
-                {pending.length > 0 && (
-                  <div>
-                    <strong>{pending.length}</strong>
-                    <span>Beneficios pendientes de confirmar</span>
-                  </div>
-                )}
-              </div>
+              )}
               {contracted.length === 0 ? (
                 <div className="benefits-empty">
                   <p>
-                    Todavía no tenemos beneficios contratados confirmados para
-                    esta fecha. El análisis de la póliza puede estar pendiente o
-                    no contener información suficiente.
+                    {resolution.benefits.length === 0
+                      ? "Todavía no tenemos información sobre los beneficios de su seguro. Analice el documento de su póliza para conocer las coberturas y condiciones identificadas."
+                      : "Todavía no tenemos beneficios contratados confirmados para esta fecha. El análisis de la póliza puede estar pendiente o no contener información suficiente."}
                   </p>
                   <Link to={`/asegurado/polizas/${policy.id}/analisis`}>
                     Analizar mi póliza
@@ -215,7 +246,7 @@ export default function PolicyBenefitsPage() {
                   <h2>Beneficios documentados</h2>
                   <div className="benefits-grid">
                     {contracted.map(
-                      ({ contracted: benefit }) =>
+                      ({ contracted: benefit, conditions, tracking }) =>
                         benefit && (
                           <article className="benefits-card" key={benefit.id}>
                             <span
@@ -226,15 +257,30 @@ export default function PolicyBenefitsPage() {
                             </span>
                             <h3>{benefit.name}</h3>
                             {benefit.service && <p>{benefit.service}</p>}
+                            {benefit.coveragePercent != null && (
+                              <p className="benefits-card__value">
+                                Cobertura documentada: {benefit.coveragePercent}{" "}
+                                %
+                              </p>
+                            )}
                             {benefit.limitAmount != null && (
                               <p className="benefits-card__value">
                                 Límite registrado:{" "}
-                                {money(benefit.limitAmount, benefit.currency)}
+                                {benefitLimit(benefit.limitAmount, benefit)}
+                              </p>
+                            )}
+                            {tracking && (
+                              <p>
+                                {tracking.quantityUsed}{" "}
+                                {benefit.unit ?? "unidades"} registradas por
+                                usted
                               </p>
                             )}
                             <button
                               type="button"
-                              onClick={() => setSelected(benefit)}
+                              onClick={() =>
+                                setSelected({ ...benefit, conditions })
+                              }
                             >
                               Ver condiciones <span aria-hidden="true">→</span>
                             </button>
@@ -251,6 +297,61 @@ export default function PolicyBenefitsPage() {
                     {pending.length} beneficio(s) requieren revisión
                     contractual. No se presentan como contratados.
                   </p>
+                </section>
+              )}
+              {resolution.guidance?.some(
+                (item) =>
+                  item.status === "ready" &&
+                  !item.stale &&
+                  item.data?.points.length,
+              ) && (
+                <section
+                  className="benefits-guidance"
+                  aria-label="Orientación del análisis"
+                >
+                  <h2>Orientación del análisis de su póliza</h2>
+                  <p>
+                    Esta orientación complementa las condiciones documentadas.
+                    La aseguradora debe confirmar cómo se aplican a su caso.
+                  </p>
+                  {resolution.guidance
+                    .filter(
+                      (item) =>
+                        item.status === "ready" &&
+                        !item.stale &&
+                        item.data?.points.length,
+                    )
+                    .map((item) => (
+                      <div key={item.kind}>
+                        <h3>
+                          {item.kind === "coverage"
+                            ? "Coberturas"
+                            : "Restricciones y exclusiones"}
+                        </h3>
+                        {item.mode === "simulated" && (
+                          <p>
+                            Resultado de demostración: no constituye información
+                            contractual real.
+                          </p>
+                        )}
+                        <ul>
+                          {item.data?.points.map((point, index) => (
+                            <li key={index}>
+                              {point.statement}
+                              <small>
+                                {" "}
+                                {point.citations
+                                  .map(
+                                    (citation) =>
+                                      `${citation.title}${citation.pageNumber ? `, página ${citation.pageNumber}` : ""}`,
+                                  )
+                                  .join("; ")}
+                              </small>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
                 </section>
               )}
             </>
@@ -273,6 +374,7 @@ export default function PolicyBenefitsPage() {
             <button
               className="benefits-close"
               type="button"
+              autoFocus
               onClick={() => setSelected(null)}
               aria-label="Cerrar detalle"
             >
@@ -285,11 +387,17 @@ export default function PolicyBenefitsPage() {
             </p>
             {selected.service && <p>{selected.service}</p>}
             <div className="benefits-detail__grid">
+              {selected.coveragePercent != null && (
+                <div>
+                  <span>Cobertura documentada</span>
+                  <strong>{selected.coveragePercent} %</strong>
+                </div>
+              )}
               {selected.limitAmount != null && (
                 <div>
                   <span>Límite registrado</span>
                   <strong>
-                    {money(selected.limitAmount, selected.currency)}
+                    {benefitLimit(selected.limitAmount, selected)}
                   </strong>
                 </div>
               )}
@@ -297,7 +405,7 @@ export default function PolicyBenefitsPage() {
                 <div>
                   <span>Sublímite</span>
                   <strong>
-                    {money(selected.sublimitAmount, selected.currency)}
+                    {benefitLimit(selected.sublimitAmount, selected)}
                   </strong>
                 </div>
               )}
@@ -334,13 +442,47 @@ export default function PolicyBenefitsPage() {
                 {selected.effectiveTo ?? "sin fin registrado"}
               </p>
             )}
+            {selected.conditions && selected.conditions.length > 0 && (
+              <section>
+                <h3>Requisitos y restricciones documentados</h3>
+                <ul>
+                  {selected.conditions.map((condition) => (
+                    <li key={condition.id}>
+                      <strong>{condition.title}</strong> · página{" "}
+                      {condition.sourcePage}
+                      <blockquote>{condition.sourceQuote}</blockquote>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {(!selected.conditions || selected.conditions.length === 0) && (
+              <p>
+                No hay requisitos o restricciones vinculados de forma
+                verificable a este beneficio en los registros disponibles.
+                Confirme las condiciones con su aseguradora.
+              </p>
+            )}
             <h3>Origen de la información</h3>
             <p>Documento contractual · página {selected.sourcePage}</p>
             <blockquote>{selected.sourceQuote}</blockquote>
-            <p className="benefits-detail__caution">
-              La utilización personal y el saldo oficial de este beneficio aún
-              no están disponibles.
-            </p>
+            <BenefitUsageTracker
+              policyId={selection.policyId}
+              benefit={selected}
+            />
+            {selected.service && (
+              <div>
+                <Link
+                  to={`/asegurado/proveedores?service=${encodeURIComponent(selected.service)}`}
+                >
+                  Buscar proveedor
+                </Link>
+                <p>
+                  El directorio no confirma que un proveedor pertenezca a la red
+                  de su seguro.
+                </p>
+              </div>
+            )}
             <Link to={`/asegurado/polizas/${selection.policyId}`}>
               Consultar documento de la póliza
             </Link>
