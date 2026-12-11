@@ -390,6 +390,19 @@
   gap: var(--space-3);
   align-items: center;
 }
+
+.insurance-page > details > summary {
+  cursor: pointer;
+  font-weight: 700;
+  margin: 1.25rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--ds-border, #d5d9df);
+  border-radius: 0.5rem;
+}
+
+.insurance-advanced > * {
+  margin-block: 1rem;
+}
 .insurance-page__heading h1 {
   margin-block: var(--space-1);
 }

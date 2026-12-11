@@ -151,6 +151,7 @@ test("muestra propuestas de PolicyReader y exige confirmarlas antes de usarlas",
       </Routes>
     </MemoryRouter>,
   );
+  fireEvent.click(await screen.findByText("Opciones avanzadas"));
   await screen.findByRole("heading", {
     name: "Cláusulas contractuales verificables",
   });
@@ -199,6 +200,7 @@ test("ejecuta una lectura coordinada del expediente con consentimiento explícit
       </Routes>
     </MemoryRouter>,
   );
+  fireEvent.click(await screen.findByText("Opciones avanzadas"));
   await screen.findByRole("heading", {
     name: "Cláusulas contractuales verificables",
   });
@@ -229,6 +231,7 @@ test("registra citas contractuales verificables y consulta cláusulas por fecha"
       </Routes>
     </MemoryRouter>,
   );
+  fireEvent.click(await screen.findByText("Opciones avanzadas"));
   await screen.findByRole("heading", {
     name: "Cláusulas contractuales verificables",
   });
@@ -296,6 +299,7 @@ test("el registro manual ofrece deducible y copago como tipos de cláusula", asy
       </Routes>
     </MemoryRouter>,
   );
+  fireEvent.click(await screen.findByText("Opciones avanzadas"));
   const types = await screen.findByLabelText("Tipo de cláusula");
   const values = Array.from(types.querySelectorAll("option"), (option) =>
     option.getAttribute("value"),

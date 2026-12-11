@@ -149,6 +149,9 @@ beforeEach(() => {
     document: null,
     updatedAt: null,
   } as never);
+  jest
+    .mocked(ai.getAnalysis)
+    .mockResolvedValue({ documentData: null } as never);
   jest.mocked(insurance.getPolicy).mockResolvedValue({ policy: detail });
   jest
     .mocked(insurance.listPolicyContractClauses)
@@ -185,7 +188,7 @@ beforeEach(() => {
   jest.mocked(insurance.downloadProductTerms).mockResolvedValue(pdfBlob());
 });
 
-function renderDetail() {
+function renderDetail(openAdvanced = true) {
   render(
     <MemoryRouter initialEntries={[`/asegurado/polizas/${policy.id}`]}>
       <Routes>
@@ -196,7 +199,60 @@ function renderDetail() {
       </Routes>
     </MemoryRouter>,
   );
+  if (openAdvanced) {
+    void screen
+      .findByText("Opciones avanzadas")
+      .then((summary) => fireEvent.click(summary));
+  }
 }
+
+test("presenta los datos del último análisis y deja las herramientas avanzadas plegadas", async () => {
+  const latestVersion = detail.versions[0];
+  jest.mocked(insurance.getPolicy).mockResolvedValue({
+    policy: {
+      ...detail,
+      insurerName: null,
+      productName: null,
+      policyNumberMasked: "",
+      startDate: null,
+      endDate: null,
+      currentVersion: latestVersion,
+    },
+  });
+  jest.mocked(ai.getAnalysis).mockResolvedValue({
+    documentData: {
+      insurer: { value: "Aseguradora Vida Plena", pageNumber: 1 },
+      product: { value: "Vida Plena Salud", pageNumber: 1 },
+      policyNumber: { value: "••••1234", pageNumber: 1 },
+      validity: {
+        value: "Del 1 de enero de 2026 al 1 de enero de 2027",
+        pageNumber: 1,
+      },
+    },
+  } as never);
+  renderDetail(false);
+  expect(
+    await screen.findByRole("heading", { name: "Aseguradora Vida Plena" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Vida Plena Salud")).toBeInTheDocument();
+  expect(screen.getByText(/Número ••••1234/)).toBeInTheDocument();
+  expect(
+    screen.getAllByText(/Del 1 de enero de 2026 al 1 de enero de 2027/),
+  ).toHaveLength(2);
+  expect(
+    screen.getByRole("link", { name: "Ver resumen de mi póliza" }),
+  ).toHaveAttribute(
+    "href",
+    `/asegurado/polizas/${policy.id}/analisis?versionId=${latestVersion.id}`,
+  );
+  expect(
+    screen.getByText("Opciones avanzadas").closest("details"),
+  ).not.toHaveAttribute("open");
+  expect(
+    screen.getByText("Versiones del documento original"),
+  ).not.toBeVisible();
+  expect(screen.queryByText("SYNTHETIC-1234")).not.toBeInTheDocument();
+});
 
 test("muestra el expediente contractual sin confirmar beneficios y permite agregar un PDF tipado", async () => {
   jest.mocked(insurance.getPolicy).mockResolvedValue({
@@ -469,7 +525,7 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
   });
   renderDetail();
   expect(
-    await screen.findByRole("heading", { name: "Póliza" }),
+    await screen.findByRole("heading", { name: "No consta en el documento" }),
   ).toBeInTheDocument();
   expect(screen.getByText("₡120,00")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Confirmar versión" }));
