@@ -14,7 +14,7 @@ const { resolveCost } = require('./cost-resolution');
 
 const ENGINE = 'cost-engine.v1';
 
-async function versionOf(ctx, policyId, versionId) {
+async function resolveVersion(ctx, policyId, versionId) {
   if (versionId) return (await policies.getOwnVersion(ctx, policyId, versionId)).versionId;
   const reference = await policies.getOwnPolicyReference(ctx, policyId);
   if (!reference.activeVersionId)
@@ -24,7 +24,7 @@ async function versionOf(ctx, policyId, versionId) {
 
 async function load(ctx, policyId, versionId) {
   ownerScope(ctx);
-  const resolved = await versionOf(ctx, policyId, versionId);
+  const resolved = await resolveVersion(ctx, policyId, versionId);
   const { version, pages } = await reader.readPolicyPages(ctx, policyId, resolved);
   return { version, versionId: resolved, pages, params: readCostParameters(pages, version) };
 }
@@ -168,4 +168,10 @@ async function history(ctx, policyId) {
   return { calculated: calculated.slice(0, 10), incomplete: incomplete.slice(0, 10) };
 }
 
-module.exports = { calculateAndRecord, conditions, history, setup };
+module.exports = {
+  resolveVersion,
+  calculateAndRecord,
+  conditions,
+  history,
+  setup,
+};

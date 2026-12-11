@@ -13,6 +13,7 @@ const { consumption } = require('./consumption-limit');
 const schema = require('./business.schema');
 const service = require('./business.service');
 const costs = require('./cost-estimate.service');
+const preanalysis = require('./preanalysis.service');
 
 const insured = [requireAuth(), requireRole('insured'), attachAccessContext()];
 const handle =
@@ -101,6 +102,20 @@ policyInsightsRouter.get(
   '/:policyId/cost-calculations',
   insured,
   handle(async (ctx, req) => costs.history(ctx, policyId(req))),
+);
+
+// Preanálisis de cobertura (determinista, sin modelo ni persistencia).
+policyInsightsRouter.get(
+  '/:policyId/preanalysis-setup',
+  insured,
+  costReads,
+  handle(async (ctx, req) => preanalysis.setup(ctx, policyId(req), schema.parse('costSetup', req.query).versionId)),
+);
+policyInsightsRouter.post(
+  '/:policyId/preanalysis',
+  insured,
+  costReads,
+  handle(async (ctx, req) => preanalysis.run(ctx, policyId(req), schema.parse('preanalysis', req.body))),
 );
 
 const claimInsightsRouter = express.Router();

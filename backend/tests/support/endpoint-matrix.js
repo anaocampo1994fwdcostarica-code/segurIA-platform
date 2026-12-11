@@ -57,6 +57,8 @@ const MATRIX = Object.fromEntries([
     'GET /api/policies/:policyId/cost-estimates',
     'GET /api/policies/:policyId/cost-setup',
     'POST /api/policies/:policyId/cost-conditions',
+    'GET /api/policies/:policyId/preanalysis-setup',
+    'POST /api/policies/:policyId/preanalysis',
     'POST /api/policies/:policyId/cost-calculations',
     'GET /api/policies/:policyId/cost-calculations',
     'GET /api/claims/:claimId/insights',

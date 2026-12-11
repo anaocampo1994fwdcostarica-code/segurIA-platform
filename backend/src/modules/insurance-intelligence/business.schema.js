@@ -20,6 +20,22 @@ const costBase = {
   assumeBilledAsRecognized: z.boolean().optional(),
 };
 
+// El texto libre no debe traer datos personales: correos, teléfonos o documentos de identidad.
+const PERSONAL_DATA = /\S+@\S+\.\S+|\d[\d\s-]{7,}\d/;
+const preanalysisBase = {
+  versionId: z.uuid().optional(),
+  serviceKey: z.string().trim().min(1).max(120).optional(),
+  serviceText: z.string().trim().min(2).max(120).optional(),
+  stage: z.enum(['before', 'after', 'authorization']),
+  serviceDate: z.iso.date(),
+  situation: z
+    .string()
+    .trim()
+    .max(300)
+    .refine((value) => !PERSONAL_DATA.test(value), 'No incluya datos personales')
+    .optional(),
+};
+
 const filters = z
   .strictObject({
     currency: z.enum(['CRC', 'USD']).optional(),
@@ -39,6 +55,11 @@ const schemas = {
   }),
   costConditions: z.strictObject(costBase),
   costCalculation: z.strictObject({ ...costBase, amount: money }),
+  preanalysis: z
+    .strictObject(preanalysisBase)
+    .refine((value) => Boolean(value.serviceKey) !== Boolean(value.serviceText), {
+      message: 'Elija un servicio o descríbalo',
+    }),
   costSetup: z.strictObject({ versionId: z.uuid().optional() }),
   financeFilters: filters,
 };
