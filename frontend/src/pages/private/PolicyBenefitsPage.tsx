@@ -1,7 +1,7 @@
 // Mis beneficios: los beneficios que el PDF de la póliza dice cubrir, con su página.
 // Lectura local del documento (sin modelo): no exige confirmar cláusulas y no inventa datos.
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import BenefitCard from "../../components/benefits/BenefitCard";
@@ -33,7 +33,11 @@ function validityOf(
 }
 
 export default function PolicyBenefitsPage() {
-  const selection = usePolicySelection();
+  const [query] = useSearchParams();
+  const selection = usePolicySelection(
+    query.get("policyId") ?? "",
+    query.get("versionId") ?? "",
+  );
   const { authorized } = useAuth();
   const { policyId, versionId } = selection;
   const [open, setOpen] = useState<string | null>(null);

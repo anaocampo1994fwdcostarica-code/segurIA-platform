@@ -1,10 +1,10 @@
 // Informe del análisis de una versión de póliza: se muestra sin confirmar nada.
 import { useCallback, useEffect, useRef } from "react";
+import { Link } from "react-router-dom";
 import { useAction } from "../../hooks/useAction";
 import { usePolling } from "../../hooks/usePolling";
 import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
-import CostEstimate from "../insights/CostEstimate";
 import PolicyInsights from "../insights/PolicyInsights";
 import AnalysisOptions from "./AnalysisOptions";
 import AnalysisStatus from "./AnalysisStatus";
@@ -139,7 +139,13 @@ export default function AnalysisView({
       {data.confirmed && (
         <>
           <PolicyInsights target={target} />
-          <CostEstimate target={target} />
+          <p>
+            <Link
+              to={`/asegurado/estimar-costos?policyId=${encodeURIComponent(target.policyId)}&versionId=${encodeURIComponent(target.versionId)}`}
+            >
+              Estimar costos con esta póliza
+            </Link>
+          </p>
         </>
       )}
 
