@@ -1,4 +1,5 @@
 import { useCallback, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, FormField } from "../../components/design-system";
 import ClaimExpedient from "../../components/claims/ClaimExpedient";
 import {
@@ -33,6 +34,8 @@ async function loadContext(token: string) {
 
 export default function ClaimsPage() {
   const { authorized } = useAuth();
+  // Datos que trae el preanálisis (servicio, fecha y situación): solo rellenan el formulario.
+  const [prefill] = useSearchParams();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [filters, setFilters] = useState({
@@ -154,7 +157,15 @@ export default function ClaimsPage() {
           <form className="phase-form" onSubmit={(event) => void submit(event)}>
             <label>
               Póliza
-              <select name="policyId" required defaultValue="">
+              <select
+                name="policyId"
+                required
+                defaultValue={
+                  policies.some((p) => p.id === prefill.get("policyId"))
+                    ? (prefill.get("policyId") ?? "")
+                    : ""
+                }
+              >
                 <option value="" disabled>
                   Seleccione su póliza
                 </option>
@@ -174,6 +185,7 @@ export default function ClaimsPage() {
             </label>
             <FormField
               name="title"
+              defaultValue={(prefill.get("title") ?? "").slice(0, 160)}
               label="Título"
               placeholder="Ej. Consulta médica, reparación del vehículo"
               required
@@ -187,6 +199,11 @@ export default function ClaimsPage() {
             />
             <FormField
               name="eventDate"
+              defaultValue={
+                /^\d{4}-\d{2}-\d{2}$/.test(prefill.get("eventDate") ?? "")
+                  ? (prefill.get("eventDate") ?? "")
+                  : ""
+              }
               label="Fecha del evento"
               type="date"
               required
@@ -217,6 +234,7 @@ export default function ClaimsPage() {
               <textarea
                 placeholder="Describa brevemente el motivo del trámite (opcional)"
                 name="description"
+                defaultValue={(prefill.get("description") ?? "").slice(0, 300)}
                 maxLength={2000}
                 rows={3}
               />

@@ -47,7 +47,7 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     {
       title: "Mis trámites",
       items: [
-        item("/asegurado/preanalisis", "Preanálisis", "document"),
+        item("/asegurado/preanalisis", "Preanálisis de cobertura", "document"),
         item("/asegurado/reembolsos", "Reembolsos", "refund"),
         item("/asegurado/documentos", "Mis documentos", "folder"),
       ],

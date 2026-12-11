@@ -135,6 +135,7 @@ export default function CostEstimatePage() {
             <CostWorkspace
               key={`${setup.policyId}-${setup.versionId}`}
               setup={setup}
+              initialServiceKey={params.get("serviceKey") ?? ""}
             />
           ) : (
             <div className="cost-card cost-missing" role="alert">

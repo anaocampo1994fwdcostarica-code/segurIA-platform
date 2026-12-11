@@ -62,13 +62,23 @@ function SetupProblem({ setup }: { setup: CostSetup }) {
   );
 }
 
-export default function CostWorkspace({ setup }: { setup: CostSetup }) {
+export default function CostWorkspace({
+  setup,
+  initialServiceKey = "",
+}: {
+  setup: CostSetup;
+  initialServiceKey?: string;
+}) {
   const { authorized } = useAuth();
   const { policyId, versionId } = setup;
   const services = setup.services.filter((item) => !item.optional).length
     ? setup.services.filter((item) => !item.optional)
     : setup.services;
-  const [serviceKey, setServiceKey] = useState(services[0]?.key ?? "");
+  const [serviceKey, setServiceKey] = useState(
+    services.find((item) => item.key === initialServiceKey)?.key ??
+      services[0]?.key ??
+      "",
+  );
   const [date, setDate] = useState(localIsoDate());
   const [modality, setModality] = useState<Modality>("in");
   const [amount, setAmount] = useState("");
