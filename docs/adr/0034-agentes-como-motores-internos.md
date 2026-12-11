@@ -1,5 +1,7 @@
 # ADR 0034 · Agentes de IA como motores internos activados por procesos de negocio
 
+> **Vigencia parcial (2026-12-11):** la decisión de activar los agentes por procesos de negocio y usar el motor compartido sigue vigente. La afirmación de que M05 fue retirado, la redirección de `/asegurado/agentes` y la interpretación de RF/HU como pendiente de confirmación académica quedaron reemplazadas por ADR 0038. Actualmente existe catálogo M05 con acceso a las acciones de los ocho agentes; esto no elimina sus activadores de negocio ni significa que todo se ejecute manualmente desde un formulario.
+
 - Estado: **Aceptado (autorizado por la responsable el 2026-12-09)**. La responsable autorizó expresamente, el 2026-12-09, que los motores internos se activen por eventos de negocio con ejecución posterior a la respuesta, persistente, acotada y recuperable (punto 7). Implementado en local (rama Ana) y probado con proveedor simulado; **no validado con DeepSeek**: la validación real requiere una autorización independiente (ver `docs/auditoria/calidad/2026-12-09-motor-interno-agentes.md`). La orquestación automática sigue apagada por defecto en demo y producción (`AGENT_JOBS_ENABLED=false`) hasta que se autorice su activación.
 - Fecha: 2026-12-09
 - Contexto: ADR 0002 (confirmación humana), 0022, 0024 (presupuesto y cuota), 0025/0026 (n8n), 0030 (IA controlada en demo), 0032 (motor compartido, memoria), 0033 (versionado de cláusulas). Diseño detallado en `docs/arquitectura/28-motor-interno-de-agentes.md`.

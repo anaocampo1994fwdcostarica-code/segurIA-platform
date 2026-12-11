@@ -1,17 +1,19 @@
 # 28 · Motor interno de agentes
 
+> **Actualización 2026-12-11 (ADR 0038):** M05 sí cuenta ahora con catálogo del asegurado en `/asegurado/agentes`; las referencias históricas de este documento a su eliminación o redirección describen el estado anterior y quedan reemplazadas. La clasificación funcional (cinco internos, dos híbridos guiados y SeguroChat conversacional) no cambia la arquitectura compartida ni los activadores descritos aquí. La propuesta académica RF/HU y la ficha funcional enlazan desde `docs/agentes/`.
+
 Decisión en `docs/adr/0034-agentes-como-motores-internos.md`. Complementa `23-motor-de-agentes.md` (motor, herramientas, memoria), que no se reemplaza. **Estado (2026-12-09): ADR 0034 «Aceptado (autorizado por la responsable el 2026-12-09)»: motores internos activados por eventos, con ejecución posterior a la respuesta, persistente, acotada y recuperable. Implementado en local (rama Ana) y probado solo con `LLM_PROVIDER=simulated`; nada está validado con DeepSeek** (ver `23` encabezado y `docs/auditoria/calidad/2026-12-09-motor-interno-agentes.md`). Las secciones describen lo realmente implementado; las diferencias con el diseño inicial están en el §18.
 
 ## 1. Revisión del estado actual
 
 - Backend CommonJS/Express 5/Sequelize/PostgreSQL. `insurance-intelligence/` contiene el motor (`agents/runtime.js`, `definitions.js`, `limits.js`, `meter.js`), las puertas a los agentes (`policy-reader.service.js`, `answer.service.js`, `advisor.service.js`, `chat.service.js`), el historial (`interaction.service.js`, `ai_interactions` + `ai_citations`, contenido cifrado) y las barreras (`assertCanRun`: rol, proveedor, cifrado, consentimiento, cuota).
-- **Antes de este cambio** todo agente se activaba con un `POST /api/ai/<agente>` del titular (`intelligence.routes.js`) y la interfaz los presentaba como catálogo (`GET /api/ai/agents`, `AgentsPage.tsx`, entrada «Agentes IA»). Ese catálogo y esa página ya no existen (§9, §18).
+- **Estado anterior a ADR 0034:** los agentes se activaban con `POST /api/ai/<agente>` y la interfaz los presentaba como catálogo (`GET /api/ai/agents`). Esa superficie API se retiró en favor de endpoints de negocio. **Estado actual tras ADR 0038:** la página M05 `AgentsPage.tsx` y la entrada «Agentes IA» existen; el catálogo accede a flujos de negocio ya existentes.
 - Ya existen y se reutilizan: `agent_runs` (traza: agente, `stop_reason`, tokens, `latency_ms`, `is_simulated`, `steps` con herramientas), `agent_memories`, `ai_interactions.result_encrypted`, `ai_citations`, `ai_provider_attempts` (`charged_nano` por agente), `ai_budget`, `ai_quota_usage`, `document_processing_jobs` (lectura de póliza: intentos máx. 3, `stale` a 5 min), `extracted_clauses` con `superseded_at` (ADR 0033), `agents/sources.js` (huellas de fuentes), `buildAccessContext(auth)` para construir el contexto del titular.
 - `reader.analyze` ya es idempotente por documento (`claimReadingJob`) y no repite la lectura si el análisis existe salvo `reprocess`.
 
 ## 1 bis. Arquitectura de los ocho motores
 
-Los ocho agentes comparten un único motor (`agents/runtime.js`); lo que los diferencia es su definición (instrucciones versionadas, herramientas, límites, memoria) y el proceso de negocio que los activa. Siete se activan por eventos de negocio; SeguroChat, por el mensaje del titular. Ningún agente se elige desde un catálogo.
+Los ocho agentes comparten un único motor (`agents/runtime.js`); lo que los diferencia es su definición (instrucciones versionadas, herramientas, límites, memoria) y el proceso de negocio que los activa. Los eventos de negocio mantienen las ejecuciones internas; las acciones explícitas y SeguroChat se inician desde el asegurado. M05 da acceso al catálogo y a esos recorridos sin reemplazar los eventos.
 
 ### Diagrama de interacción módulos de negocio <-> agentes
 
@@ -577,6 +579,8 @@ Solo B toca `app.js`, `intelligence.routes.js`, las tres `*.routes.js` de domini
 
 ## 18. Estado de implementación y desviaciones respecto del diseño inicial
 
+> **Nota de vigencia:** la tabla de esta sección registra decisiones y estado del corte anterior a M05; sus filas de interfaz/catálogo son históricas. Para el estado actual, prevalecen ADR 0038 y `docs/arquitectura/10-plan-implementacion.md`.
+
 | Punto | Diseño inicial | Implementado |
 |---|---|---|
 | Entrada del trabajo | no precisada | `agent_jobs` **no guarda entrada**; se reconstruye desde el sujeto (`payloadFromJob`) |
@@ -598,9 +602,11 @@ Qué no hace el motor: no hay colas externas, planificador, demonio ni cuarto wo
 
 ## 19. Correspondencia con RF, RNF e historias de usuario
 
+> **Corte histórico y reemplazo:** la advertencia de confirmación académica que sigue fue escrita antes de la decisión funcional de ADR 0038. Para la versión propuesta de los requisitos, usar `docs/agentes/anteproyecto-propuesta-rf-hu-m05.md`; el profesor aún debe revisarla. Esta nota no cambia el PDF original.
+
 Fuente: `docs/anteproyecto/SegurIA_RF_RNF_HU_extraccion.md` (extracción local del anteproyecto; existe en el repositorio de trabajo, excluida de Git). Los números son los del anteproyecto; no se agregó ninguno. El anteproyecto no asigna módulo a cada RF/HU.
 
-**Tensión de redacción que debe conocer la responsable y confirmar con el profesor.** RF-29 a RF-36 y HU-29 a HU-36 dicen «ejecutar <agente> con <entrada>» y la historia es «Como asegurado, quiero ejecutar <agente>…». El ADR 0034 (aceptado el 2026-12-09) cambia el *cómo* se activan: evento de negocio en lugar de una pantalla de catálogo. Los **criterios de aceptación** de cada HU (entrega lo indicado; registra ejecución; no inventa información; una petición no autorizada se rechaza sin revelar datos privados) se mantienen. La lectura de «ejecutar» como acción directa del titular queda cubierta solo por las acciones explícitas («Actualizar», estimación, análisis financiero, análisis de póliza, mensaje del Asistente). **Criterio a confirmar con el profesor:** si la rúbrica exige que el asegurado pueda ejecutar cada agente directamente, se necesitaría una decisión adicional; si basta con que cada agente cumpla su historia a través del proceso de negocio, el diseño actual la satisface. No se modificó el anteproyecto: la evolución se documenta aquí y en el ADR 0034.
+**Nota del corte anterior a ADR 0038 (2026-12-09), reemplazada:** ese análisis consideraba pendiente confirmar con el profesor si «ejecutar» exigía una acción directa y describía solo los flujos disponibles entonces. La decisión vigente es presentar los ocho agentes en M05, conservar sus disparadores internos y ofrecer acciones guiadas/conversacionales donde corresponde. El texto propuesto para la siguiente versión está en `docs/agentes/anteproyecto-propuesta-rf-hu-m05.md`; permanece sujeto a revisión académica y no modifica el PDF original.
 
 | RF / HU | Agente | Entrega exigida por la HU | Cómo se atiende ahora | Evidencia (simulada) |
 |---|---|---|---|---|
