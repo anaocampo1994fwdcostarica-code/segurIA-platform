@@ -12,7 +12,7 @@ const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
 // «20 sesiones por año», «12 consultas por año», «1 por año».
 const COUNT =
   /^(?:hasta\s+)?(\d{1,4})\s+(sesion(?:es)?|consultas?|visitas?|chequeos?|usos?|veces)?\s*(?:por|al|cada)\s+(a[ñn]o|vigencia|mes)\b/i;
-const MONEY = /(?:hasta\s+)?(?:₡|US\$|\$)\s?\d[\d\u00a0\u202f .,]*\d(?:\s+por\s+(?:año|evento|parto|vigencia|viaje))?/i;
+const MONEY = /(?:hasta\s+)?(?:₡|US\$|\$|CRC|USD)\s?\d[\d\u00a0\u202f .,]*\d(?:\s+por\s+(?:año|evento|parto|vigencia|viaje))?/i;
 const EXPLICIT_COVERAGE = /(?<!no\s)(?:cobertura|cubre|cubierto)[^.;]{0,60}?\b(\d{1,3})\s*%/i;
 const BENEFIT_COINSURANCE = /coaseguro(?:\s+(?:del|de))?\s+(\d{1,3})\s*%/i;
 const NO_COINSURANCE = /sin\s+(?:deducible\s+ni\s+)?coaseguro/i;

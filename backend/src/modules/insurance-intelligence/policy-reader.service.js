@@ -436,8 +436,16 @@ async function getBenefitOverview(ctx, policyId, versionId) {
   return withUsage(buildBenefitOverview(pages, version), records);
 }
 
+/** Páginas (minimizadas) del PDF vigente, para lecturas locales sin modelo. */
+async function readPolicyPages(ctx, policyId, versionId) {
+  const version = await policies.getOwnVersion(ctx, policyId, versionId);
+  const { pages } = await readRedactedPages(ctx, version);
+  return { version, pages };
+}
+
 module.exports = {
   analysisStatus,
+  readPolicyPages,
   getBenefitOverview,
   analyze,
   analyzeTracked,
