@@ -260,7 +260,7 @@ describe("navegación M05 de Agentes IA", () => {
     expect(labels).toContain("SeguroChat");
     expect(labels).toContain("Mis beneficios");
     expect(labels).toContain("Estimar costos");
-    expect(labels).toContain("Preanálisis");
+    expect(labels).toContain("Preanálisis de cobertura");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/agentes");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/beneficios");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/estimar-costos");
