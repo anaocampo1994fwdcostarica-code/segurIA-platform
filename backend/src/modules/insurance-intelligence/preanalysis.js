@@ -132,6 +132,7 @@ function buildPreanalysis({ pages, version = {}, situation, documents = [] }) {
   if (direct) {
     coverage.status = 'listed';
     coverage.benefit = {
+      key: direct.key,
       name: direct.name,
       page: direct.page,
       limit: direct.limit?.text ?? null,
@@ -141,7 +142,7 @@ function buildPreanalysis({ pages, version = {}, situation, documents = [] }) {
     coverage.citations = citesFor(cite(direct.page, direct.quote));
   } else if (related.length > 0) {
     coverage.status = 'related';
-    coverage.related = related.map((item) => ({ name: item.name, page: item.page }));
+    coverage.related = related.map((item) => ({ key: item.key, name: item.name, page: item.page }));
     coverage.statement = `«${name}» no consta como beneficio específico en su póliza. Sin embargo, el beneficio «${related[0].name}» lo menciona (página ${related[0].page}). La aseguradora determina si su caso está cubierto.`;
     coverage.citations = related.map((item) => cite(item.page, item.quote)).filter(Boolean);
   } else {
@@ -358,7 +359,7 @@ function buildPreanalysis({ pages, version = {}, situation, documents = [] }) {
     deadlines.push({ label: 'Período de espera', text: item.title, page: item.page, quote: item.quote });
 
   const steps = [];
-  const step = (text, source) => steps.push({ text, ...(source ?? {}) });
+  const step = (text, source) => steps.push({ ...(source ?? {}), text });
   const refStep = referral.statements[0];
   const claimQuote = deadlineClause && cite(deadlineClause.pageNumber, deadlineClause.quote);
   const responseQuote = responseClause && cite(responseClause.pageNumber, responseClause.quote);

@@ -120,6 +120,9 @@ describe('preanálisis de cobertura: resonancia magnética antes de la atención
     expect(result.payments.outOfNetwork.statement).toMatch(/deducible ₡250 000, coaseguro 30 %/);
     expect(result.steps.map((item) => item.order)).toEqual(result.steps.map((_, index) => index + 1));
     expect(result.steps.some((item) => /autorización previa/.test(item.text))).toBe(true);
+    expect(result.steps[0].text).toBe(
+      'Obtenga la orden médica de su médico: su documento la menciona en las condiciones del beneficio.',
+    );
     expect(cited(result.deadlines)).toBe(true);
     expect(result.disclaimer).toMatch(/No aprueba ni garantiza cobertura/);
   });
