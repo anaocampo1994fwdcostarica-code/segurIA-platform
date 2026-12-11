@@ -46,6 +46,14 @@ export interface Clause {
   currency: string | null;
   confirmed: boolean;
 }
+export type SummaryTopic = "covers" | "you_pay" | "available" | "how_to_use";
+export interface SummaryItem {
+  /** Ausente en análisis antiguos. */
+  topic?: SummaryTopic;
+  statement: string;
+  pages: number[];
+  sources?: Array<{ pageNumber: number; quote: string }>;
+}
 export interface Analysis {
   status:
     "not_started" | "processing" | "needs_review" | "succeeded" | "failed";
@@ -59,7 +67,7 @@ export interface Analysis {
   model: string | null;
   /** Cuándo se produjo el resultado guardado (ISO). */
   analyzedAt: string | null;
-  summary: Array<{ statement: string; pages: number[] }>;
+  summary: SummaryItem[];
   clauses: Clause[];
   processing: {
     totalPages: number;

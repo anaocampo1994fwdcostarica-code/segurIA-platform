@@ -18,8 +18,13 @@ export default function ClauseList({
   return (Object.keys(CLAUSE_TYPES) as ClauseType[]).map((type) => {
     const group = clauses.filter((clause) => clause.clauseType === type);
     if (group.length === 0) return null;
+    // Con muchas cláusulas las categorías empiezan plegadas: el recuento sigue a la vista.
     return (
-      <details key={type} className="ai-stack analysis-section" open>
+      <details
+        key={type}
+        className="ai-stack analysis-section"
+        open={clauses.length <= 12}
+      >
         <summary>
           {CLAUSE_TYPES[type]} <span>({group.length})</span>
         </summary>

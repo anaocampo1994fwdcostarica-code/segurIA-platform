@@ -11,6 +11,7 @@ import ClauseList from "./ClauseList";
 import ConfirmButton from "./ConfirmButton";
 import KeyPolicyData from "./KeyPolicyData";
 import LoadState from "./LoadState";
+import PlainSummary from "./PlainSummary";
 import CostEstimate from "../insights/CostEstimate";
 import PolicyInsights from "../insights/PolicyInsights";
 
@@ -252,21 +253,7 @@ export default function AnalysisView({
 
       <KeyPolicyData analysis={data} />
 
-      {data.summary.length > 0 && (
-        <Card aria-labelledby="analysis-summary-title">
-          <h2 id="analysis-summary-title">Resumen</h2>
-          <ul>
-            {data.summary.map((item, index) => (
-              <li key={index}>
-                {item.statement}{" "}
-                <span className="ds-note">
-                  (páginas: {item.pages.join(", ")})
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
-      )}
+      <PlainSummary analysis={data} />
 
       {data.status !== "not_started" && (
         <Card aria-labelledby="analysis-clauses-title">

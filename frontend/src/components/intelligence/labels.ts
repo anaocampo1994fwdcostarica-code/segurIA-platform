@@ -17,6 +17,13 @@ export const policyTypeLabel = (value: string) =>
   Object.hasOwn(POLICY_TYPES, value)
     ? POLICY_TYPES[value as PolicyType]
     : value;
+/** Sin constancia de lectura completa no se puede afirmar que falte en todo el documento. */
+export const notFoundText = (
+  processing: { coverageStatus: "complete" | "partial" } | null | undefined,
+) =>
+  processing?.coverageStatus === "complete"
+    ? "No encontrado en el documento"
+    : "No encontrado en las páginas leídas";
 export const CLAUSE_TYPES: Record<ClauseType, string> = {
   coverage: "Coberturas",
   exclusion: "Exclusiones",
