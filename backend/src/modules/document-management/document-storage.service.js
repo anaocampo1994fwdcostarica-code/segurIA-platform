@@ -48,6 +48,54 @@ function validatePdfUpload(file) {
   return { size: file.size, sha256: createHash('sha256').update(file.buffer).digest('hex') };
 }
 
+/**
+ * Une los fragmentos de una página conservando su disposición SOLO con espacios en blanco, que la
+ * verificación de citas normaliza: tabulador entre celdas de una fila y línea en blanco entre
+ * filas o párrafos. Una línea partida dentro de la misma celda queda en un único salto.
+ */
+function layoutText(items) {
+  let text = '';
+  let last = null;
+  let rowBottom = 0;
+  let spaced = false;
+  let rowStart = 0;
+  let tabbed = false;
+  for (const item of items) {
+    if (!item.str.trim()) {
+      spaced ||= item.str.length > 0;
+      continue;
+    }
+    const [x, y] = [item.transform?.[4] ?? 0, item.transform?.[5] ?? 0];
+    const height = item.height || 10;
+    let separator = '';
+    if (last) {
+      // En la misma línea solo se separa si hay hueco real: un fragmento contiguo no parte palabras.
+      if (Math.abs(y - last.y) <= 2)
+        separator =
+          x - last.end > height * 1.2
+            ? '\t'
+            : spaced || /^\s/.test(item.str) || x - last.end > height * 0.15
+              ? ' '
+              : '';
+      else if (y > last.y && x > last.x) separator = '\t';
+      else {
+        // Tablas sin relleno: la primera columna con mayúscula o cifra empieza otra fila.
+        const nextRow = tabbed && x <= rowStart + 2 && /^[\p{Lu}\d₡•]/u.test(item.str.trim());
+        separator = nextRow || rowBottom - y > height * 1.6 || y > last.y ? '\n\n' : '\n';
+      }
+    }
+    // Una celda nueva empieza más arriba que el final de la anterior: la fila conserva su punto más bajo.
+    const newRow = !last || separator === '\n\n';
+    rowBottom = newRow ? y : Math.min(rowBottom, y);
+    if (newRow) rowStart = x;
+    tabbed = !newRow && (tabbed || separator === '\t');
+    text += separator + item.str.trim();
+    last = { x, y, end: x + (item.width || 0) };
+    spaced = /\s$/.test(item.str);
+  }
+  return text;
+}
+
 // Texto por página para la lectura con IA. No se persiste (ADR 0021).
 async function readPages(buffer) {
   let task;
@@ -69,14 +117,10 @@ async function readPages(buffer) {
     for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
       const page = await pdf.getPage(pageNumber);
       const content = await page.getTextContent();
-      let text = '';
-      for (const item of content.items) {
-        if (typeof item.str !== 'string') continue;
-        characterCount += item.str.length;
-        text += item.str + (item.hasEOL ? '\n' : '');
-      }
+      const items = content.items.filter((item) => typeof item.str === 'string');
+      for (const item of items) characterCount += item.str.length;
       if (characterCount > 1_000_000) throw new Error('text_limit');
-      pages.push({ pageNumber, text: text.trim() });
+      pages.push({ pageNumber, text: layoutText(items) });
       page.cleanup();
     }
     return { pages, characterCount };

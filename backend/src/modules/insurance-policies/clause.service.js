@@ -65,10 +65,13 @@ async function replacePending(ctx, policyId, versionId, clauses, transaction) {
   // Un resultado pendiente nunca fue vigente, así que no puede estar citado ni usado por un trámite.
   await ExtractedClause.destroy({ where: { policyVersionId: versionId, ...SCOPES.pending }, transaction });
   const rows = [];
-  for (const clause of clauses) {
+  // El listado ordena por página y fecha: un milisegundo por cláusula conserva el orden del documento.
+  const start = Date.now();
+  for (const [index, clause] of clauses.entries()) {
     rows.push(
       await ExtractedClause.create(
         {
+          createdAt: new Date(start + index),
           policyVersionId: versionId,
           clauseType: clause.clauseType,
           title: clause.title,

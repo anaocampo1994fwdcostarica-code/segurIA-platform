@@ -1,0 +1,233 @@
+// Lector determinista (sin modelo): secciones, filas de tabla e ítems numerados del texto con
+// disposición que entrega document-storage (tabulador = celda, línea en blanco = fila o párrafo).
+// Cada cláusula conserva como cita el texto literal del documento y su página.
+const { dehyphenate, numbersIn, stripAccents } = require('./text-safety');
+
+const MAX_CLAUSES = 80;
+const MIN_QUOTE = 12;
+
+const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
+const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
+
+// El orden importa: «Resumen de condiciones económicas» es económico, no una lista de coberturas.
+const SECTIONS = [
+  ['exclusion', /exclusion|no se cubre|no cubre/],
+  ['waiting_period', /(periodos?|plazos?) de (espera|carencia)/],
+  ['skip', /definicion|ejemplo|contacto|terminacion|glosario/],
+  ['economic', /resumen|datos clave|condiciones (particulares|economicas)|deducible|coaseguro|copago/],
+  ['requirement', /obligacion|requisito|reclamo|reembolso|autorizacion|procedimiento|como (usar|utilizar|presentar)/],
+  ['coverage', /beneficio|cobertura/],
+];
+const SUMMARY_SECTION = /resumen (para|del) |datos clave/;
+
+// Formato de una línea «TIPO: texto», válido en cualquier sección.
+const LABELS = [
+  ['coverage', /^cobertura *:/],
+  ['exclusion', /^exclusion *:/],
+  ['deductible', /^deducible *:/],
+  ['copay', /^(copago|coaseguro) *:/],
+  ['limit', /^limite *:/],
+  ['requirement', /^requisito *:/],
+  ['waiting_period', /^(periodo|plazo) de (espera|carencia) *:/],
+];
+
+// Concepto de una fila en una tabla económica; las demás filas (número, producto, prima) se omiten.
+const CONCEPTS = [
+  ['deductible', /^deducible/],
+  ['copay', /coaseguro|^copago/],
+  ['limit', /suma (maxima|asegurada)|^limite|^maximo|^tope/],
+  ['requirement', /periodo de gracia|^plazo|autorizacion|^aviso/],
+];
+
+const ITEM = /^(\d{1,2}\.\d{1,2}\.?|\d{1,2}[.)]|[a-z]\)|•|-)\s+/;
+const HEADING = /^(\d{1,2})\.\s+\p{Lu}/u;
+// «Sección III. Exclusiones», «Artículo 9: Coberturas».
+const NAMED_HEADING = /^(seccion|articulo|capitulo) +[\divxl]+\b/;
+const BARE_HEADING =
+  /^(exclusiones|coberturas|beneficios|periodos? de (espera|carencia)|requisitos|obligaciones)\b[^.:]*$/;
+const TABLE_HEADER = /^(concepto|beneficio|cobertura|dato clave|servicio|descripcion)s?$/;
+const MONEY = /(₡|CRC|US\$|USD)\s?(\d{1,3}(?:[\s.]\d{3})+|\d+)(?!\d)/g;
+
+function moneyIn(text) {
+  const found = [...text.matchAll(MONEY)].map(([, symbol, digits]) => ({
+    amount: Number(digits.replace(/[\s.]/g, '')),
+    currency: symbol === '₡' || symbol === 'CRC' ? 'CRC' : 'USD',
+  }));
+  // Con varias cifras no se elige una: quedan todas en la cita.
+  return found.length === 1 ? found[0] : { amount: null, currency: null };
+}
+
+const sectionOf = (lower) => SECTIONS.find(([, pattern]) => pattern.test(lower))?.[0] ?? null;
+
+/**
+ * ¿La línea abre una sección? Una lista «1. Guerra» dentro de la sección 8 no la abre: un número
+ * de sección avanza respecto del anterior.
+ */
+function headingOf(line, lastNumber) {
+  if (line.includes('\t') || line.length >= 90 || /[.:;,]$/.test(line.trim())) return null;
+  const lower = plain(line);
+  if (NAMED_HEADING.test(lower)) return { section: sectionOf(lower) ?? 'skip', number: lastNumber };
+  if (BARE_HEADING.test(lower)) return { section: sectionOf(lower) ?? 'skip', number: lastNumber };
+  const numbered = HEADING.exec(line.trim());
+  if (!numbered) return null;
+  const number = Number(numbered[1]);
+  const section = sectionOf(lower);
+  if (lastNumber !== null && number <= lastNumber) return null;
+  if (section) return { section, number };
+  // Un encabezado desconocido no hereda la sección anterior; un ítem suelto sí.
+  return lastNumber === null || number === lastNumber + 1 ? { section: 'skip', number } : null;
+}
+
+/** Bloques de una página; ítems y encabezados se separan aunque vengan seguidos. */
+function blocksOf(text) {
+  return text.split(/\n[ \t]*\n/).flatMap((block) => {
+    const parts = [];
+    for (const line of block.split('\n')) {
+      const startsHeading = headingOf(line.trim(), null) !== null;
+      const afterHeading = parts.length > 0 && headingOf(parts.at(-1).trim(), null) !== null;
+      if (!parts.length || ITEM.test(line.trim()) || startsHeading || afterHeading) parts.push(line);
+      else parts[parts.length - 1] += `\n${line}`;
+    }
+    return parts.map((part) => part.trim()).filter(Boolean);
+  });
+}
+
+/** Celdas de una fila; si el concepto y la primera cifra quedaron pegados, se separan. */
+function cellsOf(block) {
+  const cells = block.split('\t').map(flat).filter(Boolean);
+  const glued = /^(\D{8,}?)\s+((?:₡|CRC|US\$)\s?\d.*)$/.exec(cells[0] ?? '');
+  return glued && block.includes('\t') ? [glued[1], glued[2], ...cells.slice(1)] : cells;
+}
+
+const NOTES_COLUMN = /condicion|observacion|detalle|descripcion|nota|requisito/;
+const NOT_COVERED = /^(no (esta |es )?(cubiert|incluid|amparad)|sin cobertura|excluid)/;
+
+/** Columnas de planes o redes: ninguna cifra puede presentarse como «la» del asegurado. */
+const severalValues = (cells, columns) =>
+  cells.length > 2 &&
+  (columns?.length === cells.length
+    ? columns.slice(2).some((column) => !NOTES_COLUMN.test(plain(column)))
+    : cells.slice(1).filter((cell) => moneyIn(cell).amount !== null).length > 1);
+
+function titleOf(type, cells, columns) {
+  if (cells.length < 2) return cells[0].replace(ITEM, '');
+  if (columns?.length === cells.length && cells.length > 2 && (type !== 'coverage' || severalValues(cells, columns)))
+    return `${cells[0]}: ${cells
+      .slice(1)
+      .map((cell, index) => `${columns[index + 1]}: ${cell}`)
+      .join('; ')}`;
+  return severalValues(cells, columns) ? `${cells[0]}: ${cells.slice(1).join('; ')}` : `${cells[0]}: ${cells[1]}`;
+}
+
+function readClauses(pages) {
+  const clauses = [];
+  // Encabezados y pies repetidos en las páginas no son contenido.
+  const repeated = new Map();
+  const signature = (block) => plain(block).replace(/\d+/g, '#');
+  // Solo el primer y el último bloque de cada página pueden ser encabezado o pie.
+  const margins = (blocks) => new Set([blocks[0], blocks.at(-1)].filter(Boolean).map(signature));
+  for (const page of pages)
+    for (const key of margins(blocksOf(page.text))) repeated.set(key, (repeated.get(key) ?? 0) + 1);
+
+  let section = null;
+  let heading = null;
+  let columns = null;
+  let summary = false;
+  let number = null;
+
+  const add = (clauseType, pageNumber, quote, title, amountSource) => {
+    if (quote.length < MIN_QUOTE || clauses.length >= MAX_CLAUSES) return;
+    const numbers = numbersIn(quote).sort().join('|');
+    const duplicate = clauses.some(
+      (other) =>
+        other.clauseType === clauseType &&
+        (plain(other.quote) === plain(quote) ||
+          // Un cuadro resumen repite cifras ya leídas en el cuerpo del documento.
+          (summary && numbers !== '' && numbersIn(other.quote).sort().join('|') === numbers)),
+    );
+    if (duplicate) return;
+    const money = ['deductible', 'copay', 'limit', 'coverage'].includes(clauseType)
+      ? moneyIn(amountSource)
+      : { amount: null, currency: null };
+    clauses.push({
+      clauseType,
+      title: (title || quote).slice(0, 200),
+      sectionRef: heading?.pageNumber === pageNumber ? heading.text.slice(0, 120) : null,
+      pageNumber,
+      quote: quote.slice(0, 2000),
+      ...money,
+    });
+  };
+
+  for (const { pageNumber, text } of pages) {
+    const blocks = blocksOf(text);
+    for (const [position, block] of blocks.entries()) {
+      const margin = position === 0 || position === blocks.length - 1;
+      if (/pagina \d+ de \d+/.test(plain(block)) || (margin && (repeated.get(signature(block)) ?? 0) >= 3)) continue;
+      // 4. El mismo des-guionado que aplica la verificación de citas.
+      const quote = flat(dehyphenate(block));
+      const lower = plain(block);
+      // En definiciones o ejemplos, «Deducible: …» explica el término; no es una condición.
+      const labelled = section !== 'skip' && LABELS.find(([, pattern]) => pattern.test(lower));
+      if (labelled) {
+        for (const line of block.split('\n').map(flat)) {
+          const label = LABELS.find(([, pattern]) => pattern.test(plain(line)));
+          if (label) add(label[0], pageNumber, line, line.slice(line.indexOf(':') + 1).trim(), line);
+        }
+        continue;
+      }
+      const opened = !block.includes('\n') && headingOf(block, number);
+      if (opened) {
+        ({ section, number } = opened);
+        summary = SUMMARY_SECTION.test(lower);
+        heading = { text: quote, pageNumber };
+        columns = null;
+        continue;
+      }
+      if (!section || section === 'skip') continue;
+      const cells = cellsOf(block);
+      if (block.includes('\t') && TABLE_HEADER.test(plain(cells[0])) && !/\d/.test(block)) {
+        columns = cells;
+        continue;
+      }
+      const isRow = cells.length > 1;
+      const isItem = ITEM.test(block);
+      if (section === 'economic') {
+        const concept = isRow && CONCEPTS.find(([, pattern]) => pattern.test(plain(cells[0])));
+        if (concept) add(concept[0], pageNumber, quote, titleOf(concept[0], cells, columns), cells.slice(1).join(' '));
+        continue;
+      }
+      // La frase introductoria de una lista («lo siguiente:») no es una cláusula.
+      if (!isRow && !isItem && quote.endsWith(':') && !/\d/.test(quote)) continue;
+      if (section === 'coverage' && !isRow && !isItem) continue;
+      const several = isRow && severalValues(cells, columns);
+      const type =
+        section === 'coverage' && isRow && !several && NOT_COVERED.test(plain(cells[1])) ? 'exclusion' : section;
+      add(type, pageNumber, quote, titleOf(type, cells, columns), several ? '' : isRow ? cells[1] : quote);
+    }
+  }
+  return clauses;
+}
+
+const TOPICS = [
+  ['covers', ['coverage']],
+  ['you_pay', ['deductible', 'copay']],
+  ['available', ['limit']],
+  ['how_to_use', ['requirement']],
+];
+
+// Texto del PDF dirigido al asistente: se conserva como cita, nunca como explicación al asegurado.
+const ADDRESSES_ASSISTANT = /ignor[ea]\w* (sus|las|todas)|prompt del sistema|\basistente:/i;
+
+/** Puntos de la explicación para el asegurado sin modelo: los datos leídos, sin reescribirlos. */
+function outline(clauses) {
+  return TOPICS.flatMap(([topic, types]) =>
+    clauses
+      .map((clause, index) => ({ clause, index }))
+      .filter(({ clause }) => types.includes(clause.clauseType) && !ADDRESSES_ASSISTANT.test(clause.quote))
+      .slice(0, 4)
+      .map(({ clause, index }) => ({ topic, statement: clause.title.slice(0, 400), clauseIndexes: [index] })),
+  );
+}
+
+module.exports = { MAX_CLAUSES, outline, readClauses };

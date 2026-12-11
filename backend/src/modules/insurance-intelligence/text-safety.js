@@ -2,14 +2,16 @@
 const COMBINING = /\p{M}+/gu;
 const stripAccents = (value) => value.normalize('NFD').replace(COMBINING, '');
 
+/** Une una palabra partida con guion al final de línea; un «-» suelto (no aplica) se conserva. */
+const dehyphenate = (value) => String(value).replace(/(?<=\p{L})-[ \t]*\n[ \t]*(?=\p{Ll})/gu, '');
+
 /** Normalización común a ambos lados de una cita: Unicode, guiones de corte, espacios y mayúsculas. */
 const normalize = (value) =>
-  String(value)
+  dehyphenate(value)
     .normalize('NFKC')
     // El texto no confiable viaja con «‹ ›»: se compara igual que el original.
     .replace(/‹/g, '<')
     .replace(/›/g, '>')
-    .replace(/-\s*\n\s*/g, '')
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
@@ -43,7 +45,7 @@ const canonical = (token) =>
     .replace(',', '.')
     .replace(/(\.\d*?)0+$/, '$1')
     .replace(/\.$/, '');
-const numbersIn = (value) => (String(value).match(/\d+(?:(?:[.,]|\s(?=\d{3}(?!\d)))\d+)*/g) ?? []).map(canonical);
+const numbersIn = (value) => (String(value).match(/\d+(?:(?:[.,]|[^\S\t](?=\d{3}(?!\d)))\d+)*/g) ?? []).map(canonical);
 
 /** Toda cifra de la prosa generada debe constar en la evidencia citada. */
 function numbersSupported(statement, evidence) {
@@ -66,10 +68,12 @@ const keywords = (value) =>
   );
 
 module.exports = {
+  dehyphenate,
   hasForbiddenLanguage,
   keywords,
   neutralize,
   normalize,
+  numbersIn,
   numbersSupported,
   quoteMatches,
   redact,

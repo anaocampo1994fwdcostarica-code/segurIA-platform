@@ -1,42 +1,9 @@
 // Modo de pruebas SIN modelo de IA: reglas deterministas sobre el propio texto recibido.
 // Solo lo invoca deepseek.service; toda respuesta queda marcada como simulada.
-const { keywords, stripAccents } = require('./text-safety');
+const { keywords } = require('./text-safety');
 const { decide } = require('./agent-simulator');
+const { readClauses } = require('./deterministic-reader');
 const { routeQuestion } = require('./agents/routing');
-
-const HEADINGS = [
-  ['coverage', /^cobertura\b/],
-  ['exclusion', /^exclusion\b/],
-  ['deductible', /^deducible\b/],
-  ['copay', /^(copago|coaseguro)\b/],
-  ['limit', /^limite\b/],
-  ['requirement', /^requisito\b/],
-  ['waiting_period', /^(periodo|plazo) de (espera|carencia)\b/],
-];
-
-function readClauses(pages) {
-  const clauses = [];
-  for (const { pageNumber, text } of pages) {
-    for (const raw of text.split('\n')) {
-      const line = raw.trim();
-      const plain = stripAccents(line.toLowerCase());
-      const match = HEADINGS.find(([, pattern]) => pattern.test(plain));
-      if (!match || line.length < 20 || clauses.length >= 60) continue;
-      const money = /\b(CRC|USD)\s?(\d+(?:\.\d{1,2})?)\b/.exec(line);
-      const body = line.slice(line.indexOf(':') + 1).trim();
-      clauses.push({
-        clauseType: match[0],
-        title: (body || line).slice(0, 80),
-        sectionRef: null,
-        pageNumber,
-        quote: line.slice(0, 2000),
-        amount: money ? Number(money[2]) : null,
-        currency: money ? money[1] : null,
-      });
-    }
-  }
-  return clauses;
-}
 
 const quoteOf = (item) => ({ ref: item.ref, quote: item.text.slice(0, 500) });
 
