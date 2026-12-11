@@ -1,10 +1,11 @@
-const { UniqueConstraintError } = require('sequelize');
-const { PolicyBenefit, sequelize } = require('../../database/models');
+const { UniqueConstraintError, Op, fn, col } = require('sequelize');
+const { PolicyBenefit, BenefitUsage, sequelize } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const contractDocuments = require('./contract-document.service');
 const resolution = require('./contract-resolution.service');
 const documents = require('../document-management/document.service');
 const agentMemory = require('../insurance-intelligence/agent-memory.service');
+const clauses = require('./contract-clause.service');
 
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const norm = (value) => String(value).replace(/\s+/g, ' ').trim();
@@ -30,6 +31,11 @@ function numericInQuote(amount, quote) {
     return Number.isFinite(value) && value === expected;
   });
 }
+function coveragePercentInQuote(value, quote) {
+  if (value === undefined || value === null) return true;
+  const match = String(quote).match(/(?:cobertura|cubre|cubierto)[^.;\n]{0,80}?\b(\d{1,3}(?:[.,]\d{1,2})?)\s*%/i);
+  return Boolean(match && Number(match[1].replace(',', '.')) === Number(value));
+}
 
 async function add(ctx, policyId, input) {
   const sources = await contractDocuments.list(ctx, policyId);
@@ -39,9 +45,18 @@ async function add(ctx, policyId, input) {
   const page = extracted.pages.find((item) => item.pageNumber === input.sourcePage);
   if (!page?.text || !norm(page.text).includes(norm(input.sourceQuote)))
     throw new AppError(400, 'QUOTE_NOT_VERIFIED', 'La cita no coincide literalmente con la página');
-  for (const key of ['limitAmount', 'sublimitAmount', 'deductibleAmount', 'copayAmount', 'coinsurancePercent'])
+  for (const key of [
+    'limitAmount',
+    'sublimitAmount',
+    'deductibleAmount',
+    'copayAmount',
+    'coinsurancePercent',
+    'coveragePercent',
+  ])
     if (!numericInQuote(input[key], input.sourceQuote))
       throw new AppError(400, 'AMOUNT_NOT_VERIFIED', 'Una cifra no consta en la cita literal');
+  if (!coveragePercentInQuote(input.coveragePercent, input.sourceQuote))
+    throw new AppError(400, 'COVERAGE_NOT_VERIFIED', 'El porcentaje de cobertura no consta en la cita literal');
   if (input.selectionState === 'contracted' && !contractTypes.has(source.documentType))
     throw new AppError(400, 'CONTRACT_SOURCE_REQUIRED', 'Una oferta general no acredita contratación');
   let row;
@@ -143,7 +158,54 @@ function resolveBenefits(benefits, sources, asOf) {
 
 async function resolveForDate(ctx, policyId, asOf) {
   const sources = await resolution.resolve(ctx, policyId, asOf);
-  return { sources, benefits: resolveBenefits(await list(ctx, policyId), sources, asOf) };
+  const resolved = resolveBenefits(await list(ctx, policyId), sources, asOf);
+  const clauseGroups = clauses.resolveClauses(await clauses.list(ctx, policyId), sources, asOf);
+  const contractedIds = resolved
+    .filter((entry) => entry.status === 'contracted_documented')
+    .map((entry) => entry.contracted.id);
+  const usageTotals = contractedIds.length
+    ? await BenefitUsage.findAll({
+        attributes: [
+          'benefitId',
+          [fn('COUNT', col('id')), 'registeredCount'],
+          [fn('SUM', col('quantity')), 'quantityUsed'],
+        ],
+        where: {
+          benefitId: { [Op.in]: contractedIds },
+          policyId,
+          ownerUserId: ctx.userId,
+          deletedAt: null,
+          usedOn: { [Op.lte]: asOf },
+        },
+        group: ['benefitId'],
+        raw: true,
+      })
+    : [];
+  const totals = new Map(
+    usageTotals.map((row) => [
+      row.benefitId,
+      { registeredCount: Number(row.registeredCount), quantityUsed: row.quantityUsed },
+    ]),
+  );
+  const benefits = resolved.map((entry) => ({
+    ...entry,
+    tracking:
+      entry.contracted && entry.status === 'contracted_documented' ? (totals.get(entry.contracted.id) ?? null) : null,
+    conditions:
+      entry.status === 'contracted_documented'
+        ? clauseGroups
+            .filter((group) => group.clauseKey === entry.benefitKey && group.status === 'documented')
+            .flatMap((group) => group.effective)
+            .filter((clause) => ['requirement', 'procedure', 'exclusion', 'exception', 'waiting_period', 'network_condition', 'special_condition', 'territorial_restriction'].includes(clause.clauseType))
+        : [],
+  }));
+  const versionIds = [...new Set(sources.applicable.map((item) => item.legacyVersionId).filter(Boolean))];
+  let guidance = [];
+  if (sources.status === 'resolved_sources' && versionIds.length === 1) {
+    const agents = require('../insurance-intelligence/agent-events.service');
+    guidance = await agents.readPolicyGuidance(ctx, versionIds[0]);
+  }
+  return { sources, benefits, guidance };
 }
 
 module.exports = { add, list, resolveBenefits, resolveForDate };

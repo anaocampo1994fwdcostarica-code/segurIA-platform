@@ -9,5 +9,15 @@ const emitSafely = (ctx, event, payload) => jobs.emitSafely(ctx, event, payload)
 /** ¿Hay ya un análisis reciente del trámite? Para no reencolar en cada alternancia de requisito. */
 const hasRecentClaimAnalysis = (ctx, claimId, seconds) => jobs.hasRecentClaimAnalysis(ctx, claimId, seconds);
 const getEngineOverview = (ctx, options) => metrics.getEngineOverview(ctx, options);
+/** Lectura de resultados ya guardados; no encola trabajo ni llama al proveedor. */
+const readPolicyGuidance = (ctx, versionId) =>
+  jobs.views(
+    ctx,
+    ['coverage', 'exclusions'].map((kind) => ({
+      kind,
+      subjectType: 'policy_version',
+      subjectId: versionId,
+    })),
+  );
 
-module.exports = { emitSafely, getEngineOverview, hasRecentClaimAnalysis };
+module.exports = { emitSafely, getEngineOverview, hasRecentClaimAnalysis, readPolicyGuidance };

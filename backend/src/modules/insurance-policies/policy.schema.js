@@ -117,6 +117,10 @@ const benefit = z
       .string()
       .regex(/^(?:100(?:\.00?)?|\d{1,2}(?:\.\d{1,2})?)$/)
       .optional(),
+    coveragePercent: z
+      .string()
+      .regex(/^(?:100(?:\.00?)?|\d{1,2}(?:\.\d{1,2})?)$/)
+      .optional(),
     effectiveFrom: date,
     effectiveTo: date,
     sourcePage: z.number().int().min(1).max(200),
@@ -153,6 +157,21 @@ const contractClause = z
   })
   .strict()
   .refine((value) => !value.effectiveFrom || !value.effectiveTo || value.effectiveFrom <= value.effectiveTo);
+const benefitUsage = z
+  .object({
+    usedOn: z.string().refine(isCalendarDate),
+    quantity: z
+      .string()
+      .regex(/^(?:0*[1-9]\d{0,8}|\d{1,9}\.\d{1,2})$/)
+      .refine((value) => Number(value) > 0),
+    amountPaid: optionalAmount,
+    currency: z.enum(['CRC', 'USD']).optional(),
+    provider: z.string().trim().max(160).optional(),
+    notes: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .refine((value) => Boolean(value.amountPaid) === Boolean(value.currency));
+const createBenefitUsage = benefitUsage.extend({ clientKey: z.string().uuid() });
 module.exports = {
   TYPES,
   CONTRACT_DOCUMENT_TYPES,
@@ -160,6 +179,8 @@ module.exports = {
   confirmContractDocument,
   benefit,
   contractClause,
+  createBenefitUsage,
+  updateBenefitUsage: benefitUsage,
   parseCreate,
   parseVersion,
   policyMetadata,

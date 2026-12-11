@@ -56,6 +56,12 @@ async function serializeList(policy, version) {
   const insurer = policy.insurerOrganizationId
     ? await organizations.getOrganization(policy.insurerOrganizationId)
     : null;
+  const product = policy.insuranceProductId
+    ? await InsuranceProduct.findOne({
+        where: { id: policy.insuranceProductId, organizationId: policy.insurerOrganizationId },
+        attributes: ['name'],
+      })
+    : null;
   const number = policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null;
   return {
     id: policy.id,
@@ -65,6 +71,7 @@ async function serializeList(policy, version) {
     endDate: policy.endDate,
     renewalDate: policy.renewalDate,
     insurerName: insurer?.name ?? null,
+    productName: product?.name ?? null,
     status: version?.status ?? 'pending_review',
     currentVersion: version
       ? {
@@ -635,6 +642,7 @@ module.exports = {
 /** RF-17: borra pólizas, versiones y cláusulas extraídas (cascada). */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    'DELETE FROM benefit_usages WHERE owner_user_id = :userId',
     'DELETE FROM policy_benefits WHERE owner_user_id = :userId',
     'DELETE FROM policy_contract_clauses WHERE owner_user_id = :userId',
     'DELETE FROM policy_contract_documents WHERE owner_user_id = :userId',

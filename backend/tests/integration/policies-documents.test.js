@@ -14,6 +14,7 @@ const {
   OrganizationMembership,
   Policy,
   PolicyBenefit,
+  BenefitUsage,
   PolicyContractClause,
   PolicyContractDocument,
   PolicyVersion,
@@ -91,6 +92,7 @@ async function clear() {
     const policyIds = policies.map((row) => row.id);
     await AgentMemory.destroy({ where: { policyId: policyIds }, transaction });
     await PolicyContractClause.destroy({ where: { policyId: policyIds }, transaction });
+    await BenefitUsage.destroy({ where: { policyId: policyIds }, transaction });
     await PolicyBenefit.destroy({ where: { policyId: policyIds }, transaction });
     await PolicyContractDocument.destroy({ where: { policyId: policyIds }, transaction });
     await PolicyVersion.destroy({ where: { policyId: policyIds }, transaction });
@@ -361,6 +363,17 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
     copayAmount: '5000.00',
     coinsurancePercent: '20.00',
   });
+  const unsupportedCoverage = await request(app).post(benefitUrl).set('Authorization', `Bearer ${tokens.a}`).send({
+    sourceContractDocumentId: added.body.document.id,
+    benefitKey: 'porcentaje_sin_respaldo',
+    name: 'Porcentaje no respaldado',
+    selectionState: 'contracted',
+    coveragePercent: '20',
+    sourcePage: 1,
+    sourceQuote: 'deducible CRC 1000; copago CRC 5000 y coaseguro 20%',
+  });
+  expect(unsupportedCoverage.status).toBe(400);
+  expect(unsupportedCoverage.body.error).toBe('COVERAGE_NOT_VERIFIED');
   const staleMemory = await AgentMemory.create({
     userId: (await Policy.findByPk(policyId)).ownerUserId,
     agent: 'coverage_ai',
@@ -590,6 +603,52 @@ test('expediente contractual conserva el PDF heredado y agrega documentos tipado
     contracted: { limitAmount: '100000000.00' },
   });
   expect(resolvedSum.offered).toHaveLength(3);
+  const usageUrl = `${benefitUrl}/${benefit.body.benefit.id}/usages`;
+  const usageInput = {
+    clientKey: '0e98bb12-7265-43f6-bd15-6392e43ec87d',
+    usedOn: '2026-06-01',
+    quantity: '1',
+    amountPaid: '5000.00',
+    currency: 'CRC',
+    provider: 'Centro sintético',
+    notes: 'Uso sintético',
+  };
+  const usage = await request(app).post(usageUrl).set('Authorization', `Bearer ${tokens.a}`).send(usageInput);
+  expect(usage.status).toBe(201);
+  expect(usage.body.usage).toMatchObject({ provider: 'Centro sintético', notes: 'Uso sintético' });
+  expect(usage.body.usage.providerEncrypted).toBeUndefined();
+  const storedUsage = await BenefitUsage.findByPk(usage.body.usage.id);
+  expect(storedUsage.providerEncrypted).not.toContain('Centro sintético');
+  const withTracking = await request(app)
+    .get(`${benefitUrl}/resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(withTracking.body.benefits.find((item) => item.benefitKey === 'suma_asegurada').tracking).toMatchObject({
+    registeredCount: 1,
+    quantityUsed: '1.00',
+  });
+  expect((await request(app).post(usageUrl).set('Authorization', `Bearer ${tokens.a}`).send(usageInput)).status).toBe(
+    409,
+  );
+  expect((await request(app).get(usageUrl).set('Authorization', `Bearer ${tokens.b}`)).status).toBe(404);
+  expect((await request(app).get(usageUrl).set('Authorization', `Bearer ${tokens.manager}`)).status).toBe(403);
+  const changed = await request(app)
+    .patch(`${usageUrl}/${usage.body.usage.id}`)
+    .set('Authorization', `Bearer ${tokens.a}`)
+    .send({ usedOn: '2026-06-01', quantity: '2', amountPaid: '5000.00', currency: 'CRC' });
+  expect(Number(changed.body.usage.quantity)).toBe(2);
+  expect(changed.body.usage.provider).toBeNull();
+  expect((await request(app).get(usageUrl).set('Authorization', `Bearer ${tokens.a}`)).body.usages).toHaveLength(1);
+  expect(
+    (await request(app).delete(`${usageUrl}/${usage.body.usage.id}`).set('Authorization', `Bearer ${tokens.b}`)).status,
+  ).toBe(404);
+  expect(
+    (await request(app).delete(`${usageUrl}/${usage.body.usage.id}`).set('Authorization', `Bearer ${tokens.a}`)).status,
+  ).toBe(204);
+  expect((await request(app).get(usageUrl).set('Authorization', `Bearer ${tokens.a}`)).body.usages).toHaveLength(0);
+  const afterDeletion = await request(app)
+    .get(`${benefitUrl}/resolution?asOf=2026-06-01`)
+    .set('Authorization', `Bearer ${tokens.a}`);
+  expect(afterDeletion.body.benefits.find((item) => item.benefitKey === 'suma_asegurada').tracking).toBeNull();
   const after = await request(app).get(base).set('Authorization', `Bearer ${tokens.a}`);
   expect(after.body.documents).toHaveLength(3);
   const resolution = await request(app)

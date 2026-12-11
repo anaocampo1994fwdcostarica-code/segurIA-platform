@@ -9,10 +9,13 @@ const service = require('./policy.service');
 const contractDocuments = require('./contract-document.service');
 const contractResolution = require('./contract-resolution.service');
 const benefits = require('./benefit.service');
+const benefitUsages = require('./benefit-usage.service');
 const contractClauses = require('./contract-clause.service');
 const contractPolicyReader = require('../insurance-intelligence/contract-policy-reader.service');
 const {
   benefit,
+  createBenefitUsage,
+  updateBenefitUsage,
   contractClause,
   contractDocument,
   confirmContractDocument,
@@ -157,6 +160,59 @@ router.get(
   handle(async (req, res) =>
     res.json(await benefits.resolveForDate(req.accessContext, id(req.params.policyId), String(req.query.asOf ?? ''))),
   ),
+);
+router.get(
+  '/:policyId/benefits/:benefitId/usages',
+  handle(async (req, res) =>
+    res.json({
+      usages: await benefitUsages.list(req.accessContext, id(req.params.policyId), id(req.params.benefitId)),
+    }),
+  ),
+);
+router.post(
+  '/:policyId/benefits/:benefitId/usages',
+  handle(async (req, res) => {
+    const parsed = createBenefitUsage.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'INVALID_BENEFIT_USAGE', 'Revise los datos de utilización');
+    return res
+      .status(201)
+      .json({
+        usage: await benefitUsages.create(
+          req.accessContext,
+          id(req.params.policyId),
+          id(req.params.benefitId),
+          parsed.data,
+        ),
+      });
+  }),
+);
+router.patch(
+  '/:policyId/benefits/:benefitId/usages/:usageId',
+  handle(async (req, res) => {
+    const parsed = updateBenefitUsage.safeParse(req.body);
+    if (!parsed.success) throw new AppError(400, 'INVALID_BENEFIT_USAGE', 'Revise los datos de utilización');
+    return res.json({
+      usage: await benefitUsages.update(
+        req.accessContext,
+        id(req.params.policyId),
+        id(req.params.benefitId),
+        id(req.params.usageId),
+        parsed.data,
+      ),
+    });
+  }),
+);
+router.delete(
+  '/:policyId/benefits/:benefitId/usages/:usageId',
+  handle(async (req, res) => {
+    await benefitUsages.remove(
+      req.accessContext,
+      id(req.params.policyId),
+      id(req.params.benefitId),
+      id(req.params.usageId),
+    );
+    return res.status(204).end();
+  }),
 );
 router.post(
   '/:policyId/benefits',

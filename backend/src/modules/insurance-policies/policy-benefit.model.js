@@ -20,6 +20,7 @@ module.exports = (sequelize) => {
       deductibleAmount: { type: DataTypes.DECIMAL(16, 2), allowNull: true },
       copayAmount: { type: DataTypes.DECIMAL(16, 2), allowNull: true },
       coinsurancePercent: { type: DataTypes.DECIMAL(5, 2), allowNull: true },
+      coveragePercent: { type: DataTypes.DECIMAL(5, 2), allowNull: true },
       effectiveFrom: { type: DataTypes.DATEONLY, allowNull: true },
       effectiveTo: { type: DataTypes.DATEONLY, allowNull: true },
       sourcePage: { type: DataTypes.INTEGER, allowNull: false },
