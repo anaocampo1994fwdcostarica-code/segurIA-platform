@@ -13,6 +13,7 @@ const agentMemory = require('./agent-memory.service');
 const outbox = require('./orchestration/outbox');
 const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require('./text-safety');
 const { segmentPages } = require('./policy-reader-segments');
+const deterministic = require('./deterministic-reader');
 
 async function getAnalysis(ctx, policyId, versionId) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
@@ -81,11 +82,46 @@ function validateReading(output, pages) {
     .filter((item) => item.clauseIndexes.every((index) => kept.has(index)))
     .filter((item) => !hasForbiddenLanguage(item.statement) && numbersSupported(item.statement, quotes(item)))
     .map((item) => ({
+      ...(item.topic && { topic: item.topic }),
       statement: item.statement,
       pages: [...new Set(item.clauseIndexes.map((index) => kept.get(index).pageNumber))],
+      sources: item.clauseIndexes.slice(0, 3).map((index) => ({
+        pageNumber: kept.get(index).pageNumber,
+        quote: kept.get(index).quote,
+      })),
     }));
   return { clauses: [...kept.values()], summary };
 }
+
+/** El código «reconoce» el segmento si encuentra a la vez coberturas, exclusiones y montos que paga el asegurado. */
+function readingScope(pages) {
+  const types = new Set(deterministic.readClauses(pages).map((clause) => clause.clauseType));
+  const known = types.has('coverage') && types.has('exclusion') && (types.has('deductible') || types.has('copay'));
+  return known ? SUPPORT_ONLY : ALL_CLAUSES;
+}
+
+/** Añade lo leído por código que el modelo no citó; una misma fila no se muestra dos veces. */
+function withDeterministic(modelClauses, pages) {
+  const compact = (value) => value.replace(/\s+/g, ' ').trim().toLowerCase();
+  const extra = validateReading({ clauses: deterministic.readClauses(pages), summary: [] }, pages).clauses.filter(
+    (clause) =>
+      !modelClauses.some(
+        (other) =>
+          other.pageNumber === clause.pageNumber &&
+          (compact(other.quote).includes(compact(clause.quote)) ||
+            compact(clause.quote).includes(compact(other.quote))),
+      ),
+  );
+  return [...modelClauses, ...extra];
+}
+
+// Va en el objetivo y no en las instrucciones del agente: la lectura contractual comparte estas
+// últimas y allí el modelo debe entregar todas las cláusulas.
+const SUPPORT_ONLY =
+  'SegurIA ya extrae las tablas y listas de este segmento: en clauses incluya solo las que respaldan su explicación, como máximo 16. ';
+const ALL_CLAUSES = 'Entregue en clauses todas las cláusulas que identifique. ';
+const EXPLAIN =
+  'En summary explique la póliza a una persona sin conocimientos de seguros, tratándola de usted y con frases cortas, con topic covers (qué cubre), you_pay (cuánto paga la persona), available (topes y cuánto queda disponible) y how_to_use (qué debe hacer para usarla), indicando en clauseIndexes las cláusulas que respaldan cada frase. Use solo cifras que aparezcan en esas citas; no calcule montos ni reste del tope lo ya gastado; no recomiende ni asegure cobertura; omita el topic sobre el que el documento no diga nada.';
 
 async function readRedactedPages(ctx, version) {
   const { pages, characterCount } = await documents.extractOwnPolicyPages(ctx, version.documentId);
@@ -118,7 +154,12 @@ async function runReading(ctx, version, previous, memoryGeneration) {
       clausesByEvidence.set(`${clause.clauseType}:${clause.pageNumber}:${clause.quote}`, clause);
     for (const item of result.reading.summary) summariesByText.set(`${item.statement}:${item.pages.join(',')}`, item);
   }
-  const reading = { clauses: [...clausesByEvidence.values()], summary: [...summariesByText.values()] };
+  // Con el modelo real, las listas completas las aporta el lector determinista: el modelo explica.
+  const modelRead = runs.some((run) => run.mode !== 'simulated') ? [...clausesByEvidence.values()] : null;
+  const reading = {
+    clauses: modelRead ? withDeterministic(modelRead, pages) : [...clausesByEvidence.values()],
+    summary: [...summariesByText.values()],
+  };
   const found = reading.clauses.length > 0;
   const runId = rootRun.id;
   const sumUsage = (key) => {
@@ -137,6 +178,8 @@ async function runReading(ctx, version, previous, memoryGeneration) {
     latencyMs: Date.now() - started,
   };
   const processing = {
+    // Origen mixto declarado: cuántas cláusulas aportó el código a una lectura con modelo.
+    deterministicClauses: modelRead ? reading.clauses.length - modelRead.length : reading.clauses.length,
     totalPages: pages.length,
     pagesProcessed: pagesProcessed.size,
     pagesWithoutText: pages.filter((page) => page.text.length === 0).length,
@@ -218,7 +261,7 @@ async function readWithAgent(ctx, version, segment, documentPageCount, segmentCo
         segmentNumber: segment.index,
         segmentCount,
       },
-      objective: `Analice el segmento ${segment.index} de ${segmentCount} del documento completo de ${documentPageCount} páginas (páginas originales ${segment.pages.filter((page) => !page.boundaryContext).at(0).pageNumber}–${segment.pages.filter((page) => !page.boundaryContext).at(-1).pageNumber}). Lea todas las páginas de este segmento. La página marcada como contexto conserva el final del segmento anterior; úsela solo para interpretar cláusulas que continúan. Cite la página original y no infiera información.`,
+      objective: `Analice el segmento ${segment.index} de ${segmentCount} del documento completo de ${documentPageCount} páginas (páginas originales ${segment.pages.filter((page) => !page.boundaryContext).at(0).pageNumber}–${segment.pages.filter((page) => !page.boundaryContext).at(-1).pageNumber}). Lea todas las páginas de este segmento. La página marcada como contexto conserva el final del segmento anterior; úsela solo para interpretar cláusulas que continúan. Cite la página original y no infiera información. ${readingScope(segment.pages)}${EXPLAIN}`,
     });
     if (outcome.kind === 'limit' || outcome.kind === 'clarification') throw incomplete(outcome.run);
   } catch (error) {

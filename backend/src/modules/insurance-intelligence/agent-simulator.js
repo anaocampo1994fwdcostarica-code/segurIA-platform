@@ -204,7 +204,7 @@ function financial(input, tools) {
 }
 
 function reader(input, tools) {
-  const { readClauses } = require('./llm-simulator');
+  const { outline, readClauses } = require('./deterministic-reader');
   const { state } = input;
   const { can, last, call } = tools;
   if (input.input?.segmentNumber) {
@@ -224,10 +224,7 @@ function reader(input, tools) {
       });
     const clauses = readClauses(read);
     return call('finalizar_respuesta', {
-      summary: clauses.slice(0, 6).map((clause, index) => ({
-        statement: clause.quote.slice(0, 400),
-        clauseIndexes: [index],
-      })),
+      summary: outline(clauses),
       clauses,
     });
   }
@@ -242,10 +239,7 @@ function reader(input, tools) {
   const pages = reads.flatMap((item) => item.data.paginas.map((p) => ({ pageNumber: p.pagina, text: p.texto })));
   const clauses = readClauses(pages);
   return call('finalizar_respuesta', {
-    summary: clauses.slice(0, 6).map((clause, index) => ({
-      statement: clause.quote.slice(0, 400),
-      clauseIndexes: [index],
-    })),
+    summary: outline(clauses),
     clauses,
   });
 }

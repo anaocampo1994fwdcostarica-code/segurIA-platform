@@ -1,7 +1,7 @@
 // Tope de salida por agente. Las instrucciones versionadas viven en agents/definitions.js e
 // agents/instructions.js (ADR 0032).
 const AGENT_PROFILES = Object.freeze({
-  policy_reader: { maxTokens: 4096 },
+  policy_reader: { maxTokens: 6144 },
   coverage_ai: { maxTokens: 2048 },
   exclusion_ai: { maxTokens: 2048 },
   cost_advisor: { maxTokens: 2048 },

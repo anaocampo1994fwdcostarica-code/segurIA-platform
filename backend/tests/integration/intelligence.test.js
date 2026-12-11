@@ -330,9 +330,21 @@ describe('documentos problemáticos', () => {
       ]),
     );
 
+    // La explicación persiste por pregunta, con la cita que la respalda.
     const persisted = await as('titular').get(`${base(target)}/analysis`);
     expect(persisted.body.processing).toEqual(response.body.processing);
+    expect(persisted.body.summary).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ topic: 'covers', sources: [expect.objectContaining({ pageNumber: 31 })] }),
+        expect.objectContaining({ topic: 'you_pay' }),
+      ]),
+    );
     expect(persisted.body.clauses.map((clause) => clause.pageNumber)).toContain(39);
+    // El listado conserva el orden de lectura del documento.
+    expect(persisted.body.clauses.map((clause) => clause.quote)).toEqual(
+      response.body.clauses.map((clause) => clause.quote),
+    );
+    expect(persisted.body.clauses.map((clause) => clause.pageNumber)).toEqual([1, 19, 31, 35, 39]);
     const page = await as('titular').get(`${base(target)}/pages/39`);
     expect(page.body.text).toContain(response.body.clauses.find((clause) => clause.pageNumber === 39).quote);
   });

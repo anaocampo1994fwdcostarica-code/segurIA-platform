@@ -74,7 +74,9 @@ test('PolicyReader descarta cláusulas inventadas y el resumen que dependía de 
   expect(reading.clauses).toHaveLength(2);
   expect(reading.clauses[1]).toMatchObject({ amount: null, currency: null, sectionRef: null });
   expect(reading.clauses[1].title).toBe(quote.slice(0, 80));
-  expect(reading.summary).toEqual([{ statement: 'Incluye hospitalización.', pages: [1] }]);
+  expect(reading.summary).toEqual([
+    { statement: 'Incluye hospitalización.', pages: [1], sources: [{ pageNumber: 1, quote }] },
+  ]);
 });
 
 test('los contratos rechazan campos adicionales y puntos sin cita', () => {
