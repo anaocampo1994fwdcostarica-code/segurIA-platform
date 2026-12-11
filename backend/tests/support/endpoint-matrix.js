@@ -55,6 +55,10 @@ const MATRIX = Object.fromEntries([
     // ADR 0034: lecturas de resultados de agentes; nunca llaman al modelo.
     'GET /api/policies/:policyId/versions/:versionId/insights',
     'GET /api/policies/:policyId/cost-estimates',
+    'GET /api/policies/:policyId/cost-setup',
+    'POST /api/policies/:policyId/cost-conditions',
+    'POST /api/policies/:policyId/cost-calculations',
+    'GET /api/policies/:policyId/cost-calculations',
     'GET /api/claims/:claimId/insights',
     'GET /api/documents/insights',
     'GET /api/finance/insights',

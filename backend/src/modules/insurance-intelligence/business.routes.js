@@ -3,6 +3,7 @@
 // Cada router se monta ANTES del router de su dominio y autentica por ruta (no con router.use), para
 // no bloquear las rutas de otros roles del mismo prefijo (p. ej. documentos del gestor).
 const express = require('express');
+const { rateLimit } = require('express-rate-limit');
 const requireAuth = require('../../middlewares/require-auth');
 const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
@@ -11,6 +12,7 @@ const policies = require('../insurance-policies/policy.service');
 const { consumption } = require('./consumption-limit');
 const schema = require('./business.schema');
 const service = require('./business.service');
+const costs = require('./cost-estimate.service');
 
 const insured = [requireAuth(), requireRole('insured'), attachAccessContext()];
 const handle =
@@ -62,6 +64,43 @@ policyInsightsRouter.get(
   handle(async (ctx, req) => ({
     estimates: await service.listCostEstimates(ctx, schema.parseId(req.params.policyId)),
   })),
+);
+
+// Estimar costos (determinista, sin modelo): lectura local del PDF; límite propio por usuario.
+const costReads = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  keyGenerator: (req) => req.auth.userId,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'RATE_LIMITED', message: 'Demasiadas consultas' }),
+});
+const policyId = (req) => schema.parseId(req.params.policyId);
+policyInsightsRouter.get(
+  '/:policyId/cost-setup',
+  insured,
+  costReads,
+  handle(async (ctx, req) => costs.setup(ctx, policyId(req), schema.parse('costSetup', req.query).versionId)),
+);
+policyInsightsRouter.post(
+  '/:policyId/cost-conditions',
+  insured,
+  costReads,
+  handle(async (ctx, req) => costs.conditions(ctx, policyId(req), schema.parse('costConditions', req.body))),
+);
+policyInsightsRouter.post(
+  '/:policyId/cost-calculations',
+  insured,
+  costReads,
+  handle(
+    async (ctx, req) => costs.calculateAndRecord(ctx, policyId(req), schema.parse('costCalculation', req.body)),
+    201,
+  ),
+);
+policyInsightsRouter.get(
+  '/:policyId/cost-calculations',
+  insured,
+  handle(async (ctx, req) => costs.history(ctx, policyId(req))),
 );
 
 const claimInsightsRouter = express.Router();

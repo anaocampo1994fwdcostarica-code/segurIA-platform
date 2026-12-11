@@ -30,7 +30,15 @@ function createPolicyPdf(pages = SYNTHETIC_PAGES) {
   const kids = pages.map((_, index) => `${3 + index * 2} 0 R`).join(' ');
   objects.push(`<< /Type /Pages /Kids [${kids}] /Count ${pages.length} >>`);
   pages.forEach((lines, index) => {
-    const stream = lines.map((line, row) => `BT /F1 10 Tf 30 ${760 - row * 22} Td (${escape(line)}) Tj ET`).join('\n');
+    // Una línea con tabuladores se coloca en celdas (columnas) para simular tablas del PDF.
+    const stream = lines
+      .map((line, row) =>
+        line
+          .split('\t')
+          .map((cell, column) => `BT /F1 10 Tf ${30 + column * 190} ${760 - row * 22} Td (${escape(cell)}) Tj ET`)
+          .join('\n'),
+      )
+      .join('\n');
     objects.push(
       `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 ${3 + pages.length * 2} 0 R >> >> /Contents ${4 + index * 2} 0 R >>`,
       `<< /Length ${Buffer.byteLength(stream, 'latin1')} >>\nstream\n${stream}\nendstream`,
