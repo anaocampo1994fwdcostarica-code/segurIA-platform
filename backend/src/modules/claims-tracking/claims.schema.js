@@ -23,13 +23,31 @@ const STATUSES = [
   'rejected',
   'paid',
   'closed',
+  'ready_to_send',
+  'partially_paid',
 ];
+const CARE_TYPES = [
+  'psychology',
+  'physiotherapy',
+  'general',
+  'specialist',
+  'medication',
+  'laboratory',
+  'diagnostics',
+  'hospitalization',
+  'other',
+];
+const STATUS_GROUPS = ['pending', 'paid'];
+const providerName = z.string().trim().min(2).max(160);
 
 const createClaim = z
   .object({
     policyId: UUID,
-    claimType: z.enum(CLAIM_TYPES),
-    title: z.string().trim().min(3).max(160),
+    claimType: z.enum(CLAIM_TYPES).optional().default('reimbursement'),
+    careType: z.enum(CARE_TYPES).optional(),
+    title: z.string().trim().min(3).max(160).optional(),
+    providerName: providerName.optional(),
+    amountPaidProvider: money.optional(),
     description: z.string().trim().max(2000).optional().default(''),
     eventDate: date,
     nextDeadline: date.optional().nullable(),
@@ -40,7 +58,15 @@ const createClaim = z
   })
   .refine(({ eventDate, nextDeadline }) => !nextDeadline || nextDeadline >= eventDate, {
     message: 'La fecha de seguimiento no puede preceder al evento',
-  });
+  })
+  .refine(({ title, careType }) => Boolean(title || careType), { message: 'Indique el tipo de atención' })
+  .refine(
+    ({ amountPaidProvider, amountRequested }) =>
+      !amountPaidProvider || Number(amountRequested) <= Number(amountPaidProvider),
+    {
+      message: 'El monto solicitado no puede superar lo pagado al proveedor',
+    },
+  );
 const updateClaim = z
   .object({
     title: z.string().trim().min(3).max(160).optional(),
@@ -50,6 +76,11 @@ const updateClaim = z
     status: z.enum(STATUSES).optional(),
     amountApproved: optionalMoney.nullable(),
     externalReference: z.string().trim().max(120).nullable().optional(),
+    careType: z.enum(CARE_TYPES).optional(),
+    providerName: providerName.nullable().optional(),
+    amountPaidProvider: money.optional(),
+    amountRequested: money.optional(),
+    submittedOn: date.optional(),
     note: z.string().trim().max(1000).optional(),
   })
   .refine((body) => Object.keys(body).some((key) => key !== 'note'), { message: 'Debe indicar cambios' })
@@ -107,6 +138,9 @@ const addReceipt = z.object({
 const listFilter = z
   .object({
     status: z.enum(STATUSES).optional(),
+    group: z.enum(STATUS_GROUPS).optional(),
+    careType: z.enum(CARE_TYPES).optional(),
+    insurerId: UUID.optional(),
     claimType: z.enum(CLAIM_TYPES).optional(),
     policyId: UUID.optional(),
     currency: z.enum(['CRC', 'USD']).optional(),
@@ -121,6 +155,7 @@ function parse(schema, input) {
   return result.success ? result.data : null;
 }
 module.exports = {
+  CARE_TYPES,
   STATUSES,
   addReceipt,
   attachDocument,

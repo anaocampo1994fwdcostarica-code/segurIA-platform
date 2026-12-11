@@ -59,6 +59,14 @@ router.post(
   }),
 );
 router.get(
+  '/summary',
+  handle(async (ctx, req, res) => res.json({ summary: await service.summary(ctx) })),
+);
+router.get(
+  '/:claimId/email-draft',
+  handle(async (ctx, req, res) => res.json({ draft: await service.emailDraft(ctx, id(req.params.claimId)) })),
+);
+router.get(
   '/:claimId',
   handle(async (ctx, req, res) => res.json({ claim: await service.get(ctx, id(req.params.claimId)) })),
 );

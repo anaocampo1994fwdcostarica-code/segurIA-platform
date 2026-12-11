@@ -84,7 +84,7 @@ async function getInsuredDashboard(ctx, now = new Date()) {
       receiptsToConfirm: ownClaims
         .filter(
           (claim) =>
-            ['approved', 'partially_approved'].includes(claim.status) &&
+            ['approved', 'partially_approved', 'partially_paid'].includes(claim.status) &&
             Number(claim.amountReceived) < Number(claim.amountApproved ?? 0),
         )
         .map(({ id, title, status, amountApproved, amountReceived, currency }) => ({

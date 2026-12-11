@@ -72,7 +72,7 @@ async function summary(ctx, filter = {}) {
     ...(filter.policyId && { policyId: filter.policyId }),
     ...dateRange(filter.from, filter.to, 'incurredOn'),
   };
-  const [expenseGroups, receipts, expenseMonths, receiptMonths] = await Promise.all([
+  const [expenseGroups, receipts, expenseMonths, receiptMonths, claimSpend] = await Promise.all([
     PersonalExpense.findAll({
       where: expenseWhere,
       attributes: ['currency', 'expenseType', [fn('SUM', col('amount')), 'total']],
@@ -101,6 +101,7 @@ async function summary(ctx, filter = {}) {
       },
     ),
     filter.expenseType ? [] : claims.aggregateReceipts(ctx, { ...filter, monthly: true }),
+    filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, filter),
   ]);
   const totals = new Map();
   const bucket = (currency) => {
@@ -163,12 +164,14 @@ async function summary(ctx, filter = {}) {
     from: filter.from ?? null,
     to: filter.to ?? null,
     policyId: filter.policyId ?? null,
+    // Gasto médico de «Mis reembolsos» por moneda (mismos registros, sin copiarlos a gastos personales).
+    claimSpend,
     currencies: [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
     monthly: [...monthly.values()].sort(
       (a, b) => a.month.localeCompare(b.month) || a.currency.localeCompare(b.currency),
     ),
     methodology:
-      'Montos por moneda, sin conversión. Reembolsos recibidos provienen de claim_receipts; no se duplican como gastos.',
+      'Montos por moneda, sin conversión. Reembolsos recibidos provienen de claim_receipts; no se duplican como gastos. El gasto médico de los reembolsos se agrupa por fecha de atención y lo recuperado, por fecha de pago.',
   };
 }
 

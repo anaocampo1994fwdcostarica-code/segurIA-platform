@@ -1,4 +1,4 @@
-const { Op } = require('sequelize');
+const { Op, QueryTypes } = require('sequelize');
 const {
   sequelize,
   ClaimRequirement,
@@ -18,15 +18,49 @@ const catalogs = require('../catalogs/catalog.service');
 const organizations = require('../organizations/organization.service');
 const agentOutbox = require('../insurance-intelligence/agent-outbox.service');
 const expedientPdf = require('./expedient-pdf.service');
+const assistance = require('../assistance/assistance.service');
 
 const notFound = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
+// Etiquetas del tipo de atención (también sirven para buscar por texto y para titular el trámite).
+const CARE_LABELS = Object.freeze({
+  psychology: 'Consulta de psicología',
+  physiotherapy: 'Fisioterapia',
+  general: 'Consulta general',
+  specialist: 'Consulta de especialidad',
+  medication: 'Medicamentos',
+  laboratory: 'Exámenes de laboratorio',
+  diagnostics: 'Estudios diagnósticos',
+  hospitalization: 'Hospitalización',
+  other: 'Otra atención',
+});
+// «Trámites abiertos»: ya presentados y sin respuesta final. Un monto aprobado pendiente de pago
+// se informa aparte (approvedPending) para no mezclar lo que se espera con lo que ya se resolvió.
+const OPEN_STATUSES = ['submitted', 'in_review', 'information_required'];
+const APPROVED_STATUSES = ['approved', 'partially_approved', 'partially_paid'];
+const PENDING_GROUP = [
+  'draft',
+  'ready_to_send',
+  'submitted',
+  'in_review',
+  'information_required',
+  'approved',
+  'partially_approved',
+  'partially_paid',
+];
+const normalizeText = (value) =>
+  String(value)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 const TRANSITIONS = Object.freeze({
-  draft: ['submitted', 'closed'],
+  draft: ['ready_to_send', 'submitted', 'closed'],
+  ready_to_send: ['draft', 'submitted', 'closed'],
   submitted: ['in_review', 'information_required', 'approved', 'partially_approved', 'rejected', 'closed'],
   in_review: ['information_required', 'approved', 'partially_approved', 'rejected', 'closed'],
   information_required: ['submitted', 'in_review', 'approved', 'partially_approved', 'rejected', 'closed'],
-  approved: ['paid', 'closed'],
-  partially_approved: ['paid', 'closed'],
+  approved: ['paid', 'partially_paid', 'closed'],
+  partially_approved: ['paid', 'partially_paid', 'closed'],
+  partially_paid: ['paid', 'closed'],
   rejected: ['closed'],
   paid: ['closed'],
   closed: [],
@@ -60,6 +94,29 @@ function daysUntil(date) {
     (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / 86400000,
   );
 }
+/**
+ * Cálculos financieros en centavos (sin decimales binarios). «Costo original» es lo pagado al
+ * proveedor; en seguimientos anteriores a este módulo, que no lo guardaban, se usa lo solicitado.
+ * Porcentaje recuperado = recibido ÷ costo original (no es el porcentaje contractual de cobertura).
+ */
+function financials(row) {
+  const costSource = row.amountPaidProvider ? 'provider' : 'requested';
+  const cost = toMinor(row.amountPaidProvider ?? row.amountRequested);
+  const received = toMinor(row.amountReceived);
+  const approved = row.amountApproved === null || row.amountApproved === undefined ? null : toMinor(row.amountApproved);
+  const unrecovered = cost > received ? cost - received : 0n;
+  return {
+    costOriginal: fromMinor(cost),
+    costSource,
+    amountRequested: row.amountRequested,
+    amountApproved: row.amountApproved ?? null,
+    amountReceived: row.amountReceived,
+    approvedPending: approved === null ? null : fromMinor(approved > received ? approved - received : 0n),
+    unrecovered: fromMinor(unrecovered),
+    unrecoveredIsFinal: ['paid', 'rejected', 'closed'].includes(row.status),
+    recoveredPercent: cost > 0n ? Number((received * 10000n) / cost) / 100 : 0,
+  };
+}
 function serialize(row) {
   const deadlineDays = daysUntil(row.nextDeadline);
   return {
@@ -81,6 +138,13 @@ function serialize(row) {
     amountReceived: row.amountReceived,
     currency: row.currency,
     externalReference: row.externalReference,
+    trackingNumber: row.externalReference,
+    careType: row.careType,
+    careLabel: row.careType ? CARE_LABELS[row.careType] : row.title,
+    providerName: row.providerName,
+    amountPaidProvider: row.amountPaidProvider,
+    submittedOn: row.submittedOn,
+    finance: financials(row),
     requirements: row.requirements?.map(serializeRequirement) ?? [],
     documents:
       row.documents?.map((item) => ({
@@ -139,13 +203,30 @@ async function findOwn(ctx, id, { detail = false, transaction } = {}) {
 async function list(ctx, filter = {}) {
   const where = { ...ownerScope(ctx) };
   for (const key of ['status', 'claimType', 'policyId', 'currency']) if (filter[key]) where[key] = filter[key];
+  if (filter.group === 'pending' && filter.status && !PENDING_GROUP.includes(filter.status)) return [];
   if (filter.from || filter.to)
     where.eventDate = { ...(filter.from && { [Op.gte]: filter.from }), ...(filter.to && { [Op.lte]: filter.to }) };
+  if (filter.careType) where.careType = filter.careType;
+  if (filter.group === 'paid') where.status = 'paid';
+  if (filter.group === 'pending') where.status = filter.status ?? { [Op.in]: PENDING_GROUP };
+  if (filter.insurerId) {
+    const own = await policies.listOwnPolicyIdsByInsurer(ctx, filter.insurerId);
+    where.policyId = { [Op.in]: filter.policyId ? own.filter((id) => id === filter.policyId) : own };
+  }
   if (filter.q) {
     const q = `%${filter.q.replace(/[\\%_]/g, '\\$&')}%`;
-    where[Op.or] = [{ title: { [Op.iLike]: q } }, { externalReference: { [Op.iLike]: q } }];
+    const needle = normalizeText(filter.q);
+    const careCodes = Object.entries(CARE_LABELS)
+      .filter(([, label]) => normalizeText(label).includes(needle))
+      .map(([code]) => code);
+    where[Op.or] = [
+      { title: { [Op.iLike]: q } },
+      { externalReference: { [Op.iLike]: q } },
+      { providerName: { [Op.iLike]: q } },
+      ...(careCodes.length ? [{ careType: { [Op.in]: careCodes } }] : []),
+    ];
   }
-  const rows = await ClaimTracking.findAll({ where, include: includes(), order: [['updatedAt', 'DESC']], limit: 200 });
+  const rows = await ClaimTracking.findAll({ where, include: includes(), order: [['createdAt', 'DESC']], limit: 200 });
   const output = rows.map(serialize);
   if (output.length) {
     const evidence = await ClaimRequirementEvidence.findAll({
@@ -280,6 +361,8 @@ async function create(ctx, input) {
         (item) => item.confirmed && item.clauseType === 'requirement',
       )
     : [];
+  if (input.amountPaidProvider && toMinor(input.amountRequested) > toMinor(input.amountPaidProvider))
+    throw new AppError(400, 'REQUESTED_EXCEEDS_PAID', 'El monto solicitado no puede superar lo pagado al proveedor');
   const row = await sequelize.transaction(async (transaction) => {
     const claim = await ClaimTracking.create(
       {
@@ -287,7 +370,10 @@ async function create(ctx, input) {
         policyId: policy.id,
         claimType: input.claimType,
         insuranceType: policy.policyType,
-        title: input.title,
+        careType: input.careType ?? null,
+        providerName: input.providerName || null,
+        amountPaidProvider: input.amountPaidProvider ?? null,
+        title: input.title || CARE_LABELS[input.careType],
         description: input.description || null,
         status: 'draft',
         eventDate: input.eventDate,
@@ -306,7 +392,7 @@ async function create(ctx, input) {
         actorUserId: ctx.userId,
         fromStatus: null,
         toStatus: 'draft',
-        note: input.note || 'Se creó el seguimiento personal.',
+        note: input.note || 'Se creó el reembolso en preparación.',
         occurredAt: new Date(),
       },
       { transaction },
@@ -350,6 +436,36 @@ async function update(ctx, id, input) {
     }
     if (changes.status && changes.status !== row.status && !TRANSITIONS[row.status].includes(changes.status))
       throw new AppError(409, 'INVALID_CLAIM_TRANSITION', 'El cambio de estado no es válido');
+    if (changes.status === 'partially_paid' && row.status !== 'partially_paid')
+      throw new AppError(409, 'USE_RECEIPT', 'El pago parcial se registra con «Registrar pago recibido»');
+    const requestedMinor = toMinor(changes.amountRequested ?? row.amountRequested);
+    const paidMinor = toMinor(
+      changes.amountPaidProvider ?? row.amountPaidProvider ?? changes.amountRequested ?? row.amountRequested,
+    );
+    if (changes.amountRequested !== undefined && (row.amountApproved !== null || toMinor(row.amountReceived) > 0n))
+      throw new AppError(
+        409,
+        'REQUESTED_LOCKED',
+        'El monto solicitado no cambia después de la aprobación o de un pago',
+      );
+    if (
+      (changes.amountRequested !== undefined || changes.amountPaidProvider !== undefined) &&
+      requestedMinor > paidMinor
+    )
+      throw new AppError(400, 'REQUESTED_EXCEEDS_PAID', 'El monto solicitado no puede superar lo pagado al proveedor');
+    if (changes.amountPaidProvider !== undefined && paidMinor < toMinor(row.amountReceived))
+      throw new AppError(400, 'PAID_BELOW_RECEIVED', 'Lo pagado al proveedor no puede ser menor a lo ya recibido');
+    if (changes.eventDate && !changes.submittedOn && row.submittedOn && changes.eventDate > row.submittedOn)
+      throw new AppError(400, 'INVALID_EVENT_DATE', 'La fecha de atención no puede ser posterior a la de presentación');
+    if (changes.submittedOn !== undefined) {
+      if (changes.submittedOn < eventDate)
+        throw new AppError(400, 'INVALID_SUBMISSION_DATE', 'La fecha de presentación no puede preceder a la atención');
+      if (changes.submittedOn > new Date().toISOString().slice(0, 10))
+        throw new AppError(400, 'INVALID_SUBMISSION_DATE', 'La fecha de presentación no puede ser futura');
+    }
+    if (changes.status === 'submitted' && !row.submittedOn && !changes.submittedOn)
+      changes.submittedOn =
+        new Date().toISOString().slice(0, 10) < eventDate ? eventDate : new Date().toISOString().slice(0, 10);
     const approvedAmount = changes.amountApproved ?? row.amountApproved;
     if (changes.amountApproved === null && toMinor(row.amountReceived) > 0n)
       throw new AppError(
@@ -375,6 +491,13 @@ async function update(ctx, id, input) {
       throw new AppError(409, 'CLAIM_NOT_FULLY_RECEIVED', 'El monto aprobado todavía no se ha recibido por completo');
     const previous = row.status;
     if (changes.status === 'submitted' && !row.submittedAt) changes.submittedAt = new Date();
+    if (
+      changes.amountApproved &&
+      !changes.status &&
+      row.status === 'partially_paid' &&
+      toMinor(changes.amountApproved) === toMinor(row.amountReceived)
+    )
+      changes.status = 'paid';
     await row.update(changes, { transaction });
     if (Object.keys(changes).length)
       await appendStep(
@@ -818,11 +941,23 @@ async function addReceipt(ctx, claimId, input) {
       transaction,
     });
     if (!row) throw notFound();
-    if (!row.amountApproved || !['approved', 'partially_approved', 'paid'].includes(row.status))
+    if (!row.amountApproved || !['approved', 'partially_approved', 'partially_paid'].includes(row.status))
       throw new AppError(409, 'CLAIM_NOT_APPROVED', 'Solo puede registrar pagos de un monto aprobado');
     const received = toMinor(row.amountReceived);
     const approved = toMinor(row.amountApproved);
     const next = received + toMinor(input.amount);
+    // Doble clic o reenvío: el mismo abono (monto, fecha y referencia) dentro de 5 s no se duplica.
+    const recent = await ClaimReceipt.findOne({
+      where: {
+        claimTrackingId: row.id,
+        amount: input.amount,
+        receivedOn: input.receivedOn,
+        reference: input.reference || null,
+        createdAt: { [Op.gte]: new Date(Date.now() - 5000) },
+      },
+      transaction,
+    });
+    if (recent) throw new AppError(409, 'DUPLICATE_RECEIPT', 'Este pago ya se registró hace un momento');
     if (next > approved)
       throw new AppError(400, 'RECEIPT_EXCEEDS_APPROVED', 'El acumulado recibido supera el monto aprobado');
     await ClaimReceipt.create(
@@ -838,7 +973,14 @@ async function addReceipt(ctx, claimId, input) {
     );
     const previous = row.status;
     const paid = next === approved;
-    await row.update({ amountReceived: fromMinor(next), status: paid ? 'paid' : row.status }, { transaction });
+    await row.update({ amountReceived: fromMinor(next), status: paid ? 'paid' : 'partially_paid' }, { transaction });
+    if (previous !== row.status)
+      await agentOutbox.recordEvent(
+        ctx,
+        'claim_status_changed',
+        { claimId: row.id },
+        { transaction, detail: { status: row.status, at: new Date().toISOString() } },
+      );
     await appendStep(
       row,
       ctx,
@@ -849,6 +991,131 @@ async function addReceipt(ctx, claimId, input) {
     );
     return serialize(await findOwn(ctx, row.id, { detail: true, transaction }));
   });
+}
+
+/**
+ * Gasto médico de los reembolsos por moneda para «Mis finanzas». Se calcula sobre los mismos registros
+ * (no se copia a personal_expenses), así que un pago recibido nunca se cuenta dos veces.
+ * El gasto médico se agrupa por fecha de atención; lo asumido solo cuenta trámites ya resueltos.
+ */
+async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
+  ownerScope(ctx);
+  const cost = 'COALESCE(amount_paid_provider, amount_requested)';
+  const rows = await sequelize.query(
+    `SELECT currency, count(*)::int AS total,
+            COALESCE(sum(${cost}), 0)::text AS medical_spend,
+            COALESCE(sum(amount_received), 0)::text AS received,
+            COALESCE(sum(GREATEST(${cost} - amount_received, 0)) FILTER (WHERE status IN ('paid','rejected','closed')), 0)::text AS assumed,
+            COALESCE(sum(amount_approved - amount_received) FILTER (WHERE status IN (:approved)), 0)::text AS approved_pending,
+            count(*) FILTER (WHERE status IN (:open))::int AS open_count
+       FROM claim_trackings
+      WHERE user_id = :userId
+        AND (CAST(:fromDate AS date) IS NULL OR event_date >= CAST(:fromDate AS date))
+        AND (CAST(:toDate AS date) IS NULL OR event_date <= CAST(:toDate AS date))
+        AND (CAST(:currency AS text) IS NULL OR currency = CAST(:currency AS text))
+        AND (CAST(:policyId AS uuid) IS NULL OR policy_id = CAST(:policyId AS uuid))
+      GROUP BY currency ORDER BY currency`,
+    {
+      replacements: {
+        userId: ctx.userId,
+        fromDate: from ?? null,
+        toDate: to ?? null,
+        currency: currency ?? null,
+        policyId: policyId ?? null,
+        approved: APPROVED_STATUSES,
+        open: OPEN_STATUSES,
+      },
+      type: QueryTypes.SELECT,
+    },
+  );
+  return rows.map((row) => ({
+    currency: row.currency,
+    count: row.total,
+    openCount: row.open_count,
+    medicalSpend: Number(row.medical_spend).toFixed(2),
+    received: Number(row.received).toFixed(2),
+    assumed: Number(row.assumed).toFixed(2),
+    approvedPending: Number(row.approved_pending).toFixed(2),
+  }));
+}
+
+/** Indicadores de «Mis reembolsos»: salen de la base de datos y se separan por moneda (nunca se suman CRC y USD). */
+async function summary(ctx) {
+  ownerScope(ctx);
+  const rows = await sequelize.query(
+    `SELECT currency,
+            count(*)::int AS total,
+            count(*) FILTER (WHERE status = 'paid')::int AS paid_count,
+            count(*) FILTER (WHERE status IN (:open))::int AS open_count,
+            COALESCE(sum(amount_requested), 0)::text AS total_requested,
+            COALESCE(sum(amount_received), 0)::text AS total_received,
+            COALESCE(sum(amount_requested) FILTER (WHERE status IN (:open)), 0)::text AS open_requested,
+            COALESCE(sum(amount_approved - amount_received) FILTER (WHERE status IN (:approved)), 0)::text AS approved_pending,
+            COALESCE(sum(COALESCE(amount_paid_provider, amount_requested)), 0)::text AS total_cost
+       FROM claim_trackings WHERE user_id = :userId GROUP BY currency ORDER BY currency`,
+    { replacements: { userId: ctx.userId, open: OPEN_STATUSES, approved: APPROVED_STATUSES }, type: QueryTypes.SELECT },
+  );
+  const byCurrency = rows.map((row) => ({
+    currency: row.currency,
+    count: row.total,
+    paidCount: row.paid_count,
+    openCount: row.open_count,
+    totalRequested: Number(row.total_requested).toFixed(2),
+    totalReceived: Number(row.total_received).toFixed(2),
+    openRequested: Number(row.open_requested).toFixed(2),
+    approvedPending: Number(row.approved_pending).toFixed(2),
+    totalCost: Number(row.total_cost).toFixed(2),
+  }));
+  return {
+    totalCount: byCurrency.reduce((sum, item) => sum + item.count, 0),
+    paidCount: byCurrency.reduce((sum, item) => sum + item.paidCount, 0),
+    openCount: byCurrency.reduce((sum, item) => sum + item.openCount, 0),
+    byCurrency,
+  };
+}
+
+const money = (value, currency) =>
+  `${currency === 'USD' ? 'US$' : '₡'}${Number(value).toLocaleString('es-CR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+const shortDate = (iso) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '');
+/**
+ * Borrador del correo para la aseguradora. SegurIA no envía nada: el destinatario sale del contacto
+ * de reembolsos que registró la aseguradora (rol con «reembolso» y correo); si no existe, se devuelve
+ * null y la lista de contactos disponibles. Nunca se inventa una dirección.
+ */
+async function emailDraft(ctx, claimId) {
+  const row = await findOwn(ctx, claimId);
+  const contacts = await assistance.contactsForPolicy(ctx, row.policyId);
+  const official = contacts.find((contact) => contact.email && /reembols/i.test(contact.role ?? '')) ?? null;
+  const label = row.careType ? CARE_LABELS[row.careType] : row.title;
+  const subject = `Solicitud de reembolso: ${label}, atención del ${shortDate(row.eventDate)}${
+    row.externalReference ? `, seguimiento ${row.externalReference}` : ''
+  }`;
+  const lines = [
+    'Estimados señores:',
+    '',
+    `Les solicito el reembolso de la siguiente atención médica: ${label}, realizada el ${shortDate(row.eventDate)}${
+      row.providerName ? ` con ${row.providerName}` : ''
+    }.`,
+    `Monto solicitado: ${money(row.amountRequested, row.currency)}.`,
+    ...(row.externalReference ? [`Número de seguimiento: ${row.externalReference}.`] : []),
+    '',
+    'Adjunto el expediente con los documentos de respaldo. Les agradezco confirmar la recepción de la solicitud e indicarme el número de seguimiento asignado.',
+    '',
+    'Quedo atento a su respuesta.',
+    'Saludos cordiales.',
+  ];
+  return {
+    claimId: row.id,
+    recipient: official && {
+      name: official.name,
+      role: official.role,
+      email: official.email,
+      dataOrigin: official.dataOrigin,
+    },
+    contacts,
+    subject,
+    body: lines.join('\n'),
+  };
 }
 
 async function exportOwn(ctx) {
@@ -876,6 +1143,11 @@ async function listUpcomingDeadlines({ from, to, afterId = null, limit }) {
 }
 
 module.exports = {
+  aggregateClaimSpend,
+  financials,
+  emailDraft,
+  summary,
+  CARE_LABELS,
   listUpcomingDeadlines,
   TRANSITIONS,
   addReceipt,

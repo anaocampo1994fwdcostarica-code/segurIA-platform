@@ -412,6 +412,15 @@ async function listLinkedInsurers(ctx) {
   return [...new Set(rows.map((row) => row.insurerOrganizationId).filter(Boolean))];
 }
 
+/** Identificadores de las pólizas propias de una aseguradora (para filtrar seguimientos por aseguradora). */
+async function listOwnPolicyIdsByInsurer(ctx, insurerOrganizationId) {
+  const rows = await Policy.findAll({
+    where: { ...ownerScope(ctx, 'ownerUserId'), insurerOrganizationId },
+    attributes: ['id'],
+  });
+  return rows.map((row) => row.id);
+}
+
 async function listProducts(ctx) {
   let where;
   let insurerManager = false;
@@ -631,6 +640,7 @@ module.exports = {
   exportOwn,
   getOwnVersion,
   getOwnPolicyReference,
+  listOwnPolicyIdsByInsurer,
   list,
   listLinkedInsurers,
   listProducts,
