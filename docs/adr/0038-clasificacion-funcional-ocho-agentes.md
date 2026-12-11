@@ -15,6 +15,8 @@ Se conservan ocho agentes con sus identificadores y objetivos. Su clasificación
 | Híbridos guiados | CostAdvisor, ClaimAssistant | El asegurado aporta o confirma el contexto mediante una acción guiada; cálculos, validaciones y datos propios permanecen bajo control del sistema. ClaimAssistant también puede seguir a DocumentCheck en el flujo del trámite. |
 | Conversacional | SeguroChat | El asegurado inicia cada consulta desde la conversación; responde con fuentes autorizadas o se abstiene. |
 
+Esta clasificación de tres clases es compatible con la división de interacción de dos grupos del marco funcional: CostAdvisor, ClaimAssistant y SeguroChat son de interacción directa (guiada o conversacional); los otros cinco agentes realizan procesamiento interno. Se trata de dos vistas de la misma clasificación, no de una segunda arquitectura.
+
 M05 (`/asegurado/agentes`) es un catálogo de orientación y acceso a los ocho agentes. Una tarjeta no implica que todos tengan el mismo formulario ni el mismo momento de ejecución: muestra la acción disponible y conduce a entradas propias y autorizadas. Las activaciones automáticas de negocio y las acciones explícitas ya existentes se mantienen según `orchestration/triggers.js` y los endpoints de negocio.
 
 ## Qué cambia y qué se conserva

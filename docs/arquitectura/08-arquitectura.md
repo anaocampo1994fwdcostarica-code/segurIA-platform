@@ -83,7 +83,9 @@ flowchart LR
 
 ---
 
-## 5. Trazabilidad de los 16 módulos
+## 5. Trazabilidad de los módulos base y de soporte
+
+El anteproyecto organiza el alcance de producto en M01–M12. La implementación del repositorio añade M13–M16 para privacidad transversal, portal institucional, administración de SegurIA e integraciones. Esta numeración ampliada organiza responsabilidades ya necesarias para los tres perfiles; no introduce un giro a operaciones empresariales para corredurías. Ver `docs/estrategia/alcance-funcional-v1.md`.
 
 | Módulo                           | Contexto responsable                   | Apoyo                                    | Roles                                                             | Agente IA                      | n8n   |
 | -------------------------------- | -------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- | ------------------------------ | ----- |
@@ -433,7 +435,7 @@ credenciales privadas; las pruebas de integración se ejecutan en serie y usan
 exclusivamente `seguria_test`. Los umbrales de cobertura son 80% para
 statements, branches, functions y lines (ADR 0016).
 
-Fuera del alcance: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (inicialmente), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios.
+Fuera del alcance actual: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (reservado para una versión futura por ADR 0013), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios. La visión de alcance se resume en `docs/estrategia/alcance-funcional-v1.md`.
 
 # Alineación de privacidad y tratamiento de datos
 

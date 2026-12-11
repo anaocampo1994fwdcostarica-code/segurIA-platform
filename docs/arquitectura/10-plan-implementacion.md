@@ -53,7 +53,7 @@ Criterios de aceptación de la fase 0:
 | 1      | 27–29 nov         | Fase 0 + identity-access + organizations + pruebas de aislamiento                                                                | Login con 3 roles; un gestor no ve datos de otra organización ni datos privados |
 | 2      | 30 nov–3 dic      | document-management + insurance-policies + PolicyReader + WF1 + notificaciones por correo + Dashboard inicial                    | Subir póliza sintética → extraer → revisar y confirmar → correo                 |
 | 3      | 4–6 dic           | knowledge + CoverageAI / ExclusionAI / SeguroChat · claims-tracking + ClaimAssistant + DocumentCheck + WF2                       | Preguntas con citas verificables; seguimiento de un reembolso                   |
-| 4      | 7–9 dic           | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | 16 módulos funcionales y desplegados con HTTPS                                  |
+| 4      | 7–9 dic           | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | Hito previsto: alcance funcional integrado y preparado para despliegue. No es evidencia de despliegue; el estado local y los pendientes se registran abajo. |
 
 Este cronograma es exigente. Si el tiempo no alcanza, se informa con honestidad el estado de cada módulo (implementado, parcial o pendiente) en lugar de presentar pantallas sin funcionalidad.
 
@@ -61,7 +61,7 @@ Este cronograma es exigente. Si el tiempo no alcanza, se informa con honestidad 
 
 | Obligatorio                                                                                                                                          | Mejora opcional                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 16 módulos, 3 roles, 5 tipos de seguro, 8 agentes, 3 workflows, DeepSeek, Resend                                                                     | Supabase Storage en producción (alternativa en evaluación) |
+| 12 módulos base del anteproyecto, organización de implementación M01–M16, 3 roles, 5 ramos, 8 agentes, 3 workflows, DeepSeek, Resend                  | Supabase Storage en producción (alternativa en evaluación) |
 | Entorno de staging (doc FWD 07)                                                                                                                      | —                                                          |
 | Aislamiento institucional y privacidad documental; Ley 8968                                                                                          | Streaming de respuestas en SeguroChat                      |
 | Checklists de los docs FWD 01–07 (capas, Zod, AppError, JWT y refresh, helmet, CORS, rate limit, migraciones, Jest, ESLint, CI, health check, HTTPS) | Docker Compose, Husky                                      |

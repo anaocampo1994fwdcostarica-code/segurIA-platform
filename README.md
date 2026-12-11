@@ -4,6 +4,8 @@ Plataforma web Full Stack de autoservicio para que personas aseguradas en Costa 
 seguimiento a sus seguros (médico, automóvil, vida, viaje y hogar), con apoyo de IA. Proyecto final
 Full Stack de FWD Costa Rica, 2026. Responsable: Ana María Ocampo Esquivel.
 
+El alcance funcional de la primera versión y la proyección B2C/B2B2C se resumen en [el marco estratégico](docs/estrategia/alcance-funcional-v1.md). El PDF original del anteproyecto permanece como base académica.
+
 > **Solo datos sintéticos.** SegurIA no emite ni vende pólizas, no aprueba ni paga reclamos, no
 > diagnostica y no tiene integración con aseguradoras.
 
