@@ -24,9 +24,10 @@ it("usa rutas autenticadas y codifica filtros e identificadores de reembolsos", 
   });
   await claims.createClaim({
     policyId: "p-1",
-    claimType: "reimbursement",
-    title: "Reembolso sintético",
+    careType: "psychology",
     eventDate: "2026-12-01",
+    providerName: "Clínica sintética",
+    amountPaidProvider: "20.00",
     amountRequested: "12.34",
     currency: "CRC",
   })("token");

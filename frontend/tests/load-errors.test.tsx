@@ -82,27 +82,26 @@ it("Finanzas: no fabrica un resumen vacío y se recupera al reintentar", async (
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("Reembolsos: ni «sin seguimientos» ni «agregue una póliza» cuando falla", async () => {
+it("Reembolsos: no muestra «sin reembolsos» cuando falla y se recupera al reintentar", async () => {
   jest
     .mocked(claims.listClaims)
     .mockRejectedValueOnce(offline)
     .mockResolvedValue({ claims: [] });
-  jest.mocked(claims.listOwnPolicies).mockRejectedValueOnce(offline);
+  jest.mocked(claims.getClaimsSummary).mockRejectedValueOnce(offline);
   page(<ClaimsPage />);
   expect(
-    await screen.findByText("No pudimos cargar sus seguimientos."),
+    await screen.findByText("No pudimos cargar sus reembolsos."),
   ).toBeInTheDocument();
   expect(
-    await screen.findByText("No pudimos cargar sus pólizas y documentos."),
+    await screen.findByText("No pudimos cargar los indicadores."),
   ).toBeInTheDocument();
-  expect(screen.queryByText(/Aún no tiene seguimientos/)).toBeNull();
-  expect(screen.queryByText(/Primero agregue una póliza/)).toBeNull();
+  expect(screen.queryByText(/Aún no tiene reembolsos/)).toBeNull();
+  jest.mocked(claims.getClaimsSummary).mockResolvedValue({
+    summary: { totalCount: 0, paidCount: 0, openCount: 0, byCurrency: [] },
+  });
   retryAll();
   expect(
-    await screen.findByText(/Aún no tiene seguimientos/),
-  ).toBeInTheDocument();
-  expect(
-    await screen.findByText(/Primero agregue una póliza/),
+    await screen.findByText(/Aún no tiene reembolsos/),
   ).toBeInTheDocument();
 });
 

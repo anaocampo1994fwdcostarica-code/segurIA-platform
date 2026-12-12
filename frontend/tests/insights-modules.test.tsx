@@ -230,7 +230,7 @@ describe("revisión documental en Mis documentos", () => {
     const item = (await screen.findByText("factura.pdf")).closest("li")!;
     expect(await within(item).findByText("Revisado")).toBeInTheDocument();
     expect(
-      within(item).getByRole("link", { name: /Reembolsos/ }),
+      within(item).getByRole("link", { name: /reembolsos/i }),
     ).toHaveAttribute("href", "/asegurado/reembolsos");
   });
 

@@ -9,7 +9,6 @@ import {
   within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import ClaimsPage from "../src/pages/private/ClaimsPage";
 import FinancePage from "../src/pages/private/FinancePage";
 import { ApiError } from "../src/services/api";
 import * as claims from "../src/services/claimsService";
@@ -75,17 +74,6 @@ const claim: claims.ClaimTracking = {
   history: [],
   createdAt: "2026-12-01T00:00:00Z",
   updatedAt: "2026-12-01T00:00:00Z",
-};
-const citation = {
-  ref: "C1",
-  type: "clause" as const,
-  id: "clause-1",
-  quote: "Presentar factura",
-  title: "Factura",
-  pageNumber: 3,
-  sectionRef: null,
-  sourceUrl: null,
-  verifiedAt: null,
 };
 
 const view = <T,>(
@@ -155,38 +143,16 @@ const total = (term: string, scope: HTMLElement = document.body) =>
   within(scope).getByText(term, { selector: "dt" }).nextElementSibling;
 const card = (heading: string) =>
   within(screen.getByRole("heading", { name: heading }).closest("section")!);
-const cardOf = (heading: string) =>
-  within(screen.getByRole("heading", { name: heading }).parentElement!);
 const change = (element: HTMLElement, value: string) =>
   fireEvent.change(element, { target: { value } });
 
 // InsightPanel enlaza con el Centro de Privacidad: las páginas necesitan un router.
-const renderClaims = () =>
-  render(
-    <MemoryRouter>
-      <ClaimsPage />
-    </MemoryRouter>,
-  );
 const renderFinance = () =>
   render(
     <MemoryRouter>
       <FinancePage />
     </MemoryRouter>,
   );
-async function openClaim() {
-  const title = await screen.findByText("Reembolso sintético");
-  fireEvent.click(title.closest("summary")!);
-}
-function chooseSyntheticPdf() {
-  const file = new File(["%PDF-1.7 synthetic"], "factura.pdf", {
-    type: "application/pdf",
-  });
-  fireEvent.change(screen.getByLabelText("Agregar archivos al expediente"), {
-    target: { files: [file] },
-  });
-  return file;
-}
-
 beforeEach(() => {
   jest.resetAllMocks();
   mockAuthorized.mockImplementation((action: (token: string) => unknown) =>
@@ -213,291 +179,6 @@ beforeEach(() => {
   jest.mocked(insights.getClaimInsights).mockResolvedValue(claimInsights());
   jest.mocked(insights.getFinanceInsights).mockResolvedValue(financeReply());
 });
-
-test("asocia un archivo al requisito sin ejecutar IA al abrir el trámite", async () => {
-  const withEvidence: claims.ClaimTracking = {
-    ...claim,
-    requirements: [
-      {
-        id: "requirement-1",
-        sourceClauseId: "clause-1",
-        title: "Factura",
-        description: "Factura sintética",
-        fulfilled: false,
-        fulfilledAt: null,
-      },
-    ],
-    documents: [
-      {
-        id: "document-1",
-        category: "personal_private",
-        filename: "factura.pdf",
-        sizeBytes: 100,
-        sha256: "synthetic",
-        createdAt: "2026-12-01T00:00:00Z",
-      },
-    ],
-    requirementEvidence: [],
-  };
-  jest.mocked(claims.listClaims).mockResolvedValue({ claims: [withEvidence] });
-  jest
-    .mocked(claims.linkRequirementDocument)
-    .mockReturnValue(jest.fn().mockResolvedValue({ claim: withEvidence }));
-  renderClaims();
-  await openClaim();
-  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("Asociar documento del expediente"), {
-    target: { value: "document-1" },
-  });
-  await waitFor(() =>
-    expect(claims.linkRequirementDocument).toHaveBeenCalledWith(
-      "claim-synthetic",
-      "requirement-1",
-      "document-1",
-    ),
-  );
-});
-
-test("sube un PDF sintético al expediente sin solicitar IA", async () => {
-  renderClaims();
-  await openClaim();
-  // La categoría por defecto se asigna al elegir el archivo: el catálogo ya debe haber cargado.
-  await waitFor(() =>
-    expect(screen.queryByText(/Cargando documentos del trámite/)).toBeNull(),
-  );
-  const file = chooseSyntheticPdf();
-  expect(await screen.findByText(/factura.pdf/)).toBeInTheDocument();
-  // Seleccionar no guarda nada: el original se envía solo al confirmarlo.
-  expect(claims.uploadClaimExpedientFiles).not.toHaveBeenCalled();
-  expect(screen.getByLabelText("Categoría")).toHaveValue("type-other");
-  fireEvent.click(screen.getByRole("button", { name: "Guardar originales" }));
-  expect(
-    await screen.findByText("Los originales se guardaron en el expediente."),
-  ).toBeInTheDocument();
-  expect(claims.uploadClaimExpedientFiles).toHaveBeenCalledWith(
-    claim.id,
-    [file],
-    ["type-other"],
-    "synthetic-token",
-  );
-  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
-    safeToRepeat: false,
-  });
-  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
-});
-
-test("al abrir un reembolso, solo lee los resultados de análisis ya guardados", async () => {
-  renderClaims();
-  await openClaim();
-  await waitFor(() =>
-    expect(insights.getClaimInsights).toHaveBeenCalledWith(
-      "synthetic-token",
-      claim.id,
-    ),
-  );
-  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
-});
-
-test("muestra plazo, requisitos y análisis con su origen, y filtra los trámites", async () => {
-  jest.mocked(claims.listClaims).mockResolvedValue({
-    claims: [
-      {
-        ...claim,
-        status: "partially_approved",
-        deadlineStatus: "upcoming",
-        amountApproved: "15.00",
-        requirements: [
-          {
-            id: "requirement-1",
-            sourceClauseId: "clause-1",
-            title: "Factura",
-            description: "Adjunte la factura sintética",
-            fulfilled: false,
-            fulfilledAt: null,
-          },
-        ],
-      },
-    ],
-  });
-  const analysis = claimInsights({
-    documentCheck: view<DocumentCheckData>("document_check", {
-      mode: "none",
-      data: {
-        items: [
-          {
-            requirementId: "clause-1",
-            label: "Factura pendiente",
-            status: "missing",
-            citations: [citation],
-          },
-        ],
-        missingCount: 1,
-        disclaimer: "Lista orientativa.",
-      },
-    }),
-    guidance: view<GuidanceData>("claim_guidance", {
-      data: {
-        points: [
-          { statement: "Reúna la factura sintética.", citations: [citation] },
-        ],
-        nextSteps: [],
-        needsConfirmation: ["Sin plazo indicado."],
-        disclaimer: "Orientación sobre el reclamo.",
-      },
-    }),
-  });
-  jest.mocked(insights.getClaimInsights).mockResolvedValue(analysis);
-  jest.mocked(insights.refreshClaimInsights).mockResolvedValue(analysis);
-  const page = renderClaims();
-
-  expect(await screen.findByText("Próximo plazo")).toBeInTheDocument();
-  await openClaim();
-  expect(screen.getByText("Requisitos de la póliza")).toBeInTheDocument();
-  const missing = await screen.findByRole("list", {
-    name: "Requisitos documentales",
-  });
-  expect(missing).toHaveTextContent("Factura pendiente · Falta");
-  expect(missing).toHaveTextContent("Página 3");
-  expect(screen.getByText("Le falta 1 requisito.")).toBeInTheDocument();
-  expect(screen.getByText("Reúna la factura sintética.")).toBeInTheDocument();
-  expect(screen.getByText("Sin plazo indicado.")).toBeInTheDocument();
-  expect(
-    screen.getByText(/sin consultar un modelo de inteligencia artificial/),
-  ).toBeInTheDocument();
-  expect(screen.getByText("Simulado")).toBeInTheDocument();
-  expect(screen.getByText(/^Resultado simulado/)).toBeInTheDocument();
-  expect(page.container.querySelector("pre")).toBeNull();
-  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
-
-  await act(async () => {
-    fireEvent.click(
-      screen.getByRole("button", { name: "Actualizar análisis" }),
-    );
-  });
-  await waitFor(() =>
-    expect(insights.refreshClaimInsights).toHaveBeenCalledWith(
-      "synthetic-token",
-      claim.id,
-    ),
-  );
-  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
-    safeToRepeat: false,
-  });
-
-  const list = () => cardOf("Mis trámites");
-  change(list().getByLabelText("Estado"), "approved");
-  change(list().getByLabelText("Buscar"), "sintético");
-  change(list().getByLabelText("Tipo"), "indemnity");
-  change(list().getByLabelText("Desde"), "01122026");
-  change(list().getByLabelText("Hasta"), "09122026");
-  await waitFor(() =>
-    expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
-      q: "sintético",
-      status: "approved",
-      claimType: "indemnity",
-      from: "2026-12-01",
-      to: "2026-12-09",
-    }),
-  );
-  expect(insights.refreshClaimInsights).toHaveBeenCalledTimes(1);
-});
-
-test("avisa cuando no hay pólizas propias y registra el seguimiento una vez que existe una", async () => {
-  jest.mocked(claims.listOwnPolicies).mockResolvedValueOnce({ policies: [] });
-  const create = jest.fn().mockResolvedValue({ claim });
-  jest.mocked(claims.createClaim).mockReturnValue(create);
-  const first = renderClaims();
-  expect(
-    await screen.findByText(
-      "Primero agregue una póliza para asociar su seguimiento.",
-    ),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "Guardar seguimiento" }),
-  ).toBeNull();
-  // Al volver a la pantalla con una póliza ya registrada, aparece el formulario.
-  first.unmount();
-  renderClaims();
-  await screen.findByRole("button", { name: "Guardar seguimiento" });
-  const form = cardOf("Nuevo seguimiento");
-  change(form.getByLabelText("Póliza"), policy.id);
-  change(form.getByLabelText("Título"), "Caso sintético");
-  change(form.getByLabelText("Fecha del evento"), "01122026");
-  change(form.getByLabelText("Monto solicitado"), "20.00");
-  await screen.findByText("Reembolso sintético");
-  const reads = jest.mocked(claims.listClaims).mock.calls.length;
-  fireEvent.click(screen.getByRole("button", { name: "Guardar seguimiento" }));
-  await waitFor(() =>
-    expect(claims.listClaims).toHaveBeenCalledTimes(reads + 1),
-  );
-  expect(claims.createClaim).toHaveBeenCalledWith({
-    policyId: policy.id,
-    claimType: "reimbursement",
-    title: "Caso sintético",
-    description: "",
-    eventDate: "2026-12-01",
-    amountRequested: "20.00",
-    currency: "CRC",
-    externalReference: "",
-  });
-  expect(create).toHaveBeenCalledWith("synthetic-token");
-  expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
-    safeToRepeat: false,
-  });
-  expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
-});
-
-test.each([true, false])(
-  "las citas del análisis se pueden verificar solo con una versión vigente (%s)",
-  async (hasActiveVersion) => {
-    jest.mocked(claims.listOwnPolicies).mockResolvedValue({
-      policies: [
-        {
-          ...policy,
-          currentVersion: hasActiveVersion
-            ? ({ id: "version-1", versionNumber: 1, status: "active" } as never)
-            : null,
-        },
-      ],
-    });
-    jest.mocked(insights.getClaimInsights).mockResolvedValue(
-      claimInsights({
-        documentCheck: view<DocumentCheckData>("document_check", {
-          status: "waiting_user",
-          reason: "NO_REQUIREMENTS",
-          mode: null,
-          generatedAt: null,
-          canRequest: false,
-        }),
-        guidance: view<GuidanceData>("claim_guidance", {
-          data: {
-            points: [
-              {
-                statement: "Reúna la factura sintética.",
-                citations: [citation],
-              },
-            ],
-            nextSteps: [],
-            needsConfirmation: [],
-            disclaimer: "Orientación sobre el reclamo.",
-          },
-        }),
-      }),
-    );
-    renderClaims();
-    await openClaim();
-    expect(
-      await screen.findByText(/no tiene requisitos documentales confirmados/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Sin información suficiente")).toBeInTheDocument();
-    expect(screen.getByText("Presentar factura")).toBeInTheDocument();
-    const verify = screen.queryByRole("button", {
-      name: "Verificar en página 3",
-    });
-    expect(Boolean(verify)).toBe(hasActiveVersion);
-    expect(insights.refreshClaimInsights).not.toHaveBeenCalled();
-  },
-);
 
 test("finanzas carga el resumen sin solicitar una explicación automáticamente", async () => {
   renderFinance();
@@ -708,7 +389,7 @@ test.each([
   [429, "RATE_LIMITED", /Demasiadas solicitudes/],
   [403, "AI_CONSENT_REQUIRED", /Debe autorizar el procesamiento con IA/],
 ])(
-  "muestra el error %i %s en finanzas y reembolsos sin repetir la solicitud",
+  "muestra el error %i %s en finanzas sin repetir la solicitud",
   async (status, code, expected) => {
     const failure = new ApiError("http", "texto del servidor", {
       status,
@@ -717,18 +398,10 @@ test.each([
     jest.mocked(insights.requestFinanceInsights).mockRejectedValue(failure);
     jest.mocked(insights.refreshClaimInsights).mockRejectedValue(failure);
 
-    const financePage = renderFinance();
+    renderFinance();
     await requestExplanation();
     expect(await screen.findByRole("alert")).toHaveTextContent(expected);
     expect(screen.queryByText(/texto del servidor/)).toBeNull();
     expect(insights.requestFinanceInsights).toHaveBeenCalledTimes(1);
-    financePage.unmount();
-
-    renderClaims();
-    await openClaim();
-    await requestExplanation();
-    expect(await screen.findByRole("alert")).toHaveTextContent(expected);
-    expect(screen.queryByText(/texto del servidor/)).toBeNull();
-    expect(insights.refreshClaimInsights).toHaveBeenCalledTimes(1);
   },
 );
