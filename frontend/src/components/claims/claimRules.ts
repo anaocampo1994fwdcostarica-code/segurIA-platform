@@ -128,9 +128,11 @@ export const safePhone = (value: string) => value.replace(/[^\d+\-() ]/g, "");
 
 export function buildMailto(to: string, subject: string, body: string) {
   // El límite se aplica sobre el texto ya codificado: acentos y saltos de línea crecen al codificarse.
-  let text = body.slice(0, MAILTO_BODY_LIMIT);
-  while (text.length > 0 && encodeURIComponent(text).length > MAILTO_BODY_LIMIT)
-    text = text.slice(0, -20);
+  // Se recorta por caracteres completos: medio emoji haría fallar encodeURIComponent.
+  let chars = Array.from(body).slice(0, MAILTO_BODY_LIMIT);
+  while (encodeURIComponent(chars.join("")).length > MAILTO_BODY_LIMIT)
+    chars = chars.slice(0, -20);
+  const text = chars.join("");
   const address = encodeURIComponent(to.trim()).replace("%40", "@");
   return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
 }

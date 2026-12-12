@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button } from "../design-system";
+import { Alert } from "../design-system";
 import LoadState from "../intelligence/LoadState";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -11,6 +11,9 @@ import { useResource } from "../../hooks/useResource";
 import type { DocCategory, LibraryDocument } from "../../types/documentLibrary";
 import ClaimDocumentationPanel from "./ClaimDocumentationPanel";
 import DocumentEditor from "./DocumentEditor";
+import EmailPdfDialog from "./EmailPdfDialog";
+import PdfViewer from "../pdf/PdfViewer";
+import PreparePanel, { PREPARE_TITLE_ID } from "./PreparePanel";
 import DocumentList, {
   type ListFilters,
   type RowActions,
@@ -19,7 +22,6 @@ import ExpedientSteps from "./ExpedientSteps";
 import {
   AssociateDialog,
   CategoryDialog,
-  ConsolidateDialog,
   DeleteDialog,
   RenameDialog,
 } from "./LibraryDialogs";
@@ -35,6 +37,7 @@ import {
   saveBlob,
 } from "./libraryFormat";
 import { includedCount } from "./pageManifest";
+import { useConsolidation } from "./useConsolidation";
 import { useDocumentLibrary } from "./useDocumentLibrary";
 import { usePageManifest } from "./usePageManifest";
 import { useUploadQueue } from "./useUploadQueue";
@@ -45,22 +48,10 @@ type Dialog =
   | null
   | { kind: "rename" | "category" | "delete"; doc: LibraryDocument }
   | { kind: "associate"; docs: LibraryDocument[] }
-  | { kind: "consolidate" };
+  | { kind: "preview" | "email"; doc: LibraryDocument };
 type Notice = { tone: "success" | "error" | "info"; text: string } | null;
 
 const listMyClaims = (token: string) => claimsApi.listClaims(token);
-
-function newKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function")
-    return crypto.randomUUID();
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  bytes[6] = ((bytes[6] ?? 0) & 0x0f) | 0x40;
-  bytes[8] = ((bytes[8] ?? 0) & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0"));
-  return `${hex.slice(0, 4).join("")}-${hex.slice(4, 6).join("")}-${hex
-    .slice(6, 8)
-    .join("")}-${hex.slice(8, 10).join("")}-${hex.slice(10).join("")}`;
-}
 
 function downloadName(doc: LibraryDocument): string {
   if (!isImage(doc.mimeType)) return pdfFilename(documentName(doc));
@@ -112,16 +103,6 @@ export default function InsuredDocumentLibrary() {
   const [activeRaw, setActiveRaw] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [notice, setNotice] = useState<Notice>(null);
-  const [busy, setBusy] = useState<"consolidate" | "download" | null>(null);
-  const [result, setResult] = useState<{
-    doc: LibraryDocument;
-    signature: string;
-  } | null>(null);
-  const [generation, setGeneration] = useState<{
-    key: string;
-    signature: string;
-  } | null>(null);
-
   const uploads = useUploadQueue(authorized, lib.upsert);
 
   const selectedDocs = selected
@@ -134,10 +115,14 @@ export default function InsuredDocumentLibrary() {
     (sum, doc) => sum + includedCount(edits.pages[doc.id]),
     0,
   );
-  const manifest = edits.manifestFor(selected);
-  const signature = manifest ? JSON.stringify(manifest) : null;
-  const canConsolidate =
-    selectedDocs.length > 0 && manifest !== null && pageTotal > 0;
+  const consolidation = useConsolidation({
+    authorized,
+    manifest: edits.manifestFor(selected),
+    selected,
+    onCreated: lib.upsert,
+  });
+  const generated = consolidation.result?.doc;
+  const resultDoc = generated ? (lib.known[generated.id] ?? generated) : null;
   const activeClaim = claim
     ? { id: claim.id, label: claimLabelOf(claim) }
     : null;
@@ -198,31 +183,46 @@ export default function InsuredDocumentLibrary() {
   }
 
   // ----- acciones por documento -----
-  async function downloadOne(doc: LibraryDocument) {
-    setNotice(null);
+  async function download(
+    doc: LibraryDocument,
+    filename = downloadName(doc),
+  ): Promise<string | null> {
     try {
       const blob = await authorized((token) => downloadDocument(doc.id, token));
-      saveBlob(blob, downloadName(doc));
+      saveBlob(blob, filename);
+      return null;
     } catch (error) {
-      if (!(error instanceof StaleSessionError))
-        setNotice({
-          tone: "error",
-          text: describeLibraryError(
-            error,
-            "No pudimos descargar el documento.",
-          ),
-        });
+      if (error instanceof StaleSessionError)
+        return "Su sesión venció. Inténtelo de nuevo.";
+      return describeLibraryError(error, "No pudimos descargar el documento.");
     }
+  }
+
+  async function downloadOne(doc: LibraryDocument) {
+    setNotice(null);
+    const message = await download(doc);
+    if (message) setNotice({ tone: "error", text: message });
   }
 
   async function associate(docs: LibraryDocument[], claimId: string) {
     const target = claims.find((item) => item.id === claimId) ?? claim;
     let done = 0;
+    const notes = new Set<string>();
     for (const doc of docs) {
       const message = await attempt(
         (token) => library.associateLibraryDocument(doc.id, { claimId }, token),
         "No pudimos asociar el documento al reembolso.",
-        ({ document }) => lib.upsert(document),
+        ({ document, expedient }) => {
+          lib.upsert(document);
+          if (expedient === "already_included")
+            notes.add(
+              " Sus páginas ya estaban en el expediente: no se repiten en el PDF del reembolso.",
+            );
+          if (expedient === "partial_overlap")
+            notes.add(
+              " Algunas páginas ya estaban en el expediente y quedarán repetidas: revíselo en el reembolso.",
+            );
+        },
       );
       if (message)
         return done
@@ -232,7 +232,7 @@ export default function InsuredDocumentLibrary() {
     }
     setNotice({
       tone: "success",
-      text: `Se asoció ${docs.length === 1 ? `«${documentName(docs[0] as LibraryDocument)}»` : `${docs.length} documentos`} al reembolso${target ? ` ${claimLabelOf(target)}` : ""}.`,
+      text: `Se asoció ${docs.length === 1 ? `«${documentName(docs[0] as LibraryDocument)}»` : `${docs.length} documentos`} al reembolso${target ? ` ${claimLabelOf(target)}` : ""}.${[...notes].join("")}`,
     });
     return null;
   }
@@ -254,77 +254,11 @@ export default function InsuredDocumentLibrary() {
     download: (doc) => void downloadOne(doc),
     remove: (doc) => setDialog({ kind: "delete", doc }),
     addToActiveClaim: (doc) => void addToActiveClaim(doc),
+    preview: (doc) => setDialog({ kind: "preview", doc }),
+    email: (doc) => setDialog({ kind: "email", doc }),
   };
 
-  // ----- unificar -----
-  async function consolidate(name: string): Promise<LibraryDocument | string> {
-    if (!manifest || !signature)
-      return "Las páginas todavía se están cargando. Inténtelo de nuevo en un momento.";
-    if (pageTotal === 0) return "Incluya al menos una página para unificar.";
-    // El servidor ignora el manifiesto si la clave ya existe: solo se reutiliza si no cambió.
-    const attemptSignature = JSON.stringify([signature, name]);
-    const key =
-      generation?.signature === attemptSignature ? generation.key : newKey();
-    setGeneration({ key, signature: attemptSignature });
-    let created: LibraryDocument | null = null;
-    const message = await attempt(
-      (token) =>
-        library.consolidateLibraryDocuments(
-          { generationKey: key, name: name || undefined, manifest },
-          token,
-        ),
-      "No pudimos unificar los documentos. Inténtelo de nuevo.",
-      ({ document }) => {
-        created = document;
-      },
-      true,
-    );
-    if (message || !created)
-      return message ?? "No pudimos unificar los documentos.";
-    const doc: LibraryDocument = created;
-    setGeneration(null);
-    lib.upsert(doc);
-    setResult({ doc, signature });
-    return doc;
-  }
-
-  async function downloadConsolidated() {
-    setNotice(null);
-    setBusy("download");
-    try {
-      let doc: LibraryDocument | null = null;
-      if (result && (!canConsolidate || result.signature === signature))
-        doc = result.doc;
-      else {
-        const outcome = await consolidate("");
-        if (typeof outcome === "string") {
-          setNotice({ tone: "error", text: outcome });
-          return;
-        }
-        doc = outcome;
-      }
-      const blob = await authorized((token) => downloadDocument(doc.id, token));
-      saveBlob(blob, downloadName(doc));
-    } catch (error) {
-      if (!(error instanceof StaleSessionError))
-        setNotice({
-          tone: "error",
-          text: describeLibraryError(
-            error,
-            "No pudimos descargar el PDF unificado.",
-          ),
-        });
-    } finally {
-      setBusy(null);
-    }
-  }
-
   const closeDialog = () => setDialog(null);
-  const associateTargets = selectedDocs.length
-    ? selectedDocs
-    : result
-      ? [result.doc]
-      : [];
 
   function renderDialog() {
     if (!dialog) return null;
@@ -390,9 +324,7 @@ export default function InsuredDocumentLibrary() {
                 lib.remove(id);
                 deselect(id);
                 edits.forget(id);
-                setResult((current) =>
-                  current?.doc.id === id ? null : current,
-                );
+                consolidation.forget(id);
                 setNotice({ tone: "success", text: "Documento eliminado." });
                 closeDialog();
               },
@@ -414,21 +346,23 @@ export default function InsuredDocumentLibrary() {
           }}
         />
       );
+    if (dialog.kind === "email")
+      return (
+        <EmailPdfDialog
+          doc={dialog.doc}
+          onDownload={(filename) => download(dialog.doc, filename)}
+          onClose={closeDialog}
+        />
+      );
     return (
-      <ConsolidateDialog
-        documents={selectedDocs.length}
-        pages={pageTotal}
+      <PdfViewer
+        title={documentName(dialog.doc)}
+        filename={downloadName(dialog.doc)}
+        loadBlob={() =>
+          authorized((token) => downloadDocument(dialog.doc.id, token))
+        }
+        onDownload={(blob) => saveBlob(blob, downloadName(dialog.doc))}
         onClose={closeDialog}
-        onSubmit={async (name) => {
-          const outcome = await consolidate(name);
-          if (typeof outcome === "string") return outcome;
-          setNotice({
-            tone: "success",
-            text: `Se generó «${documentName(outcome)}» y se agregó a su lista.`,
-          });
-          closeDialog();
-          return null;
-        }}
       />
     );
   }
@@ -441,8 +375,8 @@ export default function InsuredDocumentLibrary() {
       <header className="dl-header">
         <h1>Mis documentos</h1>
         <p className="dl-lead">
-          Organice sus documentos, unifique facturas e informes médicos en un
-          solo PDF y prepare la documentación para sus reembolsos.
+          Una sus facturas e informes médicos en un solo PDF, revíselo y
+          descárguelo. Asociarlo a un reembolso es opcional.
         </p>
         <p className="dl-note">
           Formatos permitidos: PDF, JPG, JPEG y PNG. Máximo {MAX_FILE_LABEL} por
@@ -513,7 +447,7 @@ export default function InsuredDocumentLibrary() {
       )}
 
       <div
-        className={`dl-library${selectedDocs.length > 0 ? " dl-library--with-bar" : ""}`}
+        className="dl-library"
         role={showTabs ? "tabpanel" : undefined}
         id="dl-panel-library"
         aria-labelledby={showTabs ? "dl-tab-library" : undefined}
@@ -534,143 +468,119 @@ export default function InsuredDocumentLibrary() {
 
         {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
 
-        {result && (
-          <section className="dl-card dl-result" aria-label="PDF unificado">
-            <div>
-              <h2>PDF unificado listo</h2>
-              <p>
-                <strong>{documentName(result.doc)}</strong>
-                {result.doc.pageCount
-                  ? ` · ${result.doc.pageCount} páginas`
-                  : ""}
-              </p>
-            </div>
-            <div className="dl-actions">
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => void downloadOne(result.doc)}
-              >
-                Descargar el PDF unificado
-              </Button>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() =>
-                  setDialog({ kind: "associate", docs: [result.doc] })
-                }
-              >
-                Asociar el PDF unificado
-              </Button>
-            </div>
-          </section>
-        )}
-
         <div className="dl-workspace">
-          {lib.documents === null ? (
-            <section className="dl-card dl-list" aria-label="Mis documentos">
-              <LoadState
-                error={lib.error}
-                label="Cargando documentos"
-                onRetry={() => void lib.reload()}
-              />
-            </section>
-          ) : (
-            <>
-              {lib.error && (
-                <Alert tone="error">
-                  {lib.error}{" "}
-                  <button
-                    type="button"
-                    className="dl-link-button"
-                    onClick={() => void lib.reload()}
-                  >
-                    Reintentar
-                  </button>
-                </Alert>
-              )}
-              {lib.total > lib.documents.length && (
-                <Alert tone="warning">
-                  Se muestran {lib.documents.length} de {lib.total} documentos.
-                  Use la búsqueda o los filtros para encontrar los demás.
-                </Alert>
-              )}
-              <DocumentList
-                documents={lib.documents}
-                filters={filters}
-                onFilters={changeFilters}
-                claims={claims}
-                selected={selected}
-                activeId={active}
-                activeClaim={activeClaim}
-                actions={rowActions}
-                onSelectGroup={(docs, on) =>
-                  docs.forEach((doc) =>
-                    on ? select(doc, false) : deselect(doc.id),
-                  )
-                }
-                onDownloadGroup={(docs) =>
-                  void docs.reduce(
-                    (chain, doc) => chain.then(() => downloadOne(doc)),
-                    Promise.resolve(),
-                  )
-                }
-              />
-            </>
-          )}
-
-          <section
-            className="dl-card dl-editor"
-            aria-labelledby="dl-editor-title"
-          >
-            <h2 id="dl-editor-title">Edición del documento</h2>
-            {selectedDocs.length === 0 ? (
-              <p className="dl-empty">
-                Seleccione uno o más documentos para ver sus páginas,
-                ordenarlas, girarlas o excluirlas. Sus originales no se
-                modifican.
-              </p>
+          <div className="dl-list-column">
+            {lib.documents === null ? (
+              <section className="dl-card dl-list" aria-label="Mis documentos">
+                <LoadState
+                  error={lib.error}
+                  label="Cargando documentos"
+                  onRetry={() => void lib.reload()}
+                />
+              </section>
             ) : (
               <>
-                <p className="dl-muted">
-                  Los cambios solo se aplican al PDF unificado; el original
-                  queda intacto.
-                </p>
-                {selectedDocs.map((doc, index) => (
-                  <DocumentEditor
-                    key={doc.id}
-                    doc={doc}
-                    pages={edits.pages[doc.id]}
-                    authorized={authorized}
-                    active={doc.id === active}
-                    onActivate={() => setActiveRaw(doc.id)}
-                    index={index}
-                    count={selectedDocs.length}
-                    onMoveDocument={(delta) => moveDocument(doc.id, delta)}
-                    onDeselect={() => deselect(doc.id)}
-                    actions={edits}
-                  />
-                ))}
+                {lib.error && (
+                  <Alert tone="error">
+                    {lib.error}{" "}
+                    <button
+                      type="button"
+                      className="dl-link-button"
+                      onClick={() => void lib.reload()}
+                    >
+                      Reintentar
+                    </button>
+                  </Alert>
+                )}
+                {lib.total > lib.documents.length && (
+                  <Alert tone="warning">
+                    Se muestran {lib.documents.length} de {lib.total}{" "}
+                    documentos. Use la búsqueda o los filtros para encontrar los
+                    demás.
+                  </Alert>
+                )}
+                <DocumentList
+                  documents={lib.documents}
+                  filters={filters}
+                  onFilters={changeFilters}
+                  claims={claims}
+                  selected={selected}
+                  activeId={active}
+                  activeClaim={activeClaim}
+                  actions={rowActions}
+                  onSelectGroup={(docs, on) =>
+                    docs.forEach((doc) =>
+                      on ? select(doc, false) : deselect(doc.id),
+                    )
+                  }
+                  onDownloadGroup={(docs) =>
+                    void docs.reduce(
+                      (chain, doc) => chain.then(() => downloadOne(doc)),
+                      Promise.resolve(),
+                    )
+                  }
+                />
               </>
             )}
-          </section>
-        </div>
+            {selectedDocs.length > 0 && (!resultDoc || consolidation.stale) && (
+              <LibraryActionBar
+                selectedCount={selectedDocs.length}
+                pageTotal={pageTotal}
+                targetId={PREPARE_TITLE_ID}
+              />
+            )}
+          </div>
 
-        {selectedDocs.length > 0 && (
-          <LibraryActionBar
-            selectedCount={selectedDocs.length}
-            pageTotal={pageTotal}
-            canConsolidate={canConsolidate}
-            canDownload={canConsolidate || result !== null}
-            canAssociate={associateTargets.length > 0}
-            busy={busy}
-            onConsolidate={() => setDialog({ kind: "consolidate" })}
-            onDownload={() => void downloadConsolidated()}
-            onAssociate={() =>
-              setDialog({ kind: "associate", docs: associateTargets })
-            }
-          />
-        )}
+          <div className="dl-side">
+            {selectedDocs.length > 0 && (
+              <PreparePanel
+                documents={selectedDocs}
+                pageTotal={pageTotal}
+                consolidation={consolidation}
+                resultDoc={resultDoc}
+                onMove={moveDocument}
+                onRemove={deselect}
+                onPreview={(doc) => setDialog({ kind: "preview", doc })}
+                onDownload={(doc) => download(doc)}
+                onEmail={(doc) => setDialog({ kind: "email", doc })}
+                onAssociate={(doc) =>
+                  setDialog({ kind: "associate", docs: [doc] })
+                }
+              />
+            )}
+            <section
+              className="dl-card dl-editor"
+              aria-labelledby="dl-editor-title"
+            >
+              <h2 id="dl-editor-title">Edición de páginas</h2>
+              {selectedDocs.length === 0 ? (
+                <p className="dl-empty">
+                  Seleccione uno o más documentos para ver sus páginas,
+                  ordenarlas, girarlas o excluirlas. Sus originales no se
+                  modifican.
+                </p>
+              ) : (
+                <>
+                  <p className="dl-muted">
+                    Los cambios solo se aplican al PDF unificado; el original
+                    queda intacto.
+                  </p>
+                  {selectedDocs.map((doc) => (
+                    <DocumentEditor
+                      key={doc.id}
+                      doc={doc}
+                      pages={edits.pages[doc.id]}
+                      authorized={authorized}
+                      active={doc.id === active}
+                      onActivate={() => setActiveRaw(doc.id)}
+                      actions={edits}
+                    />
+                  ))}
+                </>
+              )}
+            </section>
+          </div>
+        </div>
       </div>
       {renderDialog()}
     </div>

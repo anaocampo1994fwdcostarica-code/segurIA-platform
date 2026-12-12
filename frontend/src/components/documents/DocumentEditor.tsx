@@ -30,10 +30,6 @@ interface EditorProps {
   authorized: Authorized;
   active: boolean;
   onActivate: () => void;
-  index: number;
-  count: number;
-  onMoveDocument: (delta: number) => void;
-  onDeselect: () => void;
   actions: PageActions;
 }
 
@@ -85,10 +81,6 @@ function EditorShell({
   pages,
   active,
   onActivate,
-  index,
-  count,
-  onMoveDocument,
-  onDeselect,
   actions,
   source,
   loading,
@@ -126,33 +118,6 @@ function EditorShell({
               ? `${included} de ${total} páginas incluidas`
               : "Calculando páginas…"}
           </p>
-        </div>
-        <div className="dl-edit-doc__tools">
-          {count > 1 && (
-            <>
-              <button
-                type="button"
-                className="dl-icon-btn"
-                onClick={() => onMoveDocument(-1)}
-                disabled={index === 0}
-                aria-label={`Mover ${name} antes`}
-              >
-                <span aria-hidden="true">↑</span>
-              </button>
-              <button
-                type="button"
-                className="dl-icon-btn"
-                onClick={() => onMoveDocument(1)}
-                disabled={index === count - 1}
-                aria-label={`Mover ${name} después`}
-              >
-                <span aria-hidden="true">↓</span>
-              </button>
-            </>
-          )}
-          <Button type="button" variant="ghost" size="sm" onClick={onDeselect}>
-            Quitar de la selección
-          </Button>
         </div>
       </header>
 

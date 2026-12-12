@@ -100,16 +100,18 @@ export default function UploadZone({
                   <span className="dl-queue__status">
                     {STATUS_LABEL[item.status]}
                   </span>
-                  {item.message && item.status !== "uploading" && (
-                    <p
-                      className={
-                        item.status === "error" ? "dl-error-text" : "dl-muted"
-                      }
-                      role={item.status === "error" ? "alert" : undefined}
-                    >
-                      {item.message}
-                    </p>
-                  )}
+                  {item.message &&
+                    item.status !== "uploading" &&
+                    item.message !== "Cargado." && (
+                      <p
+                        className={
+                          item.status === "error" ? "dl-error-text" : "dl-muted"
+                        }
+                        role={item.status === "error" ? "alert" : undefined}
+                      >
+                        {item.message}
+                      </p>
+                    )}
                   {item.status !== "uploading" && item.status !== "done" && (
                     <button
                       type="button"
@@ -138,16 +140,18 @@ export default function UploadZone({
             </Alert>
           )}
           <div className="dl-actions">
-            <Button
-              type="button"
-              onClick={onStart}
-              disabled={running || ready === 0}
-              loading={running}
-            >
-              {ready === 1
-                ? "Confirmar nombre y subir"
-                : `Confirmar nombres y subir ${ready} archivos`}
-            </Button>
+            {(running || ready > 0) && (
+              <Button
+                type="button"
+                onClick={onStart}
+                disabled={running || ready === 0}
+                loading={running}
+              >
+                {ready === 1
+                  ? "Confirmar nombre y subir"
+                  : `Confirmar nombres y subir ${ready} archivos`}
+              </Button>
+            )}
             {done > 0 && !running && (
               <Button type="button" variant="ghost" onClick={onClearFinished}>
                 Limpiar cargados

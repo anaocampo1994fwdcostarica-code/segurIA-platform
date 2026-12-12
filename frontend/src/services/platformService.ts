@@ -179,7 +179,8 @@ export type AuditAction =
   | "account.deletion.completed"
   | "account.deletion.notice"
   | "catalog.item_created"
-  | "catalog.item_updated";
+  | "catalog.item_updated"
+  | "document.consolidated";
 export interface AuditLogEntry {
   id: string;
   occurredAt: string;

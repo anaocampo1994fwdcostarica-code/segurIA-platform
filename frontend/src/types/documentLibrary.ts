@@ -22,7 +22,7 @@ export const DOC_CATEGORY_LABELS: Record<DocCategory, string> = {
   receta: "Receta",
   resultado: "Resultado",
   otro: "Otro",
-  consolidado: "Consolidado",
+  consolidado: "Expedientes consolidados",
 };
 
 export interface LibraryClaimRef {
@@ -44,6 +44,8 @@ export interface LibraryDocument {
   sha256: string;
   createdAt: string;
   isConsolidated: boolean;
+  /** Versión del expediente consolidado; null si no lo es. */
+  versionNumber: number | null;
   claims: LibraryClaimRef[];
 }
 

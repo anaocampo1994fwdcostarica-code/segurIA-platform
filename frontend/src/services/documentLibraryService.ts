@@ -69,7 +69,13 @@ export const deleteLibraryDocument = (id: string, token: string) =>
   });
 
 export const consolidateLibraryDocuments = (
-  input: { generationKey: string; name?: string; manifest: ExpedientManifest },
+  input: {
+    generationKey: string;
+    name?: string;
+    manifest: ExpedientManifest;
+    /** Consolidado propio al que sustituye: el nuevo queda como su siguiente versión. */
+    replacesDocumentId?: string;
+  },
   token: string,
 ) =>
   apiRequest<{ document: LibraryDocument }>(`${BASE}/consolidate`, {
@@ -83,7 +89,12 @@ export const associateLibraryDocument = (
   input: { claimId: string; documentTypeItemId?: string },
   token: string,
 ) =>
-  apiRequest<{ document: LibraryDocument }>(
-    `${BASE}/${encodeURIComponent(id)}/associate`,
-    { method: "POST", body: input, headers: auth(token) },
-  );
+  apiRequest<{
+    document: LibraryDocument;
+    /** Cómo quedó en el PDF del reembolso, para no repetir ni perder páginas. */
+    expedient?: "included" | "already_included" | "partial_overlap";
+  }>(`${BASE}/${encodeURIComponent(id)}/associate`, {
+    method: "POST",
+    body: input,
+    headers: auth(token),
+  });

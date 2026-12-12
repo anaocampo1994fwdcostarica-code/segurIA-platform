@@ -2,7 +2,8 @@ const STEPS = [
   "Cargue sus documentos",
   "Seleccione y ordene las páginas",
   "Unifíquelos en un solo PDF",
-  "Asócielo a su reembolso",
+  "Descargue su PDF o prepare un correo",
+  "Si lo desea, asócielo a un reembolso",
 ];
 
 export default function ExpedientSteps() {

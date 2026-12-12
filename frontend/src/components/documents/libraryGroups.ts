@@ -2,6 +2,7 @@ import {
   DOC_CATEGORY_LABELS,
   type LibraryDocument,
 } from "../../types/documentLibrary";
+import { claimRefLabel, isConsolidatedDoc } from "./libraryFormat";
 
 export type GroupBy = "claim" | "category";
 
@@ -14,6 +15,10 @@ export interface Group {
 
 const NO_CLAIM = "Sin trámite";
 const NO_CATEGORY = "Sin categoría";
+const CONSOLIDATED = "consolidado";
+/** Los consolidados van primero y lo que no tiene grupo, al final. */
+const rank = (key: string) =>
+  key === CONSOLIDATED ? -1 : key === "none" ? 1 : 0;
 
 export function groupDocuments(
   documents: LibraryDocument[],
@@ -24,14 +29,14 @@ export function groupDocuments(
     let key: string;
     let label: string;
     let claimId: string | null = null;
-    if (groupBy === "claim") {
+    if (isConsolidatedDoc(doc)) {
+      // Grupo propio en ambas agrupaciones: se encuentra aunque no tenga reembolso.
+      key = CONSOLIDATED;
+      label = DOC_CATEGORY_LABELS.consolidado;
+    } else if (groupBy === "claim") {
       const claim = doc.claims[0];
       key = claim ? `claim:${claim.id}` : "none";
-      label = claim
-        ? claim.reference
-          ? `${claim.reference} – ${claim.careLabel}`
-          : claim.careLabel
-        : NO_CLAIM;
+      label = claim ? claimRefLabel(claim) : NO_CLAIM;
       claimId = claim?.id ?? null;
     } else {
       key = doc.docCategory ?? "none";
@@ -43,11 +48,7 @@ export function groupDocuments(
     group.documents.push(doc);
     groups.set(key, group);
   }
-  return [...groups.values()].sort((a, b) =>
-    a.key === "none"
-      ? 1
-      : b.key === "none"
-        ? -1
-        : a.label.localeCompare(b.label, "es"),
+  return [...groups.values()].sort(
+    (a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label, "es"),
   );
 }

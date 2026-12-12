@@ -169,42 +169,6 @@ export function DeleteDialog({
   );
 }
 
-export function ConsolidateDialog({
-  documents,
-  pages,
-  onClose,
-  onSubmit,
-}: {
-  documents: number;
-  pages: number;
-  onClose: () => void;
-  onSubmit: Submit<string>;
-}) {
-  const id = useId();
-  const [name, setName] = useState("");
-  return (
-    <DialogForm
-      title="Unificar en un solo PDF"
-      description={`Se unirán ${documents} ${documents === 1 ? "documento" : "documentos"} con ${pages} ${pages === 1 ? "página" : "páginas"}. Sus originales no cambian.`}
-      confirmLabel="Unificar"
-      onClose={onClose}
-      onSubmit={() => onSubmit(name.trim())}
-    >
-      <div className="dl-field">
-        <label htmlFor={id}>Nombre del PDF unificado (opcional)</label>
-        <input
-          id={id}
-          type="text"
-          maxLength={120}
-          value={name}
-          placeholder="Por ejemplo: Expediente de reembolso"
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
-    </DialogForm>
-  );
-}
-
 export function AssociateDialog({
   names,
   claims,
@@ -227,7 +191,7 @@ export function AssociateDialog({
   return (
     <DialogForm
       title="Asociar a un reembolso"
-      description={`Se asociará ${summary} al reembolso que elija.`}
+      description={`Se asociará ${summary} al reembolso que elija. Es opcional: puede hacerlo más adelante; sus documentos quedan guardados y puede descargarlos igual.`}
       confirmLabel="Asociar"
       onClose={onClose}
       onSubmit={() => onSubmit(claimId)}
@@ -235,7 +199,8 @@ export function AssociateDialog({
     >
       {claims.length === 0 ? (
         <Alert tone="info">
-          Aún no tiene reembolsos a los que asociar documentos.
+          Aún no tiene reembolsos registrados. No pasa nada: asociar es opcional
+          y puede hacerlo después.
         </Alert>
       ) : (
         <div className="dl-field">

@@ -11,10 +11,13 @@ import { groupDocuments, type GroupBy } from "./libraryGroups";
 import ActionMenu, { type MenuAction } from "./ActionMenu";
 import {
   claimLabel,
+  claimRefLabel,
   documentMeta,
   documentName,
   formatDate,
+  isConsolidatedDoc,
   typeLabel,
+  versionLabel,
 } from "./libraryFormat";
 
 export type { GroupBy };
@@ -35,6 +38,8 @@ export interface RowActions {
   download: (doc: LibraryDocument) => void;
   remove: (doc: LibraryDocument) => void;
   addToActiveClaim: (doc: LibraryDocument) => void;
+  preview: (doc: LibraryDocument) => void;
+  email: (doc: LibraryDocument) => void;
 }
 
 const countText = (count: number) =>
@@ -70,7 +75,15 @@ function DocumentRow({
   const linked = activeClaim
     ? doc.claims.some((claim) => claim.id === activeClaim.id)
     : false;
+  const consolidated = isConsolidatedDoc(doc);
+  const version = consolidated ? versionLabel(doc) : null;
   const menu: MenuAction[] = [
+    ...(consolidated
+      ? [
+          { label: "Previsualizar PDF", onSelect: () => actions.preview(doc) },
+          { label: "Enviar por correo", onSelect: () => actions.email(doc) },
+        ]
+      : []),
     { label: "Renombrar", onSelect: () => actions.rename(doc) },
     { label: "Cambiar categoría", onSelect: () => actions.category(doc) },
     { label: "Asociar a un reembolso", onSelect: () => actions.associate(doc) },
@@ -102,9 +115,15 @@ function DocumentRow({
           {documentMeta(doc)} · {formatDate(doc.createdAt)}
         </span>
         <span className="dl-row__tags">
-          {doc.docCategory && (
+          {version && <span className="dl-tag">{version}</span>}
+          {doc.docCategory && !consolidated && (
             <span className="dl-tag">
               {DOC_CATEGORY_LABELS[doc.docCategory]}
+            </span>
+          )}
+          {consolidated && doc.claims.length === 1 && doc.claims[0] && (
+            <span className="dl-tag">
+              Reembolso: {claimRefLabel(doc.claims[0])}
             </span>
           )}
           {doc.claims.length > 1 && (

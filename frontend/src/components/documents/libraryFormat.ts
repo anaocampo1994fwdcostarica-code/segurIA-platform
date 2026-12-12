@@ -1,7 +1,10 @@
 import { ApiError } from "../../services/api";
 import { describeApiError } from "../../services/apiErrors";
 import type { ClaimTracking } from "../../services/claimsService";
-import type { LibraryDocument } from "../../types/documentLibrary";
+import type {
+  LibraryClaimRef,
+  LibraryDocument,
+} from "../../types/documentLibrary";
 
 export const MAX_FILE_BYTES = 15 * 1024 * 1024;
 export const MAX_FILE_LABEL = "15 MB";
@@ -49,6 +52,21 @@ export function documentMeta(doc: LibraryDocument): string {
     parts.push(`${pages} ${pages === 1 ? "página" : "páginas"}`);
   parts.push(formatSize(doc.sizeBytes));
   return parts.join(" · ");
+}
+
+export function claimRefLabel(claim: LibraryClaimRef): string {
+  return claim.reference
+    ? `${claim.reference} – ${claim.careLabel}`
+    : claim.careLabel;
+}
+
+export const isConsolidatedDoc = (doc: LibraryDocument) =>
+  doc.isConsolidated || doc.docCategory === "consolidado";
+
+export function versionLabel(doc: LibraryDocument): string | null {
+  return typeof doc.versionNumber === "number"
+    ? `Versión ${doc.versionNumber}`
+    : null;
 }
 
 export function claimLabel(claim: ClaimTracking): string {
