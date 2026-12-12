@@ -439,12 +439,10 @@ export default function InsuredDocumentLibrary() {
   return (
     <div className="insurance-page dl-root">
       <header className="dl-header">
-        <p className="private-portal__eyebrow">Su espacio de asegurado</p>
         <h1>Mis documentos</h1>
         <p className="dl-lead">
-          Gestione sus documentos de manera centralizada. Cargue, organice,
-          ordene páginas y unifique varios archivos en un solo PDF para sus
-          trámites de reembolso.
+          Organice sus documentos, unifique facturas e informes médicos en un
+          solo PDF y prepare la documentación para sus reembolsos.
         </p>
         <p className="dl-note">
           Formatos permitidos: PDF, JPG, JPEG y PNG. Máximo {MAX_FILE_LABEL} por
@@ -515,7 +513,7 @@ export default function InsuredDocumentLibrary() {
       )}
 
       <div
-        className="dl-library"
+        className={`dl-library${selectedDocs.length > 0 ? " dl-library--with-bar" : ""}`}
         role={showTabs ? "tabpanel" : undefined}
         id="dl-panel-library"
         aria-labelledby={showTabs ? "dl-tab-library" : undefined}
@@ -658,19 +656,21 @@ export default function InsuredDocumentLibrary() {
           </section>
         </div>
 
-        <LibraryActionBar
-          selectedCount={selectedDocs.length}
-          pageTotal={pageTotal}
-          canConsolidate={canConsolidate}
-          canDownload={canConsolidate || result !== null}
-          canAssociate={associateTargets.length > 0}
-          busy={busy}
-          onConsolidate={() => setDialog({ kind: "consolidate" })}
-          onDownload={() => void downloadConsolidated()}
-          onAssociate={() =>
-            setDialog({ kind: "associate", docs: associateTargets })
-          }
-        />
+        {selectedDocs.length > 0 && (
+          <LibraryActionBar
+            selectedCount={selectedDocs.length}
+            pageTotal={pageTotal}
+            canConsolidate={canConsolidate}
+            canDownload={canConsolidate || result !== null}
+            canAssociate={associateTargets.length > 0}
+            busy={busy}
+            onConsolidate={() => setDialog({ kind: "consolidate" })}
+            onDownload={() => void downloadConsolidated()}
+            onAssociate={() =>
+              setDialog({ kind: "associate", docs: associateTargets })
+            }
+          />
+        )}
       </div>
       {renderDialog()}
     </div>

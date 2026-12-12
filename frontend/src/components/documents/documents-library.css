@@ -58,6 +58,10 @@
   gap: var(--space-3);
   min-width: 0;
 }
+/* Con la barra visible, el contenido reserva su alto real (la mide LibraryActionBar). */
+.dl-library--with-bar {
+  padding-bottom: calc(var(--dl-bar-h, 6rem) + var(--space-3));
+}
 .dl-library[hidden] {
   display: none;
 }
@@ -694,7 +698,9 @@
   z-index: 20;
   display: grid;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  /* A la derecha queda libre el botón flotante de accesibilidad (56 px + 24 px de margen). */
+  padding: var(--space-2) max(var(--space-3), 5.5rem) var(--space-2)
+    var(--space-3);
   border: 1px solid var(--color-border-soft);
   border-radius: var(--radius);
   background: var(--color-surface);
@@ -718,7 +724,7 @@
 }
 @media (max-width: 40rem) {
   .dl-bar {
-    padding: var(--space-2);
+    padding: var(--space-2) 4.75rem var(--space-2) var(--space-2);
   }
   .dl-bar__hint {
     display: none;
@@ -730,16 +736,21 @@
     font-size: 0.85rem;
   }
 }
-@media (min-width: 64rem) {
+/* Dos columnas solo cuando caben las tres acciones en una fila; antes, resumen arriba y acciones debajo. */
+@media (min-width: 80rem) {
   .dl-bar {
-    grid-template-columns: minmax(13rem, 18rem) minmax(0, 1fr);
+    grid-template-columns: minmax(12rem, 16rem) minmax(0, 1fr);
     align-items: center;
   }
   .dl-bar__actions {
     justify-content: flex-end;
+    flex-wrap: nowrap;
   }
   .dl-bar__actions .ds-button {
     flex: 0 1 auto;
+    padding-inline: 0.9rem;
+    font-size: 0.92rem;
+    white-space: nowrap;
   }
 }
 

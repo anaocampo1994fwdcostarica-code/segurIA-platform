@@ -438,7 +438,7 @@ describe("acciones de documento", () => {
     renderLibrary();
     await select(user, "Informe médico");
     await user.click(
-      screen.getByRole("button", { name: "Asociar a un reembolso existente" }),
+      screen.getByRole("button", { name: "Asociar a un reembolso" }),
     );
     const dialog = await screen.findByRole("dialog", {
       name: "Asociar a un reembolso",
@@ -606,9 +606,7 @@ describe("carga de archivos", () => {
       expect(order).toEqual(["uno.pdf", "dos.pdf", "tres.png"]),
     );
     expect(await screen.findByText(/El PDF está dañado/)).toBeInTheDocument();
-    expect(
-      await screen.findByText(/se cargó otra copia/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/se cargó otra copia/)).toBeInTheDocument();
     expect(screen.getAllByText("Cargado").length).toBe(2);
   });
 });
