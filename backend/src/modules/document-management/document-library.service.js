@@ -11,6 +11,7 @@ const claims = require('../claims-tracking/claims.service');
 const expedientPdf = require('../claims-tracking/expedient-pdf.service');
 const { sanitizeName } = require('./document-name.service');
 const audit = require('../platform-administration/audit.service');
+const { overlap } = require('./expedient-overlap');
 
 const LIBRARY_LIMIT = 200;
 const PERSONAL = 'personal_private';
@@ -247,28 +248,32 @@ async function remove(ctx, id) {
   return { deleted: true };
 }
 
-// Un consolidado cuyos originales ya forman parte del expediente se adjunta sin incluirlo en el PDF
-// del reembolso: de lo contrario las mismas páginas saldrían dos veces.
-async function repeatsClaimPages(ctx, documentId, claimId) {
-  const consolidation = await DocumentConsolidation.findOne({ where: { userId: ctx.userId, documentId } });
-  if (!consolidation) return false;
-  const sources = consolidation.manifest.documents.map((entry) => entry.documentId);
-  return claims.hasIncludedDocuments(ctx, claimId, sources);
-}
-
+// `expedient`: 'included' (entra en el PDF del reembolso), 'already_included' (todo estaba ya y no
+// se repite) o 'partial_overlap' (entra, pero algunas páginas quedarán repetidas).
 async function associate(ctx, id, { claimId, documentTypeItemId }) {
   requireInsured(ctx);
   // Valida propiedad y clasificación del documento ANTES de tocar el trámite.
   await documents.getOwnDocumentMetadata(ctx, [id]);
-  const includedInExpedient = !(await repeatsClaimPages(ctx, id, claimId));
+  let expedient = 'included';
+  const includeInExpedient = async (includedIds, transaction) => {
+    const rows = await DocumentConsolidation.findAll({
+      where: { userId: ctx.userId },
+      attributes: ['documentId', 'manifest'],
+      transaction,
+    });
+    const found = overlap(id, includedIds, new Map(rows.map((row) => [row.documentId, row.manifest])));
+    if (found === 'all') expedient = 'already_included';
+    else if (found === 'partial') expedient = 'partial_overlap';
+    return found !== 'all';
+  };
   try {
-    await claims.attachDocument(ctx, claimId, id, documentTypeItemId, { includedInExpedient });
+    await claims.attachDocument(ctx, claimId, id, documentTypeItemId, { includeInExpedient });
   } catch (error) {
     // El documento se borró justo entre la comprobación y el vínculo: es 404, no un fallo interno.
     if (error instanceof ForeignKeyConstraintError) throw notFound();
     throw error;
   }
-  return { document: await getItem(ctx, id) };
+  return { document: await getItem(ctx, id), expedient };
 }
 
 // ---------------------------------------------------------------- consolidación

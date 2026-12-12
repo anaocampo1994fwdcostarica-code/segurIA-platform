@@ -548,16 +548,8 @@ async function setRequirement(ctx, claimId, requirementId, fulfilled) {
     return serialize(await findOwn(ctx, claim.id, { detail: true, transaction }));
   });
 }
-/** ¿Alguno de estos documentos ya forma parte del PDF del expediente propio? */
-async function hasIncludedDocuments(ctx, claimId, documentIds) {
-  const claim = await findOwn(ctx, claimId);
-  const attached = await ClaimTrackingDocument.count({
-    where: { claimTrackingId: claim.id, documentId: documentIds, includedInExpedient: true },
-  });
-  return attached > 0;
-}
-
-async function attachDocument(ctx, claimId, documentId, documentTypeItemId, { includedInExpedient = true } = {}) {
+/** `includeInExpedient(idsYaIncluidos, transaction)` decide, con el trámite bloqueado, si entra en su PDF. */
+async function attachDocument(ctx, claimId, documentId, documentTypeItemId, { includeInExpedient } = {}) {
   const claim = await findOwn(ctx, claimId);
   await documents.getOwnDocumentMetadata(ctx, [documentId]);
   if (documentTypeItemId) await assertDocumentTypes(ctx, claimId, [documentTypeItemId]);
@@ -571,6 +563,18 @@ async function attachDocument(ctx, claimId, documentId, documentTypeItemId, { in
     });
     const created = !existing;
     if (created) {
+      let includedInExpedient = true;
+      if (includeInExpedient) {
+        const included = await ClaimTrackingDocument.findAll({
+          where: { claimTrackingId: claim.id, includedInExpedient: true },
+          attributes: ['documentId'],
+          transaction,
+        });
+        includedInExpedient = await includeInExpedient(
+          included.map((row) => row.documentId),
+          transaction,
+        );
+      }
       const last = await ClaimTrackingDocument.max('position', {
         where: { claimTrackingId: claim.id },
         transaction,
@@ -1172,7 +1176,6 @@ module.exports = {
   addReceipt,
   aggregateReceipts,
   attachDocument,
-  hasIncludedDocuments,
   listRequirementEvidence,
   setRequirementEvidence,
   generateExpedient,

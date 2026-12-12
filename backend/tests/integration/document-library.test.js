@@ -636,17 +636,33 @@ describe('consolidación', () => {
       manifest: { schemaVersion: 1, documents: [single(source.id, 0)] },
     });
     const { id } = created.body.document;
-    expect((await post('owner', `${LIB}/${id}/associate`, { claimId })).status).toBeLessThan(300);
+    const repeated = await post('owner', `${LIB}/${id}/associate`, { claimId });
+    expect(repeated.body.expedient).toBe('already_included');
     const link = await models.ClaimTrackingDocument.findOne({ where: { claimTrackingId: claimId, documentId: id } });
     expect(link.includedInExpedient).toBe(false);
+
+    // Con un original que aún no está, el consolidado entra: excluirlo perdería sus páginas.
+    const extra = await fresh('owner', 'nuevo');
+    const mixed = await post('owner', `${LIB}/consolidate`, {
+      generationKey: randomUUID(),
+      manifest: { schemaVersion: 1, documents: [single(source.id, 0), single(extra.id, 1)] },
+    });
+    const mixedId = mixed.body.document.id;
+    const partial = await post('owner', `${LIB}/${mixedId}/associate`, { claimId });
+    expect(partial.body.expedient).toBe('partial_overlap');
+    const kept = await models.ClaimTrackingDocument.findOne({
+      where: { claimTrackingId: claimId, documentId: mixedId },
+    });
+    expect(kept.includedInExpedient).toBe(true);
     // Se desvinculan para no alterar las pruebas siguientes.
     await withTestDatabase(models.sequelize, (transaction) =>
       models.ClaimTrackingDocument.destroy({
-        where: { claimTrackingId: claimId, documentId: [id, source.id] },
+        where: { claimTrackingId: claimId, documentId: [id, mixedId, source.id] },
         transaction,
       }),
     );
     expect((await del('owner', `${LIB}/${id}`)).status).toBe(200);
+    expect((await del('owner', `${LIB}/${mixedId}`)).status).toBe(200);
   });
 
   test('rechaza manifiestos incompletos, repetidos, vacíos o con páginas inexistentes sin dejar rastro', async () => {

@@ -6878,6 +6878,10 @@
                   "properties": {
                     "document": {
                       "$ref": "#/components/schemas/LibraryDocument"
+                    },
+                    "expedient": {
+                      "type": "string",
+                      "enum": ["included", "already_included", "partial_overlap"]
                     }
                   }
                 }
