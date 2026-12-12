@@ -46,6 +46,7 @@ module.exports = [
             IntegrationLog: 'platform-administration',
             Document: 'document-management',
             DocumentProcessingJob: 'document-management',
+            DocumentConsolidation: 'document-management',
             InsuranceProduct: 'insurance-policies',
             ProductTermsVersion: 'insurance-policies',
             Policy: 'insurance-policies',

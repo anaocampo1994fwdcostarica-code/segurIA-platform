@@ -6,6 +6,7 @@ const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
 const AppError = require('../../shared/errors/AppError');
 const service = require('./document.service');
+const { contentDisposition } = require('./document-name.service');
 const { MAX_BYTES } = require('./document-storage.service');
 
 const router = express.Router();
@@ -58,7 +59,10 @@ router.get(
     const downloaded = await service.download(req.accessContext, uuid(req.params.documentId));
     res.set({
       'Content-Type': downloaded.mimeType || 'application/pdf',
-      'Content-Disposition': `attachment; filename="${downloaded.filename}"`,
+      'Content-Disposition': contentDisposition(
+        downloaded.displayName ?? downloaded.filename.replace(/\.[^.]*$/, ''),
+        downloaded.mimeType,
+      ),
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'Cache-Control': 'no-store',

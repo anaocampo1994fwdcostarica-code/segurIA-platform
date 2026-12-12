@@ -789,7 +789,11 @@ async function validateManifest(ctx, manifest, rows) {
     ctx,
     rows.map((row) => row.documentId),
   );
-  const byId = new Map(metadata.map((row) => [row.id, row]));
+  return normalizeManifest(manifest, new Map(metadata.map((row) => [row.id, row])));
+}
+
+/** Núcleo puro de la validación de composición: compartido con la biblioteca «Mis documentos». */
+function normalizeManifest(manifest, byId) {
   const seen = new Set();
   let includedPages = 0;
   for (const entry of manifest.documents) {
@@ -1145,6 +1149,9 @@ async function listUpcomingDeadlines({ from, to, afterId = null, limit }) {
 }
 
 module.exports = {
+  // Esquema Zod del manifiesto de composición, reutilizado por la biblioteca «Mis documentos».
+  expedientManifest: require('./claims.schema').expedientManifest,
+  normalizeManifest,
   aggregateClaimSpend,
   financials,
   emailDraft,

@@ -129,6 +129,7 @@ async function exportMyData(ctx, now = new Date()) {
     ownConversations,
     ownNotices,
     ownAgentMemory,
+    ownConsolidations,
   ] = await Promise.all([
     getMyData(ctx),
     policies.exportOwn(ctx),
@@ -139,6 +140,7 @@ async function exportMyData(ctx, now = new Date()) {
     conversations.exportOwn(ctx),
     notifications.exportOwn(ctx),
     agentMemory.exportOwn(ctx),
+    documents.exportOwnConsolidations(ctx),
   ]);
   const policiesWithClauses = await Promise.all(
     ownPolicies.map(async (policy) => ({
@@ -159,6 +161,7 @@ async function exportMyData(ctx, now = new Date()) {
     ...core,
     policies: policiesWithClauses,
     documents: ownDocuments,
+    documentConsolidations: ownConsolidations,
     claimTrackings: ownClaims,
     financialMovements: ownExpenses,
     aiInteractions: ownInteractions,

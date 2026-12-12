@@ -100,6 +100,14 @@ const TABLES = Object.freeze({
     'SHA-256; archivo fuera del repositorio',
     'Se borran los privados y sus archivos',
   ),
+  document_consolidations: t(
+    'documents',
+    'PDF consolidados de «Mis documentos»: composición y huella del resultado.',
+    '`personal_private`',
+    OWNER,
+    'Clave compuesta con propietario y hash SHA-256',
+    ERASE,
+  ),
   document_processing_jobs: t(
     'documents',
     'Estado del procesamiento de un documento.',

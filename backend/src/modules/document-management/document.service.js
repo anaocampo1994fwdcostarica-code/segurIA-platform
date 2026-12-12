@@ -1,6 +1,6 @@
 const { createHash } = require('node:crypto');
 const { Op } = require('sequelize');
-const { sequelize, Document, DocumentProcessingJob } = require('../../database/models');
+const { sequelize, Document, DocumentConsolidation, DocumentProcessingJob } = require('../../database/models');
 const { ACTIONS, assertAccess } = require('../../shared/access/access-context');
 const AppError = require('../../shared/errors/AppError');
 const storage = require('./document-storage.service');
@@ -359,7 +359,7 @@ async function download(ctx, documentId) {
   const buffer = await storage.read(row.storageKey);
   if (createHash('sha256').update(buffer).digest('hex') !== row.sha256)
     throw new AppError(500, 'DOCUMENT_INTEGRITY_ERROR', 'No se pudo validar el documento');
-  return { buffer, filename: row.originalFilename, mimeType: row.mimeType };
+  return { buffer, filename: row.originalFilename, displayName: row.displayName ?? null, mimeType: row.mimeType };
 }
 
 /** Lectura local de texto de un PDF propio para validar citas manuales, sin enviar datos a IA. */
@@ -489,6 +489,20 @@ async function getOwnDocumentMetadata(ctx, ids) {
   }));
 }
 
+/** Exportación de los PDF consolidados propios (RF-17): sin contenido, solo metadatos y composición. */
+async function exportOwnConsolidations(ctx) {
+  if (ctx.role !== 'insured') throw notFound();
+  const rows = await DocumentConsolidation.findAll({ where: { userId: ctx.userId }, order: [['createdAt', 'ASC']] });
+  return rows.map((row) => ({
+    id: row.id,
+    documentId: row.documentId,
+    createdAt: row.createdAt,
+    sha256: row.sha256,
+    pageCount: row.pageCount,
+    manifest: row.manifest,
+  }));
+}
+
 async function exportOwn(ctx) {
   if (ctx.role !== 'insured') throw notFound();
   const rows = await Document.findAll({
@@ -502,6 +516,8 @@ async function exportOwn(ctx) {
       'sizeBytes',
       'sha256',
       'status',
+      'displayName',
+      'docCategory',
       'createdAt',
     ],
     order: [['createdAt', 'ASC']],
@@ -509,6 +525,8 @@ async function exportOwn(ctx) {
   return rows.map((row) => ({
     id: row.id,
     classification: row.classification,
+    displayName: row.displayName,
+    docCategory: row.docCategory,
     category: row.category,
     filename: row.originalFilename,
     mimeType: row.mimeType,
@@ -549,6 +567,7 @@ module.exports = {
   claimReadingJob,
   extractOwnPolicyPages,
   exportOwn,
+  exportOwnConsolidations,
   finishReadingJob,
   getOwnDocumentMetadata,
   getReadingJob,
@@ -573,6 +592,8 @@ module.exports = {
 /** RF-17: borra las filas de documentos privados; los archivos se eliminan antes. */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    // Antes que documents: la clave foránea de la consolidación lo impediría.
+    'DELETE FROM document_consolidations WHERE user_id = :userId',
     'DELETE FROM document_processing_jobs WHERE document_id IN (SELECT id FROM documents WHERE owner_user_id = :userId)',
     'DELETE FROM documents WHERE owner_user_id = :userId',
   ]) {

@@ -39,9 +39,9 @@ async function sourceBytes(ctx, documentRow) {
   return content.buffer;
 }
 
-async function compose(ctx, sources, manifest) {
+async function compose(ctx, sources, manifest, { title = 'Expediente de reembolso SegurIA' } = {}) {
   const output = await PDFDocument.create();
-  output.setTitle('Expediente de reembolso SegurIA');
+  output.setTitle(title);
   output.setSubject('Copia organizada de documentos aportados por la persona asegurada');
   output.setCreator('SegurIA');
   let pageCount = 0;

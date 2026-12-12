@@ -19,6 +19,7 @@ const modelDefinitions = [
   require('../modules/identity-access/privacy-request.model'),
   require('../modules/document-management/document.model'),
   require('../modules/document-management/document-processing-job.model'),
+  require('../modules/document-management/document-consolidation.model'),
   require('../modules/insurance-policies/insurance-product.model'),
   require('../modules/insurance-policies/product-terms-version.model'),
   require('../modules/insurance-policies/policy.model'),

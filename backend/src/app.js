@@ -29,6 +29,7 @@ const manualCaptureRouter = require('./modules/notifications/manual-capture.rout
 const policyRouter = require('./modules/insurance-policies/policy.routes');
 const documentRouter = require('./modules/document-management/document.routes');
 const claimsRouter = require('./modules/claims-tracking/claims.routes');
+const documentLibraryRouter = require('./modules/document-library/library.routes');
 const financeRouter = require('./modules/insurance-finance/finance.routes');
 const {
   assistanceRouter,
@@ -84,6 +85,7 @@ app.use(
         /^\/api\/policies\/[0-9a-f-]{36}\/contract-documents$/i.test(req.path) ||
         /^\/api\/organizations\/current\/insurance-products\/[0-9a-f-]{36}\/terms$/i.test(req.path) ||
         req.path === '/api/documents' ||
+        req.path === '/api/document-library' ||
         /^\/api\/claims\/[0-9a-f-]{36}\/expedient\/files$/i.test(req.path)),
   }),
 );
@@ -121,6 +123,7 @@ app.use('/api/claims', claimInsightsRouter);
 app.use('/api/finance', financeInsightsRouter);
 app.use('/api/policies', policyRouter);
 app.use('/api/documents', documentRouter);
+app.use('/api/document-library', documentLibraryRouter);
 app.use('/api/claims', claimsRouter);
 app.use('/api/finance', financeRouter);
 app.use('/api/dashboard', dashboardRouter);
