@@ -75,12 +75,31 @@
 }
 .claims-filters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
-  gap: var(--space-2) var(--space-3);
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 .claims-filters__search {
-  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+.claims-filters__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.25rem), 1fr));
+  align-items: start;
+  gap: var(--space-2) var(--space-3);
+}
+.claims-filters__grid > .ds-field {
+  min-width: 0;
+}
+.claims-filters__grid .ds-input,
+.claims-filters__grid .seguria-date__control {
+  min-height: var(--control-height);
+}
+.claims-filters__grid .seguria-date__control > .ds-input {
+  min-width: 0;
+}
+.claims-filters__clear {
+  align-self: end;
 }
 .claims-select {
   appearance: auto;
@@ -495,9 +514,6 @@
 @media (min-width: 40rem) {
   .claims-form:not(.claims-form--single) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .claims-filters__search {
-    grid-column: span 2;
   }
   .claims-summary-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

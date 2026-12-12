@@ -216,6 +216,32 @@ beforeEach(() => {
 });
 
 describe("indicadores y lista", () => {
+  test("organiza el buscador en su fila y mantiene los cinco filtros en una cuadrícula", async () => {
+    renderPage();
+    const form = screen.getByRole("search", {
+      name: "Buscar y filtrar reembolsos",
+    });
+    const search = within(form).getByRole("searchbox", { name: "Buscar" });
+    expect(search).toHaveAttribute(
+      "placeholder",
+      "Buscar por número de seguimiento, tipo de atención o proveedor",
+    );
+    expect(form.firstElementChild).toBe(search.closest(".ds-field"));
+    const filters = form.querySelector(".claims-filters__grid");
+    expect(filters).not.toBeNull();
+    for (const label of [
+      "Estado",
+      "Tipo de atención",
+      "Aseguradora",
+      "Desde",
+      "Hasta",
+    ]) {
+      expect(
+        within(filters as HTMLElement).getByLabelText(label),
+      ).toBeInTheDocument();
+    }
+  });
+
   test("muestra una línea por moneda y «2 de 4» sin sumar CRC con USD", async () => {
     renderPage();
     const list = await screen.findByRole("list", {
