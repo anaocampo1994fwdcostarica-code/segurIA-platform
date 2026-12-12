@@ -1,5 +1,5 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import DocumentReviewStatus from "../../components/insights/DocumentReviewStatus";
@@ -12,13 +12,70 @@ import * as insurance from "../../services/insuranceService";
 import { getDocumentInsights } from "../../services/insightsService";
 import type { DocumentInsightItem } from "../../types/insights";
 import { useResource } from "../../hooks/useResource";
+import ClaimExpedient from "../../components/claims/ClaimExpedient";
+import * as claimsApi from "../../services/claimsService";
+import "../../components/claims/claims-center.css";
 
 const loadDocuments = (token: string) => insurance.listDocuments(token);
 const loadReviews = (token: string) => getDocumentInsights(token);
 
+/** Documentación de un reembolso: se abre desde «Preparar documentación» en Mis reembolsos. */
+function ClaimDocumentationPanel({
+  claimId,
+  authorized,
+}: {
+  claimId: string;
+  authorized: ReturnType<typeof useAuth>["authorized"];
+}) {
+  const load = useCallback(
+    (token: string) => claimsApi.getClaim(token, claimId),
+    [claimId],
+  );
+  const resource = useResource(load, "No pudimos abrir este reembolso.");
+  const claim = resource.data?.claim;
+  return (
+    <section className="claims-doc-panel" aria-labelledby="claim-doc-title">
+      {claim ? (
+        <>
+          <h2 id="claim-doc-title">
+            Documentación del reembolso {claim.careLabel} ·{" "}
+            {claim.trackingNumber ?? "Pendiente de asignar"}
+          </h2>
+          <p>
+            <Link
+              to={`/asegurado/reembolsos?reembolso=${encodeURIComponent(claim.id)}`}
+            >
+              Volver al reembolso
+            </Link>
+          </p>
+          <ClaimExpedient claimId={claim.id} authorized={authorized} />
+        </>
+      ) : (
+        <>
+          <h2 id="claim-doc-title">Documentación del reembolso</h2>
+          {resource.error ? (
+            <Alert tone="warning">
+              No encontramos ese reembolso entre los suyos. Revise la lista en{" "}
+              <Link to="/asegurado/reembolsos">Mis reembolsos</Link>.
+            </Alert>
+          ) : (
+            <LoadState
+              error={null}
+              label="Cargando el reembolso"
+              onRetry={() => undefined}
+            />
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function DocumentsPage() {
   const { authorized, user } = useAuth();
   const institutional = user?.role === "insurer_manager";
+  const [query] = useSearchParams();
+  const claimId = institutional ? null : query.get("reembolso");
   const documentsResource = useResource(
     loadDocuments,
     "No pudimos cargar sus documentos.",
@@ -92,6 +149,9 @@ export default function DocumentsPage() {
           ? "Gestione los PDF de su organización activa. No puede consultar documentos privados de asegurados."
           : "Los documentos personales son privados y solo usted puede consultarlos."}
       </p>
+      {claimId && (
+        <ClaimDocumentationPanel claimId={claimId} authorized={authorized} />
+      )}
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
         <h2>
@@ -156,7 +216,7 @@ export default function DocumentsPage() {
                     {reviews.get(doc.id)?.context.type === "claim" && (
                       <p>
                         <Link to="/asegurado/reembolsos">
-                          Ver qué le falta entregar en Reembolsos
+                          Ver qué le falta entregar en Mis reembolsos
                         </Link>
                       </p>
                     )}

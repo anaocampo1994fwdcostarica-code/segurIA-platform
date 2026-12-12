@@ -82,7 +82,7 @@ const catalog = [
   {
     id: "financial_insights",
     name: "FinancialInsights",
-    use: "Resume sus movimientos de gastos registrados.",
+    use: "Control de gastos y reembolsos: resume sus movimientos de gastos registrados.",
     input: "Sus gastos y filtros de período",
     output: "Resumen de datos propios o aviso de falta de datos",
   },
@@ -421,7 +421,7 @@ export default function AgentsPage() {
                       {claimsList.length === 0 && (
                         <small>
                           Registre un trámite en{" "}
-                          <Link to="/asegurado/reembolsos">Reembolsos</Link>{" "}
+                          <Link to="/asegurado/reembolsos">Mis reembolsos</Link>{" "}
                           para usar este agente.
                         </small>
                       )}

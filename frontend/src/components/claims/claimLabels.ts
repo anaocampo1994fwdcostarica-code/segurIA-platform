@@ -1,15 +1,72 @@
-import type { ClaimStatus } from "../../services/claimsService";
+import type { CareType, ClaimStatus } from "../../services/claimsService";
 
 export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
-  draft: "Borrador",
-  submitted: "Registrado ante la aseguradora",
+  draft: "En preparación",
+  ready_to_send: "Listo para enviar",
+  submitted: "Enviado",
   in_review: "En revisión",
-  information_required: "Información pendiente",
-  approved: "Monto aprobado",
-  partially_approved: "Aprobación parcial",
-  rejected: "No reconocido",
-  paid: "Recibido por completo",
+  information_required: "Documentos pendientes",
+  approved: "Aprobado",
+  partially_approved: "Aprobado",
+  partially_paid: "Pago parcial",
+  paid: "Pagado",
+  rejected: "Rechazado",
   closed: "Cerrado",
 };
 export const claimStatusLabel = (status: string) =>
   CLAIM_STATUS_LABELS[status as ClaimStatus] ?? status;
+
+export type ClaimTone = "neutral" | "info" | "warning" | "success" | "danger";
+/** Color del chip de estado; el texto siempre acompaña al color. */
+export const CLAIM_STATUS_TONES: Record<ClaimStatus, ClaimTone> = {
+  draft: "neutral",
+  ready_to_send: "info",
+  submitted: "info",
+  in_review: "info",
+  information_required: "warning",
+  approved: "success",
+  partially_approved: "success",
+  partially_paid: "warning",
+  paid: "success",
+  rejected: "danger",
+  closed: "neutral",
+};
+export const claimStatusTone = (status: string): ClaimTone =>
+  CLAIM_STATUS_TONES[status as ClaimStatus] ?? "neutral";
+
+export const CARE_TYPE_LABELS: Record<CareType, string> = {
+  psychology: "Psicología",
+  physiotherapy: "Fisioterapia",
+  general: "Consulta general",
+  specialist: "Especialidades",
+  medication: "Medicamentos",
+  laboratory: "Laboratorios",
+  diagnostics: "Estudios diagnósticos",
+  hospitalization: "Hospitalización",
+  other: "Otros",
+};
+export const CARE_TYPES = Object.keys(CARE_TYPE_LABELS) as CareType[];
+
+/** Tipo de atención solo si el texto coincide exactamente con uno (sin adivinar). */
+export function matchCareType(text: string | null | undefined) {
+  const wanted = (text ?? "").trim().toLowerCase();
+  if (!wanted) return "";
+  return CARE_TYPES.find(
+    (key) => key === wanted || CARE_TYPE_LABELS[key].toLowerCase() === wanted,
+  );
+}
+
+export const DOCUMENT_CATEGORY_LABELS: Record<string, string> = {
+  invoice: "Factura",
+  receipt: "Comprobante",
+  medical_report: "Informe médico",
+  prescription: "Receta",
+  claim_form: "Formulario de reclamo",
+  expedient: "Expediente",
+  other: "Otro documento",
+};
+export const documentCategoryLabel = (category: string) =>
+  DOCUMENT_CATEGORY_LABELS[category] ??
+  (/^[a-z]+(_[a-z]+)*$/.test(category) && category.includes("_")
+    ? "Documento del trámite"
+    : category);

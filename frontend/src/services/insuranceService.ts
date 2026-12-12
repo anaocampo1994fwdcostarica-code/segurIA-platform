@@ -24,7 +24,10 @@ export interface PolicySummary {
   endDate: string | null;
   renewalDate: string | null;
   insurerName: string | null;
+  insurerOrganizationId?: string | null;
   productName?: string | null;
+  /** Moneda de la póliza, si el servidor la incluye en el listado. */
+  currency?: string | null;
   status: string;
   currentVersion: PolicyVersion | null;
   createdAt: string;
@@ -82,8 +85,22 @@ export interface BenefitResolution {
     benefitKey: string;
     status: string;
     contracted: ContractBenefit | null;
-    citation?: { documentName: string | null; page: number; quote: string; effectiveFrom: string | null; effectiveTo: string | null } | null;
-    guidance?: Array<{ kind: "coverage" | "exclusions"; statement: string; citations: Array<{ title: string; pageNumber: number | null; quote: string }> }>;
+    citation?: {
+      documentName: string | null;
+      page: number;
+      quote: string;
+      effectiveFrom: string | null;
+      effectiveTo: string | null;
+    } | null;
+    guidance?: Array<{
+      kind: "coverage" | "exclusions";
+      statement: string;
+      citations: Array<{
+        title: string;
+        pageNumber: number | null;
+        quote: string;
+      }>;
+    }>;
     offered: ContractBenefit[];
     conditions?: Array<{
       id: string;

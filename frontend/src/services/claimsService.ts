@@ -3,14 +3,40 @@ import type { PolicySummary } from "./insuranceService";
 
 export type ClaimStatus =
   | "draft"
+  | "ready_to_send"
   | "submitted"
   | "in_review"
   | "information_required"
   | "approved"
   | "partially_approved"
+  | "partially_paid"
   | "rejected"
   | "paid"
   | "closed";
+export type CareType =
+  | "psychology"
+  | "physiotherapy"
+  | "general"
+  | "specialist"
+  | "medication"
+  | "laboratory"
+  | "diagnostics"
+  | "hospitalization"
+  | "other";
+/** Importes calculados por el servidor (texto decimal, nunca se suman en el navegador). */
+export interface ClaimFinance {
+  costOriginal: string;
+  costSource: "provider" | "requested";
+  amountRequested: string;
+  amountApproved: string | null;
+  amountReceived: string;
+  /** Saldo aprobado aún sin pagar; `null` mientras no hay monto aprobado. */
+  approvedPending: string | null;
+  unrecovered: string;
+  unrecoveredIsFinal: boolean;
+  /** Recibido ÷ pagado al proveedor (no es el porcentaje contractual de cobertura). */
+  recoveredPercent: number;
+}
 export interface ClaimRequirement {
   id: string;
   sourceClauseId: string | null;
@@ -37,6 +63,14 @@ export interface ClaimTracking {
   amountReceived: string;
   currency: "CRC" | "USD";
   externalReference: string | null;
+  careType: CareType;
+  careLabel: string;
+  providerName: string | null;
+  amountPaidProvider: string;
+  /** Fecha de presentación (AAAA-MM-DD) o `null` si aún no se presentó. */
+  submittedOn: string | null;
+  trackingNumber: string | null;
+  finance: ClaimFinance;
   requirements: ClaimRequirement[];
   requirementEvidence?: Array<{
     id: string;
@@ -116,8 +150,42 @@ export interface ClaimExpedient {
   documents: ExpedientDocument[];
   versions: ExpedientVersion[];
 }
+export interface ClaimCurrencySummary {
+  currency: "CRC" | "USD";
+  count: number;
+  paidCount: number;
+  openCount: number;
+  totalRequested: string;
+  totalReceived: string;
+  openRequested: string;
+  approvedPending: string;
+  totalCost: string;
+}
+export interface ClaimsSummary {
+  totalCount: number;
+  paidCount: number;
+  openCount: number;
+  byCurrency: ClaimCurrencySummary[];
+}
+export interface EmailContact {
+  name: string | null;
+  role: string | null;
+  phone?: string | null;
+  email: string | null;
+  providerName?: string | null;
+  dataOrigin?: string | null;
+}
+export interface ClaimEmailDraft {
+  recipient: EmailContact | null;
+  contacts: EmailContact[];
+  subject: string;
+  body: string;
+}
 export interface ClaimFilters {
   status?: ClaimStatus;
+  group?: "pending" | "paid";
+  careType?: CareType;
+  insurerId?: string;
   claimType?: "reimbursement" | "indemnity";
   currency?: "CRC" | "USD";
   policyId?: string;
@@ -140,26 +208,46 @@ export const listClaims = (token: string, filters: ClaimFilters = {}) =>
     headers: auth(token),
   });
 export const getClaims = listClaims;
-export const createClaim =
-  (input: {
-    policyId: string;
-    claimType: "reimbursement" | "indemnity";
-    title: string;
-    description?: string;
-    eventDate: string;
-    nextDeadline?: string;
-    amountRequested: string;
-    currency: string;
-    externalReference?: string;
-  }) =>
-  (token: string) =>
-    apiRequest<{ claim: ClaimTracking }>("/api/claims", {
-      method: "POST",
-      body: input,
-      headers: auth(token),
-    });
+export interface NewClaimInput {
+  policyId: string;
+  careType: CareType;
+  eventDate: string;
+  providerName: string;
+  amountPaidProvider: string;
+  amountRequested: string;
+  currency: "CRC" | "USD";
+  description?: string;
+  externalReference?: string;
+}
+export const createClaim = (input: NewClaimInput) => (token: string) =>
+  apiRequest<{ claim: ClaimTracking }>("/api/claims", {
+    method: "POST",
+    body: input,
+    headers: auth(token),
+  });
+export const getClaim = (token: string, claimId: string) =>
+  apiRequest<{ claim: ClaimTracking }>(
+    `/api/claims/${encodeURIComponent(claimId)}`,
+    { headers: auth(token) },
+  );
+export const getClaimsSummary = (token: string) =>
+  apiRequest<{ summary: ClaimsSummary }>("/api/claims/summary", {
+    headers: auth(token),
+  });
+export const getClaimEmailDraft = (token: string, claimId: string) =>
+  apiRequest<{ draft: ClaimEmailDraft }>(
+    `/api/claims/${encodeURIComponent(claimId)}/email-draft`,
+    { headers: auth(token) },
+  );
+export interface ClaimUpdateInput {
+  status?: ClaimStatus;
+  submittedOn?: string;
+  externalReference?: string;
+  amountApproved?: string;
+  note?: string;
+}
 export const updateClaim =
-  (id: string, input: Record<string, unknown>) => (token: string) =>
+  (id: string, input: ClaimUpdateInput) => (token: string) =>
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(id)}`,
       { method: "PATCH", body: input, headers: auth(token) },
