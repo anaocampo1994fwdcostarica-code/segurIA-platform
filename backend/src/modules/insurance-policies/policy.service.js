@@ -71,6 +71,8 @@ async function serializeList(policy, version) {
     endDate: policy.endDate,
     renewalDate: policy.renewalDate,
     insurerName: insurer?.name ?? null,
+    insurerOrganizationId: policy.insurerOrganizationId ?? null,
+    currency: policy.currency ?? null,
     productName: product?.name ?? null,
     status: version?.status ?? 'pending_review',
     currentVersion: version

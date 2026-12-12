@@ -207,6 +207,8 @@ async function list(ctx, filter = {}) {
   if (filter.from || filter.to)
     where.eventDate = { ...(filter.from && { [Op.gte]: filter.from }), ...(filter.to && { [Op.lte]: filter.to }) };
   if (filter.careType) where.careType = filter.careType;
+  // «Aprobado» incluye la aprobación parcial histórica: comparten etiqueta en la interfaz.
+  if (filter.status === 'approved') where.status = { [Op.in]: ['approved', 'partially_approved'] };
   if (filter.group === 'paid') where.status = 'paid';
   if (filter.group === 'pending') where.status = filter.status ?? { [Op.in]: PENDING_GROUP };
   if (filter.insurerId) {
