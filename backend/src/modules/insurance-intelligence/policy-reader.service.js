@@ -51,6 +51,7 @@ async function getAnalysis(ctx, policyId, versionId) {
     status,
     // Control interno de costo: al asegurado solo se le informa cuando se agota.
     attempts: job?.attempts ?? 0,
+    attemptsLimit: documents.MAX_ATTEMPTS,
     attemptsExhausted: job?.attemptsExhausted ?? false,
     errorCode: interrupted ? 'ANALYSIS_INTERRUPTED' : (job?.lastErrorCode ?? null),
     // Mientras corre un reanálisis, lo ya confirmado sigue vigente (ADR 0033).

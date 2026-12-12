@@ -5,7 +5,7 @@ const { dehyphenate, numbersIn, stripAccents } = require('./text-safety');
 
 const MAX_CLAUSES = 80;
 const MIN_QUOTE = 12;
-const VERSION = 'deterministic-reader.v2';
+const VERSION = 'deterministic-reader.v3';
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
 const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
@@ -55,6 +55,7 @@ const NAMED_HEADING = /^(seccion|articulo|capitulo) +[\divxl]+\b/;
 const BARE_HEADING =
   /^(exclusiones|coberturas|beneficios|periodos? de (espera|carencia)|requisitos|obligaciones|procedimiento de reclamo|glosario|definiciones)\b[^.:]*:?$/;
 const TABLE_HEADER = /^(concepto|beneficio|cobertura|dato clave|servicio|descripcion)s?$/;
+const TABLE_ROW_START = /^(?:suma maxima|limite|tope|deducible|coaseguro|copago|periodo de espera|plazo de espera|requisito|aviso)\b/i;
 const MONEY = /(₡|CRC|US\$|USD)\s?(\d{1,3}(?:[\s.]\d{3})+|\d+)(?!\d)/g;
 
 function moneyIn(text) {
@@ -111,26 +112,40 @@ function blocksOf(text) {
       } else if (trimmed.includes('\t')) {
         if (current && headingOf(current, null)) flush();
         if (current && !current.includes('\t')) current = joinLine(current, trimmed);
-        else {
-          flush();
-          current = trimmed;
-        }
+        else if (current) {
+          const previousCells = current.split('\t');
+          const nextCells = trimmed.split('\t');
+          const lastCell = previousCells.length - 1;
+          const continuation =
+            /^[\p{Ll}(]/u.test(nextCells[0].trim()) ||
+            /(?:\(|\b(?:de|del|con|para|por|a|el|la|los|las|y|que|hasta|desde|seg[uú]n))\s*$/i.test(
+              previousCells[lastCell],
+            );
+          if (continuation) {
+            // PDF.js puede dar una fila tabular en varias líneas: el primer fragmento completa
+            // la última celda abierta y las celdas siguientes pertenecen a las columnas restantes.
+            previousCells[lastCell] = joinLine(previousCells[lastCell], nextCells[0]);
+            current = [...previousCells, ...nextCells.slice(1)].join('\t');
+          } else {
+            flush();
+            current = trimmed;
+          }
+        } else current = trimmed;
       } else if (current) {
         const cells = current.split('\t');
         const header = cells.length > 1 && TABLE_HEADER.test(plain(cells[0])) && !/\d/.test(current);
-        const tail = cells.at(-1) ?? '';
-        const incomplete =
-          /(?:\(|[-,;:]|\b(?:de|del|con|para|por|a|el|la|los|las|y|que|hasta|desde|seg[uú]n))\s*$/i.test(tail);
-        const continues = /^[\p{Ll})]/u.test(trimmed) || incomplete;
         if (headingOf(current, null)) {
           flush();
           current = trimmed;
+        } else if (TABLE_ROW_START.test(plain(trimmed))) {
+          flush();
+          current = trimmed;
         } else if (header) {
-          flush();
-          current = trimmed;
-        } else if (current.includes('\t') && !continues) {
-          flush();
-          current = trimmed;
+          current = joinLine(current, trimmed);
+        } else if (current.includes('\t')) {
+          // Dentro de un bloque PDF, un renglón sin tabulación continúa la última celda;
+          // las filas nuevas ya vienen separadas por un espacio en blanco.
+          current = joinLine(current, trimmed);
         } else {
           current = joinLine(current, trimmed);
         }

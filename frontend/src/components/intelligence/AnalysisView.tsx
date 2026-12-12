@@ -155,8 +155,10 @@ export default function AnalysisView({
 
       {data.attemptsExhausted && hasResult && data.status !== "processing" && (
         <p className="ds-note">
-          Alcanzó el límite de análisis de este documento. Se conserva el
-          resumen disponible.
+          Se alcanzó el máximo de {data.attemptsLimit} intentos de análisis
+          automático para este documento. El límite no omite secciones: impide
+          nuevos intentos con IA y se conserva el último resultado. “Actualizar
+          análisis” vuelve a leer el PDF sin modelo.
         </p>
       )}
       {data.status !== "not_started" && (

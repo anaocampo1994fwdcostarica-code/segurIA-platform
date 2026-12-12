@@ -4,7 +4,12 @@ import { useId, useState } from "react";
 import { Button } from "../design-system";
 import type { Target } from "../../services/intelligenceService";
 import { keepAmounts } from "../../utils/format";
-import { benefitCells, NOT_INDICATED, tableRow } from "./benefitRows";
+import {
+  benefitCells,
+  NOT_INDICATED,
+  tableRow,
+  type GeneralPolicyTerms,
+} from "./benefitRows";
 import CitationStatus from "./CitationStatus";
 import type { NumberedClause } from "./ClauseCard";
 import PageVerifier from "./PageVerifier";
@@ -33,15 +38,17 @@ function Cell({ label, lines }: { label: string; lines: string[] }) {
 function BenefitRow({
   clause,
   target,
+  generalTerms,
 }: {
   clause: NumberedClause;
   target: Target;
+  generalTerms: GeneralPolicyTerms;
 }) {
   const [open, setOpen] = useState(false);
   const detailId = useId();
   const row = tableRow(clause);
   if (!row) return null;
-  const cells = benefitCells(row);
+  const cells = benefitCells(row, generalTerms);
   return (
     <>
       <tr role="row" className="benefits-table__row">
@@ -88,10 +95,12 @@ function BenefitRow({
 export default function BenefitsTable({
   clauses,
   target,
+  generalTerms,
 }: {
   /** Solo cláusulas cuya fila tiene encabezados (`tableRow`). */
   clauses: NumberedClause[];
   target: Target;
+  generalTerms: GeneralPolicyTerms;
 }) {
   return (
     <div className="benefits-table">
@@ -108,7 +117,12 @@ export default function BenefitsTable({
         </thead>
         <tbody role="rowgroup">
           {clauses.map((clause) => (
-            <BenefitRow key={clause.id} clause={clause} target={target} />
+            <BenefitRow
+              key={clause.id}
+              clause={clause}
+              target={target}
+              generalTerms={generalTerms}
+            />
           ))}
         </tbody>
       </table>

@@ -26,7 +26,7 @@ export default function AnalysisStatus({
   onStart: () => void;
   errors: Array<string | null>;
 }) {
-  const { status, errorCode, attemptsExhausted } = data;
+  const { status, errorCode, attemptsExhausted, attemptsLimit } = data;
   const working = analyzing || status === "processing";
   const startable = status === "not_started" || status === "failed";
 
@@ -99,12 +99,14 @@ export default function AnalysisStatus({
 
       {attemptsExhausted && !hasResult && !working && (
         <Alert tone="warning">
-          Alcanzó el límite de análisis de este documento. Puede consultar su
-          PDF o cargar una nueva versión desde el{" "}
+          Se alcanzó el máximo de {attemptsLimit} intentos de análisis automático
+          para este documento. Este límite no omite secciones: bloquea nuevos
+          intentos con IA. Puede consultar el resultado anterior o cargar una
+          nueva versión desde el{" "}
           <Link to={`/asegurado/polizas/${policyId}`}>
             detalle de la póliza
           </Link>
-          .
+          . La lectura automática del PDF no consume esos intentos.
         </Alert>
       )}
     </>

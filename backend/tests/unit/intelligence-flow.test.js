@@ -254,7 +254,7 @@ test('actualiza desde el lector determinístico, sustituye lo anterior y no llam
   const spy = jest.spyOn(provider, 'decide');
   const response = await as('owner').post(`${base(policy)}/analysis/refresh`, {});
   expect(response.status).toBe(200);
-  expect(response.body).toMatchObject({ status: 'succeeded', mode: 'none', readerVersion: 'deterministic-reader.v2', readerStale: false });
+  expect(response.body).toMatchObject({ status: 'succeeded', mode: 'none', readerVersion: 'deterministic-reader.v3', readerStale: false, attemptsLimit: 3 });
   expect(spy).not.toHaveBeenCalled();
   const allClauses = db.ExtractedClause.rows.filter((row) => row.policyVersionId === policy.versionId);
   expect(oldClause.supersededAt).toBeTruthy();

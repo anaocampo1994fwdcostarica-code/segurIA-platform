@@ -8,6 +8,7 @@ import type {
 } from "../../services/intelligenceService";
 import "../../styles/analysis-report.css";
 import { tableRow } from "./benefitRows";
+import type { GeneralPolicyTerms } from "./benefitRows";
 import BenefitsTable from "./BenefitsTable";
 import type { NumberedClause } from "./ClauseCard";
 import ClauseGroup from "./ClauseGroup";
@@ -78,7 +79,8 @@ function Benefits({
   target,
   empty,
   open,
-}: SectionProps & { open: boolean }) {
+  generalTerms,
+}: SectionProps & { open: boolean; generalTerms: GeneralPolicyTerms }) {
   const coverage = clauses.filter((clause) => clause.clauseType === "coverage");
   const tabular = coverage.filter((clause) => tableRow(clause));
   const additional = coverage.filter((clause) => !tableRow(clause));
@@ -87,7 +89,7 @@ function Benefits({
       <h2 id="report-benefits-title">Beneficios</h2>
       {coverage.length === 0 && <p className="key-data__empty">{empty}</p>}
       {tabular.length > 0 && (
-        <BenefitsTable clauses={tabular} target={target} />
+        <BenefitsTable clauses={tabular} target={target} generalTerms={generalTerms} />
       )}
       {additional.length > 0 && (
         <>
@@ -189,6 +191,29 @@ export default function KeyPolicyData({
   // Sin confirmar, las listas largas empiezan abiertas: no se confirma lo que no se ve.
   const unconfirmed = status === "needs_review";
   const section = { clauses, target, empty };
+  const economic = clauses.filter((clause) => {
+    const section = (clause.sectionRef ?? "")
+      .normalize("NFD")
+      .replace(/\p{M}/gu, "")
+      .toLowerCase();
+    return (
+      /resumen de condiciones economicas/.test(section) ||
+      (clause.pageNumber <= 2 &&
+        /^(?:deducible|coaseguro|copago)/i.test(clause.title))
+    );
+  });
+  const generalTerms: GeneralPolicyTerms = {
+    deductible:
+      economic.find((clause) => clause.clauseType === "deductible") ?? null,
+    coinsurance:
+      economic.find(
+        (clause) =>
+          clause.clauseType === "copay" && /coaseguro/i.test(clause.title),
+      ) ?? null,
+    copays: economic.filter(
+      (clause) => clause.clauseType === "copay" && /copago/i.test(clause.title),
+    ),
+  };
 
   return (
     <>
@@ -199,7 +224,7 @@ export default function KeyPolicyData({
         <SimpleSummary analysis={analysis} clauses={clauses} />
       )}
       <Amounts {...section} />
-      <Benefits {...section} open={unconfirmed} />
+      <Benefits {...section} open={unconfirmed} generalTerms={generalTerms} />
       <CostSharing {...section} />
       {LISTS.map((list) => (
         <Card key={list.type} aria-labelledby={`report-${list.type}-title`}>

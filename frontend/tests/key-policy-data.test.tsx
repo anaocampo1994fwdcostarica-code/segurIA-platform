@@ -27,6 +27,7 @@ const clause = (overrides: Partial<Clause> = {}): Clause => ({
 const analysis = (overrides: Partial<Analysis> = {}): Analysis => ({
   status: "succeeded",
   attempts: 1,
+  attemptsLimit: 3,
   attemptsExhausted: false,
   errorCode: null,
   confirmed: true,
@@ -463,6 +464,62 @@ it("arma la tabla de beneficios con sus columnas y dice lo no indicado", async (
   expect(
     within(table).getByRole("button", { name: /^Verificar en página 2/ }),
   ).toBeInTheDocument();
+});
+
+it("indica los costos generales de la póliza en las filas sin costo propio", () => {
+  view({
+    clauses: [
+      row("Consultas con especialista", [
+        ["Límite", "10 consultas por año"],
+        ["Condiciones", "Copago aplicable según el cuadro económico."],
+      ]),
+      row("Fisioterapia", [
+        ["Límite", "20 sesiones por año"],
+        ["Condiciones", "Con orden médica."],
+      ]),
+      clause({
+        id: "deductible-general",
+        clauseType: "deductible",
+        title: "Deducible anual por persona: Red Preferente: CRC 150 000; Fuera de la red: CRC 250 000",
+        sectionRef: "2. Resumen de condiciones económicas",
+        pageNumber: 1,
+      }),
+      clause({
+        id: "coinsurance-general",
+        clauseType: "copay",
+        title: "Coaseguro: Red Preferente: 10 %; Fuera de la red: 30 %",
+        sectionRef: "2. Resumen de condiciones económicas",
+        pageNumber: 1,
+      }),
+      clause({
+        id: "copay-specialist",
+        clauseType: "copay",
+        title: "Copago por consulta de especialista: Red Preferente: CRC 15 000; Fuera de la red: No aplica",
+        quote: "Copago por consulta de especialista CRC 15 000 No aplica",
+        sectionRef: "2. Resumen de condiciones económicas",
+        pageNumber: 1,
+      }),
+    ],
+  });
+  const table = screen.getByRole("table", {
+    name: "Beneficios, límites y condiciones según su póliza",
+  });
+  const cells = (name: string) =>
+    within(within(table).getByRole("rowheader", { name }).parentElement!)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent?.replace(/\u00a0/g, " "));
+  expect(cells("Consultas con especialista")[1]).toContain(
+    "General de la póliza (p. 1): Copago por consulta de especialista",
+  );
+  expect(cells("Consultas con especialista")[2]).toContain(
+    "General de la póliza (p. 1): Deducible anual por persona",
+  );
+  expect(cells("Fisioterapia")[1]).toContain(
+    "General de la póliza (p. 1): Coaseguro",
+  );
+  expect(cells("Fisioterapia")[2]).toContain(
+    "General de la póliza (p. 1): Deducible anual por persona",
+  );
 });
 
 it("muestra las columnas de red y fuera de red del coaseguro", () => {

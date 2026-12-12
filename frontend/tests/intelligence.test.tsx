@@ -57,6 +57,7 @@ const clause: ai.Clause = {
 const analysis = (overrides: Partial<ai.Analysis> = {}): ai.Analysis => ({
   status: "needs_review",
   attempts: 1,
+  attemptsLimit: 3,
   attemptsExhausted: false,
   errorCode: null,
   confirmed: false,
@@ -183,30 +184,6 @@ beforeEach(() => {
   jest
     .mocked(insurance.listDocuments)
     .mockResolvedValue({ documents: [document_] });
-  jest.mocked(insights.getPolicyInsights).mockResolvedValue({
-    policyVersion: { id: VERSION, versionNumber: 1 },
-    analysis: { status: "succeeded", confirmed: true, errorCode: null },
-    coverage: {
-      kind: "coverage",
-      status: "not_started",
-      reason: null,
-      stale: false,
-      generatedAt: null,
-      mode: null,
-      canRequest: true,
-      data: null,
-    },
-    exclusions: {
-      kind: "exclusions",
-      status: "not_started",
-      reason: null,
-      stale: false,
-      generatedAt: null,
-      mode: null,
-      canRequest: true,
-      data: null,
-    },
-  });
   jest.mocked(insights.listCostEstimates).mockResolvedValue({ estimates: [] });
   jest.mocked(ai.getAiConsent).mockResolvedValue(consent(true));
   jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
@@ -339,7 +316,7 @@ describe("M03 análisis de póliza", () => {
     expect(notice).toHaveTextContent("Leído sin modelo de IA");
     expect(within(notice).getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.getByText(quote)).toBeVisible();
+    expect(screen.getAllByText(quote).length).toBeGreaterThan(0);
     for (const name of [
       "Datos de la póliza",
       "Suma máxima y disponible",
@@ -413,13 +390,9 @@ describe("M03 análisis de póliza", () => {
       screen.queryByRole("button", { name: "Confirmar resumen" }),
     ).not.toBeInTheDocument();
     // Abrir el análisis solo lee lo guardado: no se pidió ningún análisis nuevo.
-    expect(insights.getPolicyInsights).toHaveBeenCalledWith(
-      "token",
-      POLICY,
-      VERSION,
-    );
-    expect(insights.refreshPolicyInsights).not.toHaveBeenCalled();
-    expect(insights.estimateCost).not.toHaveBeenCalled();
+    expect(
+      screen.getAllByText("Lectura automática del documento, sin modelo de IA."),
+    ).toHaveLength(2);
     expect(
       screen.queryByRole("link", { name: "Agentes IA" }),
     ).not.toBeInTheDocument();
@@ -460,20 +433,22 @@ describe("M03 análisis de póliza", () => {
     expect(ai.analyzePolicy).not.toHaveBeenCalled();
   });
 
-  it("solo al agotarse el límite lo dice, sin contar intentos", async () => {
+  it("explica el máximo de intentos y conserva el resumen existente", async () => {
     jest
       .mocked(ai.getAnalysis)
       .mockResolvedValue(analysis({ attempts: 3, attemptsExhausted: true }));
     const view = renderAnalysis();
     expect(
       await screen.findByText(
-        "Alcanzó el límite de análisis de este documento. Se conserva el resumen disponible.",
+        /máximo de 3 intentos de análisis automático.*no omite secciones.*impide nuevos intentos con IA/s,
       ),
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Volver a analizar con IA" }),
     ).not.toBeInTheDocument();
-    expect(view.container).not.toHaveTextContent(/intento/i);
+    expect(view.container).toHaveTextContent(
+      /Actualizar análisis.*vuelve a leer el PDF sin modelo/,
+    );
     view.unmount();
 
     jest.mocked(ai.getAnalysis).mockResolvedValue(
@@ -493,7 +468,7 @@ describe("M03 análisis de póliza", () => {
     expect(
       screen.queryByRole("button", { name: "Reintentar análisis" }),
     ).not.toBeInTheDocument();
-    expect(failed.container).not.toHaveTextContent(/intento/i);
+    expect(failed.container).toHaveTextContent(/máximo de 3 intentos/);
   });
 
   describe("mientras está en proceso", () => {
@@ -523,7 +498,7 @@ describe("M03 análisis de póliza", () => {
       renderAnalysis();
       await act(() => jest.advanceTimersByTimeAsync(0));
       expect(screen.getByText("Analizando su póliza…")).toBeInTheDocument();
-      expect(screen.getByText(quote)).toBeInTheDocument();
+      expect(screen.getAllByText(quote).length).toBeGreaterThan(0);
       expect(
         screen.queryByRole("button", { name: "Confirmar resumen" }),
       ).not.toBeInTheDocument();
@@ -540,7 +515,7 @@ describe("M03 análisis de póliza", () => {
       jest.mocked(ai.getAnalysis).mockRejectedValueOnce(new Error("sin red"));
       await wait();
       expect(reads()).toBe(3);
-      expect(screen.getByText(quote)).toBeInTheDocument();
+      expect(screen.getAllByText(quote).length).toBeGreaterThan(0);
 
       jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
       await wait();

@@ -574,6 +574,7 @@ async function listFinishedReadingJobs({ since, afterId = null, limit }) {
 }
 
 module.exports = {
+  MAX_ATTEMPTS,
   listFinishedReadingJobs,
   claimReadingJob,
   extractOwnPolicyPages,

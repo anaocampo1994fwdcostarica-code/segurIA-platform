@@ -19,10 +19,10 @@ jest.mock("../src/config", () => ({
 
 const target = { policyId: "policy-1", versionId: "version-1" };
 const analysis: intelligence.Analysis = {
-  status: "succeeded", attempts: 1, attemptsExhausted: false,
+  status: "succeeded", attempts: 1, attemptsLimit: 3, attemptsExhausted: false,
   errorCode: null, confirmed: true,
   policyVersion: { id: "version-1", versionNumber: 1 },
-  mode: "none", readerVersion: "deterministic-reader.v2", readerStale: false,
+  mode: "none", readerVersion: "deterministic-reader.v3", readerStale: false,
   model: null, analyzedAt: "2026-12-11T16:00:00.000Z", summary: [],
   processing: null, clauses: [
     { id: "c-1", clauseType: "coverage", title: "Hospitalización", sectionRef: "4.1", pageNumber: 2,

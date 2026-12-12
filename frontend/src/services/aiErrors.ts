@@ -31,7 +31,7 @@ export const AI_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   ANALYSIS_ALREADY_CONFIRMED:
     "El análisis ya estaba confirmado. Use «Volver a analizar con IA» si desea una nueva lectura.",
   PROCESSING_ATTEMPTS_EXCEEDED:
-    "Alcanzó el límite de análisis de este documento.",
+    "Se alcanzó el máximo de intentos de análisis con IA para este documento. No se omitieron secciones por este límite; puede volver a leer el PDF sin modelo o cargar una nueva versión.",
   ANALYSIS_NOT_READY: "No hay un análisis pendiente de confirmación.",
   ANALYSIS_CHANGED:
     "El análisis cambió mientras lo veía. Revise el resumen actual antes de confirmar.",

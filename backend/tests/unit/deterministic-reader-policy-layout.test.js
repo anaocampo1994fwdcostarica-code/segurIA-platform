@@ -116,3 +116,51 @@ test('no trunca una cita larga para hacerla pasar por verificada', () => {
   const result = readClauses([{ pageNumber: 1, text: `5. Beneficios\n\n${long}` }]);
   expect(result).toEqual([]);
 });
+
+test('recompone filas de tabla cortadas en celdas y renglones de PDF', () => {
+  const extracted = readClauses(
+    [
+      {
+        pageNumber: 1,
+        text: [
+          '2. Resumen de condiciones económicas',
+          'Concepto\tRed Preferente\tFuera de la red',
+          '(reembolso)',
+          '',
+          'Copago por emergencia\t₡ 25 000 (se exonera si hay',
+          'hospitalización)\tCoaseguro del 30 %',
+          '',
+          '5. Beneficios y coberturas',
+          '',
+          'Beneficio\tLímite anual por',
+          'persona\tCondiciones',
+          '',
+          'Hospitalización (habitación semiprivada)\tHasta ₡ 40 000 000',
+          '(suma máxima)\tIncluye honorarios, sala de operaciones, medicamentos y exámenes.',
+          '',
+          'Chequeo médico preventivo anual\t1 por año\tSin deducible ni coaseguro en la Red',
+          'Preferente.',
+        ].join('\n'),
+      },
+    ],
+    { rows: true },
+  );
+  const emergency = extracted.find(
+    (item) => item.clauseType === 'copay' && /emergencia/i.test(item.title),
+  );
+  expect(emergency.quote).toContain('se exonera si hay hospitalización');
+  expect(emergency.quote).toContain('Coaseguro del 30 %');
+
+  const coverage = extracted.filter((item) => item.clauseType === 'coverage');
+  expect(coverage).toHaveLength(2);
+  expect(coverage.map((item) => item.row.name)).toEqual([
+    'Hospitalización (habitación semiprivada)',
+    'Chequeo médico preventivo anual',
+  ]);
+  expect(coverage[0].row.values).toEqual([
+    { label: 'Límite anual por persona', value: 'Hasta ₡ 40 000 000 (suma máxima)' },
+    { label: 'Condiciones', value: 'Incluye honorarios, sala de operaciones, medicamentos y exámenes.' },
+  ]);
+  expect(coverage[1].quote).toContain('Sin deducible ni coaseguro en la Red Preferente.');
+  expect(extracted.some((item) => item.clauseType === 'limit' && /suma máxima/i.test(item.title))).toBe(false);
+});

@@ -27,6 +27,12 @@ export interface BenefitCells {
   conditions: string[];
 }
 
+export interface GeneralPolicyTerms {
+  deductible: Clause | null;
+  coinsurance: Clause | null;
+  copays: Clause[];
+}
+
 type Column = { label: string; value: string };
 
 // Con una sola columna del mismo concepto basta el valor; con varias se rotula cada una.
@@ -35,7 +41,29 @@ const lines = (columns: Column[]) =>
     columns.length > 1 ? `${label}: ${value}` : value,
   );
 
-export function benefitCells({ values }: ClauseRow): BenefitCells {
+const generalLine = (clause: Clause | null) =>
+  clause
+    ? `General de la póliza (p. ${clause.pageNumber}): ${clause.title}`
+    : null;
+
+function benefitCopay(name: string, copays: Clause[]): Clause | null {
+  const benefit = plain(name);
+  const category = /emergencia|urgencia/.test(benefit)
+    ? /emergencia/
+    : /especialista/.test(benefit)
+      ? /especialista/
+      : /consulta|medicina general/.test(benefit)
+        ? /medicina general/
+        : null;
+  return category
+    ? copays.find((clause) => category.test(plain(clause.title))) ?? null
+    : null;
+}
+
+export function benefitCells(
+  { name, values }: ClauseRow,
+  general: GeneralPolicyTerms = { deductible: null, coinsurance: null, copays: [] },
+): BenefitCells {
   const conditions: Column[] = [];
   const limit: Column[] = [];
   const share: Column[] = [];
@@ -59,10 +87,27 @@ export function benefitCells({ values }: ClauseRow): BenefitCells {
   const referred = (concept: RegExp) =>
     text.some((line) => concept.test(plain(line))) ? [SEE_CONDITIONS] : [];
   const unnamedLimit = others.length ? [SEE_CONDITIONS] : [];
+  const hasOwnShare = text.some((line) => SHARE.test(plain(line)));
+  const hasOwnDeductible = text.some((line) => DEDUCTIBLE.test(plain(line)));
+  const selectedCopay = benefitCopay(name, general.copays);
+  const shareFallback = selectedCopay ?? general.coinsurance;
+  const fallbackShare = () => {
+    if (hasOwnShare && selectedCopay && text.some((line) => /copago/i.test(plain(line))))
+      return [generalLine(selectedCopay)!];
+    if (hasOwnShare) return referred(SHARE);
+    const policyShare = generalLine(shareFallback);
+    return policyShare ? [policyShare] : referred(SHARE);
+  };
+  const deductibleLine = generalLine(general.deductible);
+  const deductibleText = hasOwnDeductible
+    ? referred(DEDUCTIBLE)
+    : deductibleLine
+      ? [deductibleLine]
+      : referred(DEDUCTIBLE);
   return {
     limit: limit.length ? lines(limit) : unnamedLimit,
-    share: share.length ? lines(share) : referred(SHARE),
-    deductible: deductible.length ? lines(deductible) : referred(DEDUCTIBLE),
+    share: share.length ? lines(share) : fallbackShare(),
+    deductible: deductible.length ? lines(deductible) : deductibleText,
     conditions: text,
   };
 }

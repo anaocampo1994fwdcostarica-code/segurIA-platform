@@ -76,6 +76,8 @@ export interface Analysis {
     "not_started" | "processing" | "needs_review" | "succeeded" | "failed";
   /** Control interno de costo: no se muestra al asegurado. */
   attempts: number;
+  /** Máximo de intentos de análisis automático para este documento. */
+  attemptsLimit: number;
   /** El documento ya no admite más análisis. */
   attemptsExhausted: boolean;
   /** `null` si el servidor no pudo leer el PDF. */

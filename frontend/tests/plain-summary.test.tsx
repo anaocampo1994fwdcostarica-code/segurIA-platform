@@ -6,6 +6,7 @@ import type { Analysis } from "../src/services/intelligenceService";
 const analysis = (overrides: Partial<Analysis> = {}): Analysis => ({
   status: "succeeded",
   attempts: 1,
+  attemptsLimit: 3,
   attemptsExhausted: false,
   errorCode: null,
   confirmed: true,
