@@ -30,6 +30,7 @@ const ACTIONS = Object.freeze([
   'account.deletion.notice',
   'catalog.item_created',
   'catalog.item_updated',
+  'document.consolidated',
 ]);
 const OUTCOMES = Object.freeze(['success', 'denied', 'failure']);
 

@@ -102,7 +102,7 @@ const TABLES = Object.freeze({
   ),
   document_consolidations: t(
     'documents',
-    'PDF consolidados de «Mis documentos»: composición y huella del resultado.',
+    'PDF consolidados de «Mis documentos»: composición, versión y huella del resultado.',
     '`personal_private`',
     OWNER,
     'Clave compuesta con propietario y hash SHA-256',

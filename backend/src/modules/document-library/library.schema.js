@@ -27,7 +27,14 @@ const updateDocument = z
   .object({ displayName: name.nullable().optional(), docCategory: z.enum(ASSIGNABLE_CATEGORIES).nullable().optional() })
   .strict()
   .refine((value) => Object.keys(value).length > 0, { message: 'Indique al menos un cambio' });
-const consolidate = z.object({ generationKey: UUID, name: name.optional(), manifest: expedientManifest }).strict();
+const consolidate = z
+  .object({
+    generationKey: UUID,
+    name: name.optional(),
+    manifest: expedientManifest,
+    replacesDocumentId: UUID.optional(),
+  })
+  .strict();
 const associate = z.object({ claimId: UUID, documentTypeItemId: UUID.optional() }).strict();
 
 function parse(schema, input) {

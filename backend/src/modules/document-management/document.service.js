@@ -510,6 +510,8 @@ async function exportOwnConsolidations(ctx) {
     createdAt: row.createdAt,
     sha256: row.sha256,
     pageCount: row.pageCount,
+    seriesId: row.seriesId,
+    versionNumber: row.versionNumber,
     manifest: row.manifest,
   }));
 }

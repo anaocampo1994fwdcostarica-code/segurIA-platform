@@ -548,7 +548,16 @@ async function setRequirement(ctx, claimId, requirementId, fulfilled) {
     return serialize(await findOwn(ctx, claim.id, { detail: true, transaction }));
   });
 }
-async function attachDocument(ctx, claimId, documentId, documentTypeItemId) {
+/** ¿Alguno de estos documentos ya forma parte del PDF del expediente propio? */
+async function hasIncludedDocuments(ctx, claimId, documentIds) {
+  const claim = await findOwn(ctx, claimId);
+  const attached = await ClaimTrackingDocument.count({
+    where: { claimTrackingId: claim.id, documentId: documentIds, includedInExpedient: true },
+  });
+  return attached > 0;
+}
+
+async function attachDocument(ctx, claimId, documentId, documentTypeItemId, { includedInExpedient = true } = {}) {
   const claim = await findOwn(ctx, claimId);
   await documents.getOwnDocumentMetadata(ctx, [documentId]);
   if (documentTypeItemId) await assertDocumentTypes(ctx, claimId, [documentTypeItemId]);
@@ -573,6 +582,7 @@ async function attachDocument(ctx, claimId, documentId, documentTypeItemId) {
           attachedByUserId: ctx.userId,
           documentTypeItemId: documentTypeItemId ?? null,
           position: Number.isInteger(last) ? last + 1 : 0,
+          includedInExpedient,
         },
         { transaction },
       );
@@ -1162,6 +1172,7 @@ module.exports = {
   addReceipt,
   aggregateReceipts,
   attachDocument,
+  hasIncludedDocuments,
   listRequirementEvidence,
   setRequirementEvidence,
   generateExpedient,

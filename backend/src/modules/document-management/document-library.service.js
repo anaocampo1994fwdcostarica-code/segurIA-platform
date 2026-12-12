@@ -10,6 +10,7 @@ const storage = require('./document-storage.service');
 const claims = require('../claims-tracking/claims.service');
 const expedientPdf = require('../claims-tracking/expedient-pdf.service');
 const { sanitizeName } = require('./document-name.service');
+const audit = require('../platform-administration/audit.service');
 
 const LIBRARY_LIMIT = 200;
 const PERSONAL = 'personal_private';
@@ -59,7 +60,16 @@ async function claimsByDocument(ctx, documentIds) {
   return map;
 }
 
-function toItem(row, claimList) {
+async function versionsByDocument(ctx, documentIds) {
+  if (!documentIds.length) return new Map();
+  const rows = await DocumentConsolidation.findAll({
+    where: { userId: ctx.userId, documentId: documentIds },
+    attributes: ['documentId', 'versionNumber'],
+  });
+  return new Map(rows.map((row) => [row.documentId, row.versionNumber]));
+}
+
+function toItem(row, claimList, versionNumber) {
   return {
     id: row.id,
     displayName: row.displayName ?? derivedName(row.createdAt),
@@ -72,6 +82,7 @@ function toItem(row, claimList) {
     sha256: row.sha256,
     createdAt: row.createdAt,
     isConsolidated: row.docCategory === 'consolidado',
+    versionNumber: versionNumber ?? null,
     claims: claimList ?? [],
   };
 }
@@ -104,19 +115,20 @@ async function list(ctx, filter) {
       offset: filter.offset,
     }),
   ]);
-  const claimMap = await claimsByDocument(
-    ctx,
-    rows.map((row) => row.id),
-  );
-  return { documents: rows.map((row) => toItem(row, claimMap.get(row.id))), total };
+  const rowIds = rows.map((row) => row.id);
+  const [claimMap, versions] = await Promise.all([claimsByDocument(ctx, rowIds), versionsByDocument(ctx, rowIds)]);
+  return { documents: rows.map((row) => toItem(row, claimMap.get(row.id), versions.get(row.id))), total };
 }
 
 async function getItem(ctx, id, options = {}) {
   requireInsured(ctx);
   const row = await Document.findOne({ where: ownWhere(ctx, { id }), include: withJob, ...options });
   if (!row) throw notFound();
-  const claimMap = await claimsByDocument(ctx, [row.id]);
-  return toItem(row, claimMap.get(row.id));
+  const [claimMap, versions] = await Promise.all([
+    claimsByDocument(ctx, [row.id]),
+    versionsByDocument(ctx, [row.id]),
+  ]);
+  return toItem(row, claimMap.get(row.id), versions.get(row.id));
 }
 
 // ---------------------------------------------------------------- escritura
@@ -235,12 +247,22 @@ async function remove(ctx, id) {
   return { deleted: true };
 }
 
+// Un consolidado cuyos originales ya forman parte del expediente se adjunta sin incluirlo en el PDF
+// del reembolso: de lo contrario las mismas páginas saldrían dos veces.
+async function repeatsClaimPages(ctx, documentId, claimId) {
+  const consolidation = await DocumentConsolidation.findOne({ where: { userId: ctx.userId, documentId } });
+  if (!consolidation) return false;
+  const sources = consolidation.manifest.documents.map((entry) => entry.documentId);
+  return claims.hasIncludedDocuments(ctx, claimId, sources);
+}
+
 async function associate(ctx, id, { claimId, documentTypeItemId }) {
   requireInsured(ctx);
   // Valida propiedad y clasificación del documento ANTES de tocar el trámite.
   await documents.getOwnDocumentMetadata(ctx, [id]);
+  const includedInExpedient = !(await repeatsClaimPages(ctx, id, claimId));
   try {
-    await claims.attachDocument(ctx, claimId, id, documentTypeItemId);
+    await claims.attachDocument(ctx, claimId, id, documentTypeItemId, { includedInExpedient });
   } catch (error) {
     // El documento se borró justo entre la comprobación y el vínculo: es 404, no un fallo interno.
     if (error instanceof ForeignKeyConstraintError) throw notFound();
@@ -270,7 +292,13 @@ async function findConsolidation(ctx, generationKey, options = {}) {
   return DocumentConsolidation.findOne({ where: { userId: ctx.userId, generationKey }, ...options });
 }
 
-async function consolidate(ctx, { generationKey, name, manifest }) {
+async function findReplaced(ctx, documentId) {
+  const row = await DocumentConsolidation.findOne({ where: { userId: ctx.userId, documentId } });
+  if (!row) throw notFound();
+  return row;
+}
+
+async function consolidate(ctx, { generationKey, name, manifest, replacesDocumentId }) {
   requireInsured(ctx);
   const title = name === undefined ? null : sanitizeName(name);
   if (name !== undefined && !title)
@@ -282,6 +310,8 @@ async function consolidate(ctx, { generationKey, name, manifest }) {
   if (new Set(ids).size !== ids.length)
     throw new AppError(400, 'INVALID_EXPEDIENT_MANIFEST', 'La lista contiene documentos repetidos');
   await assertRoom(ctx);
+  // Antes de componer: una versión anterior ajena o inexistente es 404.
+  const replaced = replacesDocumentId ? await findReplaced(ctx, replacesDocumentId) : null;
   // Fuente de verdad: metadatos propios (personal_private); uno ajeno o de póliza da 404.
   const metadata = await documents.getOwnDocumentMetadata(ctx, ids);
   const normalized = claims.normalizeManifest(manifest, new Map(metadata.map((row) => [row.id, row])));
@@ -314,6 +344,11 @@ async function consolidate(ctx, { generationKey, name, manifest }) {
         },
         { transaction },
       );
+      // El bloqueo de la biblioteca serializa la numeración de versiones.
+      const seriesId = replaced?.seriesId ?? randomUUID();
+      const last = replaced
+        ? await DocumentConsolidation.max('versionNumber', { where: { userId: ctx.userId, seriesId }, transaction })
+        : 0;
       await DocumentConsolidation.create(
         {
           id: randomUUID(),
@@ -323,7 +358,13 @@ async function consolidate(ctx, { generationKey, name, manifest }) {
           manifest: normalized,
           pageCount: composed.pageCount,
           sha256: generated.document.sha256,
+          seriesId,
+          versionNumber: (last || 0) + 1,
         },
+        { transaction },
+      );
+      await audit.record(
+        { action: 'document.consolidated', resourceType: 'document', resourceId: generated.document.id },
         { transaction },
       );
       return { id: generated.document.id, created: true };

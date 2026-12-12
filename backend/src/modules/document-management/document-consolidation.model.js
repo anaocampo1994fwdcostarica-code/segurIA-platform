@@ -11,6 +11,9 @@ module.exports = (sequelize) => {
       manifest: { type: DataTypes.JSONB, allowNull: false },
       pageCount: { type: DataTypes.INTEGER, allowNull: false },
       sha256: { type: DataTypes.STRING(64), allowNull: false },
+      // Unificar de nuevo un consolidado crea la siguiente versión de la misma serie.
+      seriesId: { type: DataTypes.UUID, allowNull: false, defaultValue: DataTypes.UUIDV4 },
+      versionNumber: { type: DataTypes.INTEGER, allowNull: false, defaultValue: 1 },
       // Sin `timestamps`, Sequelize no la rellena: hace falta el valor por omisión.
       createdAt: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW, field: 'created_at' },
     },

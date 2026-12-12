@@ -169,6 +169,7 @@ beforeAll(async () => {
   for (const [key, role, organizationId] of [
     ['owner', 'insured'],
     ['other', 'insured'],
+    ['solo', 'insured'],
     ['leaving', 'insured'],
     ['manager', 'insurer_manager', organization.id],
     ['admin', 'platform_admin'],
@@ -560,6 +561,94 @@ describe('consolidación', () => {
     expect(sha((await download('owner', ids[0])).body)).toBe(sha(originals.pdf));
   });
 
+  test('un asegurado sin ningún reembolso genera, ve y descarga su PDF', async () => {
+    const before = await models.ClaimTracking.count({ where: { userId: users.solo } });
+    expect(before).toBe(0);
+    const pdf = await upload('solo', originals.pdf, 'x.pdf', PDF);
+    const png = await upload('solo', originals.png, 'x.png', 'image/png');
+    expect([pdf.status, png.status]).toEqual([201, 201]);
+    const sources = [png.body.document.id, pdf.body.document.id];
+    const created = await post('solo', `${LIB}/consolidate`, {
+      generationKey: randomUUID(),
+      name: 'Reembolso_psicologia.pdf',
+      manifest: {
+        schemaVersion: 1,
+        documents: [
+          single(sources[0], 0),
+          {
+            documentId: sources[1],
+            position: 1,
+            pages: [
+              { sourcePage: 1, position: 0, included: true, rotation: 90 },
+              { sourcePage: 2, position: 1, included: true, rotation: 0 },
+            ],
+          },
+        ],
+      },
+    });
+    expect(created.status).toBe(201);
+    const { document } = created.body;
+    expect(document).toMatchObject({ pageCount: 3, versionNumber: 1, claims: [] });
+
+    const file = await download('solo', document.id);
+    expect(file.status).toBe(200);
+    expect(file.headers['content-disposition']).toContain('Reembolso_psicologia.pdf');
+    const output = await PDFDocument.load(file.body);
+    expect(output.getPages().map((page) => page.getRotation().angle)).toEqual([0, 90, 0]);
+
+    const listed = await get('solo', `${LIB}?category=consolidado`);
+    expect(listed.body.documents.map((row) => row.id)).toEqual([document.id]);
+    expect(listed.body.documents[0].versionNumber).toBe(1);
+    expect(await models.ClaimTracking.count({ where: { userId: users.solo } })).toBe(0);
+    expect(sha((await download('solo', sources[1])).body)).toBe(sha(originals.pdf));
+    expect((await download('other', document.id)).status).toBe(404);
+    expect(
+      await models.AuditLog.count({ where: { action: 'document.consolidated', resourceId: document.id } }),
+    ).toBe(1);
+  });
+
+  test('unificar de nuevo crea la versión siguiente; una ajena o inexistente da 404', async () => {
+    const source = await fresh('solo', 'version');
+    const body = (extra) => ({
+      generationKey: randomUUID(),
+      manifest: { schemaVersion: 1, documents: [single(source.id, 0)] },
+      ...extra,
+    });
+    const first = await post('solo', `${LIB}/consolidate`, body());
+    const previous = first.body.document.id;
+    const [second, third] = await Promise.all([
+      post('solo', `${LIB}/consolidate`, body({ replacesDocumentId: previous })),
+      post('solo', `${LIB}/consolidate`, body({ replacesDocumentId: previous })),
+    ]);
+    expect([second.status, third.status]).toEqual([201, 201]);
+    expect([second.body.document.versionNumber, third.body.document.versionNumber].sort()).toEqual([2, 3]);
+    // La versión anterior se conserva.
+    expect((await download('solo', previous)).status).toBe(200);
+    expect((await post('other', `${LIB}/consolidate`, body({ replacesDocumentId: previous }))).status).toBe(404);
+    expect((await post('solo', `${LIB}/consolidate`, body({ replacesDocumentId: randomUUID() }))).status).toBe(404);
+  });
+
+  test('asociar un consolidado cuyos originales ya están en el reembolso no repite sus páginas', async () => {
+    const source = await fresh('owner', 'repetido');
+    expect((await post('owner', `${LIB}/${source.id}/associate`, { claimId })).status).toBeLessThan(300);
+    const created = await post('owner', `${LIB}/consolidate`, {
+      generationKey: randomUUID(),
+      manifest: { schemaVersion: 1, documents: [single(source.id, 0)] },
+    });
+    const { id } = created.body.document;
+    expect((await post('owner', `${LIB}/${id}/associate`, { claimId })).status).toBeLessThan(300);
+    const link = await models.ClaimTrackingDocument.findOne({ where: { claimTrackingId: claimId, documentId: id } });
+    expect(link.includedInExpedient).toBe(false);
+    // Se desvinculan para no alterar las pruebas siguientes.
+    await withTestDatabase(models.sequelize, (transaction) =>
+      models.ClaimTrackingDocument.destroy({
+        where: { claimTrackingId: claimId, documentId: [id, source.id] },
+        transaction,
+      }),
+    );
+    expect((await del('owner', `${LIB}/${id}`)).status).toBe(200);
+  });
+
   test('rechaza manifiestos incompletos, repetidos, vacíos o con páginas inexistentes sin dejar rastro', async () => {
     libraryRouter.resetRateLimits();
     const docs = await models.Document.count({ where: { ownerUserId: users.owner } });
@@ -704,6 +793,8 @@ describe('roles, cuenta y regresión', () => {
       expect.objectContaining({
         documentId: consolidation.body.document.id,
         pageCount: 2,
+        versionNumber: 1,
+        seriesId: expect.any(String),
         sha256: consolidation.body.document.sha256,
         manifest: expect.any(Object),
       }),

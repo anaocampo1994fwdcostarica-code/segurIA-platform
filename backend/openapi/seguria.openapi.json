@@ -6486,6 +6486,11 @@
                   },
                   "manifest": {
                     "type": "object"
+                  },
+                  "replacesDocumentId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Consolidado propio anterior: el nuevo es su siguiente version. Ajeno o inexistente: 404"
                   }
                 }
               }
@@ -8416,7 +8421,8 @@
                 "account.deletion.completed",
                 "account.deletion.notice",
                 "catalog.item_created",
-                "catalog.item_updated"
+                "catalog.item_updated",
+                "document.consolidated"
               ]
             }
           },
@@ -8542,7 +8548,8 @@
                               "account.deletion.completed",
                               "account.deletion.notice",
                               "catalog.item_created",
-                              "catalog.item_updated"
+                              "catalog.item_updated",
+                              "document.consolidated"
                             ]
                           },
                           "outcome": {
@@ -11082,6 +11089,12 @@
         },
         "isConsolidated": {
           "type": "boolean"
+        },
+        "versionNumber": {
+          "type": [
+            "integer",
+            "null"
+          ]
         },
         "claims": {
           "type": "array",
