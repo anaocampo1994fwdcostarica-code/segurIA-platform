@@ -90,10 +90,10 @@ it("Reembolsos: no muestra «sin reembolsos» cuando falla y se recupera al rein
   jest.mocked(claims.getClaimsSummary).mockRejectedValueOnce(offline);
   page(<ClaimsPage />);
   expect(
-    await screen.findByText("No pudimos cargar sus reembolsos."),
+    await screen.findByText(/No pudimos cargar sus reembolsos\./),
   ).toBeInTheDocument();
   expect(
-    await screen.findByText("No pudimos cargar los indicadores."),
+    await screen.findByText(/No pudimos cargar los indicadores\./),
   ).toBeInTheDocument();
   expect(screen.queryByText(/Aún no tiene reembolsos/)).toBeNull();
   jest.mocked(claims.getClaimsSummary).mockResolvedValue({

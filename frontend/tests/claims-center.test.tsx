@@ -1,3 +1,4 @@
+import { isSafeEmail, buildMailto } from "../src/components/claims/claimRules";
 // Mis reembolsos: indicadores, lista, modales, detalle y acciones. Datos sintéticos; los
 // servicios están simulados. Nada de esto llama a IA salvo el botón explícito de orientación.
 import { render, screen, waitFor, within } from "@testing-library/react";
@@ -974,10 +975,6 @@ describe("Mis documentos con ?reembolso", () => {
 
 describe("seguridad del correo", () => {
   test("buildMailto rechaza direcciones que inyectan parámetros y limita el cuerpo ya codificado", () => {
-    const {
-      isSafeEmail,
-      buildMailto,
-    } = require("../src/components/claims/claimRules");
     expect(isSafeEmail("a@b.co?bcc=x@evil.com")).toBe(false);
     expect(isSafeEmail("a@b.co,x@evil.com")).toBe(false);
     expect(isSafeEmail("reembolsos@aseguradora.example.test")).toBe(true);
