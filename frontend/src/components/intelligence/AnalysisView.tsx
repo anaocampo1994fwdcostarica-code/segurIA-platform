@@ -138,7 +138,11 @@ export default function AnalysisView({
 
       {data.confirmed && (
         <>
-          <PolicyInsights target={target} />
+          <PolicyInsights
+            target={target}
+            analysis={data}
+            onUpdated={analysis.setData}
+          />
           <p>
             <Link
               to={`/asegurado/estimar-costos?policyId=${encodeURIComponent(target.policyId)}&versionId=${encodeURIComponent(target.versionId)}`}

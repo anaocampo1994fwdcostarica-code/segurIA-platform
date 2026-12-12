@@ -84,7 +84,10 @@ export interface Analysis {
   confirmed: boolean;
   policyVersion: { id: string; versionNumber: number };
   /** Origen del resultado guardado: simulador o modelo real; null si no hay registro. */
-  mode: "simulated" | "live" | null;
+  mode: "simulated" | "live" | "none" | null;
+  /** VersiÃ³n del lector registrada; permite detectar resultados extraÃ­dos por lectores anteriores. */
+  readerVersion: string | null;
+  readerStale: boolean;
   /** Modelo que produjo el resultado; solo con mode "live" y si el servidor lo registró. */
   model: string | null;
   /** Cuándo se produjo el resultado guardado (ISO). */
@@ -313,6 +316,8 @@ export const analyzePolicy = (
     { reprocess },
     AI_TIMEOUT_MS,
   );
+export const refreshPolicyAnalysis = (token: string, target: Target) =>
+  call<Analysis>(token, `${versionPath(target)}/analysis/refresh`, "POST", {});
 export const askCoverage = (token: string, target: Target, question: string) =>
   call<Answer>(
     token,

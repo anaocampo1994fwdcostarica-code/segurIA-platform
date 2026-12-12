@@ -27,6 +27,8 @@ export default function AnalysisOrigin({
         ? " La IA real está activa ahora: puede volver a analizar con IA para obtener una lectura real."
         : ""
     }`;
+  else if (analysis.mode === "none")
+    origin = `Lectura automática del documento, sin modelo de IA.${when}`;
   else origin = "No hay registro del origen de este análisis.";
   return (
     <p className="ds-note" data-testid="analysis-origin">

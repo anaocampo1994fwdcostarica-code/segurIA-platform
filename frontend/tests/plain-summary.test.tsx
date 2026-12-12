@@ -11,6 +11,8 @@ const analysis = (overrides: Partial<Analysis> = {}): Analysis => ({
   confirmed: true,
   policyVersion: { id: "v-1", versionNumber: 1 },
   mode: "live",
+  readerVersion: "policy-reader.live.v1",
+  readerStale: false,
   model: null,
   analyzedAt: null,
   summary: [

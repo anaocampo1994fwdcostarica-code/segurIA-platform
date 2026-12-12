@@ -1,84 +1,157 @@
-// Coberturas y exclusiones de una versión de póliza. Al abrir solo se lee lo guardado;
-// un análisis nuevo se pide únicamente con el botón.
-import { useCallback } from "react";
-import { Card } from "../design-system";
+// Coberturas y exclusiones se presentan desde las clÃ¡usulas verificadas del lector local.
 import { useAction } from "../../hooks/useAction";
-import { useResource } from "../../hooks/useResource";
-import * as insights from "../../services/insightsService";
-import type { Target } from "../../services/intelligenceService";
-import type { ProfileData } from "../../types/insights";
-import LoadState from "../intelligence/LoadState";
+import { Card } from "../design-system";
+import type { Analysis, Clause, Target } from "../../services/intelligenceService";
+import { refreshPolicyAnalysis } from "../../services/intelligenceService";
+import type { InsightKind, InsightView, ProfileData } from "../../types/insights";
 import InsightPanel from "./InsightPanel";
 import PointsList, { TextSection } from "./PointsList";
-import RefreshControls from "./RefreshControls";
+import { Alert, Button } from "../design-system";
 
-function Profile({ data, target }: { data: ProfileData; target: Target }) {
-  return (
-    <>
-      <PointsList
-        points={data.points}
-        target={target}
-        label="Encontrado en su póliza"
-      />
-      <TextSection tone="missing" title="No encontrado" items={data.notFound} />
-      <TextSection
-        tone="confirm"
-        title="Confirme con su aseguradora"
-        items={data.needsConfirmation}
-      />
-    </>
+const SOURCE_NOTE = "Lectura automática del documento, sin modelo de IA.";
+const DISCLAIMER =
+  "La lectura organiza el texto encontrado. La aseguradora determina si una atención está cubierta.";
+
+function profile(analysis: Analysis, included: Clause["clauseType"][]) {
+  const selected = analysis.clauses.filter((clause) =>
+    included.includes(clause.clauseType),
   );
+  const verified = selected.filter((clause) => clause.quoteVerified);
+  const data: ProfileData = {
+    points: verified.map((clause) => ({
+      statement: clause.title,
+      citations: [
+        {
+          ref: clause.id,
+          type: "clause",
+          id: clause.id,
+          quote: clause.quote,
+          title: clause.title,
+          pageNumber: clause.pageNumber,
+          sectionRef: clause.sectionRef,
+          sourceUrl: null,
+          verifiedAt: null,
+        },
+      ],
+    })),
+    notFound:
+      selected.length === 0 ? ["No encontrado en el documento."] : [],
+    needsConfirmation:
+      selected.length > verified.length
+        ? ["No se pudo verificar una o más citas completas en el documento."]
+        : [],
+    disclaimer: DISCLAIMER,
+  };
+  return data;
 }
 
-export default function PolicyInsights({ target }: { target: Target }) {
-  const { policyId, versionId } = target;
-  const load = useCallback(
-    (token: string) => insights.getPolicyInsights(token, policyId, versionId),
-    [policyId, versionId],
-  );
-  const resource = useResource(load, "No pudimos cargar el análisis.");
+function view(
+  kind: InsightKind,
+  data: ProfileData,
+  analysis: Analysis,
+): InsightView<ProfileData> {
+  return {
+    kind,
+    status: "ready",
+    reason: null,
+    stale: analysis.readerStale,
+    generatedAt: analysis.analyzedAt,
+    mode: "none",
+    canRequest: true,
+    data,
+  };
+}
+
+export default function PolicyInsights({
+  target,
+  analysis,
+  onUpdated,
+}: {
+  target: Target;
+  analysis: Analysis;
+  onUpdated: (analysis: Analysis) => void;
+}) {
   const refresh = useAction();
-  const data = resource.data;
+  const coverage = view(
+    "coverage",
+    profile(analysis, ["coverage", "limit", "deductible", "copay"]),
+    analysis,
+  );
+  const exclusions = view(
+    "exclusions",
+    profile(analysis, ["exclusion", "limit", "waiting_period"]),
+    analysis,
+  );
+  const update = () =>
+    void refresh.run(
+      (token) => refreshPolicyAnalysis(token, target),
+      "No pudimos volver a leer el documento.",
+      onUpdated,
+    );
 
   return (
     <Card aria-labelledby="policy-insights-title">
       <h2 id="policy-insights-title">Coberturas y exclusiones</h2>
-      {!data ? (
-        <LoadState
-          error={resource.error}
-          label="Cargando el análisis"
-          onRetry={() => void resource.reload()}
-        />
-      ) : (
-        <>
-          <InsightPanel
-            view={data.coverage}
-            disclaimer={data.coverage.data?.disclaimer}
-          >
-            {(profile) => <Profile data={profile} target={target} />}
-          </InsightPanel>
-          <InsightPanel
-            view={data.exclusions}
-            disclaimer={data.exclusions.data?.disclaimer}
-          >
-            {(profile) => <Profile data={profile} target={target} />}
-          </InsightPanel>
-          <RefreshControls
-            views={[data.coverage, data.exclusions]}
-            busy={refresh.busy}
-            error={refresh.error ?? resource.error}
-            onCheck={() => void resource.reload()}
-            onRefresh={() =>
-              void refresh.run(
-                (token) =>
-                  insights.refreshPolicyInsights(token, policyId, versionId),
-                "No pudimos solicitar el análisis.",
-                (result) => resource.setData({ ...data, ...result }),
-              )
-            }
-          />
-        </>
+      {analysis.readerStale && (
+        <p role="status">
+          Este resultado se extrajo con una versiÃ³n anterior del lector. Puede
+          actualizarlo para volver a revisar el documento.
+        </p>
       )}
+      <InsightPanel
+        view={coverage}
+        disclaimer={coverage.data?.disclaimer}
+        originNote={SOURCE_NOTE}
+      >
+        {(data) => (
+          <>
+            <PointsList
+              points={data.points}
+              target={target}
+              label="Coberturas encontradas en su póliza"
+            />
+            <TextSection tone="missing" title="No encontrado" items={data.notFound} />
+            <TextSection
+              tone="confirm"
+              title="Citas por verificar"
+              items={data.needsConfirmation}
+            />
+          </>
+        )}
+      </InsightPanel>
+      <InsightPanel
+        view={exclusions}
+        disclaimer={exclusions.data?.disclaimer}
+        originNote={SOURCE_NOTE}
+      >
+        {(data) => (
+          <>
+            <PointsList
+              points={data.points}
+              target={target}
+              label="Exclusiones, límites y períodos encontrados en su póliza"
+            />
+            <TextSection tone="missing" title="No encontrado" items={data.notFound} />
+            <TextSection
+              tone="confirm"
+              title="Citas por verificar"
+              items={data.needsConfirmation}
+            />
+          </>
+        )}
+      </InsightPanel>
+      <div className="ai-stack">
+        <div className="insurance-actions">
+          <Button type="button" variant="secondary" loading={refresh.busy} onClick={update}>
+            Actualizar análisis
+          </Button>
+        </div>
+        {refresh.busy && <p role="status">Volviendo a leer el documento…</p>}
+        <p className="ds-note">
+          Actualizar vuelve a leer el PDF y reemplaza la lectura anterior sin consultar un modelo de IA.
+        </p>
+        {refresh.error && <Alert tone="error">{refresh.error}</Alert>}
+      </div>
     </Card>
   );
 }

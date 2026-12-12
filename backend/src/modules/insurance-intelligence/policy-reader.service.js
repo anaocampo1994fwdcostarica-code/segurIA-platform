@@ -56,7 +56,18 @@ async function getAnalysis(ctx, policyId, versionId) {
     // Mientras corre un reanálisis, lo ya confirmado sigue vigente (ADR 0033).
     confirmed: status === 'succeeded' || (status === 'processing' && current.length > 0 && !pending.length),
     policyVersion: { id: version.versionId, versionNumber: version.versionNumber },
-    mode: latest ? (latest.row.isSimulated ? 'simulated' : 'live') : null,
+    mode: latest
+      ? latest.row.promptVersion?.startsWith('deterministic-reader.')
+        ? 'none'
+        : latest.row.isSimulated
+          ? 'simulated'
+          : 'live'
+      : null,
+    readerVersion: latest?.row.promptVersion ?? null,
+    readerStale: Boolean(
+      (latest && latest.row.promptVersion !== deterministic.VERSION) ||
+        (!latest && (pending.length > 0 || current.length > 0)),
+    ),
     // Solo se expone lo ya registrado de la ejecución que produjo este resultado.
     model: latest && !latest.row.isSimulated ? (latest.row.model ?? null) : null,
     analyzedAt: latest ? latest.row.createdAt : null,
@@ -346,6 +357,84 @@ async function analyze(ctx, policyId, versionId, options) {
   return (await analyzeTracked(ctx, policyId, versionId, options)).analysis;
 }
 
+/**
+ * Relee el PDF con el parser determinÃ­stico versionado. No consulta consentimiento, cuota ni modelo.
+ * El intercambio de clÃ¡usulas y la traza se confirman juntos: si no se obtiene evidencia citables,
+ * se conserva intacto el anÃ¡lisis anterior.
+ */
+async function refreshDeterministic(ctx, policyId, versionId) {
+  const version = await policies.getOwnVersion(ctx, policyId, versionId);
+  const { pages, characterCount } = await readRedactedPages(ctx, version);
+  if (characterCount === 0)
+    throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraÃ­ble (posible documento escaneado)');
+
+  const extracted = deterministic.readClauses(pages);
+  const reading = validateReading(
+    { clauses: extracted, summary: deterministic.outline(extracted) },
+    pages,
+  );
+  if (reading.clauses.length === 0)
+    throw new AppError(422, 'NO_CITABLE_CLAUSES', 'No encontramos clÃ¡usulas completas para actualizar el anÃ¡lisis');
+
+  const pageNumbers = new Set(pages.filter((page) => page.text.trim()).map((page) => page.pageNumber));
+  const processing = {
+    deterministicClauses: reading.clauses.length,
+    totalPages: pages.length,
+    pagesProcessed: pageNumbers.size,
+    pagesWithoutText: pages.length - pageNumbers.size,
+    pagesPending: pages.length - pageNumbers.size,
+    pendingPageNumbers: pages.filter((page) => !page.text.trim()).map((page) => page.pageNumber),
+    segmentsProcessed: 0,
+    totalSegments: 0,
+    coverageStatus: pageNumbers.size === pages.length ? 'complete' : 'partial',
+    coverageReason: pageNumbers.size === pages.length ? null : 'PAGES_WITHOUT_EXTRACTABLE_TEXT',
+  };
+  const started = Date.now();
+
+  await sequelize.transaction(async (transaction) => {
+    const job = await documents.lockReadingJob(ctx, version.documentId, transaction);
+    if (job?.status === 'processing' && !job.stale)
+      throw new AppError(409, 'PROCESSING_IN_PROGRESS', 'La pÃ³liza ya se estÃ¡ analizando');
+
+    await clauses.replacePending(ctx, version.policyId, version.versionId, reading.clauses, transaction);
+    const swapped = await clauses.confirmForVersion(ctx, version.policyId, version.versionId, transaction);
+    if (swapped.confirmed === 0)
+      throw new AppError(409, 'ANALYSIS_NOT_READY', 'No se encontraron clÃ¡usulas para actualizar');
+    await documents.finishReadingJob(
+      ctx,
+      version.documentId,
+      {
+        status: 'succeeded',
+        errorCode: null,
+        pageCount: pages.length,
+        characterCount,
+      },
+      transaction,
+    ).catch((error) => {
+      // Versiones antiguas pueden no tener trabajo policy_reading; las clÃ¡usulas siguen siendo la fuente del estado.
+      if (error.code !== 'NOT_FOUND') throw error;
+    });
+    await interactions.record(
+      ctx,
+      {
+        agent: 'policy_reader',
+        policyId: version.policyId,
+        policyVersionId: version.versionId,
+        promptVersion: deterministic.VERSION,
+        status: 'answered',
+        isSimulated: false,
+        model: null,
+        inputTokens: null,
+        outputTokens: null,
+        latencyMs: Date.now() - started,
+        result: { summary: reading.summary, processing },
+      },
+      transaction,
+    );
+  });
+  return getAnalysis(ctx, policyId, versionId);
+}
+
 /** clauseId: una cláusula que el titular tenía en pantalla; si ya no está pendiente, cambió el análisis. */
 async function confirm(ctx, policyId, versionId, { clauseId } = {}) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
@@ -449,6 +538,7 @@ module.exports = {
   getBenefitOverview,
   analyze,
   analyzeTracked,
+  refreshDeterministic,
   confirm,
   getAnalysis,
   getPage,

@@ -60,6 +60,14 @@ router.post(
     sendAnalysis(ctx, req, res, await reader.analyze(ctx, ...ids(req), schema.parse('analyze', req.body))),
   ),
 );
+// Â«Actualizar anÃ¡lisisÂ»: nuevo parseo local del PDF, sin pasar por el motor ni consumir cuota IA.
+router.post(
+  `${version}/analysis/refresh`,
+  pageReads,
+  handle(async (ctx, req, res) =>
+    sendAnalysis(ctx, req, res, await reader.refreshDeterministic(ctx, ...ids(req))),
+  ),
+);
 router.post(
   `${version}/coverage`,
   consumption,

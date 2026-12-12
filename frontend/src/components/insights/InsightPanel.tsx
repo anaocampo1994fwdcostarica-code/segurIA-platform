@@ -11,6 +11,7 @@ export default function InsightPanel<T>({
   view,
   title,
   disclaimer,
+  originNote,
   children,
   headingLevel = 3,
 }: {
@@ -18,6 +19,8 @@ export default function InsightPanel<T>({
   title?: string;
   /** Limitaciones del resultado (viene dentro de `data`). */
   disclaimer?: string;
+  /** Origen concreto cuando el resultado procede de una lectura determinÃ­stica. */
+  originNote?: string;
   children?: (data: T) => ReactNode;
   headingLevel?: 2 | 3;
 }) {
@@ -50,8 +53,10 @@ export default function InsightPanel<T>({
         </p>
       )}
       {showData && children && children(view.data as T)}
-      {showData && view.mode && (
-        <p className="ds-note">{ORIGIN_NOTES[view.mode]}</p>
+      {showData && (originNote || view.mode) && (
+        <p className="ds-note">
+          {originNote ?? (view.mode ? ORIGIN_NOTES[view.mode] : null)}
+        </p>
       )}
       {showData && view.generatedAt && (
         <p className="ds-note">

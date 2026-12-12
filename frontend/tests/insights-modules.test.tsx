@@ -1,19 +1,16 @@
 // Análisis con IA dentro de cada módulo: pólizas, estimación, documentos y redirección de la
 // antigua ruta «Agentes IA». Datos sintéticos; los servicios están simulados.
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import PolicyInsights from "../src/components/insights/PolicyInsights";
-import DocumentsPage from "../src/pages/private/DocumentsPage";
 import { NAVIGATION } from "../src/components/private/navigation";
 import { ROLE_ROUTES } from "../src/routes/roleRoutes";
-import * as insights from "../src/services/insightsService";
-import * as insurance from "../src/services/insuranceService";
-import type { InsightView, ProfileData } from "../src/types/insights";
+import * as intelligence from "../src/services/intelligenceService";
 
 const mockAuthHook = jest.fn();
 jest.mock("../src/auth/useAuth", () => ({ useAuth: () => mockAuthHook() }));
-jest.mock("../src/services/insightsService");
+jest.mock("../src/services/intelligenceService");
 jest.mock("../src/services/insuranceService");
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -21,52 +18,19 @@ jest.mock("../src/config", () => ({
 }));
 
 const target = { policyId: "policy-1", versionId: "version-1" };
-const view = <T,>(
-  kind: InsightView["kind"],
-  overrides: Partial<InsightView<T>> = {},
-): InsightView<T> => ({
-  kind,
-  status: "ready",
-  reason: null,
-  stale: false,
-  generatedAt: "2026-12-05T15:00:00.000Z",
-  mode: "simulated",
-  canRequest: true,
-  data: null,
-  ...overrides,
-});
-const profile = (statement: string): ProfileData => ({
-  points: [
-    {
-      statement,
-      citations: [
-        {
-          ref: "C1",
-          type: "clause",
-          id: "c-1",
-          quote: "Cobertura de hospitalización",
-          title: "Hospitalización",
-          pageNumber: 2,
-          sectionRef: null,
-          sourceUrl: null,
-          verifiedAt: null,
-        },
-      ],
-    },
-  ],
-  notFound: ["No se menciona cirugía estética."],
-  needsConfirmation: ["Confirme el plazo."],
-  disclaimer: "Orientación informativa.",
-});
-const policyInsights = (
-  overrides: Partial<insights.PolicyInsights> = {},
-): insights.PolicyInsights => ({
+const analysis: intelligence.Analysis = {
+  status: "succeeded", attempts: 1, attemptsExhausted: false,
+  errorCode: null, confirmed: true,
   policyVersion: { id: "version-1", versionNumber: 1 },
-  analysis: { status: "succeeded", confirmed: true, errorCode: null },
-  coverage: view("coverage", { data: profile("Cubre hospitalización.") }),
-  exclusions: view("exclusions", { data: profile("Excluye cirugía.") }),
-  ...overrides,
-});
+  mode: "none", readerVersion: "deterministic-reader.v2", readerStale: false,
+  model: null, analyzedAt: "2026-12-11T16:00:00.000Z", summary: [],
+  processing: null, clauses: [
+    { id: "c-1", clauseType: "coverage", title: "Hospitalización", sectionRef: "4.1", pageNumber: 2,
+      quote: "Cobertura de hospitalización", amount: null, currency: null, confirmed: true, quoteVerified: true, row: null },
+    { id: "c-2", clauseType: "exclusion", title: "Cirugía estética", sectionRef: "8.1", pageNumber: 6,
+      quote: "Se excluye cirugía estética.", amount: null, currency: null, confirmed: true, quoteVerified: true, row: null },
+  ],
+};
 
 beforeEach(() => {
   jest.resetAllMocks();
@@ -75,181 +39,43 @@ beforeEach(() => {
     authorized: (operation: (token: string) => Promise<unknown>) =>
       operation("token"),
   });
-  jest.mocked(insights.getPolicyInsights).mockResolvedValue(policyInsights());
-  jest.mocked(insights.listCostEstimates).mockResolvedValue({ estimates: [] });
+  jest.mocked(intelligence.refreshPolicyAnalysis).mockResolvedValue(analysis);
 });
 
 describe("coberturas y exclusiones en la póliza", () => {
-  it("muestra origen, citas, simulado y limitaciones sin llamar a la IA al abrir", async () => {
+  it("muestra lectura automática con citas, sin presentarla como resultado simulado", async () => {
     render(
       <MemoryRouter>
-        <PolicyInsights target={target} />
+        <PolicyInsights target={target} analysis={analysis} onUpdated={jest.fn()} />
       </MemoryRouter>,
     );
-    expect(
-      await screen.findByText("Cubre hospitalización."),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Coberturas de su póliza")).toBeInTheDocument();
-    expect(
-      screen.getByText("Exclusiones, límites y plazos"),
-    ).toBeInTheDocument();
-    expect(screen.getAllByText("Simulado")).toHaveLength(2);
-    expect(screen.getAllByText(/Resultado simulado/)).toHaveLength(2);
-    for (const note of screen.getAllByText(/^Preparado el /))
-      expect(note.textContent).not.toMatch(/\.\./);
-    expect(screen.getAllByText("Orientación informativa.")).toHaveLength(2);
-    expect(screen.getAllByText(/Cobertura de hospitalización/).length).toBe(2);
-    expect(
-      screen.queryByText(/CoverageAI|ExclusionAI|PolicyReader/),
-    ).toBeNull();
-    expect(insights.refreshPolicyInsights).not.toHaveBeenCalled();
+    expect(screen.getByText("Hospitalización")).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Coberturas encontradas en su póliza" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Exclusiones, límites y períodos encontrados en su póliza" })).toBeInTheDocument();
+    expect(screen.getAllByText("Lectura automática del documento, sin modelo de IA.")).toHaveLength(2);
+    expect(screen.queryByText(/Resultado simulado|Simulado/)).toBeNull();
+    expect(screen.getAllByText(/Página 2/).length).toBeGreaterThan(0);
+    expect(intelligence.refreshPolicyAnalysis).not.toHaveBeenCalled();
   });
 
   it("solo actualiza con el botón explícito", async () => {
     const user = userEvent.setup();
-    jest.mocked(insights.refreshPolicyInsights).mockResolvedValue({
-      coverage: view("coverage", { status: "queued", canRequest: false }),
-      exclusions: view("exclusions", { status: "queued", canRequest: false }),
-    });
+    const onUpdated = jest.fn();
     render(
       <MemoryRouter>
-        <PolicyInsights target={target} />
+        <PolicyInsights target={target} analysis={analysis} onUpdated={onUpdated} />
       </MemoryRouter>,
     );
     await user.click(
       await screen.findByRole("button", { name: "Actualizar análisis" }),
     );
-    expect(insights.refreshPolicyInsights).toHaveBeenCalledWith(
-      "token",
-      "policy-1",
-      "version-1",
-    );
-    expect(await screen.findAllByText("En proceso")).toHaveLength(2);
-    // «Revisar si ya terminó» solo lee: no pide otro análisis.
-    await user.click(
-      screen.getByRole("button", { name: "Revisar si ya terminó" }),
-    );
-    expect(insights.getPolicyInsights).toHaveBeenCalledTimes(2);
-    expect(insights.refreshPolicyInsights).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
-    [{ status: "ready" as const, stale: true }, "Desactualizado"],
-    [
-      {
-        status: "waiting_user" as const,
-        reason: "NOT_CONFIRMED" as const,
-        data: null,
-      },
-      "Requiere su confirmación",
-    ],
-    [
-      {
-        status: "unavailable" as const,
-        reason: "NO_SOURCES" as const,
-        data: null,
-      },
-      "Sin información suficiente",
-    ],
-    [
-      {
-        status: "waiting_user" as const,
-        reason: "CONSENT_REQUIRED" as const,
-        data: null,
-      },
-      "Requiere su autorización",
-    ],
-  ])("presenta el estado %j como «%s»", async (overrides, label) => {
-    jest.mocked(insights.getPolicyInsights).mockResolvedValue(
-      policyInsights({
-        coverage: view("coverage", {
-          data: profile("Cubre hospitalización."),
-          ...overrides,
-        }),
-      }),
-    );
-    render(
-      <MemoryRouter>
-        <PolicyInsights target={target} />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText(label)).toBeInTheDocument();
-    if (overrides.reason === "CONSENT_REQUIRED")
-      expect(
-        screen.getByRole("link", { name: /Centro de Privacidad/ }),
-      ).toHaveAttribute("href", "/asegurado/privacidad");
-  });
-
-  it("explica el fallo de la lectura y permite reintentar", async () => {
-    const user = userEvent.setup();
-    jest
-      .mocked(insights.getPolicyInsights)
-      .mockRejectedValueOnce(new Error("sin red"));
-    render(
-      <MemoryRouter>
-        <PolicyInsights target={target} />
-      </MemoryRouter>,
-    );
-    await user.click(await screen.findByRole("button", { name: "Reintentar" }));
-    expect(await screen.findByText("Cubre hospitalización.")).toBeVisible();
+    expect(intelligence.refreshPolicyAnalysis).toHaveBeenCalledWith("token", target);
+    expect(onUpdated).toHaveBeenCalledWith(analysis);
   });
 });
 
-describe("revisión documental en Mis documentos", () => {
-  const doc = {
-    id: "doc-1",
-    classification: "personal_private",
-    category: "invoice",
-    filename: "factura.pdf",
-    mimeType: "application/pdf",
-    sizeBytes: 1024,
-    sha256: "a".repeat(64),
-    status: "ready",
-    processingStatus: null,
-    createdAt: "2026-12-01T00:00:00.000Z",
-  };
-  it("muestra el estado de revisión de cada documento y enlaza con Reembolsos", async () => {
-    jest
-      .mocked(insurance.listDocuments)
-      .mockResolvedValue({ documents: [doc] } as never);
-    jest.mocked(insights.getDocumentInsights).mockResolvedValue({
-      items: [
-        {
-          documentId: "doc-1",
-          context: { type: "claim", claimId: "c-1" },
-          status: "ready",
-          reviewedAt: "2026-12-05T15:00:00.000Z",
-        },
-      ],
-    });
-    render(
-      <MemoryRouter>
-        <DocumentsPage />
-      </MemoryRouter>,
-    );
-    const item = (await screen.findByText("factura.pdf")).closest("li")!;
-    expect(await within(item).findByText("Revisado")).toBeInTheDocument();
-    expect(
-      within(item).getByRole("link", { name: /reembolsos/i }),
-    ).toHaveAttribute("href", "/asegurado/reembolsos");
-  });
-
-  it("no se rompe si no se pudo consultar la revisión", async () => {
-    jest
-      .mocked(insurance.listDocuments)
-      .mockResolvedValue({ documents: [doc] } as never);
-    jest
-      .mocked(insights.getDocumentInsights)
-      .mockRejectedValue(new Error("sin red"));
-    render(
-      <MemoryRouter>
-        <DocumentsPage />
-      </MemoryRouter>,
-    );
-    expect(await screen.findByText("factura.pdf")).toBeInTheDocument();
-    expect(screen.queryByText(/Revisión documental/)).toBeNull();
-  });
-});
+// La revisión documental por documento ya no se muestra en Mis documentos (nueva biblioteca);
+// la vista de Mis documentos se prueba en documents-library.test.tsx.
 
 describe("navegación M05 de Agentes IA", () => {
   it("figura en el menú y en las rutas del asegurado", () => {

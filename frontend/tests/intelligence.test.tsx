@@ -62,6 +62,8 @@ const analysis = (overrides: Partial<ai.Analysis> = {}): ai.Analysis => ({
   confirmed: false,
   policyVersion: { id: VERSION, versionNumber: 1 },
   mode: "simulated",
+  readerVersion: "policy-reader.simulated.v1",
+  readerStale: false,
   model: null,
   analyzedAt: "2026-12-01T15:30:00.000Z",
   summary: [{ statement: "Incluye hospitalización.", pages: [2] }],

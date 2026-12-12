@@ -59,6 +59,7 @@ const pages = [
     text: [
       '9. Requisitos y obligaciones',
       '9.1 El titular debe conservar las facturas y órdenes médicas.',
+      '9.2 Los procedimientos programados requieren autorización previa de la aseguradora.',
       '10. Procedimiento de reclamo',
       '10.1 El asegurado debe presentar el reclamo dentro de 90 días desde el evento.',
       '10.2 La aseguradora responderá dentro de 3 días hábiles tras recibir los documentos.',
@@ -106,6 +107,7 @@ test('extrae todas las secciones y filas sin usar las definiciones del glosario'
   );
   expect(deadlines).toHaveLength(2);
   expect(deadlines.map((item) => item.pageNumber)).toEqual([7, 7]);
+  expect(clauses.some((item) => item.clauseType === 'requirement' && /autorización previa/i.test(item.quote))).toBe(true);
   for (const clause of clauses) expect(quoteMatches(pages[clause.pageNumber - 1].text, clause.quote)).toBe(true);
 });
 

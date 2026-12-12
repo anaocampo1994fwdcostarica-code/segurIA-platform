@@ -51,6 +51,12 @@ async function record(ctx, entry, transaction) {
 
 // Rechazos propios previos a la llamada: quedan en el historial sin atribuirse al modelo.
 const NOT_CALLED = new Set(['AI_BUDGET_EXHAUSTED', 'AI_BUSY']);
+const readingMode = (row) =>
+  row.promptVersion?.startsWith('deterministic-reader.') || row.promptVersion === 'sin-llamada'
+    ? 'none'
+    : row.isSimulated
+      ? 'simulated'
+      : 'live';
 
 /** Un fallo queda en el historial sin atribuir al modelo lo que no llegó a salir. */
 async function recordFailure(ctx, trace, error, latencyMs) {
@@ -102,7 +108,7 @@ async function list(ctx) {
     id: row.id,
     agent: row.agent,
     status: row.status,
-    mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    mode: readingMode(row),
     model: row.model ?? null,
     promptVersion: row.promptVersion,
     createdAt: row.createdAt,
@@ -141,7 +147,7 @@ async function exportOwn(ctx) {
     policyVersionId: row.policyVersionId,
     promptVersion: row.promptVersion,
     status: row.status,
-    mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    mode: readingMode(row),
     result: row.resultEncrypted ? decryptJson(row.resultEncrypted) : null,
     citations: byInteraction.get(row.id) ?? [],
     createdAt: row.createdAt,

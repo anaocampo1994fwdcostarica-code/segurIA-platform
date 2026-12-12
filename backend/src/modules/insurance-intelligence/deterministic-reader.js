@@ -5,6 +5,7 @@ const { dehyphenate, numbersIn, stripAccents } = require('./text-safety');
 
 const MAX_CLAUSES = 80;
 const MIN_QUOTE = 12;
+const VERSION = 'deterministic-reader.v2';
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
 const flat = (value) => String(value).replace(/\s+/g, ' ').trim();
@@ -314,4 +315,4 @@ function outline(clauses) {
   );
 }
 
-module.exports = { MAX_CLAUSES, outline, readClauses };
+module.exports = { MAX_CLAUSES, VERSION, outline, readClauses };
