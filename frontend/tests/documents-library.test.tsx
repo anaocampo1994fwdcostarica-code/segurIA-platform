@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom";
 import DocumentsPage from "../src/pages/private/DocumentsPage";
 import { openPdf } from "../src/components/pdf/pdfEngine";
 import { ApiError } from "../src/services/api";
+import * as assistance from "../src/services/assistanceService";
 import * as claimsApi from "../src/services/claimsService";
 import * as lib from "../src/services/documentLibraryService";
 import * as insurance from "../src/services/insuranceService";
@@ -24,6 +25,7 @@ jest.mock("../src/config", () => ({
   API_BASE_URL: "",
   API_TIMEOUT_MS: 10_000,
 }));
+jest.mock("../src/services/assistanceService");
 jest.mock("../src/services/documentLibraryService");
 jest.mock("../src/services/claimsService");
 jest.mock("../src/services/insuranceService");
@@ -67,6 +69,7 @@ const makeDoc = (
   sha256: "a".repeat(64),
   createdAt: "2026-12-01T10:00:00.000Z",
   isConsolidated: false,
+  versionNumber: null,
   claims: [],
   ...overrides,
 });
@@ -154,7 +157,16 @@ describe("estados de la lista", () => {
     ).toBeInTheDocument();
     expect(screen.getByText(/Máximo 15 MB por archivo/)).toBeInTheDocument();
     expect(screen.getByText("Organización del expediente")).toBeInTheDocument();
-    expect(screen.getByText("Asócielo a su reembolso")).toBeInTheDocument();
+    const steps = within(
+      screen.getByRole("region", { name: "Organización del expediente" }),
+    ).getAllByRole("listitem");
+    expect(steps.map((step) => step.textContent?.replace(/^\d/, ""))).toEqual([
+      "Cargue sus documentos",
+      "Seleccione y ordene las páginas",
+      "Unifíquelos en un solo PDF",
+      "Descargue su PDF o prepare un correo",
+      "Si lo desea, asócielo a un reembolso",
+    ]);
   });
 
   test("error con reintento y nunca una lista vacía", async () => {
@@ -251,12 +263,10 @@ describe("selección y edición de páginas", () => {
     await select(user, "Factura clínica");
     await select(user, "Informe médico");
     const bar = screen.getByRole("region", {
-      name: "Acciones sobre los documentos seleccionados",
+      name: "Resumen de la selección",
     });
     await waitFor(() =>
-      expect(bar).toHaveTextContent(
-        "2 documentos seleccionados · Total: 4 páginas",
-      ),
+      expect(bar).toHaveTextContent("2 seleccionados · Total: 4 páginas"),
     );
     await user.click(
       await screen.findByRole("checkbox", {
@@ -266,9 +276,7 @@ describe("selección y edición de páginas", () => {
     expect(bar).toHaveTextContent("Total: 3 páginas");
     // Deseleccionar conserva las ediciones mientras la pantalla siga abierta.
     await select(user, "Factura clínica");
-    expect(bar).toHaveTextContent(
-      "1 documento seleccionado · Total: 2 páginas",
-    );
+    expect(bar).toHaveTextContent("1 seleccionado · Total: 2 páginas");
     await select(user, "Factura clínica");
     await waitFor(() => expect(bar).toHaveTextContent("Total: 3 páginas"));
   });
@@ -298,17 +306,10 @@ describe("selección y edición de páginas", () => {
         name: "Incluir página 2 de Factura clínica",
       }),
     );
+    await user.type(screen.getByLabelText("Nombre del PDF"), "Expediente");
     await user.click(
       screen.getByRole("button", { name: "Unificar en un solo PDF" }),
     );
-    const dialog = await screen.findByRole("dialog", {
-      name: "Unificar en un solo PDF",
-    });
-    await user.type(
-      within(dialog).getByLabelText(/Nombre del PDF unificado/),
-      "Expediente",
-    );
-    await user.click(within(dialog).getByRole("button", { name: "Unificar" }));
     await waitFor(() =>
       expect(lib.consolidateLibraryDocuments).toHaveBeenCalled(),
     );
@@ -316,7 +317,8 @@ describe("selección y edición de páginas", () => {
       .calls[0];
     expect(token).toBe("synthetic-token");
     expect(input.generationKey).toMatch(/^[0-9a-f-]{36}$/);
-    expect(input.name).toBe("Expediente");
+    expect(input.name).toBe("Expediente.pdf");
+    expect(input).not.toHaveProperty("replacesDocumentId");
     expect(input.manifest).toEqual({
       schemaVersion: 1,
       documents: [
@@ -331,7 +333,10 @@ describe("selección y edición de páginas", () => {
       ],
     });
     // El resultado se muestra y se agrega a la lista.
-    expect(await screen.findByText("PDF unificado listo")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { name: "Su PDF está listo" }),
+    ).toHaveFocus();
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(
       screen.getByRole("button", { name: "Abrir Expediente" }),
     ).toBeInTheDocument();
@@ -342,7 +347,7 @@ describe("selección y edición de páginas", () => {
     renderLibrary();
     await select(user, "Foto receta");
     const bar = screen.getByRole("region", {
-      name: "Acciones sobre los documentos seleccionados",
+      name: "Resumen de la selección",
     });
     await waitFor(() => expect(bar).toHaveTextContent("Total: 1 página"));
     await select(user, "Factura clínica");
@@ -365,15 +370,10 @@ describe("selección y edición de páginas", () => {
     await select(user, "Factura clínica");
     await select(user, "Informe médico");
     await user.click(
-      await screen.findByRole("button", { name: "Mover Informe médico antes" }),
+      await screen.findByRole("button", { name: "Subir Informe médico" }),
     );
     await user.click(
       screen.getByRole("button", { name: "Unificar en un solo PDF" }),
-    );
-    await user.click(
-      within(await screen.findByRole("dialog")).getByRole("button", {
-        name: "Unificar",
-      }),
     );
     await waitFor(() =>
       expect(lib.consolidateLibraryDocuments).toHaveBeenCalled(),
@@ -385,42 +385,10 @@ describe("selección y edición de páginas", () => {
       ["doc-a", 1],
     ]);
   });
-
-  test("descargar el consolidado unifica si aún no hay y descarga el resultado", async () => {
-    const user = userEvent.setup();
-    jest.mocked(lib.consolidateLibraryDocuments).mockResolvedValue({
-      document: makeDoc("doc-new", {
-        displayName: "Unido",
-        isConsolidated: true,
-      }),
-    });
-    renderLibrary();
-    await select(user, "Factura clínica");
-    await screen.findByRole("checkbox", {
-      name: "Incluir página 1 de Factura clínica",
-    });
-    await user.click(
-      screen.getByRole("button", { name: "Descargar PDF consolidado" }),
-    );
-    await waitFor(() =>
-      expect(insurance.downloadDocument).toHaveBeenCalledWith(
-        "doc-new",
-        "synthetic-token",
-      ),
-    );
-    expect(click).toHaveBeenCalled();
-    expect(lib.consolidateLibraryDocuments).toHaveBeenCalledTimes(1);
-    // Con el mismo manifiesto no vuelve a unificar.
-    await user.click(
-      screen.getByRole("button", { name: "Descargar PDF consolidado" }),
-    );
-    await waitFor(() => expect(click).toHaveBeenCalledTimes(2));
-    expect(lib.consolidateLibraryDocuments).toHaveBeenCalledTimes(1);
-  });
 });
 
 describe("acciones de documento", () => {
-  test("asociar a un reembolso desde la barra refleja el vínculo", async () => {
+  test("asociar a un reembolso desde el menú refleja el vínculo", async () => {
     const user = userEvent.setup();
     jest.mocked(lib.associateLibraryDocument).mockResolvedValue({
       document: {
@@ -436,9 +404,11 @@ describe("acciones de documento", () => {
       },
     });
     renderLibrary();
-    await select(user, "Informe médico");
     await user.click(
-      screen.getByRole("button", { name: "Asociar a un reembolso" }),
+      await screen.findByRole("button", { name: "Acciones de Informe médico" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Asociar a un reembolso" }),
     );
     const dialog = await screen.findByRole("dialog", {
       name: "Asociar a un reembolso",
@@ -551,6 +521,328 @@ describe("acciones de documento", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("menu")).toBeNull();
     expect(button).toHaveFocus();
+  });
+});
+
+describe("preparar mi documentación sin reembolsos", () => {
+  type User = ReturnType<typeof userEvent.setup>;
+  const unified = (overrides: Partial<LibraryDocument> = {}) =>
+    makeDoc("doc-new", {
+      displayName: "Documentacion_reembolso.pdf",
+      filename: "Documentacion_reembolso.pdf",
+      isConsolidated: true,
+      docCategory: "consolidado",
+      versionNumber: 1,
+      ...overrides,
+    });
+  const provider = (
+    organizationId: string,
+    organizationName: string,
+    role: string,
+    email: string,
+  ) =>
+    ({
+      id: `p-${organizationId}`,
+      organizationId,
+      organizationName,
+      name: `Atención ${organizationName}`,
+      contacts: [{ id: email, name: "Contacto", role, phone: null, email }],
+    }) as unknown as assistance.AssistanceProvider;
+
+  beforeEach(() => {
+    jest.mocked(claimsApi.listClaims).mockResolvedValue({ claims: [] });
+    jest.mocked(lib.listLibraryDocuments).mockResolvedValue({
+      documents: [report, photo],
+      total: 2,
+    });
+    jest
+      .mocked(lib.consolidateLibraryDocuments)
+      .mockResolvedValue({ document: unified() });
+    jest.mocked(assistance.getProviders).mockResolvedValue({ providers: [] });
+  });
+
+  async function unify(user: User) {
+    await select(user, "Informe médico");
+    await user.click(
+      await screen.findByRole("button", { name: "Unificar en un solo PDF" }),
+    );
+    await screen.findByRole("heading", { name: "Su PDF está listo" });
+  }
+  const actions = () =>
+    within(screen.getByRole("group", { name: "Acciones del PDF" }));
+
+  test("arma, previsualiza y descarga con el nombre por defecto y los cuatro botones en orden", async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+    await select(user, "Informe médico");
+    const panel = within(
+      screen.getByRole("region", { name: "Preparar mi documentación" }),
+    );
+    expect(panel.getByRole("status")).toHaveTextContent(
+      "1 documento seleccionado · Revise el orden de los documentos antes de unificarlos.",
+    );
+    expect(panel.getByText("PDF · 1,2 MB")).toBeInTheDocument();
+    expect(panel.getByLabelText("Nombre del PDF")).toHaveAttribute(
+      "placeholder",
+      "Reembolso_psicologia.pdf",
+    );
+    await user.click(
+      panel.getByRole("button", { name: "Unificar en un solo PDF" }),
+    );
+    await screen.findByRole("heading", { name: "Su PDF está listo" });
+    expect(
+      jest.mocked(lib.consolidateLibraryDocuments).mock.calls[0][0].name,
+    ).toBe("Documentacion_reembolso.pdf");
+    expect(
+      actions()
+        .getAllByRole("button")
+        .map((button) => button.textContent),
+    ).toEqual([
+      "Previsualizar PDF",
+      "Descargar PDF",
+      "Enviar por correo",
+      "Asociar a un reembolso (opcional)",
+    ]);
+
+    await user.click(
+      actions().getByRole("button", { name: "Previsualizar PDF" }),
+    );
+    const viewer = await screen.findByRole("dialog", {
+      name: "Documentacion_reembolso.pdf",
+    });
+    await waitFor(() =>
+      expect(insurance.downloadDocument).toHaveBeenCalledWith(
+        "doc-new",
+        "synthetic-token",
+      ),
+    );
+    expect(click).not.toHaveBeenCalled();
+    await user.click(
+      within(viewer).getByRole("button", { name: "Cerrar vista" }),
+    );
+
+    await user.click(actions().getByRole("button", { name: "Descargar PDF" }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe(
+      "Documentacion_reembolso.pdf",
+    );
+    expect(lib.associateLibraryDocument).not.toHaveBeenCalled();
+  });
+
+  test("asociar es opcional y lo explica cuando no hay reembolsos", async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+    await unify(user);
+    await user.click(
+      actions().getByRole("button", {
+        name: "Asociar a un reembolso (opcional)",
+      }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Asociar a un reembolso",
+    });
+    expect(dialog).toHaveTextContent(/Es opcional: puede hacerlo más adelante/);
+    expect(dialog).toHaveTextContent(/Aún no tiene reembolsos registrados/);
+  });
+
+  test("al cambiar la selección avisa y vuelve a unificar como nueva versión", async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+    await unify(user);
+    await user.click(screen.getByRole("button", { name: "Volver a editar" }));
+    expect(screen.getByLabelText("Nombre del PDF")).toBeInTheDocument();
+    await user.click(
+      screen.getByRole("button", { name: "Volver al PDF generado" }),
+    );
+    expect(screen.queryByText(/cambiaron después de generar/)).toBeNull();
+
+    await select(user, "Foto receta");
+    expect(
+      screen.getByText(/cambiaron después de generar/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "PDF generado anteriormente" }),
+    ).toBeInTheDocument();
+    jest.mocked(lib.consolidateLibraryDocuments).mockResolvedValue({
+      document: unified({ id: "doc-v2", versionNumber: 2 }),
+    });
+    await user.click(screen.getByRole("button", { name: "Volver a unificar" }));
+    await screen.findByRole("heading", { name: "Su PDF está listo" });
+    const [first, second] = jest
+      .mocked(lib.consolidateLibraryDocuments)
+      .mock.calls.map(([input]) => input);
+    expect(second?.replacesDocumentId).toBe("doc-new");
+    expect(second?.generationKey).not.toBe(first?.generationKey);
+  });
+
+  test("si el PDF anterior ya no existe reintenta sin reemplazarlo", async () => {
+    const user = userEvent.setup();
+    renderLibrary();
+    await unify(user);
+    await select(user, "Foto receta");
+    jest
+      .mocked(lib.consolidateLibraryDocuments)
+      .mockRejectedValueOnce(
+        new ApiError("http", "x", { status: 404, code: "NOT_FOUND" }),
+      )
+      .mockResolvedValue({ document: unified({ id: "doc-otro" }) });
+    await user.click(screen.getByRole("button", { name: "Volver a unificar" }));
+    expect(
+      await screen.findByText(/El PDF anterior ya no existe/),
+    ).toBeInTheDocument();
+    const inputs = jest
+      .mocked(lib.consolidateLibraryDocuments)
+      .mock.calls.map(([input]) => input);
+    expect(inputs).toHaveLength(3);
+    expect(inputs[1]).toHaveProperty("replacesDocumentId", "doc-new");
+    expect(inputs[2]).not.toHaveProperty("replacesDocumentId");
+  });
+
+  test("correo con contactos: solo completa el de reembolsos de la aseguradora elegida", async () => {
+    const user = userEvent.setup();
+    jest.mocked(assistance.getProviders).mockResolvedValue({
+      providers: [
+        provider("org-1", "Seguros Uno", "Reembolsos", "reembolsos@uno.test"),
+        provider("org-2", "Seguros Dos", "Ventas", "ventas@dos.test"),
+      ],
+    });
+    renderLibrary();
+    await unify(user);
+    await user.click(
+      actions().getByRole("button", { name: "Enviar por correo" }),
+    );
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Enviar por correo" }),
+    );
+    const insurer = await dialog.findByRole("combobox", {
+      name: "Aseguradora",
+    });
+    const to = dialog.getByLabelText("Correo del destinatario");
+    expect(to).toHaveValue("");
+    expect(dialog.getByLabelText("Asunto")).toHaveValue(
+      "Solicitud de reembolso",
+    );
+    expect(dialog.getByLabelText("Nombre del PDF")).toHaveValue(
+      "Documentacion_reembolso.pdf",
+    );
+    expect(dialog.getByText("El correo no adjunta el PDF")).toBeInTheDocument();
+    expect(
+      dialog.queryByRole("link", { name: "Abrir correo electrónico" }),
+    ).toBeNull();
+
+    await user.selectOptions(insurer, "org-1");
+    expect(to).toHaveValue("reembolsos@uno.test");
+    const message =
+      "Estimados señores: Adjunto la documentación correspondiente a mi solicitud de reembolso por atención médica. Agradezco confirmar la recepción de los documentos e indicar el número de seguimiento asignado a mi solicitud. Saludos cordiales.";
+    expect(
+      dialog.getByRole("link", { name: "Abrir correo electrónico" }),
+    ).toHaveAttribute(
+      "href",
+      `mailto:reembolsos@uno.test?subject=${encodeURIComponent("Solicitud de reembolso")}&body=${encodeURIComponent(message)}`,
+    );
+
+    // Otra aseguradora sin contacto de reembolsos: no queda el anterior ni se elige otro.
+    await user.selectOptions(insurer, "org-2");
+    expect(to).toHaveValue("");
+    await user.click(dialog.getByRole("button", { name: "Usar este correo" }));
+    expect(to).toHaveValue("ventas@dos.test");
+    expect(dialog.queryByText(/se envió|recibid/i)).toBeNull();
+  });
+
+  test.each([
+    ["sin contactos", /No hay contactos publicados/],
+    ["si falla la consulta", /No pudimos consultar los contactos/],
+  ])("correo %s: se escribe a mano y nada se envía", async (scenario, text) => {
+    const user = userEvent.setup();
+    if (scenario === "si falla la consulta")
+      jest
+        .mocked(assistance.getProviders)
+        .mockRejectedValue(new ApiError("network", "x"));
+    renderLibrary();
+    await unify(user);
+    const fetchSpy = jest.fn();
+    Object.defineProperty(globalThis, "fetch", {
+      configurable: true,
+      value: fetchSpy,
+    });
+    await user.click(
+      actions().getByRole("button", { name: "Enviar por correo" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(await dialog.findByText(text)).toBeInTheDocument();
+    await user.type(dialog.getByLabelText("Aseguradora"), "Seguros Tres");
+    await user.type(
+      dialog.getByLabelText("Correo del destinatario"),
+      "ayuda@tres.test",
+    );
+    await user.clear(dialog.getByLabelText("Asunto"));
+    await user.type(dialog.getByLabelText("Asunto"), "Consulta");
+    const link = dialog.getByRole("link", { name: "Abrir correo electrónico" });
+    expect(link.getAttribute("href")).toMatch(
+      /^mailto:ayuda@tres\.test\?subject=Consulta&body=Estimados%20se/,
+    );
+    await user.clear(dialog.getByLabelText("Nombre del PDF"));
+    await user.type(dialog.getByLabelText("Nombre del PDF"), "Mi_reembolso");
+    await user.click(dialog.getByRole("button", { name: "Descargar PDF" }));
+    await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect((click.mock.instances[0] as HTMLAnchorElement).download).toBe(
+      "Mi_reembolso.pdf",
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  test("tras recargar, el consolidado está en «Expedientes consolidados» con su versión y acciones", async () => {
+    const user = userEvent.setup();
+    jest.mocked(lib.listLibraryDocuments).mockResolvedValue({
+      documents: [
+        report,
+        unified({ versionNumber: 3 }),
+        unified({
+          id: "doc-linked",
+          displayName: "Con_reembolso.pdf",
+          claims: invoice.claims,
+        }),
+      ],
+      total: 3,
+    });
+    renderLibrary();
+    const group = await screen.findByRole("button", {
+      name: /^Expedientes consolidados/,
+    });
+    expect(group).toHaveTextContent("2 documentos");
+    expect(screen.getByText("Versión 3")).toBeInTheDocument();
+    expect(
+      screen.getByText("Reembolso: RE-2026-0001 – Psicología"),
+    ).toBeInTheDocument();
+    await user.selectOptions(screen.getByLabelText("Agrupar por"), "category");
+    expect(
+      screen.getByRole("button", { name: /^Expedientes consolidados/ }),
+    ).toHaveTextContent("2 documentos");
+
+    const menu = () =>
+      screen.getByRole("button", {
+        name: "Acciones de Documentacion_reembolso.pdf",
+      });
+    await user.click(menu());
+    await user.click(
+      screen.getByRole("menuitem", { name: "Previsualizar PDF" }),
+    );
+    const viewer = await screen.findByRole("dialog", {
+      name: "Documentacion_reembolso.pdf",
+    });
+    await user.click(
+      within(viewer).getByRole("button", { name: "Cerrar vista" }),
+    );
+    await user.click(menu());
+    await user.click(screen.getByRole("menuitem", { name: "Descargar" }));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    await user.click(menu());
+    await user.click(
+      screen.getByRole("menuitem", { name: "Enviar por correo" }),
+    );
+    expect(
+      await screen.findByRole("dialog", { name: "Enviar por correo" }),
+    ).toBeInTheDocument();
   });
 });
 
