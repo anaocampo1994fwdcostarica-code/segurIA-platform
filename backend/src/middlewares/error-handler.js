@@ -42,7 +42,19 @@ function errorHandler(err, req, res, next) {
     return res.status(err.status).json({ error: 'BAD_REQUEST', message: 'Petición inválida' });
   }
 
-  // 4. Error inesperado (bug): se registra en el servidor y el cliente recibe un mensaje genérico.
+  // 4. Base de datos sin migrar: columna o tabla inexistente (42703/42P01). Se avisa con un 503 claro
+  //    en lugar de un 500 anónimo; en el registro solo va el código técnico, nunca la consulta.
+  const dbCode = err?.original?.code ?? err?.parent?.code;
+  if (dbCode === '42703' || dbCode === '42P01') {
+    console.error(`[error] ${req.method} ${req.path}: migración pendiente (${dbCode})`);
+    return res.status(503).json({
+      error: 'MIGRATION_PENDING',
+      message:
+        'La base de datos aún no tiene los cambios de esta versión. Aplique las migraciones pendientes y vuelva a intentarlo.',
+    });
+  }
+
+  // 5. Error inesperado (bug): se registra en el servidor y el cliente recibe un mensaje genérico.
   //    En producción solo se registra el tipo de error: el mensaje podría contener datos sensibles.
   if (env.NODE_ENV === 'production') {
     console.error(`[error] ${req.method} ${req.path}: ${err?.name ?? 'Error'}`);

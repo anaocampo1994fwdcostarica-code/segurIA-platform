@@ -30,6 +30,20 @@ describe('error-handler', () => {
     consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
   });
 
+  test.each(['42703', '42P01'])(
+    'columna o tabla inexistente (%s) responde 503 MIGRATION_PENDING sin datos internos',
+    (code) => {
+      const res = createRes();
+      const err = Object.assign(new Error('column "display_name" does not exist'), { original: { code } });
+      errorHandler(err, req, res, jest.fn());
+      expect(res.status).toHaveBeenCalledWith(503);
+      const body = res.json.mock.calls[0][0];
+      expect(body.error).toBe('MIGRATION_PENDING');
+      expect(JSON.stringify(body)).not.toMatch(/display_name|SELECT/i);
+      expect(JSON.stringify(consoleError.mock.calls)).not.toMatch(/display_name/);
+    },
+  );
+
   test('si la respuesta ya empezó, delega en next', () => {
     const res = createRes({ headersSent: true });
     const next = jest.fn();
