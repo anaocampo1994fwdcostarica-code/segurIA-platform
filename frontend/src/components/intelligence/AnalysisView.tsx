@@ -136,13 +136,15 @@ export default function AnalysisView({
         </>
       )}
 
+      <PolicyInsights
+        target={target}
+        analysis={data}
+        onUpdated={analysis.setData}
+        disabled={analyze.busy || confirm.busy || data.status === "processing"}
+      />
+
       {data.confirmed && (
         <>
-          <PolicyInsights
-            target={target}
-            analysis={data}
-            onUpdated={analysis.setData}
-          />
           <p>
             <Link
               to={`/asegurado/estimar-costos?policyId=${encodeURIComponent(target.policyId)}&versionId=${encodeURIComponent(target.versionId)}`}

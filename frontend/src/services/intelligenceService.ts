@@ -62,6 +62,7 @@ export interface DocumentData {
   /** Llega ya enmascarado. */
   policyNumber: DocumentFact;
   validity: DocumentFact;
+  premium?: DocumentFact;
 }
 export type SummaryTopic = "covers" | "you_pay" | "available" | "how_to_use";
 export interface SummaryItem {

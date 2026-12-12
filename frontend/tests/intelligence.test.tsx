@@ -391,7 +391,9 @@ describe("M03 análisis de póliza", () => {
     ).not.toBeInTheDocument();
     // Abrir el análisis solo lee lo guardado: no se pidió ningún análisis nuevo.
     expect(
-      screen.getAllByText("Lectura automática del documento, sin modelo de IA."),
+      screen.getAllByText(
+        "Lectura automática del documento, sin modelo de IA.",
+      ),
     ).toHaveLength(2);
     expect(
       screen.queryByRole("link", { name: "Agentes IA" }),
@@ -439,6 +441,9 @@ describe("M03 análisis de póliza", () => {
       .mockResolvedValue(analysis({ attempts: 3, attemptsExhausted: true }));
     const view = renderAnalysis();
     expect(
+      await screen.findByRole("button", { name: /Actualizar/ }),
+    ).toBeEnabled();
+    expect(
       await screen.findByText(
         /máximo de 3 intentos de análisis automático.*no omite secciones.*impide nuevos intentos con IA/s,
       ),
@@ -462,6 +467,9 @@ describe("M03 análisis de póliza", () => {
       }),
     );
     const failed = renderAnalysis();
+    expect(
+      await screen.findByRole("button", { name: /Actualizar/ }),
+    ).toBeEnabled();
     expect(
       await screen.findByText(/cargar una nueva versión/),
     ).toBeInTheDocument();

@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
@@ -727,8 +733,8 @@ export function PolicyDetailPage() {
               </h1>
               <p>
                 {"N\u00famero "}
-                {policy.policyNumberMasked ||
-                  documentData?.policyNumber?.value ||
+                {documentData?.policyNumber?.value ||
+                  policy.policyNumberMasked ||
                   "No consta en el documento"}{" "}
                 · {policy.status === "active" ? "Vigente" : "Registrada"}
               </p>
@@ -797,9 +803,10 @@ export function PolicyDetailPage() {
               )}
               <dt>Prima</dt>
               <dd>
-                {policy.premiumAmount
-                  ? formatMoney(policy.premiumAmount, policy.currency)
-                  : "No indicada"}
+                {documentData?.premium?.value ||
+                  (policy.premiumAmount
+                    ? formatMoney(policy.premiumAmount, policy.currency)
+                    : "No indicada")}
               </dd>
             </dl>
           </Card>

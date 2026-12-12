@@ -10,6 +10,7 @@ const pages = [
     'Número de póliza\tSINT-0001',
     'Producto: Plan Sintético',
     'Vigencia\tDesde el 1 de enero hasta el 31\nde diciembre',
+    'Prima anual\t₡ 480 000',
     '2. Beneficios y coberturas',
     'Beneficio\tLímite anual\tCondiciones',
     'Cirugía ambulatoria\tHasta ₡ 8 000 000\tMenos de 24 horas.',
@@ -22,11 +23,18 @@ test('lee aseguradora, producto, número y vigencia con su página', () => {
     product: { value: 'Plan Sintético', pageNumber: 1 },
     policyNumber: { value: '••••0001', pageNumber: 1 },
     validity: { value: 'Desde el 1 de enero hasta el 31 de diciembre', pageNumber: 1 },
+    premium: { value: '₡ 480 000', pageNumber: 1 },
   });
 });
 
 test('lo que el documento no dice queda vacío, sin inferirlo', () => {
-  expect(Object.values(policyData([{ pageNumber: 1, text: 'Texto sin portada' }]))).toEqual([null, null, null, null]);
+  expect(Object.values(policyData([{ pageNumber: 1, text: 'Texto sin portada' }]))).toEqual([
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
 });
 
 test('no mezcla líneas seguidas ni toma definiciones o encabezados como dato', () => {
@@ -39,12 +47,11 @@ test('no mezcla líneas seguidas ni toma definiciones o encabezados como dato', 
     { pageNumber: 1, text: cover },
     { pageNumber: 2, text: 'Aseguradora: Es la persona jurídica que asume el riesgo.' },
   ]);
-  expect(Object.values(data).map((item) => item.value)).toEqual([
-    'SEGUROS EJEMPLO, S. A.',
-    'Plan Seguido',
-    '••••3456',
-    'Un año desde la emisión, renovable.',
-  ]);
+  expect(
+    Object.entries(data)
+      .filter(([key]) => key !== 'premium')
+      .map(([, item]) => item?.value ?? null),
+  ).toEqual(['SEGUROS EJEMPLO, S. A.', 'Plan Seguido', '••••3456', 'Un año desde la emisión, renovable.']);
 });
 
 test('una segunda tabla no hereda los rótulos de la anterior', () => {

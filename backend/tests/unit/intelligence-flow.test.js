@@ -241,20 +241,39 @@ test('actualiza desde el lector determinístico, sustituye lo anterior y no llam
     ['4. Coberturas', 'Beneficio: Consulta médica', 'Suma máxima asegurada anual\t₡40 000 000'],
     ['5. Beneficios principales', 'Beneficio\tLímite', 'Consulta médica\t80 % de cobertura', 'Psicología\t10 sesiones'],
     ['6. Beneficios adicionales', 'Beneficio\tLímite', 'Fisioterapia\t12 sesiones'],
-    ['7. Períodos de espera', '7.1 Maternidad: 10 meses', '7.2 Cirugía: 6 meses', '7.3 Enfermedad: 30 días', '7.4 Accidente: sin espera'],
+    [
+      '7. Períodos de espera',
+      '7.1 Maternidad: 10 meses',
+      '7.2 Cirugía: 6 meses',
+      '7.3 Enfermedad: 30 días',
+      '7.4 Accidente: sin espera',
+    ],
     ['8. Exclusiones', ...Array.from({ length: 13 }, (_, i) => `8.${i + 1} Se excluye concepto ${i + 1}.`)],
     ['9. Requisitos y obligaciones', 'Se requiere autorización previa para procedimientos programados.'],
     ['Glosario', 'Deducible: monto que paga la persona asegurada.'],
   ]);
   const oldClause = await db.ExtractedClause.create({
-    policyVersionId: policy.versionId, clauseType: 'coverage', title: 'Resultado antiguo',
-    sectionRef: null, pageNumber: 1, extractedValue: '1 beneficio (resultado viejo)',
-    amount: null, currency: null, confirmedAt: new Date(),
+    policyVersionId: policy.versionId,
+    clauseType: 'coverage',
+    title: 'Resultado antiguo',
+    sectionRef: null,
+    pageNumber: 1,
+    extractedValue: '1 beneficio (resultado viejo)',
+    amount: null,
+    currency: null,
+    confirmedAt: new Date(),
   });
   const spy = jest.spyOn(provider, 'decide');
   const response = await as('owner').post(`${base(policy)}/analysis/refresh`, {});
   expect(response.status).toBe(200);
-  expect(response.body).toMatchObject({ status: 'succeeded', mode: 'none', readerVersion: 'deterministic-reader.v3', readerStale: false, attemptsLimit: 3 });
+  expect(response.body).toMatchObject({
+    status: 'succeeded',
+    mode: 'none',
+    readerVersion: 'deterministic-reader.v3',
+    readerStale: false,
+    attemptsLimit: 3,
+  });
+  expect(response.body.analyzedAt).toBeTruthy();
   expect(spy).not.toHaveBeenCalled();
   const allClauses = db.ExtractedClause.rows.filter((row) => row.policyVersionId === policy.versionId);
   expect(oldClause.supersededAt).toBeTruthy();

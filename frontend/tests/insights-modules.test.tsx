@@ -19,16 +19,47 @@ jest.mock("../src/config", () => ({
 
 const target = { policyId: "policy-1", versionId: "version-1" };
 const analysis: intelligence.Analysis = {
-  status: "succeeded", attempts: 1, attemptsLimit: 3, attemptsExhausted: false,
-  errorCode: null, confirmed: true,
+  status: "succeeded",
+  attempts: 1,
+  attemptsLimit: 3,
+  attemptsExhausted: false,
+  errorCode: null,
+  confirmed: true,
   policyVersion: { id: "version-1", versionNumber: 1 },
-  mode: "none", readerVersion: "deterministic-reader.v3", readerStale: false,
-  model: null, analyzedAt: "2026-12-11T16:00:00.000Z", summary: [],
-  processing: null, clauses: [
-    { id: "c-1", clauseType: "coverage", title: "Hospitalización", sectionRef: "4.1", pageNumber: 2,
-      quote: "Cobertura de hospitalización", amount: null, currency: null, confirmed: true, quoteVerified: true, row: null },
-    { id: "c-2", clauseType: "exclusion", title: "Cirugía estética", sectionRef: "8.1", pageNumber: 6,
-      quote: "Se excluye cirugía estética.", amount: null, currency: null, confirmed: true, quoteVerified: true, row: null },
+  mode: "none",
+  readerVersion: "deterministic-reader.v3",
+  readerStale: false,
+  model: null,
+  analyzedAt: "2026-12-11T16:00:00.000Z",
+  summary: [],
+  processing: null,
+  clauses: [
+    {
+      id: "c-1",
+      clauseType: "coverage",
+      title: "Hospitalización",
+      sectionRef: "4.1",
+      pageNumber: 2,
+      quote: "Cobertura de hospitalización",
+      amount: null,
+      currency: null,
+      confirmed: true,
+      quoteVerified: true,
+      row: null,
+    },
+    {
+      id: "c-2",
+      clauseType: "exclusion",
+      title: "Cirugía estética",
+      sectionRef: "8.1",
+      pageNumber: 6,
+      quote: "Se excluye cirugía estética.",
+      amount: null,
+      currency: null,
+      confirmed: true,
+      quoteVerified: true,
+      row: null,
+    },
   ],
 };
 
@@ -46,13 +77,27 @@ describe("coberturas y exclusiones en la póliza", () => {
   it("muestra lectura automática con citas, sin presentarla como resultado simulado", async () => {
     render(
       <MemoryRouter>
-        <PolicyInsights target={target} analysis={analysis} onUpdated={jest.fn()} />
+        <PolicyInsights
+          target={target}
+          analysis={analysis}
+          onUpdated={jest.fn()}
+        />
       </MemoryRouter>,
     );
     expect(screen.getByText("Hospitalización")).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Coberturas encontradas en su póliza" })).toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Exclusiones, límites y períodos encontrados en su póliza" })).toBeInTheDocument();
-    expect(screen.getAllByText("Lectura automática del documento, sin modelo de IA.")).toHaveLength(2);
+    expect(
+      screen.getByRole("list", { name: "Coberturas encontradas en su póliza" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("list", {
+        name: "Exclusiones, límites y períodos encontrados en su póliza",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getAllByText(
+        "Lectura automática del documento, sin modelo de IA.",
+      ),
+    ).toHaveLength(2);
     expect(screen.queryByText(/Resultado simulado|Simulado/)).toBeNull();
     expect(screen.getAllByText(/Página 2/).length).toBeGreaterThan(0);
     expect(intelligence.refreshPolicyAnalysis).not.toHaveBeenCalled();
@@ -63,13 +108,49 @@ describe("coberturas y exclusiones en la póliza", () => {
     const onUpdated = jest.fn();
     render(
       <MemoryRouter>
-        <PolicyInsights target={target} analysis={analysis} onUpdated={onUpdated} />
+        <PolicyInsights
+          target={target}
+          analysis={analysis}
+          onUpdated={onUpdated}
+        />
       </MemoryRouter>,
     );
     await user.click(
       await screen.findByRole("button", { name: "Actualizar análisis" }),
     );
-    expect(intelligence.refreshPolicyAnalysis).toHaveBeenCalledWith("token", target);
+    expect(intelligence.refreshPolicyAnalysis).toHaveBeenCalledWith(
+      "token",
+      target,
+    );
+    expect(onUpdated).toHaveBeenCalledWith(analysis);
+  });
+
+  it("permite la lectura automÃ¡tica aunque el anÃ¡lisis no estÃ© confirmado", async () => {
+    const user = userEvent.setup();
+    const unconfirmed = {
+      ...analysis,
+      confirmed: false,
+      status: "needs_review" as const,
+    };
+    const onUpdated = jest.fn();
+    render(
+      <MemoryRouter>
+        <PolicyInsights
+          target={target}
+          analysis={unconfirmed}
+          onUpdated={onUpdated}
+        />
+      </MemoryRouter>,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: /Actualizar/ }),
+    );
+
+    expect(intelligence.refreshPolicyAnalysis).toHaveBeenCalledWith(
+      "token",
+      target,
+    );
     expect(onUpdated).toHaveBeenCalledWith(analysis);
   });
 });

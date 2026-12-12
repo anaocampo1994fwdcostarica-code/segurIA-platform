@@ -11,6 +11,7 @@ const LABELS = {
   product: /^(producto|plan|nombre del producto|producto contratado)$/,
   policyNumber: /^(numero de poliza|no\.? de poliza|poliza (n\.?|no\.?|numero))$/,
   validity: /^(vigencia|periodo de vigencia|vigencia de la poliza)$/,
+  premium: /^(prima( anual| mensual)?|monto de la prima)$/,
 };
 // «ASEGURADORA EJEMPLO, S. A.» como línea propia de la portada.
 const INSURER_LINE = /^(aseguradora|seguros)\b.{2,80}\bs\.? ?a\.?$/;
@@ -43,7 +44,7 @@ const mask = (value) => `••••${value.replace(/[^\p{L}\p{N}]/gu, '').slic
 
 /** Solo las dos primeras páginas (allí van las condiciones particulares); manda la portada. */
 function policyData(pages, { policyNumber } = {}) {
-  const found = { insurer: null, product: null, policyNumber: null, validity: null };
+  const found = { insurer: null, product: null, policyNumber: null, validity: null, premium: null };
   const put = (key, value, pageNumber) => {
     if (!NOT_A_VALUE.test(plain(value))) found[key] ??= { value: value.slice(0, 200), pageNumber };
   };
