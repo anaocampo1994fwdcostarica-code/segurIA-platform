@@ -19,7 +19,7 @@ export default function RegisterPaymentDialog({
 }) {
   const mutation = useClaimMutation();
   const today = localIsoDate();
-  const pending = claim.finance.approvedPending ?? "0.00";
+  const pending = claim.finance?.approvedPending ?? "0.00";
   const [amount, setAmount] = useState("");
   const [receivedOn, setReceivedOn] = useState(today);
   const [reference, setReference] = useState("");

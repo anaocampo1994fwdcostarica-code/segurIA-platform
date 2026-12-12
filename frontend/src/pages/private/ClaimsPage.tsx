@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Alert, Button, Card } from "../../components/design-system";
 import ClaimDetail from "../../components/claims/ClaimDetail";
+import ClaimsErrorBoundary from "../../components/claims/ClaimsErrorBoundary";
 import ClaimsFilters from "../../components/claims/ClaimsFilters";
 import {
   EMPTY_SUMMARY,
@@ -51,6 +52,14 @@ function useDebounced(value: string, delay = 300) {
 }
 
 export default function ClaimsPage() {
+  return (
+    <ClaimsErrorBoundary>
+      <ClaimsPageContent />
+    </ClaimsErrorBoundary>
+  );
+}
+
+function ClaimsPageContent() {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("reembolso");
   const [filters, setFilters] = useState<ClaimFilterState>(NO_FILTERS);
@@ -83,7 +92,7 @@ export default function ClaimsPage() {
   );
   const summaryResource = useResource(
     loadSummary,
-    "No pudimos cargar los indicadores.",
+    "No pudimos cargar los indicadores. Si el servidor se acaba de actualizar, puede que falte reiniciarlo.",
   );
   const policies = policiesResource.data?.policies;
   // El servidor filtra por el identificador de la aseguradora; el selector muestra su nombre.
@@ -123,7 +132,7 @@ export default function ClaimsPage() {
   );
   const listResource = useResource(
     loadList,
-    "No pudimos cargar sus reembolsos.",
+    "No pudimos cargar sus reembolsos. Si el servidor se acaba de actualizar, puede que falte reiniciarlo.",
   );
   const items = listResource.data?.claims;
 

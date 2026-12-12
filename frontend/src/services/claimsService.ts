@@ -1,5 +1,6 @@
 import { apiDownload, apiDownloadPost, apiRequest, apiUpload } from "./api";
 import type { PolicySummary } from "./insuranceService";
+import { normalizeClaim } from "./claimNormalize";
 
 export type ClaimStatus =
   | "draft"
@@ -203,10 +204,17 @@ const query = (filters: object) => {
   return search ? `?${search}` : "";
 };
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+const oneClaim = (result: { claim: ClaimTracking }) => ({
+  ...result,
+  claim: normalizeClaim(result.claim),
+});
 export const listClaims = (token: string, filters: ClaimFilters = {}) =>
   apiRequest<{ claims: ClaimTracking[] }>(`/api/claims${query(filters)}`, {
     headers: auth(token),
-  });
+  }).then((result) => ({
+    ...result,
+    claims: (result.claims ?? []).map(normalizeClaim),
+  }));
 export const getClaims = listClaims;
 export interface NewClaimInput {
   policyId: string;
@@ -224,16 +232,23 @@ export const createClaim = (input: NewClaimInput) => (token: string) =>
     method: "POST",
     body: input,
     headers: auth(token),
-  });
+  }).then(oneClaim);
 export const getClaim = (token: string, claimId: string) =>
   apiRequest<{ claim: ClaimTracking }>(
     `/api/claims/${encodeURIComponent(claimId)}`,
     { headers: auth(token) },
-  );
+  ).then(oneClaim);
 export const getClaimsSummary = (token: string) =>
   apiRequest<{ summary: ClaimsSummary }>("/api/claims/summary", {
     headers: auth(token),
-  });
+  }).then((result) => ({
+    summary: {
+      totalCount: result.summary?.totalCount ?? 0,
+      paidCount: result.summary?.paidCount ?? 0,
+      openCount: result.summary?.openCount ?? 0,
+      byCurrency: result.summary?.byCurrency ?? [],
+    },
+  }));
 export const getClaimEmailDraft = (token: string, claimId: string) =>
   apiRequest<{ draft: ClaimEmailDraft }>(
     `/api/claims/${encodeURIComponent(claimId)}/email-draft`,
@@ -251,14 +266,14 @@ export const updateClaim =
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(id)}`,
       { method: "PATCH", body: input, headers: auth(token) },
-    );
+    ).then(oneClaim);
 export const fulfillRequirement =
   (claimId: string, requirementId: string, fulfilled: boolean) =>
   (token: string) =>
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(claimId)}/requirements/${encodeURIComponent(requirementId)}`,
       { method: "PATCH", body: { fulfilled }, headers: auth(token) },
-    );
+    ).then(oneClaim);
 export const linkRequirementDocument =
   (
     claimId: string,
@@ -371,7 +386,7 @@ export const recordReceipt =
     apiRequest<{ claim: ClaimTracking }>(
       `/api/claims/${encodeURIComponent(claimId)}/receipts`,
       { method: "POST", body: input, headers: auth(token) },
-    );
+    ).then(oneClaim);
 export const listOwnPolicies = (token: string) =>
   apiRequest<{ policies: PolicySummary[] }>("/api/policies", {
     headers: auth(token),

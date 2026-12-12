@@ -68,17 +68,17 @@ export function canUpdateTracking(claim: ClaimTracking) {
   return claim.status !== "closed";
 }
 export function canRegisterPayment(claim: ClaimTracking) {
-  const pending = claim.finance.approvedPending;
+  const pending = claim.finance?.approvedPending ?? null;
   return (
     PAYABLE.includes(claim.status) &&
-    claim.finance.amountApproved !== null &&
+    (claim.finance?.amountApproved ?? null) !== null &&
     pending !== null &&
     toCents(pending) > 0n
   );
 }
 export function paymentDisabledReason(claim: ClaimTracking): string | null {
   if (canRegisterPayment(claim)) return null;
-  if (claim.finance.amountApproved === null)
+  if ((claim.finance?.amountApproved ?? null) === null)
     return "Podrá registrar un pago cuando indique el monto aprobado.";
   if (claim.status === "paid") return "Este reembolso ya está pagado.";
   if (!PAYABLE.includes(claim.status))

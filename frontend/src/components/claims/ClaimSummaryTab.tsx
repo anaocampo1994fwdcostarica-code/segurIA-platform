@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { ClaimTracking } from "../../services/claimsService";
+import { normalizeClaim } from "../../services/claimNormalize";
 import type { PolicySummary } from "../../services/insuranceService";
 import { policyTypeLabel } from "../intelligence/labels";
 import { formatDate, formatMoney } from "../../utils/format";
@@ -25,7 +26,7 @@ export default function ClaimSummaryTab({
   claim: ClaimTracking;
   policy?: PolicySummary;
 }) {
-  const { finance } = claim;
+  const finance = normalizeClaim(claim).finance;
   const money = (value: string) => formatMoney(value, claim.currency);
   const percent = Math.min(
     100,
