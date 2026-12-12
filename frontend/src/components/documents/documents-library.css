@@ -732,8 +732,11 @@
 }
 @media (min-width: 64rem) {
   .dl-bar {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(13rem, 18rem) minmax(0, 1fr);
     align-items: center;
+  }
+  .dl-bar__actions {
+    justify-content: flex-end;
   }
   .dl-bar__actions .ds-button {
     flex: 0 1 auto;

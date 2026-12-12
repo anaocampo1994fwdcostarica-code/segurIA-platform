@@ -437,6 +437,7 @@ describe('asociación a trámites y borrado', () => {
     expect((await post('owner', url, { claimId: foreignClaimId })).status).toBe(404);
     expect((await post('owner', url, { claimId: randomUUID() })).status).toBe(404);
     expect((await post('owner', `${LIB}/${randomUUID()}/associate`, { claimId })).status).toBe(404);
+    expect((await patch('owner', `${LIB}/${doc.id}`, { displayName: 'Factura asociada' })).status).toBe(200);
     const first = await post('owner', url, { claimId, documentTypeItemId: invoiceType });
     const second = await post('owner', url, { claimId });
     expect([first.status, second.status]).toEqual([200, 200]);
@@ -455,6 +456,9 @@ describe('asociación a trámites y borrado', () => {
     expect(expedient.body.expedient.documents.map((item) => item.id)).toContain(doc.id);
     const claim = await get('owner', `/api/claims/${claimId}`);
     expect(claim.body.claim.documents.map((item) => item.id)).toContain(doc.id);
+    // En el reembolso se ve el nombre elegido en la biblioteca, no el genérico `documento-xxxx`.
+    expect(expedient.body.expedient.documents.find((item) => item.id === doc.id).filename).toBe('Factura asociada');
+    expect(claim.body.claim.documents.find((item) => item.id === doc.id).filename).toBe('Factura asociada');
     expect((await get('other', `/api/claims/${claimId}/expedient`)).status).toBe(404);
     // En uso: 409 con el trámite.
     const blocked = await del('owner', `${LIB}/${doc.id}`);

@@ -469,7 +469,17 @@ async function getOwnDocumentMetadata(ctx, ids) {
   if (ctx.role !== 'insured') throw notFound();
   const rows = await Document.findAll({
     where: { id: ids, ownerUserId: ctx.userId, classification: 'personal_private' },
-    attributes: ['id', 'category', 'originalFilename', 'mimeType', 'sizeBytes', 'sha256', 'status', 'createdAt'],
+    attributes: [
+      'id',
+      'category',
+      'originalFilename',
+      'displayName',
+      'mimeType',
+      'sizeBytes',
+      'sha256',
+      'status',
+      'createdAt',
+    ],
     include: [
       { model: DocumentProcessingJob, as: 'processingJob', attributes: ['pageCount', 'status'], required: false },
     ],
@@ -479,6 +489,7 @@ async function getOwnDocumentMetadata(ctx, ids) {
     id: row.id,
     category: row.category,
     filename: row.originalFilename,
+    displayName: row.displayName ?? null,
     mimeType: row.mimeType,
     sizeBytes: Number(row.sizeBytes),
     sha256: row.sha256,

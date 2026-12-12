@@ -150,7 +150,7 @@ function serialize(row) {
       row.documents?.map((item) => ({
         id: item.id,
         category: item.category,
-        filename: item.originalFilename,
+        filename: item.displayName || item.originalFilename,
         sizeBytes: Number(item.sizeBytes),
         sha256: item.sha256,
         createdAt: item.createdAt,
@@ -166,7 +166,7 @@ function includes({ detail = false } = {}) {
     { association: ClaimTracking.associations.requirements, separate: true, order: [['createdAt', 'ASC']] },
     {
       association: ClaimTracking.associations.documents,
-      attributes: ['id', 'category', 'originalFilename', 'sizeBytes', 'sha256', 'createdAt'],
+      attributes: ['id', 'category', 'originalFilename', 'displayName', 'sizeBytes', 'sha256', 'createdAt'],
       through: { attributes: [] },
     },
     ...(detail
@@ -657,7 +657,7 @@ async function listExpedient(ctx, claimId) {
       : { name: null, verification: 'not_verified' },
     documents: rows.map((row) => ({
       id: row.documentId,
-      filename: metadata.get(row.documentId).filename,
+      filename: metadata.get(row.documentId).displayName || metadata.get(row.documentId).filename,
       mimeType: metadata.get(row.documentId).mimeType,
       sizeBytes: metadata.get(row.documentId).sizeBytes,
       sha256: metadata.get(row.documentId).sha256,
