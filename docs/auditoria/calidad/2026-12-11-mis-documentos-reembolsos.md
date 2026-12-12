@@ -79,3 +79,43 @@ Rama `Ana`, solo commits locales (sin push). Datos 100 % sintéticos; no se llam
 - Reordenar páginas en el cliente usa botones y arrastre HTML5; el arrastre no se probó con ratón real.
 - No se probó con almacenamiento remoto (Supabase) ni se regeneró `22-modelo-de-datos.md` (requiere anotar `benefit_usages`, trabajo ajeno).
 - «Eliminar», «Asociar a un trámite cerrado»: `attachDocument` no distingue estados, igual que hoy.
+
+## 9. Actualización: prueba en navegador real y línea base (tras aplicar la migración en seguria_manual)
+
+Migración 20261224000001 aplicada por la responsable en `seguria_manual` (respaldo previo hecho). Prueba con Chrome real
+(Playwright, sin interceptar llamadas), frontend 5173 y backend 3001, cuenta Valeria Solís; archivos sintéticos generados con
+`backend/tests/support/*`. Evidencia (capturas) en el scratchpad de la sesión, fuera del repo.
+
+| Prueba | Resultado |
+|---|---|
+| Subir 6 archivos a la vez (PDF 2 págs, PDF 3 págs, PNG, JPG, PDF dañado, .txt) | 4 cargados; el dañado se rechazó con «El PDF está dañado, protegido con contraseña o incompleto» (servidor, 400); el .txt con «Formato no permitido» (cliente) |
+| Lista agrupada por trámite («Sin trámite» y reembolsos) con contadores | Correcto; los nombres elegidos persisten tras recargar |
+| Búsqueda por nombre | «Factura médica E2E» → 1 resultado |
+| Seleccionar 2, rotar una página, excluir otra, mover página y documento | Barra: «2 documentos seleccionados · Total: 4 páginas» |
+| Unificar y descargar | PDF descargado con 4 páginas, una con giro de 90°, en el orden elegido (verificado con pdf-lib) |
+| Asociar a un reembolso existente | Se asoció el consolidado y los originales a «RE-2026 – Consulta de Psicologia»; visibles en la pestaña «Documentación del reembolso» |
+| Borrar un documento sin asociar / asociado | El primero se borra con confirmación; el segundo da 409 con «Este documento está en uso en un reembolso…» |
+| Otro asegurado (Daniel Rojas) | No ve ni busca los documentos de Valeria; con su sesión real, GET, descarga, renombrar, borrar, asociar, consolidar y leer el expediente de un reembolso ajeno → 404 (7 de 7) |
+| Anchos 1280, 1024, 768, 390 px | Sin desborde horizontal (0 px) en los cuatro; paneles apilados a 390 px |
+| Consola y red | Sin errores de JavaScript. Solo aparecen los 4xx de las pruebas negativas esperadas (400 PDF dañado, 409 borrado en uso, 404 acceso ajeno) |
+
+Defectos hallados en la prueba y corregidos (commit `f1174f5`): en el expediente del reembolso los documentos se veían como
+`documento-xxxx.pdf` (ahora muestran el nombre elegido) y la etiqueta de la barra inferior se partía en columnas estrechas a 1280 px.
+Además, un servidor con la base sin migrar responde ahora `503 MIGRATION_PENDING` en lugar de un 500 anónimo (`3f95598`; solo códigos 42703/42P01,
+sin tocar el arranque).
+
+### Línea base de las suites del backend (padre de bed2c05 frente al árbol actual)
+
+De las 14 suites que fallaban, **ninguna es nueva**: las mismas fallan con los mismos tests en el commit anterior a Mis documentos
+(`api-exposure` unit e integración, `data-dictionary`, `agent-evals`, `agent-outbox-reliability`, `agent-real-consumption`, `agents-memory`,
+`agents-race`, `ai-engine-admin`, `contract-policy-reader`, `insights-routes`, `intelligence`, `intelligence-flow`, `business-routes`).
+Causa común probable (no investigada): la carga de póliza falla en el entorno de pruebas (409 y `undefined.id`). Aparecieron dos fallos solo en el árbol actual
+(`deterministic-reader-policy-layout` y un test nuevo de `intelligence-flow`); pertenecen a los cambios sin commit del otro proceso en
+`insurance-intelligence`, no a este trabajo.
+
+### Limitaciones que siguen vigentes
+
+- No se probó el arrastre con ratón, ni la navegación solo con teclado de punta a punta; la prueba de navegador usó clics y botones.
+- El botón flotante de accesibilidad (global) se superpone al borde derecho de la barra inferior.
+- Un documento asociado sin nombre elegido sigue viéndose como `documento-xxxx` en el reembolso (comportamiento previo).
+- Con `?reembolso=<id>` la barra «Asociar» actúa sobre lo seleccionado; para asociar el PDF unificado hay que dejarlo seleccionado o usar su botón propio.
