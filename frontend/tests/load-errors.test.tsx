@@ -5,7 +5,6 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import DocumentReviewStatus from "../src/components/insights/DocumentReviewStatus";
 import AssistancePage from "../src/pages/private/AssistancePage";
 import ClaimsPage from "../src/pages/private/ClaimsPage";
-import DocumentsPage from "../src/pages/private/DocumentsPage";
 import FinancePage from "../src/pages/private/FinancePage";
 import InsuranceProductsPage from "../src/pages/private/InsuranceProductsPage";
 import { PolicyDetailPage } from "../src/pages/private/PoliciesPage";
@@ -106,14 +105,6 @@ it("Reembolsos: no muestra «sin reembolsos» cuando falla y se recupera al rein
 });
 
 it.each([
-  [
-    "Documentos",
-    () => <DocumentsPage />,
-    () => jest.mocked(insurance.listDocuments),
-    { documents: [] },
-    "No pudimos cargar sus documentos.",
-    "Aún no hay documentos.",
-  ],
   [
     "Productos",
     () => <InsuranceProductsPage />,

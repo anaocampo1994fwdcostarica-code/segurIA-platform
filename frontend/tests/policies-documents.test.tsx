@@ -566,57 +566,7 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
   );
 });
 
-test("asegurado carga y descarga sus documentos privados, incluidos los que requieren revisión", async () => {
-  const user = userEvent.setup();
-  Object.defineProperty(URL, "createObjectURL", {
-    configurable: true,
-    value: jest.fn(() => "blob:synthetic-document"),
-  });
-  Object.defineProperty(URL, "revokeObjectURL", {
-    configurable: true,
-    value: jest.fn(),
-  });
-  jest.mocked(insurance.listDocuments).mockResolvedValue({
-    documents: [
-      doc,
-      { ...doc, id: "private-doc", processingStatus: "needs_review" },
-    ],
-  });
-  render(
-    <MemoryRouter>
-      <DocumentsPage />
-    </MemoryRouter>,
-  );
-  expect((await screen.findAllByText(/PDF sin texto/)).length).toBeGreaterThan(
-    0,
-  );
-  fireEvent.submit(screen.getByText("Guardar documento").closest("form")!);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Seleccione un PDF",
-  );
-  const input = screen.getByLabelText("PDF personal") as HTMLInputElement;
-  await user.upload(
-    input,
-    new File(["%PDF-personal"], "private.pdf", { type: "application/pdf" }),
-  );
-  fireEvent.submit(input.closest("form")!);
-  await waitFor(() =>
-    expect(insurance.uploadPrivateDocument).toHaveBeenCalledWith(
-      "personal_private",
-      expect.any(File),
-      "synthetic-access-token",
-    ),
-  );
-  await user.click(screen.getAllByRole("button", { name: "Ver PDF" })[0]);
-  expect(
-    await screen.findByRole("dialog", { name: "Vista del PDF" }),
-  ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Cerrar vista" }));
-  expect(insurance.downloadDocument).toHaveBeenCalledWith(
-    doc.id,
-    "synthetic-access-token",
-  );
-});
+// La carga del asegurado ahora es la biblioteca «Mis documentos» (documents-library.test.tsx).
 
 test("gestor crea producto, carga y publica condiciones, y consulta su PDF institucional", async () => {
   const user = userEvent.setup();
@@ -696,15 +646,24 @@ test("gestor crea producto, carga y publica condiciones, y consulta su PDF insti
   );
 });
 
-test("documentos: confirma 'Documento guardado' y traduce el 503 de almacenamiento", async () => {
+test("documentos institucionales: confirma 'Documento guardado' y traduce el 503 de almacenamiento", async () => {
   const user = userEvent.setup();
+  mockAuthHook.mockReturnValue({
+    user: {
+      id: "manager-synthetic",
+      fullName: "Gestora",
+      role: "insurer_manager",
+    },
+    authorized: (operation: (token: string) => Promise<unknown>) =>
+      operation("synthetic-access-token"),
+  });
   render(
     <MemoryRouter>
       <DocumentsPage />
     </MemoryRouter>,
   );
   const input = (await screen.findByLabelText(
-    "PDF personal",
+    "PDF institucional",
   )) as HTMLInputElement;
   const form = input.closest("form")!;
   await user.upload(
@@ -721,7 +680,7 @@ test("documentos: confirma 'Documento guardado' y traduce el 503 de almacenamien
     }),
   );
   await user.upload(
-    screen.getByLabelText("PDF personal"),
+    screen.getByLabelText("PDF institucional"),
     new File(["%PDF-1.4"], "b.pdf", { type: "application/pdf" }),
   );
   fireEvent.submit(form);
