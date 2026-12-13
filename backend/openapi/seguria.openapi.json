@@ -6139,7 +6139,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Agregados deterministas; CRC y USD separados"
+            "description": "Agregados deterministas; CRC y USD separados",
+            "content": {
+              "application/json": {
+                "schema": {"type":"object","additionalProperties":true,"properties":{"claimSpend":{"type":"array","items":{"$ref":"#/components/schemas/ClaimSpend"}}}}
+              }
+            }
           }
         }
       }
@@ -6944,10 +6949,7 @@
             "description": "Respuesta autorizada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
+                "schema": {"type":"object","additionalProperties":true,"properties":{"library":{"type":"object","required":["total"],"properties":{"total":{"type":"integer","minimum":0,"description":"Documentos de «Mis documentos» del titular (sin pólizas)."}}},"claimsOverview":{"type":"object","required":["total","byStatus"],"properties":{"total":{"type":"integer","minimum":0},"byStatus":{"type":"object","additionalProperties":{"type":"integer","minimum":1},"description":"Solo aparecen los estados con trámites."}}},"finance":{"type":"object","additionalProperties":true,"properties":{"claimSpend":{"type":"array","items":{"$ref":"#/components/schemas/ClaimSpend"}}}}}}
               }
             }
           },
@@ -7664,10 +7666,7 @@
             "description": "Respuesta autorizada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
+                "schema": {"type":"object","additionalProperties":true,"properties":{"notifications":{"type":"array","items":{"$ref":"#/components/schemas/Notification"}}}}
               }
             }
           },
@@ -7834,10 +7833,7 @@
             "description": "Respuesta autorizada",
             "content": {
               "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true
-                }
+                "schema": {"type":"object","additionalProperties":true,"properties":{"notification":{"$ref":"#/components/schemas/Notification"}}}
               }
             }
           },
@@ -10842,6 +10838,111 @@
   },
   "components": {
     "schemas": {
+      "ClaimSpend": {
+        "type": "object",
+        "required": [
+          "currency",
+          "count",
+          "openCount",
+          "medicalSpend",
+          "received",
+          "assumed",
+          "approvedPending",
+          "approvedTotal",
+          "approvedWithoutAmount",
+          "withoutProviderAmount"
+        ],
+        "properties": {
+          "currency": {
+            "type": "string",
+            "enum": [
+              "CRC",
+              "USD"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "medicalSpend": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "received": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "assumed": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "approvedPending": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$"
+          },
+          "approvedTotal": {
+            "type": "string",
+            "pattern": "^\\d+\\.\\d{2}$",
+            "description": "Monto aprobado registrado (incluye cerrados que recibieron dinero)."
+          },
+          "approvedWithoutAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Trámites aprobados, parciales o pagados sin monto aprobado."
+          },
+          "withoutProviderAmount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Trámites sin monto pagado al proveedor (medicalSpend usa lo solicitado)."
+          }
+        }
+      },
+      "Notification": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "policy_processed",
+              "claim_deadline",
+              "policy_renewal"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "href": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Ruta interna del registro propio relacionado; null si ya no existe."
+          }
+        }
+      },
       "CatalogItem": {
         "type": "object",
         "properties": {

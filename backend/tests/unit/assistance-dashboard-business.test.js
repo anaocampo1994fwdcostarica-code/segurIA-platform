@@ -9,7 +9,8 @@ jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
   listProducts: jest.fn(),
 }));
 jest.mock('../../src/modules/document-management/document.service', () => ({ list: jest.fn() }));
-jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ list: jest.fn() }));
+jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ list: jest.fn(), countByStatus: jest.fn() }));
+jest.mock('../../src/modules/document-management/document-library.service', () => ({ count: jest.fn() }));
 jest.mock('../../src/modules/insurance-finance/finance.service', () => ({ summary: jest.fn() }));
 jest.mock('../../src/modules/knowledge/knowledge.service', () => ({ listVisible: jest.fn(), listManaged: jest.fn() }));
 jest.mock('../../src/modules/organizations/organization.service', () => ({ getActiveOrganization: jest.fn() }));
@@ -23,6 +24,7 @@ const models = require('../../src/database/models');
 const policies = require('../../src/modules/insurance-policies/policy.service');
 const documents = require('../../src/modules/document-management/document.service');
 const claims = require('../../src/modules/claims-tracking/claims.service');
+const library = require('../../src/modules/document-management/document-library.service');
 const finance = require('../../src/modules/insurance-finance/finance.service');
 const knowledge = require('../../src/modules/knowledge/knowledge.service');
 const organizations = require('../../src/modules/organizations/organization.service');
@@ -36,6 +38,8 @@ const manager = { userId: 'manager-a', role: 'insurer_manager', organizationId: 
 beforeEach(() => {
   jest.clearAllMocks();
   organizations.getActiveOrganization.mockResolvedValue({ id: 'org-a', name: 'Org', isActive: true });
+  library.count.mockResolvedValue(3);
+  claims.countByStatus.mockResolvedValue({ total: 1, byStatus: { in_review: 1 } });
 });
 
 describe('M06/M11: asistencia y directorio', () => {
@@ -165,6 +169,8 @@ describe('M01: dashboard de solo lectura', () => {
     expect(result.policies).toMatchObject({ active: 1, total: 1 });
     expect(result.policies.upcomingRenewals[0]).toMatchObject({ id: 'p1', daysRemaining: 13, status: 'active' });
     expect(result.documents.total).toBe(1);
+    expect(result.library).toEqual({ total: 3 });
+    expect(result.claimsOverview).toEqual({ total: 1, byStatus: { in_review: 1 } });
     expect(result.claims.upcomingDeadlines).toHaveLength(1);
     expect(result.quickLinks).toHaveLength(8);
     expect(result).not.toHaveProperty('notifications');

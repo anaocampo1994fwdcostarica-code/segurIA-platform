@@ -1,4 +1,4 @@
-const { Op, QueryTypes } = require('sequelize');
+const { Op, QueryTypes, col, fn } = require('sequelize');
 const {
   sequelize,
   ClaimRequirement,
@@ -37,6 +37,7 @@ const CARE_LABELS = Object.freeze({
 // se informa aparte (approvedPending) para no mezclar lo que se espera con lo que ya se resolvió.
 const OPEN_STATUSES = ['submitted', 'in_review', 'information_required'];
 const APPROVED_STATUSES = ['approved', 'partially_approved', 'partially_paid'];
+const PREPARING_STATUSES = ['draft', 'ready_to_send'];
 const PENDING_GROUP = [
   'draft',
   'ready_to_send',
@@ -1017,6 +1018,9 @@ async function addReceipt(ctx, claimId, input) {
  * Gasto médico de los reembolsos por moneda para «Mis finanzas». Se calcula sobre los mismos registros
  * (no se copia a personal_expenses), así que un pago recibido nunca se cuenta dos veces.
  * El gasto médico se agrupa por fecha de atención; lo asumido solo cuenta trámites ya resueltos.
+ * «Aprobado» (approvedTotal) suma los montos aprobados registrados, incluidos los trámites cerrados
+ * que llegaron a recibir dinero. La base de datos impide recibir más de lo aprobado, así que el
+ * pendiente de un trámite nunca es negativo ni resta del de otro.
  */
 async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
   ownerScope(ctx);
@@ -1027,7 +1031,10 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
             COALESCE(sum(amount_received), 0)::text AS received,
             COALESCE(sum(GREATEST(${cost} - amount_received, 0)) FILTER (WHERE status IN ('paid','rejected','closed')), 0)::text AS assumed,
             COALESCE(sum(amount_approved - amount_received) FILTER (WHERE status IN (:approved)), 0)::text AS approved_pending,
-            count(*) FILTER (WHERE status IN (:open))::int AS open_count
+            count(*) FILTER (WHERE status IN (:open))::int AS open_count,
+            COALESCE(sum(amount_approved) FILTER (WHERE status IN (:decided) OR (status = 'closed' AND amount_received > 0)), 0)::text AS approved_total,
+            count(*) FILTER (WHERE status IN (:decided) AND amount_approved IS NULL)::int AS approved_without_amount,
+            count(*) FILTER (WHERE amount_paid_provider IS NULL)::int AS without_provider_amount
        FROM claim_trackings
       WHERE user_id = :userId
         AND (CAST(:fromDate AS date) IS NULL OR event_date >= CAST(:fromDate AS date))
@@ -1044,6 +1051,7 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
         policyId: policyId ?? null,
         approved: APPROVED_STATUSES,
         open: OPEN_STATUSES,
+        decided: [...APPROVED_STATUSES, 'paid'],
       },
       type: QueryTypes.SELECT,
     },
@@ -1056,7 +1064,64 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
     received: Number(row.received).toFixed(2),
     assumed: Number(row.assumed).toFixed(2),
     approvedPending: Number(row.approved_pending).toFixed(2),
+    approvedTotal: Number(row.approved_total).toFixed(2),
+    approvedWithoutAmount: row.approved_without_amount,
+    withoutProviderAmount: row.without_provider_amount,
   }));
+}
+
+/** Conteo por estado de todos los trámites del titular (sin el tope de 200 del listado). */
+async function countByStatus(ctx) {
+  const rows = await ClaimTracking.findAll({
+    where: ownerScope(ctx),
+    attributes: ['status', [fn('COUNT', col('id')), 'total']],
+    group: ['status'],
+    raw: true,
+  });
+  const byStatus = Object.fromEntries(rows.map((row) => [row.status, Number(row.total)]));
+  return { total: Object.values(byStatus).reduce((sum, value) => sum + value, 0), byStatus };
+}
+
+/** De los identificadores dados, los trámites que existen y son del titular. */
+async function listOwnExistingIds(ctx, ids) {
+  const rows = await ClaimTracking.findAll({ where: { id: ids, ...ownerScope(ctx) }, attributes: ['id'] });
+  return rows.map((row) => row.id);
+}
+
+// Selección de sistema para M12: recordatorios sobre lo que el titular registró. Cada trámite
+// cumple como máximo una condición (los estados no se solapan). Nunca en rutas de usuario.
+async function listReminderCandidates({ afterId = null, limit }) {
+  const rows = await sequelize.query(
+    `SELECT ct.id, ct.user_id, ct.status,
+            (SELECT max(s.occurred_at) FROM claim_tracking_steps s
+              WHERE s.claim_tracking_id = ct.id AND s.to_status = 'information_required'
+                AND s.from_status IS DISTINCT FROM 'information_required') AS info_since
+       FROM claim_trackings ct
+      WHERE (CAST(:afterId AS uuid) IS NULL OR ct.id > CAST(:afterId AS uuid))
+        AND (
+          (ct.status IN (:preparing) AND EXISTS (
+             SELECT 1 FROM claim_requirements r WHERE r.claim_tracking_id = ct.id AND r.is_fulfilled = false))
+          OR ct.status = 'information_required'
+          OR (ct.status IN (:approved) AND ct.amount_approved > ct.amount_received)
+        )
+      ORDER BY ct.id LIMIT :limit`,
+    {
+      replacements: { afterId, limit, preparing: PREPARING_STATUSES, approved: APPROVED_STATUSES },
+      type: QueryTypes.SELECT,
+    },
+  );
+  return rows.map((row) => {
+    let kind = 'payment';
+    if (PREPARING_STATUSES.includes(row.status)) kind = 'documents';
+    if (row.status === 'information_required') kind = 'information';
+    return {
+      id: row.id,
+      userId: row.user_id,
+      kind,
+      status: row.status,
+      since: row.info_since ? new Date(row.info_since).getTime() : 0,
+    };
+  });
 }
 
 /** Indicadores de «Mis reembolsos»: salen de la base de datos y se separan por moneda (nunca se suman CRC y USD). */
@@ -1172,6 +1237,9 @@ module.exports = {
   summary,
   CARE_LABELS,
   listUpcomingDeadlines,
+  listReminderCandidates,
+  listOwnExistingIds,
+  countByStatus,
   TRANSITIONS,
   addReceipt,
   aggregateReceipts,

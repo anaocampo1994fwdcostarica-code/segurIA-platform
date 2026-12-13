@@ -1,16 +1,19 @@
 const policies = require('../insurance-policies/policy.service');
 const documents = require('../document-management/document.service');
+const library = require('../document-management/document-library.service');
 const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
 const { ownerScope } = require('../../shared/access/access-context');
 
 async function getInsuredDashboard(ctx, now = new Date()) {
   ownerScope(ctx);
-  const [ownPolicies, ownDocuments, ownClaims, financialSummary] = await Promise.all([
+  const [ownPolicies, ownDocuments, ownClaims, financialSummary, libraryTotal, claimsOverview] = await Promise.all([
     policies.list(ctx),
     documents.list(ctx),
     claims.list(ctx),
     finance.summary(ctx),
+    library.count(ctx),
+    claims.countByStatus(ctx),
   ]);
   const today = now.toISOString().slice(0, 10);
   const horizon = new Date(now);
@@ -62,6 +65,9 @@ async function getInsuredDashboard(ctx, now = new Date()) {
       missingRenewalDate: activePolicies.filter((policy) => !(policy.renewalDate ?? policy.endDate)).length,
     },
     documents: { total: ownDocuments.length },
+    // Solo «Mis documentos» (sin pólizas) y conteo de trámites sin el tope de los listados.
+    library: { total: libraryTotal },
+    claimsOverview,
     claims: {
       total: ownClaims.length,
       byStatus: claimsByStatus,

@@ -121,14 +121,17 @@ async function list(ctx, filter) {
   return { documents: rows.map((row) => toItem(row, claimMap.get(row.id), versions.get(row.id))), total };
 }
 
+/** Total de «Mis documentos» del titular, sin filtros ni paginación. */
+async function count(ctx) {
+  requireInsured(ctx);
+  return Document.count({ where: ownWhere(ctx) });
+}
+
 async function getItem(ctx, id, options = {}) {
   requireInsured(ctx);
   const row = await Document.findOne({ where: ownWhere(ctx, { id }), include: withJob, ...options });
   if (!row) throw notFound();
-  const [claimMap, versions] = await Promise.all([
-    claimsByDocument(ctx, [row.id]),
-    versionsByDocument(ctx, [row.id]),
-  ]);
+  const [claimMap, versions] = await Promise.all([claimsByDocument(ctx, [row.id]), versionsByDocument(ctx, [row.id])]);
   return toItem(row, claimMap.get(row.id), versions.get(row.id));
 }
 
@@ -385,4 +388,4 @@ async function consolidate(ctx, { generationKey, name, manifest, replacesDocumen
   return { document: await getItem(ctx, outcome.id), created: outcome.created };
 }
 
-module.exports = { LIBRARY_LIMIT, associate, consolidate, getItem, list, remove, update, upload };
+module.exports = { LIBRARY_LIMIT, associate, consolidate, count, getItem, list, remove, update, upload };
