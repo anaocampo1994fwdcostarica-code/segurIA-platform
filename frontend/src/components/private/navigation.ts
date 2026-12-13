@@ -62,7 +62,10 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     },
     {
       title: "Orientación",
-      items: [item("/asegurado/conocimiento", "Centro de ayuda", "knowledge")],
+      items: [
+        item("/asegurado/copilot", "SeguroChat", "copilot"),
+        item("/asegurado/conocimiento", "Centro de ayuda", "knowledge"),
+      ],
     },
     {
       title: "Cuenta",

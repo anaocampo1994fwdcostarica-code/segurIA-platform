@@ -10,7 +10,6 @@ import { useDrawer } from "./useDrawer";
 import { useDrawerMode } from "./useDrawerMode";
 import { useSidebarCollapsed } from "./useSidebarCollapsed";
 import { NotificationsProvider } from "./NotificationsProvider";
-import FloatingSeguroChat from "../intelligence/FloatingSeguroChat";
 
 export default function PrivateLayout() {
   const { user, logout } = useAuth();
@@ -87,7 +86,6 @@ export default function PrivateLayout() {
             <Outlet />
           </main>
         </div>
-        {user.role === "insured" && <FloatingSeguroChat />}
       </div>
     </NotificationsProvider>
   );

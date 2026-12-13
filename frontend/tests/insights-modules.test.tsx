@@ -143,9 +143,7 @@ describe("coberturas y exclusiones en la póliza", () => {
       </MemoryRouter>,
     );
 
-    await user.click(
-      screen.getByRole("button", { name: /Actualizar/ }),
-    );
+    await user.click(screen.getByRole("button", { name: /Actualizar/ }));
 
     expect(intelligence.refreshPolicyAnalysis).toHaveBeenCalledWith(
       "token",
@@ -163,7 +161,7 @@ describe("navegación M05 de Agentes IA", () => {
     const labels = NAVIGATION.insured.flatMap((group) =>
       group.items.map((item) => item.label),
     );
-    expect(labels).toContain("Agentes IA");
+    expect(labels).not.toContain("Agentes IA");
     expect(labels).toContain("SeguroChat");
     expect(labels).toContain("Mis beneficios");
     expect(labels).toContain("Estimar costos");
