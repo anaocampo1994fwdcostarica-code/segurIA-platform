@@ -629,7 +629,32 @@ async function listUpcomingRenewals({ from, to, afterId = null, limit }) {
   return rows.map((row) => ({ id: row.id, userId: row.ownerUserId, date: row.renewalDate ?? row.endDate }));
 }
 
+/** De los identificadores dados, las pólizas que existen y son del titular. */
+async function listOwnExistingIds(ctx, ids) {
+  const rows = await Policy.findAll({ where: { id: ids, ...ownerScope(ctx, 'ownerUserId') }, attributes: ['id'] });
+  return rows.map((row) => row.id);
+}
+
+/** Póliza y versión propias a las que pertenece cada documento (para enlazar avisos). */
+async function listOwnVersionsByDocument(ctx, documentIds) {
+  const rows = await PolicyVersion.findAll({
+    where: { documentId: documentIds },
+    attributes: ['id', 'policyId', 'documentId'],
+    include: [
+      {
+        association: PolicyVersion.associations.policy,
+        attributes: [],
+        where: ownerScope(ctx, 'ownerUserId'),
+        required: true,
+      },
+    ],
+  });
+  return rows.map((row) => ({ documentId: row.documentId, policyId: row.policyId, versionId: row.id }));
+}
+
 module.exports = {
+  listOwnExistingIds,
+  listOwnVersionsByDocument,
   listUpcomingRenewals,
   addProductTerms,
   addVersion,

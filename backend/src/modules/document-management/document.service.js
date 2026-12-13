@@ -575,8 +575,28 @@ async function listFinishedReadingJobs({ since, afterId = null, limit }) {
   return rows.map((row) => ({ id: row.id, userId: row.document.ownerUserId, finishedAt: row.updatedAt }));
 }
 
+/** De los trabajos de lectura dados, los de documentos de póliza propios (para enlazar avisos). */
+async function listOwnReadingJobDocuments(ctx, jobIds) {
+  if (ctx.role !== 'insured') throw notFound();
+  const rows = await DocumentProcessingJob.findAll({
+    where: { id: jobIds, jobType: 'policy_reading' },
+    attributes: ['id', 'documentId'],
+    include: [
+      {
+        model: Document,
+        as: 'document',
+        attributes: [],
+        where: { ownerUserId: ctx.userId, classification: 'individual_policy' },
+        required: true,
+      },
+    ],
+  });
+  return rows.map((row) => ({ id: row.id, documentId: row.documentId }));
+}
+
 module.exports = {
   MAX_ATTEMPTS,
+  listOwnReadingJobDocuments,
   listFinishedReadingJobs,
   claimReadingJob,
   extractOwnPolicyPages,

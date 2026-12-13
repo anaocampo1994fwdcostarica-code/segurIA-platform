@@ -38,15 +38,15 @@ async function emailEnabled(userId, type) {
   return row?.emailEnabled === true;
 }
 
-async function notify({ userId, type, eventKey }) {
+async function notify({ userId, type, eventKey, text = TYPES[type], inAppOnly = false }) {
   const recipient = await recipients.getRecipient(userId);
   if (!recipient) return { created: 0, duplicates: 0 };
-  const { title, body } = TYPES[type];
+  const { title, body } = text;
   const base = { userId, type, title, body };
   // El correo solo se programa junto al aviso nuevo: activar la preferencia después no
   // libera avisos atrasados. Con el proveedor apagado se deja constancia y nunca se envía.
   const disabled = env.EMAIL_PROVIDER === 'disabled';
-  const withEmail = (disabled || mailer.canEmail(recipient.email)) && (await emailEnabled(userId, type));
+  const withEmail = !inAppOnly && (disabled || mailer.canEmail(recipient.email)) && (await emailEnabled(userId, type));
   const delivery = disabled
     ? { deliveryStatus: 'disabled', deliveryErrorCode: 'provider_disabled' }
     : { deliveryStatus: 'pending' };
@@ -159,20 +159,22 @@ async function deliverPending(types, now, startedAt) {
   return totals;
 }
 
-async function dispatch({ type, select, toEvent, now, retryTypes = [type] }) {
+async function dispatch({ type, select, toEvent, now, retryTypes = [type], extra = [] }) {
   const startedAt = Date.now();
   const totals = { selected: 0, created: 0, duplicates: 0 };
-  let afterId = null;
-  for (;;) {
-    const items = await select({ afterId, limit: BATCH });
-    for (const item of items) {
-      const result = await notify({ type, ...toEvent(item) });
-      totals.created += result.created;
-      totals.duplicates += result.duplicates;
+  for (const source of [{ select, toEvent }, ...extra]) {
+    let afterId = null;
+    for (;;) {
+      const items = await source.select({ afterId, limit: BATCH });
+      for (const item of items) {
+        const result = await notify({ type, ...source.toEvent(item) });
+        totals.created += result.created;
+        totals.duplicates += result.duplicates;
+      }
+      totals.selected += items.length;
+      if (items.length < BATCH) break;
+      afterId = items[items.length - 1].id;
     }
-    totals.selected += items.length;
-    if (items.length < BATCH) break;
-    afterId = items[items.length - 1].id;
   }
   return { ...totals, emails: await deliverPending(retryTypes, now, startedAt), emailMode: env.EMAIL_PROVIDER };
 }
@@ -187,6 +189,14 @@ const dispatchProcessing = (now = new Date()) =>
     toEvent: (job) => ({ userId: job.userId, eventKey: `processing:${job.id}:${job.finishedAt.getTime()}` }),
   });
 
+// Un aviso por requisito pendiente y trámite; otro cada vez que vuelve a «información requerida»; y
+// uno por estado con saldo aprobado sin pago registrado.
+function toReminder({ id, userId, kind, status, since }) {
+  const { key, title, body } = mailer.CLAIM_REMINDERS[kind];
+  const suffix = { documents: '', information: `:${since}`, payment: `:${status}` }[kind];
+  return { userId, eventKey: `${key}:${id}${suffix}`, text: { title, body }, inAppOnly: true };
+}
+
 const dispatchClaimDeadlines = (now = new Date()) =>
   dispatch({
     type: 'claim_deadline',
@@ -198,6 +208,7 @@ const dispatchClaimDeadlines = (now = new Date()) =>
         ...page,
       }),
     toEvent: (claim) => ({ userId: claim.userId, eventKey: `claim:${claim.id}:${claim.date}` }),
+    extra: [{ select: (page) => claims.listReminderCandidates(page), toEvent: toReminder }],
   });
 
 const dispatchRenewals = (now = new Date()) =>
@@ -213,14 +224,54 @@ const dispatchRenewals = (now = new Date()) =>
     toEvent: (policy) => ({ userId: policy.userId, eventKey: `renewal:${policy.id}:${policy.date}` }),
   });
 
-const serialize = (row) => ({
-  id: row.id,
-  type: row.type,
-  title: row.title,
-  body: row.body,
-  readAt: row.readAt,
-  createdAt: row.createdAt,
-});
+// Las filas antiguas de vencimiento y seguimiento guardan textos anteriores: se muestran con el
+// texto neutro vigente. Los demás avisos conservan el guardado.
+function displayText(row) {
+  if (row.type === 'policy_renewal') return TYPES.policy_renewal;
+  if (row.type === 'claim_deadline' && row.dedupeKey?.startsWith('claim:')) return TYPES.claim_deadline;
+  return row;
+}
+
+const serialize = (row) => {
+  const { title, body } = displayText(row);
+  return { id: row.id, type: row.type, title, body, readAt: row.readAt, createdAt: row.createdAt };
+};
+
+const CLAIM_KINDS = ['claim', 'claim-docs', 'claim-info', 'claim-pay'];
+
+/**
+ * Destino de cada aviso, calculado al leer desde su clave de deduplicación. Solo se devuelve si el
+ * registro existe y es del titular; en otro caso, null.
+ */
+async function resolveLinks(ctx, rows) {
+  const targets = rows.map((row) => {
+    const [kind, id] = String(row.dedupeKey ?? '').split(':');
+    if (!UUID.test(id ?? '')) return null;
+    return { kind: CLAIM_KINDS.includes(kind) ? 'claim' : kind, id };
+  });
+  const idsOf = (kind) => [...new Set(targets.filter((item) => item?.kind === kind).map((item) => item.id))];
+  const [claimIds, policyIds, jobIds] = [idsOf('claim'), idsOf('renewal'), idsOf('processing')];
+  const [ownClaims, ownPolicies, jobs] = await Promise.all([
+    claimIds.length ? claims.listOwnExistingIds(ctx, claimIds) : [],
+    policyIds.length ? policies.listOwnExistingIds(ctx, policyIds) : [],
+    jobIds.length ? documents.listOwnReadingJobDocuments(ctx, jobIds) : [],
+  ]);
+  const versions = jobs.length
+    ? await policies.listOwnVersionsByDocument(
+        ctx,
+        jobs.map((job) => job.documentId),
+      )
+    : [];
+  return targets.map((target) => {
+    if (target?.kind === 'claim')
+      return ownClaims.includes(target.id) ? `/asegurado/reembolsos?reembolso=${target.id}` : null;
+    if (target?.kind === 'renewal') return ownPolicies.includes(target.id) ? `/asegurado/polizas/${target.id}` : null;
+    if (target?.kind !== 'processing') return null;
+    const job = jobs.find((item) => item.id === target.id);
+    const version = job && versions.find((item) => item.documentId === job.documentId);
+    return version ? `/asegurado/polizas/${version.policyId}/analisis?versionId=${version.versionId}` : null;
+  });
+}
 
 // RF-14 / HU-14: estado del correo gemelo de cada aviso. «accepted» (el proveedor recibió el
 // mensaje) nunca se presenta como «delivered», que solo llega por un evento firmado del proveedor.
@@ -253,7 +304,12 @@ async function withDelivery(ctx, rows) {
       })
     : [];
   const byKey = new Map(emails.map((email) => [email.dedupeKey, email]));
-  return rows.map((row) => ({ ...serialize(row), emailDelivery: describeDelivery(byKey.get(twinKey(row))) }));
+  const links = await resolveLinks(ctx, rows);
+  return rows.map((row, index) => ({
+    ...serialize(row),
+    href: links[index],
+    emailDelivery: describeDelivery(byKey.get(twinKey(row))),
+  }));
 }
 
 async function list(ctx) {
@@ -272,7 +328,8 @@ async function listUnread(ctx, limit = 5) {
     order: [['createdAt', 'DESC']],
     limit,
   });
-  return rows.map(serialize);
+  const links = await resolveLinks(ctx, rows);
+  return rows.map((row, index) => ({ ...serialize(row), href: links[index] }));
 }
 
 async function markRead(ctx, notificationId, now = new Date()) {

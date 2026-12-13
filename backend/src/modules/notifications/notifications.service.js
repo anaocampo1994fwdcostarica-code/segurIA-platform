@@ -37,12 +37,31 @@ const NOTIFICATION_TYPES = Object.freeze({
     body: 'Una lectura de póliza terminó. Ingrese a SegurIA para revisar el resultado.',
   },
   claim_deadline: {
-    title: 'Plazo próximo en un trámite',
-    body: 'Tiene un plazo próximo en uno de sus trámites. Ingrese a SegurIA para revisarlo.',
+    title: 'Fecha de seguimiento próxima',
+    body: 'Recordatorio personal: se acerca la fecha de seguimiento que usted registró en un trámite. Ingrese a SegurIA para revisarla.',
   },
   policy_renewal: {
-    title: 'Renovación próxima',
-    body: 'Una de sus pólizas se aproxima a su renovación o vencimiento. Ingrese a SegurIA para revisarlo.',
+    title: 'Fecha de vencimiento registrada próxima',
+    body: 'Una de sus pólizas tiene una fecha de vencimiento registrada próxima. Ingrese a SegurIA para revisarla.',
+  },
+});
+// Recordatorios solo dentro de la aplicación (tipo claim_deadline, sin correo): describen lo que el
+// propio titular registró; nunca se presentan como mensajes de la aseguradora.
+const CLAIM_REMINDERS = Object.freeze({
+  documents: {
+    key: 'claim-docs',
+    title: 'Documentación pendiente en un trámite',
+    body: 'Recordatorio personal: un trámite en preparación tiene requisitos que usted no ha marcado como reunidos. Ingrese a SegurIA para revisarlos.',
+  },
+  information: {
+    key: 'claim-info',
+    title: 'Información adicional registrada en un trámite',
+    body: 'Recordatorio personal: usted registró que un trámite requiere información adicional. Ingrese a SegurIA para revisarlo.',
+  },
+  payment: {
+    key: 'claim-pay',
+    title: 'Pago por confirmar en un trámite',
+    body: 'Recordatorio personal: según lo que usted registró, un trámite aprobado tiene un saldo sin pago registrado. Ingrese a SegurIA para revisarlo.',
   },
 });
 function notificationMessage(type) {
@@ -189,6 +208,7 @@ async function deliver({ to, message, idempotencyKey, tags }) {
 }
 const cryptoHash = (value) => require('node:crypto').createHash('sha256').update(value).digest('hex');
 module.exports = {
+  CLAIM_REMINDERS,
   NOTIFICATION_TYPES,
   canEmail,
   notificationMessage,
