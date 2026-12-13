@@ -17,12 +17,17 @@ export function originLabel(reply: ChatReply): string {
 }
 
 export const SUGGESTIONS = [
-  "Consultar mis coberturas",
-  "¿Qué no cubre mi seguro?",
-  "Consultar una atención médica",
-  "Ayuda con un reembolso",
+  "Mis coberturas",
+  "Exclusiones de mi seguro",
+  "Orientación sobre reembolsos",
   "Requisitos y documentos",
-  "Orientación sobre mi seguro",
+] as const;
+
+export const SUGGESTION_PROMPTS = [
+  "¿Qué coberturas tiene mi póliza?",
+  "¿Qué exclusiones tiene mi seguro?",
+  "¿Cómo sigo mi reembolso y qué pasos debo realizar?",
+  "¿Qué requisitos y documentos necesito presentar?",
 ] as const;
 
 /** Solo el nombre de pila; sin nombre, el saludo es genérico. */

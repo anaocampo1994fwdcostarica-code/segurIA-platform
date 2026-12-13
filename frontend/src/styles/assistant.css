@@ -562,3 +562,94 @@
     transition: none;
   }
 }
+
+/* SeguroChat como página del portal. El historial y el chat comparten el ancho disponible. */
+.segurochat-page {
+  min-width: 0;
+  gap: var(--space-3);
+}
+.segurochat-page .assistant-header {
+  padding: var(--space-2) 0;
+}
+.segurochat-page .assistant-header h1 {
+  color: var(--ocean-900);
+}
+.segurochat-page .ai-consent {
+  justify-self: start;
+  font-size: 0.85rem;
+}
+.segurochat-page .assistant-shell {
+  width: 100%;
+  min-width: 0;
+  height: clamp(34rem, calc(100dvh - 12rem), 54rem);
+  grid-template-columns: minmax(0, 1fr);
+}
+.segurochat-page .assistant-main__head {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--space-2) var(--space-3);
+}
+.segurochat-page .assistant-policy-choice {
+  display: grid;
+  gap: 0.35rem;
+  max-width: 34rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.segurochat-page .assistant-policy-choice select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+.segurochat-page .assistant-welcome {
+  justify-items: stretch;
+  text-align: start;
+  margin: 0 auto;
+  width: min(100%, 58rem);
+}
+.segurochat-page .assistant-suggestions {
+  width: 100%;
+}
+.segurochat-page .assistant-suggestions button {
+  display: grid;
+  gap: 0.3rem;
+  min-height: 6rem;
+  padding: 1rem;
+}
+.segurochat-page .assistant-suggestions small {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.segurochat-page .assistant-new {
+  background: var(--ocean-700);
+  color: white;
+}
+.segurochat-page .assistant-scroll {
+  min-width: 0;
+}
+@media (min-width: 60rem) {
+  .segurochat-page .assistant-shell {
+    grid-template-columns: minmax(14rem, 16rem) minmax(0, 1fr);
+  }
+  .segurochat-page .assistant-side {
+    display: grid;
+  }
+  .segurochat-page .assistant-drawer-toggle {
+    display: none;
+  }
+}
+@media (max-width: 39.99rem) {
+  .segurochat-page .assistant-shell {
+    height: calc(100dvh - 11rem);
+    min-height: 30rem;
+  }
+  .segurochat-page .assistant-suggestions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .segurochat-page .assistant-footer {
+    padding-bottom: var(--space-2);
+  }
+}

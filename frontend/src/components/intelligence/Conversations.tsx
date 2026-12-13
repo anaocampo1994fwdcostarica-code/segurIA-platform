@@ -1,16 +1,16 @@
 // Asistente: lista de conversaciones (crear, abrir, eliminar con confirmación) y panel del chat.
 // En pantallas angostas la lista es un cajón que se abre desde la cabecera del chat.
 import { useState, type KeyboardEvent } from "react";
+import { Link } from "react-router-dom";
 import { Alert, Button } from "../design-system";
 import { useAction } from "../../hooks/useAction";
 import type { PolicySelection } from "../../hooks/usePolicySelection";
 import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
-import AssistantPolicyBar from "./AssistantPolicyBar";
 import ChatPanel from "./ChatPanel";
 import LoadState from "./LoadState";
 import { POLICY_TYPES } from "./labels";
-import { formatDateTime } from "../../utils/format";
+import { formatDate, formatDateTime } from "../../utils/format";
 
 export default function Conversations({
   selection,
@@ -34,6 +34,13 @@ export default function Conversations({
   const [drawer, setDrawer] = useState(false);
   const conversations = list.data?.conversations;
   const { policyId, versionId } = selection;
+  const onlyPolicy =
+    selection.policies?.length === 1 ? selection.policies[0] : null;
+  const needsPolicyChoice = Boolean(
+    selection.policies &&
+    selection.policies.length > 1 &&
+    !selection.explicitPolicy,
+  );
 
   const policyName = (item: ai.Conversation) => {
     const policy = selection.policies?.find((p) => p.id === item.policyId);
@@ -92,15 +99,15 @@ export default function Conversations({
         className="assistant-side"
         aria-labelledby="conversations-title"
       >
-        <h2 id="conversations-title">Mis conversaciones</h2>
         <Button
           type="button"
           className="assistant-new"
           disabled={!conversations}
           onClick={() => open(null)}
         >
-          Nueva consulta
+          Nueva conversación
         </Button>
+        <h2 id="conversations-title">Mis conversaciones</h2>
         {!conversations ? (
           <LoadState
             error={list.error}
@@ -171,26 +178,95 @@ export default function Conversations({
             Mis conversaciones
           </button>
           <h2 id="chat-title">
-            {current ? policyName(current) : "Nueva consulta"}
+            {current ? policyName(current) : "Nueva conversación"}
           </h2>
-          <AssistantPolicyBar
-            selection={selection}
-            hint={
-              current
-                ? "La póliza y versión elegidas se usan en la próxima consulta nueva."
-                : undefined
-            }
-          />
+          {!current && selection.policies?.length === 0 && (
+            <p className="assistant-muted">
+              Aún no tiene pólizas registradas.{" "}
+              <Link to="/asegurado/polizas">Registre una póliza</Link> para
+              consultarla.
+            </p>
+          )}
+          {!current && selection.error && (
+            <LoadState
+              error={selection.error}
+              label="Cargando sus pólizas"
+              onRetry={selection.reload}
+            />
+          )}
+          {!current && needsPolicyChoice && (
+            <label className="assistant-policy-choice">
+              Póliza para esta consulta
+              <select
+                value=""
+                onChange={(event) => selection.selectPolicy(event.target.value)}
+              >
+                <option value="">Elige una póliza</option>
+                {selection.policies
+                  ?.slice()
+                  .sort(
+                    (a, b) =>
+                      Number(b.currentVersion?.status === "active") -
+                      Number(a.currentVersion?.status === "active"),
+                  )
+                  .map((policy) => (
+                    <option key={policy.id} value={policy.id}>
+                      {policy.insurerName ?? "Aseguradora sin indicar"} ·{" "}
+                      {policy.policyNumberMasked} ·{" "}
+                      {policy.currentVersion?.document.filename ??
+                        POLICY_TYPES[policy.policyType]}{" "}
+                      ·{" "}
+                      {policy.currentVersion?.document.createdAt
+                        ? formatDate(policy.currentVersion.document.createdAt)
+                        : "sin fecha de carga"}
+                    </option>
+                  ))}
+              </select>
+            </label>
+          )}
+          {!current && onlyPolicy && (
+            <p className="assistant-muted">
+              Consultarás {POLICY_TYPES[onlyPolicy.policyType]}{" "}
+              {onlyPolicy.policyNumberMasked}.
+            </p>
+          )}
+          {!current &&
+            selection.explicitPolicy &&
+            selection.versions.length > 1 && (
+              <label className="assistant-policy-choice">
+                Documento
+                <select
+                  value={versionId}
+                  onChange={(event) =>
+                    selection.selectVersion(event.target.value)
+                  }
+                >
+                  {selection.versions.map((version) => (
+                    <option key={version.id} value={version.id}>
+                      {version.document.filename} ·{" "}
+                      {version.status === "active"
+                        ? "confirmada"
+                        : `versión ${version.versionNumber}`}{" "}
+                      · {formatDate(version.document.createdAt)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
         </header>
         <ChatPanel
           key={selected ?? "nueva"}
           conversationId={selected}
           canRun={canRun}
-          canStart={Boolean(versionId)}
+          canStart={Boolean(versionId) && !needsPolicyChoice}
           onStart={start}
           startError={selected ? null : action.error}
           initialMessage={initial?.id === selected ? initial?.text : undefined}
-          initialPrompt={benefitContext ? `Quiero consultar sobre el beneficio seleccionado en Mis beneficios. Referencia: ${benefitContext}.` : undefined}
+          initialPrompt={
+            benefitContext
+              ? `Quiero consultar sobre el beneficio seleccionado en Mis beneficios. Referencia: ${benefitContext}.`
+              : undefined
+          }
         />
       </section>
     </div>

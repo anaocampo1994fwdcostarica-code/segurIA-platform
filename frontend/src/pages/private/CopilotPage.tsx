@@ -12,13 +12,19 @@ export default function CopilotPage() {
     params.get("versionId") ?? "",
   );
   return (
-    <div className="insurance-page ai-page assistant-page">
+    <div className="insurance-page ai-page assistant-page segurochat-page">
       <header className="assistant-header">
-        <h1>SegurIA Asistente</h1>
-        <p>Su asistente inteligente en seguros</p>
+        <h1>SeguroChat</h1>
+        <p>Tu guía inteligente en seguros</p>
       </header>
-      <ConsentGate>
-        {(granted) => <Conversations selection={selection} canRun={granted} benefitContext={params.get("benefitId") ?? undefined} />}
+      <ConsentGate compact>
+        {(granted) => (
+          <Conversations
+            selection={selection}
+            canRun={granted}
+            benefitContext={params.get("benefitId") ?? undefined}
+          />
+        )}
       </ConsentGate>
     </div>
   );

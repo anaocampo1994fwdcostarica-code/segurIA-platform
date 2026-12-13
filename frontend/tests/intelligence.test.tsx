@@ -794,6 +794,39 @@ describe("M03 análisis de póliza", () => {
 });
 
 describe("M04 Asistente", () => {
+  it("pide elegir entre pólizas y distingue archivos con el mismo nombre", async () => {
+    const first = {
+      ...policy,
+      insurerName: "Altura",
+      currentVersion: { ...detail.versions[0], status: "superseded" },
+    };
+    const second = {
+      ...first,
+      id: "policy-2",
+      insurerName: "Brisanova",
+      policyNumberMasked: "••••5678",
+      currentVersion: detail.versions[0],
+    };
+    jest
+      .mocked(insurance.listPolicies)
+      .mockResolvedValue({ policies: [first, second] });
+    jest.mocked(ai.listConversations).mockResolvedValue({ conversations: [] });
+    renderAt("/c", "/c", <CopilotPage />);
+    const choice = await screen.findByLabelText("Póliza para esta consulta");
+    expect(screen.getByLabelText("Su mensaje")).toBeDisabled();
+    expect(
+      within(choice).getByRole("option", { name: /Altura.*1234.*factura.pdf/ }),
+    ).toBeInTheDocument();
+    expect(
+      within(choice).getByRole("option", {
+        name: /Brisanova.*5678.*factura.pdf/,
+      }),
+    ).toBeInTheDocument();
+    expect(within(choice).getAllByRole("option")[1]).toHaveTextContent(
+      "Brisanova",
+    );
+    expect(ai.sendMessage).not.toHaveBeenCalled();
+  });
   it("responde con citas, se abstiene cuando no hay respaldo y elimina la conversación", async () => {
     const user = userEvent.setup();
     jest
@@ -897,7 +930,7 @@ describe("M04 Asistente", () => {
       .mockRejectedValue(apiError(429, "AI_QUOTA_EXCEEDED"));
     renderCopilot();
     const create = await screen.findByRole("button", {
-      name: "Nueva consulta",
+      name: "Nueva conversación",
     });
     await waitFor(() => expect(create).toBeEnabled());
     await user.click(create);
@@ -996,7 +1029,7 @@ describe("utilidades y navegación", () => {
   });
 
   it.each([
-    ["insured", ["Centro de ayuda", "Mis beneficios"]],
+    ["insured", ["SeguroChat", "Centro de ayuda", "Mis beneficios"]],
     ["insurer_manager", ["Base de conocimiento"]],
     ["platform_admin", ["Base de conocimiento"]],
   ])("añade la navegación del rol %s", (role, links) => {
@@ -1014,10 +1047,6 @@ describe("utilidades y navegación", () => {
     expect(
       screen.queryByRole("link", { name: "Agentes IA" }),
     ).not.toBeInTheDocument();
-    if (role === "insured")
-      expect(
-        screen.getByRole("button", { name: /Abrir SeguroChat/ }),
-      ).toBeInTheDocument();
   });
 });
 
@@ -1049,27 +1078,26 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
   });
   jest.mocked(ai.sendMessage).mockResolvedValue({ reply: answered });
   renderCopilot();
+  expect(ai.sendMessage).not.toHaveBeenCalled();
   expect(
     await screen.findByRole("heading", {
       name: /¡Hola, Persona! Estoy aquí para ayudarte/,
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("heading", { level: 1, name: "SegurIA Asistente" }),
+    screen.getByRole("heading", { level: 1, name: "SeguroChat" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByText("Su asistente inteligente en seguros"),
+    screen.getByText("Tu guía inteligente en seguros"),
   ).toBeInTheDocument();
   const suggestions = within(
     screen.getByRole("list", { name: "Preguntas sugeridas" }),
   ).getAllByRole("button");
   expect(suggestions.map((button) => button.textContent)).toEqual([
-    "Consultar mis coberturas",
-    "¿Qué no cubre mi seguro?",
-    "Consultar una atención médica",
-    "Ayuda con un reembolso",
-    "Requisitos y documentos",
-    "Orientación sobre mi seguro",
+    "Mis coberturasConsulta los servicios, límites y condiciones de tu póliza.",
+    "Exclusiones de mi seguroRevisa las situaciones y servicios excluidos.",
+    "Orientación sobre reembolsosConoce los pasos para solicitar un reembolso.",
+    "Requisitos y documentosConsulta los documentos necesarios para tu trámite.",
   ]);
   await waitFor(() => expect(suggestions[0]).toBeEnabled());
   await user.click(suggestions[0]);
@@ -1078,13 +1106,16 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
     expect(ai.sendMessage).toHaveBeenCalledWith(
       "token",
       "conv-1",
-      "Consultar mis coberturas",
+      "¿Qué coberturas tiene mi póliza?",
     ),
   );
   expect(ai.sendMessage).toHaveBeenCalledTimes(1);
   expect(
     await screen.findByText("Su póliza menciona hospitalización."),
   ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("list", { name: "Preguntas sugeridas" }),
+  ).not.toBeInTheDocument();
 });
 
 test("sin nombre el saludo es genérico", async () => {
