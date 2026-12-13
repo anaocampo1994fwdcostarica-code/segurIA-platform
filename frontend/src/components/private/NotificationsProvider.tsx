@@ -1,6 +1,7 @@
-import { useEffect, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useResource } from "../../hooks/useResource";
 import * as notifications from "../../services/notificationService";
+import { useNotificationsChanged } from "../notifications/notificationEvents";
 import { NotificationsContext } from "./notification-context";
 
 export function NotificationsProvider({
@@ -16,12 +17,7 @@ export function NotificationsProvider({
   );
   const items = resource.data?.notifications ?? [];
   const reload = resource.reload;
-  useEffect(() => {
-    const refresh = () => void reload();
-    window.addEventListener("seguria-notifications-changed", refresh);
-    return () =>
-      window.removeEventListener("seguria-notifications-changed", refresh);
-  }, [reload]);
+  useNotificationsChanged(reload);
 
   return (
     <NotificationsContext.Provider

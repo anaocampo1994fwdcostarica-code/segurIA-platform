@@ -26,6 +26,8 @@ export interface AppNotification {
   body: string;
   readAt: string | null;
   createdAt: string;
+  /** Destino interno del aviso; sin él no se enlaza. */
+  href?: string | null;
   emailDelivery?: NotificationEmailDelivery;
 }
 

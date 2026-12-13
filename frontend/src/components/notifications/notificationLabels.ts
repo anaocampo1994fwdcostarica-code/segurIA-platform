@@ -14,13 +14,14 @@ export const NOTIFICATION_TYPE_INFO: Record<
     description: "Cuando termina la lectura de una de sus pólizas.",
   },
   claim_deadline: {
-    label: "Plazos de trámites",
-    description: "Cuando se acerca un plazo de uno de sus trámites.",
+    label: "Seguimiento de reembolsos",
+    description:
+      "Cuando se acerca una fecha de seguimiento de uno de sus reembolsos.",
   },
   policy_renewal: {
-    label: "Renovación de pólizas",
+    label: "Vencimiento de póliza",
     description:
-      "Cuando una de sus pólizas se acerca a su renovación o vencimiento.",
+      "Cuando se acerca la fecha de vencimiento de una de sus pólizas.",
   },
 };
 

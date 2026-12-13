@@ -2,6 +2,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import NotificationBell from "../src/components/private/NotificationBell";
+import { NotificationsProvider } from "../src/components/private/NotificationsProvider";
 import { AuthProvider } from "../src/auth/AuthContext";
 import RequireAuth from "../src/auth/RequireAuth";
 import RequireRole from "../src/auth/RequireRole";
@@ -72,7 +74,9 @@ function renderPage() {
   };
   render(
     <AuthContext.Provider value={value as never}>
-      <NotificationsPage />
+      <MemoryRouter>
+        <NotificationsPage />
+      </MemoryRouter>
     </AuthContext.Provider>,
   );
 }
@@ -121,7 +125,7 @@ describe("bandeja", () => {
     const heading = await screen.findByRole("heading", { name: unread.title });
     const item = within(heading.closest("li")!);
     expect(item.getByText("Sin leer")).toBeInTheDocument();
-    expect(item.getByText("Plazos de trámites")).toBeInTheDocument();
+    expect(item.getByText("Seguimiento de reembolsos")).toBeInTheDocument();
     expect(screen.getByText("Leída")).toBeInTheDocument();
 
     const button = screen.getByRole("button", { name: "Marcar como leída" });
@@ -236,6 +240,86 @@ describe("bandeja", () => {
   });
 });
 
+describe("enlaces y sincronía", () => {
+  it("enlaza el título solo con destino y lo marca como leído al abrirlo", async () => {
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({
+          notifications: [{ ...unread, href: "/asegurado/reembolsos" }, read],
+        }),
+      "POST /api/notifications/n-1/read": () =>
+        reply({ notification: { ...unread, readAt: unread.createdAt } }),
+    });
+    renderPage();
+    const link = await screen.findByRole("link", { name: unread.title });
+    expect(link).toHaveAttribute("href", "/asegurado/reembolsos");
+    expect(screen.queryByRole("link", { name: read.title })).toBeNull();
+    await userEvent.click(link);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url.endsWith("/n-1/read")),
+    ).toHaveLength(1);
+  });
+
+  it("marcar en la campanita actualiza la bandeja abierta y viceversa", async () => {
+    const second = { ...unread, id: "n-3", title: "Segundo aviso" };
+    const done = new Set<string>();
+    const mark = (item: AppNotification) => () => {
+      done.add(item.id);
+      return reply({ notification: { ...item, readAt: item.createdAt } });
+    };
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({
+          notifications: [unread, second].map((item) =>
+            done.has(item.id) ? { ...item, readAt: item.createdAt } : item,
+          ),
+        }),
+      "POST /api/notifications/n-1/read": mark(unread),
+      "POST /api/notifications/n-3/read": mark(second),
+    });
+    const value = {
+      authorized: async <T,>(operation: (token: string) => Promise<T>) =>
+        operation("synthetic-token"),
+    };
+    const user = userEvent.setup();
+    render(
+      <AuthContext.Provider value={value as never}>
+        <MemoryRouter>
+          <NotificationsProvider enabled>
+            <NotificationBell />
+            <NotificationsPage />
+          </NotificationsProvider>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    await screen.findByRole("heading", { name: unread.title });
+    await user.click(
+      await screen.findByRole("button", { name: "Notificaciones: 2 sin leer" }),
+    );
+    const panel = within(
+      screen.getByRole("region", { name: "Notificaciones recientes" }),
+    );
+    await user.click(
+      panel.getAllByRole("button", { name: "Marcar como leída" })[0]!,
+    );
+    // Campanita -> bandeja.
+    const inboxItem = (title: string) =>
+      screen.getByRole("heading", { name: title }).closest("li")!;
+    expect(
+      await within(inboxItem(unread.title)).findByText("Leída"),
+    ).toBeInTheDocument();
+    // Bandeja -> campanita.
+    await user.click(
+      within(inboxItem(second.title)).getByRole("button", {
+        name: "Marcar como leída",
+      }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Notificaciones" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("preferencias de correo", () => {
   const box = (name: string) => screen.findByRole("checkbox", { name });
 
@@ -247,7 +331,7 @@ describe("preferencias de correo", () => {
         }),
     });
     renderPage();
-    const deadline = await box("Plazos de trámites");
+    const deadline = await box("Seguimiento de reembolsos");
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     for (const checkbox of screen.getAllByRole("checkbox"))
       expect(checkbox).not.toBeChecked();
@@ -260,7 +344,7 @@ describe("preferencias de correo", () => {
     await userEvent.click(deadline);
     expect(
       await screen.findByText(
-        "Preferencia guardada: correo de Plazos de trámites activado.",
+        "Preferencia guardada: correo de Seguimiento de reembolsos activado.",
       ),
     ).toBeInTheDocument();
     expect(deadline).toBeChecked();
@@ -276,7 +360,7 @@ describe("preferencias de correo", () => {
       "POST /api/notifications/preferences": () => pending.promise,
     });
     renderPage();
-    const renewal = await box("Renovación de pólizas");
+    const renewal = await box("Vencimiento de póliza");
     expect(renewal).toBeChecked();
     await userEvent.click(renewal);
     await userEvent.click(renewal);
@@ -388,7 +472,7 @@ describe("resumen del panel", () => {
   it("lista las sin leer y enlaza a la página", () => {
     renderSummary(true, [unread]);
     expect(screen.getByText(unread.title)).toBeInTheDocument();
-    expect(screen.getByText(/Plazos de trámites ·/)).toBeInTheDocument();
+    expect(screen.getByText(/Seguimiento de reembolsos ·/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Ver notificaciones" }),
     ).toHaveAttribute("href", "/asegurado/notificaciones");

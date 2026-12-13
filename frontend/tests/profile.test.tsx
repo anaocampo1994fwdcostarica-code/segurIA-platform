@@ -132,7 +132,7 @@ test("el perfil del asegurado guarda sus preferencias de correo existentes", asy
   getMock.mockResolvedValue(profile("insured"));
   await renderProfile("insured", "/asegurado/perfil");
   const checkbox = await screen.findByRole("checkbox", {
-    name: "Renovación de pólizas",
+    name: "Vencimiento de póliza",
   });
   expect(checkbox).not.toBeChecked();
   await actor.click(checkbox);

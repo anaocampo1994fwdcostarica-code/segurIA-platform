@@ -5,6 +5,11 @@ import * as notifications from "../../services/notificationService";
 import Icon from "./Icon";
 import { formatDateTime } from "../../utils/format";
 import { useNotifications } from "./notification-context";
+import NotificationTitle from "../notifications/NotificationTitle";
+import {
+  announceNotificationsChanged,
+  useOpenNotification,
+} from "../notifications/notificationEvents";
 
 export default function NotificationBell() {
   const [open, setOpen] = useState(false);
@@ -24,7 +29,19 @@ export default function NotificationBell() {
   }, [open]);
   const resource = useNotifications();
   const action = useAction();
+  const openNotification = useOpenNotification();
   const { items, unread } = resource;
+  const error = resource.error || action.error;
+  // Las no leídas primero, para que no queden fuera de las cinco visibles.
+  const visible = [...items]
+    .sort((a, b) => Number(Boolean(a.readAt)) - Number(Boolean(b.readAt)))
+    .slice(0, 5);
+  function toggle() {
+    setOpen(!open);
+    if (open) return;
+    action.setError(null);
+    void resource.reload();
+  }
   async function mark(id?: string) {
     await action.run(
       async (token) => {
@@ -32,7 +49,7 @@ export default function NotificationBell() {
         else await notifications.markAllNotificationsRead(token);
       },
       "No pudimos actualizar las notificaciones.",
-      () => void resource.reload(),
+      () => announceNotificationsChanged("bell"),
     );
   }
   return (
@@ -52,7 +69,7 @@ export default function NotificationBell() {
         className="private-header__menu"
         aria-label={`Notificaciones${unread ? `: ${unread} sin leer` : ""}`}
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        onClick={toggle}
       >
         <Icon name="bell" />
         {unread > 0 && (
@@ -65,13 +82,11 @@ export default function NotificationBell() {
           aria-label="Notificaciones recientes"
         >
           <h2>Sus notificaciones</h2>
-          {(resource.error || action.error) && (
-            <p role="alert">{resource.error || action.error}</p>
-          )}
+          {error && <p role="alert">{error}</p>}
           {resource.loading ? (
             <p role="status">Cargando notificaciones…</p>
           ) : items.length === 0 ? (
-            <p>No tiene notificaciones por ahora.</p>
+            !resource.error && <p>No tiene notificaciones por ahora.</p>
           ) : (
             <>
               <button
@@ -82,9 +97,18 @@ export default function NotificationBell() {
                 Marcar todas como leídas
               </button>
               <ul>
-                {items.slice(0, 5).map((item) => (
+                {visible.map((item) => (
                   <li key={item.id}>
-                    <strong>{item.title}</strong>
+                    <strong>
+                      <NotificationTitle
+                        notification={item}
+                        onOpen={() => {
+                          openNotification(item);
+                          setOpen(false);
+                          document.getElementById("contenido")?.focus();
+                        }}
+                      />
+                    </strong>
                     <p>{item.body}</p>
                     <time dateTime={item.createdAt}>
                       {formatDateTime(item.createdAt)}

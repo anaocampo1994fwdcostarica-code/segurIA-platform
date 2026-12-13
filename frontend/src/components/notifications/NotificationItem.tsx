@@ -1,5 +1,6 @@
 import type { AppNotification } from "../../services/notificationService";
 import { Badge, Button } from "../design-system";
+import NotificationTitle from "./NotificationTitle";
 import {
   describeEmailDelivery,
   notificationTitleId,
@@ -13,14 +14,15 @@ export default function NotificationItem({
   pending,
   busy,
   onMarkRead,
+  onOpen,
 }: {
   notification: AppNotification;
   pending: boolean;
   busy: boolean;
   onMarkRead: (notification: AppNotification) => void;
+  onOpen: (notification: AppNotification) => void;
 }) {
-  const { id, type, title, body, readAt, createdAt, emailDelivery } =
-    notification;
+  const { id, type, body, readAt, createdAt, emailDelivery } = notification;
   const titleId = notificationTitleId(id);
   const dateId = `notification-${id}-date`;
   return (
@@ -35,7 +37,10 @@ export default function NotificationItem({
       </div>
       {/* Recibe el foco al marcar como leída, porque el botón desaparece. */}
       <h3 id={titleId} tabIndex={-1}>
-        {title}
+        <NotificationTitle
+          notification={notification}
+          onOpen={() => onOpen(notification)}
+        />
       </h3>
       <p>{body}</p>
       <small className="phase-muted" id={dateId}>
