@@ -10,23 +10,25 @@ export default function StatCard({
   hint,
   to,
   linkLabel,
-  compact = false,
 }: {
   icon: IconName;
   label: string;
-  value: number;
+  value: number | string;
   hint: string;
   to?: string;
   linkLabel?: string;
-  compact?: boolean;
 }) {
   return (
-    <Card className={`stat-card${compact ? " stat-card--compact" : ""}`}>
+    <Card className="stat-card">
       <span className="icon-badge">
         <Icon name={icon} />
       </span>
       <p className="stat-card__label">{label}</p>
-      <p className="stat-card__value">{value}</p>
+      <p
+        className={`stat-card__value${typeof value === "string" ? " stat-card__value--text" : ""}`}
+      >
+        {value}
+      </p>
       <p className="stat-card__hint">{hint}</p>
       {to && (
         <Link className="stat-card__link" to={to}>

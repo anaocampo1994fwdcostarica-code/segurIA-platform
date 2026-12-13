@@ -44,6 +44,16 @@ export interface FinanceSummary {
     categories: Record<string, string>;
   }>;
   methodology: string;
+  /** Totales de «Mis reembolsos» por moneda. Los campos opcionales pueden faltar. */
+  claimSpend?: Array<{
+    currency: "CRC" | "USD";
+    medicalSpend?: string;
+    received?: string;
+    approvedPending?: string;
+    approvedTotal?: string;
+    approvedWithoutAmount?: number;
+    withoutProviderAmount?: number;
+  }>;
 }
 export const listExpenses = (token: string, filters: ClaimFilters = {}) =>
   apiRequest<{ expenses: Expense[] }>(

@@ -190,341 +190,224 @@ beforeEach(() => {
   });
 });
 
-test("M01 muestra cifras autorizadas y mantiene CRC y USD separados", async () => {
-  financeSummaryMock.mockResolvedValue({
-    summary: {
-      from: null,
-      to: null,
-      policyId: null,
-      monthly: [],
-      methodology: "",
-      currencies: [
+type Dashboard = Awaited<ReturnType<typeof getInsuredDashboard>>["dashboard"];
+
+const baseDashboard = (overrides: Partial<Dashboard> = {}) => ({
+  dashboard: {
+    generatedAt: "2026-12-07T12:00:00.000Z",
+    policies: {
+      total: 3,
+      active: 2,
+      pendingAnalysis: 1,
+      missingRenewalDate: 0,
+      upcomingRenewals: [
         {
-          currency: "CRC",
-          expenses: "123456789012345.67",
-          premiums: "0.00",
-          deductible: "0.00",
-          copay: "0.00",
-          outOfPocket: "0.00",
-          other: "0.00",
-          reimbursementsReceived: "0.00",
-          totalOutflow: "123456789012345.67",
-        },
-        {
-          currency: "USD",
-          expenses: "12.34",
-          premiums: "0.00",
-          deductible: "0.00",
-          copay: "0.00",
-          outOfPocket: "0.00",
-          other: "0.00",
-          reimbursementsReceived: "1.00",
-          totalOutflow: "12.34",
+          id: "p1",
+          policyType: "auto",
+          insurerName: null,
+          renewalDate: "2026-12-20",
+          daysRemaining: 13,
+          status: "active",
         },
       ],
     },
-  });
-  dashboardMock.mockResolvedValue({
-    dashboard: {
-      generatedAt: "2026-12-07T12:00:00.000Z",
-      policies: {
-        total: 1,
-        active: 1,
-        pendingAnalysis: 0,
-        upcomingRenewals: [],
+    documents: { total: 99 },
+    library: { total: 4 },
+    claims: { total: 0, byStatus: {} },
+    claimsOverview: { total: 0, byStatus: {} },
+    finance: {
+      from: null,
+      to: null,
+      policyId: null,
+      currencies: [],
+      monthly: [],
+      methodology: "",
+      claimSpend: [],
+    },
+    quickLinks: [{ label: "Asistencias", href: "/asegurado/asistencia" }],
+    ai: { automaticRequests: false },
+    ...overrides,
+  } as unknown as Dashboard,
+});
+
+const card = (label: string) =>
+  within(screen.getByText(label, { selector: "p" }).parentElement!);
+const item = (scope: HTMLElement, label: string) =>
+  within(within(scope).getByText(label, { selector: "dt" }).parentElement!);
+
+test("M01 muestra solo los cuatro bloques con una única consulta", async () => {
+  dashboardMock.mockResolvedValue(baseDashboard());
+  renderWithRole("insured", <InsuredDashboardPage />);
+  expect(
+    screen.getByRole("heading", { name: "Mi resumen" }),
+  ).toBeInTheDocument();
+  expect(
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Bienvenida, Persona Sintética",
+    }),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(
+      "Consulte un resumen de sus seguros, documentos, reembolsos y gastos.",
+    ),
+  ).toBeInTheDocument();
+  expect(card("Pólizas activas").getByText("2")).toBeInTheDocument();
+  expect(
+    card("Pólizas activas").getByText("De 3 pólizas registradas"),
+  ).toBeInTheDocument();
+  expect(card("Mis documentos").getByText("4")).toBeInTheDocument();
+  expect(card("Mis reembolsos").getByText("0")).toBeInTheDocument();
+  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
+  expect(
+    screen.getByText("Todavía no tiene trámites de reembolso registrados."),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Todavía no hay gastos ni reembolsos registrados."),
+  ).toBeInTheDocument();
+  expect(screen.getAllByRole("link")).toHaveLength(3);
+  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(
+    /Vencimiento|pendientes de revisión|Accesos rápidos|Observaciones|Notificaciones|preautorización/,
+  );
+  expect(dashboardMock).toHaveBeenCalledTimes(1);
+  expect(dashboardMock).toHaveBeenCalledWith("synthetic-token");
+  expect(financeSummaryMock).not.toHaveBeenCalled();
+  expect(expensesMock).not.toHaveBeenCalled();
+  expect(claimsMock).not.toHaveBeenCalled();
+  expect(financeInsightsMock).not.toHaveBeenCalled();
+  expect(requestFinanceInsightsMock).not.toHaveBeenCalled();
+});
+
+test("M01 agrupa los reembolsos para que sumen el total", async () => {
+  dashboardMock.mockResolvedValue(
+    baseDashboard({
+      claimsOverview: {
+        total: 13,
+        byStatus: {
+          draft: 1,
+          ready_to_send: 1,
+          submitted: 1,
+          in_review: 1,
+          information_required: 1,
+          approved: 1,
+          partially_approved: 1,
+          partially_paid: 2,
+          paid: 3,
+          closed: 1,
+        },
       },
-      documents: { total: 2 },
-      claims: { total: 1, byStatus: { in_review: 1 }, upcomingDeadlines: [] },
+    }),
+  );
+  renderWithRole("insured", <InsuredDashboardPage />);
+  const block = (
+    await screen.findByRole("heading", { name: "Resumen de mis reembolsos" })
+  ).parentElement!;
+  for (const [label, count] of [
+    ["Pendientes de presentar", "2"],
+    ["En trámite", "3"],
+    ["Aprobados pendientes de pago", "4"],
+    ["Pagados", "3"],
+    ["Cerrados", "1"],
+  ])
+    expect(item(block, label!).getByText(count!)).toBeInTheDocument();
+  expect(
+    within(block).getByText("de ellos, 2 con pago parcial"),
+  ).toBeInTheDocument();
+  expect(within(block).queryByText("Rechazados")).not.toBeInTheDocument();
+  expect(
+    within(block).getByText(
+      "Son estados que usted registró; la aseguradora no los ha confirmado.",
+    ),
+  ).toBeInTheDocument();
+});
+
+test("M01 separa CRC y USD y no suma los gastos personales", async () => {
+  const base = baseDashboard().dashboard.finance;
+  dashboardMock.mockResolvedValue(
+    baseDashboard({
       finance: {
+        ...base,
         currencies: [
-          {
-            currency: "CRC",
-            expenses: "123456789012345.67",
-            reimbursementsReceived: "0.00",
-          },
           {
             currency: "USD",
             expenses: "12.34",
             reimbursementsReceived: "1.00",
           },
+        ] as never,
+        claimSpend: [
+          {
+            currency: "CRC",
+            medicalSpend: "123456789012345.67",
+            received: "0.00",
+            approvedPending: "300.00",
+            approvedTotal: "500.00",
+            approvedWithoutAmount: 2,
+            withoutProviderAmount: 1,
+          },
         ],
-        monthly: [],
-        from: null,
-        to: null,
-        policyId: null,
-        methodology: "",
       },
-      notifications: { available: false, items: [], reason: "No disponible." },
-      quickLinks: [{ label: "Asistencia", href: "/asegurado/asistencia" }],
-      ai: { automaticRequests: false },
-    },
-  });
-  renderWithRole("insured", <InsuredDashboardPage />);
-  expect(
-    await screen.findByRole("heading", {
-      name: "Bienvenida, Persona Sintética",
     }),
-  ).toBeInTheDocument();
-  expect(screen.getByText("Portal del asegurado")).toBeInTheDocument();
+  );
+  renderWithRole("insured", <InsuredDashboardPage />);
+  const crc = await screen.findByRole("region", { name: "Colones (CRC)" });
+  const usd = screen.getByRole("region", { name: "Dólares (USD)" });
   expect(
-    await screen.findByText(/₡123\s456\s789\s012\s345,67/),
+    item(crc, "Gastos médicos registrados").getByText(
+      /₡123\s456\s789\s012\s345,67/,
+    ),
   ).toBeInTheDocument();
-  expect(screen.getByText(/^USD\s12,34$/)).toBeInTheDocument();
   expect(
-    screen.queryByText(/no hace consultas automáticas/i),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByText(/Notificaciones sin leer/)).not.toBeInTheDocument();
-  expect(dashboardMock).toHaveBeenCalledWith("synthetic-token");
+    item(crc, "Reembolsos aprobados registrados").getByText(/500,00/),
+  ).toBeInTheDocument();
+  expect(
+    item(crc, "Reembolsos recibidos").getByText(/₡0,00/),
+  ).toBeInTheDocument();
+  expect(
+    item(crc, "Aprobado pendiente de recibir").getByText(/300,00/),
+  ).toBeInTheDocument();
+  expect(crc).toHaveTextContent(
+    "En 1 trámite(s) se usó el monto solicitado porque falta lo pagado al proveedor.",
+  );
+  expect(crc).toHaveTextContent(
+    "2 trámite(s) aprobados no tienen monto aprobado anotado.",
+  );
+  expect(crc).not.toHaveTextContent("Mis finanzas");
+  expect(
+    item(usd, "Gastos médicos registrados").getByText(/^USD\s0,00$/),
+  ).toBeInTheDocument();
+  expect(usd).toHaveTextContent(
+    /En Mis finanzas tiene además USD\s12,34 en gastos anotados; no se suman para no repetir\./,
+  );
 });
 
-test("M01 muestra vencimientos, fechas de seguimiento y el estado vacío de Finance", async () => {
-  dashboardMock.mockResolvedValue({
-    dashboard: {
-      generatedAt: "2026-12-07T12:00:00.000Z",
-      policies: {
-        total: 1,
-        active: 0,
-        pendingAnalysis: 1,
-        upcomingRenewals: [
-          {
-            id: "p1",
-            policyType: "auto",
-            insurerName: null,
-            renewalDate: "2026-12-20",
-            daysRemaining: 13,
-            status: "active",
-          },
-        ],
-      },
-      documents: { total: 0 },
-      claims: {
-        total: 1,
-        byStatus: { in_review: 1 },
-        activeFollowUps: [
-          {
-            id: "c1",
-            title: "Reembolso sintético",
-            status: "in_review",
-            nextDeadline: "2026-12-18",
-          },
-        ],
-        pendingRequirements: [],
-        informationRequired: [],
-        receiptsToConfirm: [],
-        upcomingDeadlines: [
-          {
-            id: "c1",
-            title: "Reembolso sintético",
-            status: "in_review",
-            nextDeadline: "2026-12-18",
-            currency: "CRC",
-          },
-        ],
-      },
+test("M01 no inventa ceros si el backend no entrega los campos nuevos", async () => {
+  const base = baseDashboard().dashboard.finance;
+  dashboardMock.mockResolvedValue(
+    baseDashboard({
+      library: undefined,
+      claimsOverview: undefined,
       finance: {
-        currencies: [],
-        monthly: [],
-        from: null,
-        to: null,
-        policyId: null,
-        methodology: "",
+        ...base,
+        claimSpend: [
+          { currency: "CRC", medicalSpend: "10.00", approvedPending: "0.00" },
+        ],
       },
-      notifications: { available: true, items: [], reason: "Disponible." },
-      quickLinks: [],
-      ai: { automaticRequests: false },
-    },
-  });
+    }),
+  );
   renderWithRole("insured", <InsuredDashboardPage />);
-  expect(
-    await screen.findByText(/Aseguradora no indicada/),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/13 días restantes/)).toBeInTheDocument();
-  expect(screen.getByText("Reembolso sintético")).toBeInTheDocument();
-  expect(screen.getByText(/En revisión/)).toBeInTheDocument();
-  expect(screen.queryByText(/in_review/)).not.toBeInTheDocument();
+  const crc = await screen.findByRole("region", { name: "Colones (CRC)" });
+  expect(card("Mis documentos").getByText("No disponible")).toBeInTheDocument();
+  expect(card("Mis reembolsos").getByText("No disponible")).toBeInTheDocument();
   expect(
     screen.getByText(
-      "No hay movimientos financieros en el período seleccionado.",
+      "No disponible: no pudimos obtener el estado de sus trámites.",
     ),
   ).toBeInTheDocument();
-  expect(screen.queryByText(/Notificaciones:/)).not.toBeInTheDocument();
   expect(
-    screen.queryByRole("link", { name: "Ver notificaciones" }),
-  ).not.toBeInTheDocument();
-});
-
-test("M01 resume gestiones reales y calcula finanzas por período sin mezclar monedas", async () => {
-  const actor = userEvent.setup();
-  dashboardMock.mockResolvedValue({
-    dashboard: {
-      generatedAt: "2026-12-10T12:00:00.000Z",
-      policies: {
-        total: 1,
-        active: 1,
-        pendingAnalysis: 0,
-        missingRenewalDate: 0,
-        upcomingRenewals: [],
-      },
-      documents: { total: 1 },
-      claims: {
-        total: 1,
-        byStatus: { information_required: 1 },
-        upcomingDeadlines: [],
-        pendingRequirements: [
-          {
-            claimId: "claim-1",
-            claimTitle: "Reembolso médico",
-            claimStatus: "information_required",
-            requirementId: "req-1",
-            title: "Factura",
-          },
-        ],
-        activeFollowUps: [
-          {
-            id: "claim-1",
-            title: "Reembolso médico",
-            status: "information_required",
-            nextDeadline: "2026-12-12",
-          },
-        ],
-        informationRequired: [
-          {
-            id: "claim-1",
-            title: "Reembolso médico",
-            status: "information_required",
-            nextDeadline: "2026-12-12",
-          },
-        ],
-        receiptsToConfirm: [],
-      },
-      finance: {
-        from: null,
-        to: null,
-        policyId: null,
-        currencies: [],
-        monthly: [],
-        methodology: "",
-      },
-      notifications: { available: true, items: [], reason: "" },
-      quickLinks: [
-        ["Mis pólizas", "/asegurado/polizas"],
-        ["Mis beneficios", "/asegurado/beneficios"],
-        ["Estimar costos", "/asegurado/estimar-costos"],
-        ["Preanálisis de cobertura", "/asegurado/preanalisis"],
-        ["Reembolsos", "/asegurado/reembolsos"],
-        ["Mis finanzas", "/asegurado/finanzas"],
-        ["SeguroChat", "/asegurado/copilot"],
-        ["Asistencias", "/asegurado/asistencia"],
-      ].map(([label, href]) => ({ label, href })),
-      ai: { automaticRequests: false },
-    },
-  });
-  financeSummaryMock.mockResolvedValue({
-    summary: {
-      from: null,
-      to: null,
-      policyId: null,
-      monthly: [],
-      methodology: "",
-      currencies: [
-        {
-          currency: "CRC",
-          expenses: "500.00",
-          premiums: "0.00",
-          deductible: "0.00",
-          copay: "0.00",
-          outOfPocket: "500.00",
-          other: "0.00",
-          reimbursementsReceived: "200.00",
-          totalOutflow: "500.00",
-        },
-      ],
-    },
-  });
-  claimsMock.mockResolvedValue({
-    claims: [
-      {
-        id: "claim-1",
-        currency: "CRC",
-        eventDate: "2026-12-03",
-        status: "approved",
-        amountRequested: "1000.00",
-        amountApproved: "600.00",
-        amountReceived: "200.00",
-      },
-      {
-        id: "claim-2",
-        currency: "CRC",
-        eventDate: "2026-12-04",
-        status: "submitted",
-        amountRequested: "1000.00",
-        amountApproved: null,
-        amountReceived: "0.00",
-      },
-    ] as never,
-  });
-  expensesMock.mockResolvedValue({
-    expenses: [
-      {
-        id: "expense-1",
-        claimTrackingId: "claim-1",
-        amount: "500.00",
-        currency: "CRC",
-        incurredOn: "2026-12-03",
-      },
-    ] as never,
-  });
-
-  renderWithRole("insured", <InsuredDashboardPage />);
-  expect(
-    await screen.findByText("Reembolso médico: Factura"),
+    item(crc, "Reembolsos aprobados registrados").getByText("No disponible"),
   ).toBeInTheDocument();
-  expect(financeInsightsMock).toHaveBeenCalledWith(
-    "synthetic-token",
-    expect.any(Object),
-  );
-  expect(requestFinanceInsightsMock).not.toHaveBeenCalled();
-  expect(screen.getAllByText("Reembolso médico").length).toBeGreaterThan(1);
-  await actor.selectOptions(
-    screen.getByRole("combobox", { name: /Período/ }),
-    "all",
-  );
-  expect(screen.getByText(/1\D*400,00/)).toBeInTheDocument();
-  expect(await screen.findByText(/300,00/)).toBeInTheDocument();
-  expect(
-    screen.getByText("Dar seguimiento a una preautorización").parentElement,
-  ).toHaveTextContent("aún no cuenta con seguimiento");
-  for (const label of [
-    "Mis pólizas",
-    "Mis beneficios",
-    "Estimar costos",
-    "Preanálisis de cobertura",
-    "Reembolsos",
-    "Mis finanzas",
-    "SeguroChat",
-    "Asistencias",
-  ])
-    expect(screen.getByRole("link", { name: label })).toHaveAttribute(
-      "href",
-      expect.stringMatching(/^\/asegurado\//),
-    );
-  expect(
-    screen.getByRole("link", { name: "Consultar mis finanzas" }),
-  ).toHaveAttribute("href", "/asegurado/finanzas");
-
-  await actor.selectOptions(
-    screen.getByRole("combobox", { name: /Período/ }),
-    "year",
-  );
-  await waitFor(() =>
-    expect(financeSummaryMock).toHaveBeenLastCalledWith(
-      "synthetic-token",
-      expect.objectContaining({
-        from: expect.stringMatching(/^\d{4}-01-01$/),
-        to: expect.any(String),
-      }),
-    ),
-  );
 });
 
 test("M06 comunica 911 y ausencia de información verificada sin inventar proveedores", async () => {

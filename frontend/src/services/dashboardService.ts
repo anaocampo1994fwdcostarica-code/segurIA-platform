@@ -17,13 +17,11 @@ export interface InsuredDashboard {
       status: string;
     }>;
   };
-  /** Legacy shape retained for the standalone summary component; the dashboard no longer renders it. */
-  notifications: {
-    available: boolean;
-    items: import("./notificationService").AppNotification[];
-    reason: string;
-  };
   documents: { total: number };
+  /** Ausente si el backend aún no se ha actualizado. */
+  library?: { total: number };
+  /** Ausente si el backend aún no se ha actualizado. */
+  claimsOverview?: { total: number; byStatus: Record<string, number> };
   claims: {
     total: number;
     byStatus: Record<string, number>;
