@@ -12,6 +12,7 @@ import AssistantWelcome from "./AssistantWelcome";
 import Composer from "./Composer";
 import LoadState from "./LoadState";
 import { ASSISTANT_NAME } from "./assistantLabels";
+import { SUGGESTIONS } from "./assistantLabels";
 import { formatDateTime } from "../../utils/format";
 
 const time = (value: string) =>
@@ -199,19 +200,26 @@ export default function ChatPanel({
         aria-label="Mensajes"
         tabIndex={0}
       >
-        {empty && (
-          initialPrompt ? (
+        {empty &&
+          (initialPrompt ? (
             <div className="assistant-welcome">
               <AssistantAvatar />
               <p>Consulta sobre el beneficio seleccionado</p>
-              <Button type="button" disabled={!canRun || busy || (!conversationId && !canStart)} onClick={() => void send(initialPrompt)}>Consultar ahora</Button>
+              <Button
+                type="button"
+                disabled={!canRun || busy || (!conversationId && !canStart)}
+                onClick={() => void send(initialPrompt)}
+              >
+                Consultar ahora
+              </Button>
             </div>
-          ) : <AssistantWelcome
+          ) : (
+            <AssistantWelcome
               fullName={user?.fullName}
               disabled={!canRun || busy || (!conversationId && !canStart)}
               onPick={(question) => void send(question)}
             />
-        )}
+          ))}
         <ol className="assistant-thread">
           {data?.messages.map((message) => (
             <Message key={message.id} message={message} target={target!} />
@@ -221,6 +229,23 @@ export default function ChatPanel({
         <div ref={end} />
       </div>
       <div className="assistant-footer">
+        {!empty && (
+          <details className="assistant-tools">
+            <summary>Herramientas</summary>
+            <div>
+              {SUGGESTIONS.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  disabled={!canRun || busy}
+                  onClick={() => void send(option)}
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          </details>
+        )}
         {error && (
           <div className="assistant-error">
             <Alert tone="error">{error}</Alert>

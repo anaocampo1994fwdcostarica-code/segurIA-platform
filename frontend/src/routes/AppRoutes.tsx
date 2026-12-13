@@ -2,7 +2,7 @@
 // Tarea 1.6: los tres portales exigen sesión (RequireAuth) y rol (RequireRole). Es navegación:
 // la autorización real la decide siempre el backend.
 import { Suspense, type ComponentType, type ReactElement } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import AccessibilityShell from "../accessibility/AccessibilityShell";
 import StopSpeechOnLeave from "../accessibility/StopSpeechOnLeave";
 import SystemStatusPage from "../pages/public/SystemStatusPage";
@@ -42,7 +42,6 @@ import ProfilePage from "../pages/private/ProfilePage";
 import PolicyBenefitsPage from "../pages/private/PolicyBenefitsPage";
 import CostEstimatePage from "../pages/private/CostEstimatePage";
 import PreAnalysisPage from "../pages/private/PreAnalysisPage";
-import AgentsPage from "../pages/private/AgentsPage";
 import type { UserRole } from "../types/auth";
 import { ROLE_ROUTES, type RolePath } from "./roleRoutes";
 
@@ -57,7 +56,7 @@ const ROLE_PAGES: Record<RolePath, ReactElement> = {
   "/asegurado/preanalisis": <PreAnalysisPage />,
   "/asegurado/reembolsos": <ClaimsPage />,
   "/asegurado/finanzas": <FinancePage />,
-  "/asegurado/agentes": <AgentsPage />,
+  "/asegurado/agentes": <Navigate to="/asegurado" replace />,
   "/asegurado/polizas/:policyId": <PolicyDetailPage />,
   "/asegurado/polizas/:policyId/analisis": <PolicyAnalysisPage />,
   "/asegurado/copilot": <CopilotPage />,

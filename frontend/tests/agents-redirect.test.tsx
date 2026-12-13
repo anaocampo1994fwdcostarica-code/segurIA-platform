@@ -1,5 +1,5 @@
 // M05 está disponible solo para el asegurado.
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
 import { AppRoutes } from "../src/routes/AppRoutes";
@@ -30,14 +30,18 @@ function renderAs(role: UserRole) {
   );
 }
 
-it("redirige al asegurado a Mis pólizas", async () => {
+it("oculta el catálogo al asegurado y conserva SeguroChat flotante", async () => {
   renderAs("insured");
+  const trigger = await screen.findByRole("button", { name: /Abrir SeguroChat/ });
+  fireEvent.click(trigger);
+  expect(screen.getByRole("dialog", { name: /SeguroChat/ })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "Minimizar SeguroChat" }));
+  expect(screen.queryByRole("dialog", { name: /SeguroChat/ })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /Abrir SeguroChat/ }));
+  expect(screen.getByRole("dialog", { name: /SeguroChat/ })).toBeInTheDocument();
   expect(
-    await screen.findByRole("heading", { name: "Agentes IA" }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByRole("heading", { name: "PolicyReader" }),
-  ).toBeInTheDocument();
+    screen.queryByRole("heading", { name: "Agentes IA" }),
+  ).not.toBeInTheDocument();
 });
 
 it("no abre la ruta a otros roles", async () => {

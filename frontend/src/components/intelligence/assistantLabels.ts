@@ -17,16 +17,18 @@ export function originLabel(reply: ChatReply): string {
 }
 
 export const SUGGESTIONS = [
-  "¿Qué cubre mi seguro?",
-  "¿Cuánto debo pagar de deducible?",
-  "¿Qué no cubre mi póliza?",
-  "¿Cómo solicito un reembolso?",
+  "Consultar mis coberturas",
+  "¿Qué no cubre mi seguro?",
+  "Consultar una atención médica",
+  "Ayuda con un reembolso",
+  "Requisitos y documentos",
+  "Orientación sobre mi seguro",
 ] as const;
 
 /** Solo el nombre de pila; sin nombre, el saludo es genérico. */
 export function greetingFor(fullName: string | undefined | null): string {
   const first = fullName?.trim().split(/\s+/)[0];
   return first
-    ? `¡Hola, ${first}! ¿En qué podemos ayudarle hoy?`
-    : "¡Hola! ¿En qué podemos ayudarle hoy?";
+    ? `¡Hola, ${first}! Estoy aquí para ayudarte a comprender tu seguro y aprovechar tus beneficios. ¿En qué puedo ayudarte hoy?`
+    : "¡Hola! Estoy aquí para ayudarte a comprender tu seguro y aprovechar tus beneficios. ¿En qué puedo ayudarte hoy?";
 }

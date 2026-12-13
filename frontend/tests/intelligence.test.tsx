@@ -996,7 +996,7 @@ describe("utilidades y navegación", () => {
   });
 
   it.each([
-    ["insured", ["SeguroChat", "Centro de ayuda", "Mis beneficios"]],
+    ["insured", ["Centro de ayuda", "Mis beneficios"]],
     ["insurer_manager", ["Base de conocimiento"]],
     ["platform_admin", ["Base de conocimiento"]],
   ])("añade la navegación del rol %s", (role, links) => {
@@ -1011,14 +1011,13 @@ describe("utilidades y navegación", () => {
     );
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Agentes IA" }),
+    ).not.toBeInTheDocument();
     if (role === "insured")
       expect(
-        screen.getByRole("link", { name: "Agentes IA" }),
+        screen.getByRole("button", { name: /Abrir SeguroChat/ }),
       ).toBeInTheDocument();
-    else
-      expect(
-        screen.queryByRole("link", { name: "Agentes IA" }),
-      ).not.toBeInTheDocument();
   });
 });
 
@@ -1052,7 +1051,7 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
   renderCopilot();
   expect(
     await screen.findByRole("heading", {
-      name: "¡Hola, Persona! ¿En qué podemos ayudarle hoy?",
+      name: /¡Hola, Persona! Estoy aquí para ayudarte/,
     }),
   ).toBeInTheDocument();
   expect(
@@ -1065,10 +1064,12 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
     screen.getByRole("list", { name: "Preguntas sugeridas" }),
   ).getAllByRole("button");
   expect(suggestions.map((button) => button.textContent)).toEqual([
-    "¿Qué cubre mi seguro?",
-    "¿Cuánto debo pagar de deducible?",
-    "¿Qué no cubre mi póliza?",
-    "¿Cómo solicito un reembolso?",
+    "Consultar mis coberturas",
+    "¿Qué no cubre mi seguro?",
+    "Consultar una atención médica",
+    "Ayuda con un reembolso",
+    "Requisitos y documentos",
+    "Orientación sobre mi seguro",
   ]);
   await waitFor(() => expect(suggestions[0]).toBeEnabled());
   await user.click(suggestions[0]);
@@ -1077,7 +1078,7 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
     expect(ai.sendMessage).toHaveBeenCalledWith(
       "token",
       "conv-1",
-      "¿Qué cubre mi seguro?",
+      "Consultar mis coberturas",
     ),
   );
   expect(ai.sendMessage).toHaveBeenCalledTimes(1);
@@ -1094,7 +1095,7 @@ test("sin nombre el saludo es genérico", async () => {
   renderCopilot();
   expect(
     await screen.findByRole("heading", {
-      name: "¡Hola! ¿En qué podemos ayudarle hoy?",
+      name: /¡Hola! Estoy aquí para ayudarte/,
     }),
   ).toBeInTheDocument();
 });
