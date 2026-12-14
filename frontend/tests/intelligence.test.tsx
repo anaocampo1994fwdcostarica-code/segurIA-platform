@@ -923,7 +923,7 @@ describe("M04 Asistente", () => {
       within(log).getByRole("link", { name: /Abrir fuente/ }),
     ).toHaveAttribute("href", "https://example.test/fuente");
     expect(
-      within(log).getByText("Respuesta simulada, sin modelo de IA"),
+      within(log).getByText("Respuesta basada en su póliza guardada"),
     ).toBeInTheDocument();
     expect(input).toHaveValue("");
 
@@ -933,10 +933,8 @@ describe("M04 Asistente", () => {
       await within(log).findByText(/No hay información suficiente/),
     ).toBeInTheDocument();
     expect(
-      within(log).getByText(
-        "Respuesta basada en su póliza guardada",
-      ),
-    ).toBeInTheDocument();
+      within(log).getAllByText("Respuesta basada en su póliza guardada"),
+    ).toHaveLength(2);
 
     await user.click(
       screen.getByRole("button", { name: /^Eliminar conversación/ }),
@@ -1270,9 +1268,7 @@ test("una respuesta determinista muestra el texto primero y agrupa los puntos po
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
   expect(
-    within(log).getByText(
-      "Respuesta basada en su póliza guardada",
-    ),
+    within(log).getByText("Respuesta basada en su póliza guardada"),
   ).toBeInTheDocument();
   // El aviso repetido por el servidor se muestra una sola vez.
   expect(within(log).getAllByText(answered.disclaimer)).toHaveLength(1);

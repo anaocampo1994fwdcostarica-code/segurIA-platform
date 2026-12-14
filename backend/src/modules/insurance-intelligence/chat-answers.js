@@ -210,7 +210,12 @@ async function benefitAnswer(data, intent, message) {
     detail = `podría usar hasta ${first.limit.text} en ${lower(first.name)}.${usageText(first) || ' No tiene usos registrados en SegurIA.'}`;
   } else if (first) {
     label = 'Cubierto';
-    detail = `su póliza incluye ${listed}.${conditions}`;
+    // Preguntó por sesiones y el documento fija un monto, no una cantidad: se dice.
+    const noCount =
+      /sesion/.test(plain(message)) && found.every((item) => item.limit?.kind !== 'count')
+        ? ' Su póliza no indica un número de sesiones.'
+        : '';
+    detail = `su póliza incluye ${listed}.${conditions}${noCount}`;
   } else {
     label = 'Pendiente de información';
     detail = `no encontré ${service?.label ?? 'ese servicio'} como beneficio específico en su póliza. Esto no significa que no esté cubierto: confírmelo con su aseguradora.`;
@@ -413,8 +418,19 @@ async function moneyAnswer(data, intent) {
         : `${lower(item.name)} con límite ${item.limit?.text ?? 'no indicado'}`;
     });
     const outside = coinsurance && factText(params.coinsurance.out);
+    // Sin copago ni límite propios, el titular son las reglas generales, en el orden en que se aplican.
+    const general =
+      own.every((item) => !factText(item.copay.in) && !item.limit?.text) && [deductible, coinsurance].filter(Boolean);
+    if (intent.service === 'consult' && !own.length && rows.length)
+      return done(
+        `Copago en la Red Preferente: ${rows.map((row) => `${copayName(row)} ${row.inside}`).join('; ')}. Fuera de la red: ${rows[0].outside}.`,
+        rows.map((row) => copayPoint(data, row)),
+        { needsConfirmation: ['Para calcular su caso use Estimar costos.'] },
+      );
     return done(
-      own.length
+      own.length && general?.length
+        ? `Para ${service.label}, se aplica primero el deducible y luego el coaseguro. ${general.map((pair) => pair.text).join('. ')}.`
+        : own.length
         ? `Para ${service.label}, su póliza indica: ${joined(parts)}.${outside ? ` Fuera de la red se reembolsa con coaseguro del ${outside} después del deducible.` : ''}`
         : `Su póliza no fija un valor propio para ${service.label}; aplican el deducible y el coaseguro generales.`,
       [
