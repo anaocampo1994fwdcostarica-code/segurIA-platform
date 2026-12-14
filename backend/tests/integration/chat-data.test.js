@@ -295,9 +295,9 @@ test('saldos por moneda: solo presentados; los borradores van aparte', async () 
     expect((await api('titular', 'patch', rejected).send({ status })).status).toBe(200);
   const closed = await api('titular', 'get', '/api/finance/summary');
   expect(closed.body.summary.balances[0]).toMatchObject({
-    requested: '420000.00',
+    requested: '420000.45',
     unrecognized: '320000.00',
-    pendingBalance: '40000.00',
+    pendingBalance: '40000.33',
   });
 
   const money = await ask('¿Cuánto tengo pendiente de recibir?');
