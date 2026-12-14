@@ -55,7 +55,7 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     {
       title: "Servicios",
       items: [
-        item("/asegurado/proveedores", "Red de atención", "providers"),
+        item("/asegurado/red-atencion", "Red de atención", "providers"),
         item("/asegurado/finanzas", "Mis finanzas", "finance"),
         item("/asegurado/asistencia", "Asistencias", "assistance"),
       ],

@@ -35,6 +35,11 @@ const PATHS = {
   collapse: "M12 6l-6 6 6 6M19 6l-6 6 6 6",
   expand: "M5 6l6 6-6 6M12 6l6 6-6 6",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  check: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M8 12.5l2.7 2.7L16 9.8",
+  clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 7v5l3.5 2",
+  health:
+    "M12 20s-8-4.7-8-10.5C4 6.5 6 5 8.2 5c1.7 0 3 .9 3.8 2.2C12.8 5.9 14.1 5 15.8 5 18 5 20 6.5 20 9.5 20 15.3 12 20 12 20M6 12h3l1.5-2.5 2.5 5 1.5-2.5H18",
+  car: "M5 11l2-5h10l2 5M3 11h18v6H3zM6 17v2M18 17v2M7 14h.01M17 14h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

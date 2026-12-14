@@ -30,6 +30,8 @@ function serializeProvider(row, includeContacts = true) {
     organizationId: row.organizationId,
     name: row.name,
     category: row.category,
+    policyType: row.policyType,
+    details: row.details ?? {},
     specialty: row.specialty,
     services: row.services,
     location: row.location,
@@ -49,10 +51,29 @@ function serializeProvider(row, includeContacts = true) {
 }
 
 const providerInclude = [{ model: AssistanceContact, as: 'contacts', where: { isActive: true }, required: false }];
+// Se calcula al usarse: el módulo se puede cargar con los modelos simulados.
+const legacyProviderAttributes = () =>
+  Object.keys(AssistanceProvider.rawAttributes).filter((name) => !['policyType', 'details'].includes(name));
+const hasMedicalColumns = async () => {
+  const columns = await AssistanceProvider.sequelize.getQueryInterface().describeTable('assistance_providers');
+  return Boolean(columns.policy_type && columns.details);
+};
+const migrationPending = () =>
+  new AppError(503, 'PROVIDER_SCHEMA_PENDING', 'La red de atención requiere actualizar el esquema de proveedores');
 
 async function listPublicProviders(ctx, filter = {}) {
   ownerScope(ctx);
-  const linked = await policies.listLinkedInsurers(ctx);
+  const extended = await hasMedicalColumns();
+  if (filter.policyType && !extended) throw migrationPending();
+  const linked = filter.policyType
+    ? [
+        ...new Set(
+          (await policies.list(ctx))
+            .filter((policy) => policy.policyType === filter.policyType && policy.insurerOrganizationId)
+            .map((policy) => policy.insurerOrganizationId),
+        ),
+      ]
+    : await policies.listLinkedInsurers(ctx);
   const requested = filter.organizationId ? linked.filter((id) => id === filter.organizationId) : linked;
   // Una aseguradora desactivada deja de publicar su directorio.
   const active = await Promise.all(requested.map((id) => organizations.getActiveOrganization(id)));
@@ -77,12 +98,15 @@ async function listPublicProviders(ctx, filter = {}) {
             },
           ]
         : []),
+      // Los proveedores sin ramo se muestran, rotulados en pantalla como «ramo no especificado».
+      ...(filter.policyType ? [{ [Op.or]: [{ policyType: filter.policyType }, { policyType: null }] }] : []),
     ],
     ...(filter.category && { category: filter.category }),
   };
   if (!where.organizationId[Op.in].length) return [];
   const rows = await AssistanceProvider.findAll({
     where,
+    ...(!extended && { attributes: legacyProviderAttributes() }),
     include: providerInclude,
     order: [['name', 'ASC']],
     limit: 100,
@@ -161,8 +185,10 @@ async function getAssistanceOverview(ctx, { policyType } = {}) {
 async function listManaged(ctx) {
   const organizationId = organizationScope(ctx).organizationId;
   const organization = await organizations.getActiveOrganization(organizationId);
+  const extended = await hasMedicalColumns();
   const rows = await AssistanceProvider.findAll({
     where: { organizationId },
+    ...(!extended && { attributes: legacyProviderAttributes() }),
     include: [{ model: AssistanceContact, as: 'contacts', required: false }],
     order: [['name', 'ASC']],
     limit: 200,
@@ -172,6 +198,7 @@ async function listManaged(ctx) {
 
 async function createProvider(ctx, input) {
   const { organizationId } = organizationScope(ctx);
+  if (!(await hasMedicalColumns()) && (input.policyType || input.details)) throw migrationPending();
   const row = await AssistanceProvider.create({
     ...Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'verificationConfirmed')),
     organizationId,
@@ -184,7 +211,12 @@ async function createProvider(ctx, input) {
 
 async function updateProvider(ctx, providerId, input) {
   const { organizationId } = organizationScope(ctx);
-  const row = await AssistanceProvider.findOne({ where: { id: providerId, organizationId } });
+  const extended = await hasMedicalColumns();
+  if (!extended && ('policyType' in input || 'details' in input)) throw migrationPending();
+  const row = await AssistanceProvider.findOne({
+    where: { id: providerId, organizationId },
+    ...(!extended && { attributes: legacyProviderAttributes() }),
+  });
   if (!row) throw notFound();
   const { verificationConfirmed, ...changes } = input;
   const { effectiveFrom, effectiveUntil } = { ...row.get({ plain: true }), ...changes };
@@ -198,7 +230,11 @@ async function updateProvider(ctx, providerId, input) {
 
 async function createContact(ctx, providerId, input) {
   const { organizationId } = organizationScope(ctx);
-  const provider = await AssistanceProvider.findOne({ where: { id: providerId, organizationId } });
+  const extended = await hasMedicalColumns();
+  const provider = await AssistanceProvider.findOne({
+    where: { id: providerId, organizationId },
+    ...(!extended && { attributes: legacyProviderAttributes() }),
+  });
   if (!provider) throw notFound();
   const row = await AssistanceContact.create({
     ...Object.fromEntries(Object.entries(input).filter(([key]) => key !== 'verificationConfirmed')),

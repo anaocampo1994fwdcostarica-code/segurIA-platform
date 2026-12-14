@@ -8,6 +8,7 @@ export const ROLE_ROUTES = {
     "/asegurado",
     "/asegurado/asistencia",
     "/asegurado/proveedores",
+    "/asegurado/red-atencion",
     "/asegurado/polizas",
     "/asegurado/beneficios",
     "/asegurado/estimar-costos",

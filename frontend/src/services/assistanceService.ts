@@ -23,6 +23,25 @@ export interface AssistanceProvider {
   organizationName?: string | null;
   name: string;
   category: string;
+  policyType?: PolicyType | null;
+  details?: {
+    provinceCode?: string | null;
+    cantonCode?: string | null;
+    districtCode?: string | null;
+    address?: string | null;
+    hours?: string | null;
+    website?: string | null;
+    paymentMode?: "direct" | "reimbursement" | "both" | "unknown";
+    appointmentRequired?: boolean | null;
+    preauthorization?: string | null;
+    requirements?: string | null;
+    plans?: string[];
+    recognizedRate?: {
+      amount: number;
+      currency: "CRC" | "USD";
+      effectiveUntil: string;
+    } | null;
+  };
   specialty: string | null;
   services: string[];
   location: string | null;
@@ -72,7 +91,12 @@ export const getAssistance = (token: string, policyType?: PolicyType) =>
   );
 export const getProviders = (
   token: string,
-  filters: { category?: string; q?: string; service?: string } = {},
+  filters: {
+    category?: string;
+    q?: string;
+    service?: string;
+    policyType?: PolicyType;
+  } = {},
 ) => {
   const query = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => Boolean(value)) as Array<

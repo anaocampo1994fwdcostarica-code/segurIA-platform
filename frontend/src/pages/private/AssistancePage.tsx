@@ -19,6 +19,85 @@ import { useResource } from "../../hooks/useResource";
 import { useAction } from "../../hooks/useAction";
 import * as assistance from "../../services/assistanceService";
 import { formatDate } from "../../utils/format";
+import territories from "../../data/costaRicaTerritories.json";
+
+function ProviderTerritoryFields({
+  details,
+}: {
+  details?: assistance.AssistanceProvider["details"];
+}) {
+  const [province, setProvince] = useState(details?.provinceCode ?? "");
+  const [canton, setCanton] = useState(details?.cantonCode ?? "");
+  const [district, setDistrict] = useState(details?.districtCode ?? "");
+  const provinces = [...new Set(territories.map((item) => item.provinceCode))];
+  const cantons = [
+    ...new Set(
+      territories
+        .filter((item) => item.provinceCode === province)
+        .map((item) => item.cantonCode),
+    ),
+  ];
+  return (
+    <>
+      <label>
+        Provincia
+        <select
+          name="provinceCode"
+          value={province}
+          onChange={(event) => {
+            setProvince(event.target.value);
+            setCanton("");
+            setDistrict("");
+          }}
+        >
+          <option value="">Por confirmar</option>
+          {provinces.map((code) => (
+            <option key={code} value={code}>
+              {territories.find((item) => item.provinceCode === code)?.province}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Cantón
+        <select
+          name="cantonCode"
+          value={canton}
+          disabled={!province}
+          onChange={(event) => {
+            setCanton(event.target.value);
+            setDistrict("");
+          }}
+        >
+          <option value="">Por confirmar</option>
+          {cantons.map((code) => (
+            <option key={code} value={code}>
+              {territories.find((item) => item.cantonCode === code)?.canton}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label>
+        Distrito
+        <select
+          name="districtCode"
+          value={district}
+          disabled={!canton}
+          onChange={(event) => setDistrict(event.target.value)}
+        >
+          <option value="">Por confirmar</option>
+          {territories
+            .filter((item) => item.cantonCode === canton)
+            .map((item) => (
+              <option key={item.districtCode} value={item.districtCode}>
+                {item.district}
+              </option>
+            ))}
+        </select>
+      </label>
+    </>
+  );
+}
 
 /** Sugerencias de catálogo: complementan los valores ya usados, nunca impiden texto libre. */
 const loadCatalogs = async (token: string) => {
@@ -197,6 +276,36 @@ export default function AssistancePage() {
       name,
       dataOrigin: String(data.get("dataOrigin")),
       category: String(data.get("category")),
+      policyType: String(data.get("policyType") || "") || null,
+      details: {
+        provinceCode: String(data.get("provinceCode") || "") || null,
+        cantonCode: String(data.get("cantonCode") || "") || null,
+        districtCode: String(data.get("districtCode") || "") || null,
+        address: String(data.get("address") || "") || null,
+        hours: String(data.get("hours") || "") || null,
+        website: String(data.get("website") || "") || null,
+        paymentMode: String(data.get("paymentMode") || "unknown"),
+        appointmentRequired:
+          data.get("appointmentRequired") === "yes"
+            ? true
+            : data.get("appointmentRequired") === "no"
+              ? false
+              : null,
+        preauthorization: String(data.get("preauthorization") || "") || null,
+        requirements: String(data.get("requirements") || "") || null,
+        plans: String(data.get("plans") || "")
+          .split(",")
+          .map((item) => item.trim())
+          .filter(Boolean),
+        recognizedRate:
+          data.get("rateAmount") && data.get("rateUntil")
+            ? {
+                amount: Number(data.get("rateAmount")),
+                currency: String(data.get("rateCurrency") || "CRC"),
+                effectiveUntil: String(data.get("rateUntil")),
+              }
+            : null,
+      },
       specialty: String(data.get("specialty") || "") || null,
       services: [
         ...new Set(
@@ -214,6 +323,7 @@ export default function AssistancePage() {
       sourceUrl: String(data.get("sourceUrl") || "") || null,
       sourceUpdatedAt: String(data.get("sourceUpdatedAt")),
       effectiveFrom: String(data.get("effectiveFrom")),
+      effectiveUntil: String(data.get("effectiveUntil") || "") || null,
       visibility: String(data.get("visibility")),
       verificationConfirmed: data.get("verificationConfirmed") === "on",
     };
@@ -224,6 +334,8 @@ export default function AssistancePage() {
           ? assistance.updateProvider(token, editingProvider.id, {
               name: value.name,
               category: value.category,
+              policyType: value.policyType,
+              details: value.details,
               specialty: value.specialty,
               services: value.services,
               location: value.location,
@@ -232,6 +344,7 @@ export default function AssistancePage() {
               sourceUrl: value.sourceUrl,
               sourceUpdatedAt: value.sourceUpdatedAt,
               effectiveFrom: value.effectiveFrom,
+              effectiveUntil: value.effectiveUntil,
               visibility: value.visibility,
               verificationConfirmed: true,
             })
@@ -391,6 +504,20 @@ export default function AssistancePage() {
                 </datalist>
               </label>
               <label>
+                Ramo del proveedor
+                <select
+                  name="policyType"
+                  defaultValue={editingProvider?.policyType ?? ""}
+                >
+                  <option value="">Sin clasificar</option>
+                  <option value="medical">Médico</option>
+                  <option value="auto">Automóvil</option>
+                  <option value="life">Vida</option>
+                  <option value="travel">Viaje</option>
+                  <option value="home">Hogar</option>
+                </select>
+              </label>
+              <label>
                 Especialidad del proveedor
                 <input
                   name="specialty"
@@ -480,6 +607,127 @@ export default function AssistancePage() {
               <p>
                 Ingrese únicamente ubicaciones confirmadas por su organización.
               </p>
+              <ProviderTerritoryFields
+                key={editingProvider?.id ?? "new"}
+                details={editingProvider?.details}
+              />
+              <label>
+                Dirección confirmada
+                <input
+                  name="address"
+                  maxLength={300}
+                  defaultValue={editingProvider?.details?.address ?? ""}
+                />
+              </label>
+              <label>
+                Horario confirmado
+                <input
+                  name="hours"
+                  maxLength={300}
+                  defaultValue={editingProvider?.details?.hours ?? ""}
+                />
+              </label>
+              <label>
+                Sitio web
+                <input
+                  name="website"
+                  type="url"
+                  defaultValue={editingProvider?.details?.website ?? ""}
+                />
+              </label>
+              <label>
+                Modalidad de atención
+                <select
+                  name="paymentMode"
+                  defaultValue={
+                    editingProvider?.details?.paymentMode ?? "unknown"
+                  }
+                >
+                  <option value="unknown">Por confirmar</option>
+                  <option value="direct">Pago directo</option>
+                  <option value="reimbursement">Pago por reembolso</option>
+                  <option value="both">Ambas</option>
+                </select>
+              </label>
+              <label>
+                Atención previa cita
+                <select
+                  name="appointmentRequired"
+                  defaultValue={
+                    editingProvider?.details?.appointmentRequired === true
+                      ? "yes"
+                      : editingProvider?.details?.appointmentRequired === false
+                        ? "no"
+                        : "unknown"
+                  }
+                >
+                  <option value="unknown">Por confirmar</option>
+                  <option value="yes">Sí</option>
+                  <option value="no">No</option>
+                </select>
+              </label>
+              <label>
+                Preautorización documentada
+                <input
+                  name="preauthorization"
+                  maxLength={300}
+                  defaultValue={
+                    editingProvider?.details?.preauthorization ?? ""
+                  }
+                />
+              </label>
+              <label>
+                Requisitos documentados
+                <textarea
+                  name="requirements"
+                  maxLength={1000}
+                  defaultValue={editingProvider?.details?.requirements ?? ""}
+                />
+              </label>
+              <label>
+                Planes confirmados (separados por coma)
+                <input
+                  name="plans"
+                  defaultValue={
+                    editingProvider?.details?.plans?.join(", ") ?? ""
+                  }
+                />
+              </label>
+              <label>
+                Tarifa reconocida (si está confirmada)
+                <input
+                  name="rateAmount"
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  defaultValue={
+                    editingProvider?.details?.recognizedRate?.amount ?? ""
+                  }
+                />
+              </label>
+              <label>
+                Moneda
+                <select
+                  name="rateCurrency"
+                  defaultValue={
+                    editingProvider?.details?.recognizedRate?.currency ?? "CRC"
+                  }
+                >
+                  <option value="CRC">CRC</option>
+                  <option value="USD">USD</option>
+                </select>
+              </label>
+              <label>
+                Vigencia de tarifa
+                <input
+                  name="rateUntil"
+                  type="date"
+                  defaultValue={
+                    editingProvider?.details?.recognizedRate?.effectiveUntil ??
+                    ""
+                  }
+                />
+              </label>
             </fieldset>
             <fieldset className="provider-form__section">
               <legend>3. Información y vigencia</legend>
@@ -522,6 +770,12 @@ export default function AssistancePage() {
                 type="date"
                 defaultValue={editingProvider?.effectiveFrom}
                 required
+              />
+              <FormField
+                name="effectiveUntil"
+                label="Fin de vigencia (opcional)"
+                type="date"
+                defaultValue={editingProvider?.effectiveUntil ?? ""}
               />
             </fieldset>
             <fieldset className="provider-form__section">
@@ -802,6 +1056,7 @@ export default function AssistancePage() {
             {providers.map((provider) => (
               <article className="dashboard-info-card" key={provider.id}>
                 <h3>{provider.name}</h3>
+                {!provider.policyType && <p>ramo no especificado</p>}
                 {provider.organizationName && (
                   <p>{provider.organizationName}</p>
                 )}

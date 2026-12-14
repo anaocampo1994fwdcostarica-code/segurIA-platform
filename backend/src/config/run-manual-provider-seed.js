@@ -7,26 +7,46 @@ const { ORGANIZATIONS, USERS, validateTarget, validateMigrationNames } = require
 const SOURCE = 'SegurIA · directorio de demostración v1 · sin convenios reales';
 const PROVINCES = ['San José', 'Alajuela', 'Cartago', 'Heredia', 'Guanacaste', 'Puntarenas', 'Limón'];
 const TYPES = [
-  ['Hospital', 'Hospital Horizonte', 'Medicina integral', ['Hospitalización', 'Consulta médica']],
-  ['Clínica', 'Clínica Brisa Clara', 'Atención ambulatoria', ['Consulta general', 'Procedimientos ambulatorios']],
-  ['Laboratorio', 'Laboratorio Prisma', 'Análisis clínicos', ['Exámenes de laboratorio']],
-  ['Diagnóstico por imágenes', 'Centro Imagen Aurora', 'Radiología', ['Radiografía', 'Ultrasonido']],
-  ['Farmacia', 'Farmacia Sendero', 'Orientación farmacéutica', ['Dispensación de medicamentos']],
-  ['Consultorio', 'Consultorio Alborada', 'Medicina general', ['Consulta general', 'Orientación a especialistas']],
+  ['Hospital', 'Hospital Horizonte', 'Medicina integral', ['Hospitalización', 'Consulta médica'], 'medical'],
+  [
+    'Clínica',
+    'Clínica Brisa Clara',
+    'Atención ambulatoria',
+    ['Consulta general', 'Procedimientos ambulatorios'],
+    'medical',
+  ],
+  ['Laboratorio', 'Laboratorio Prisma', 'Análisis clínicos', ['Exámenes de laboratorio'], 'medical'],
+  ['Diagnóstico por imágenes', 'Centro Imagen Aurora', 'Radiología', ['Radiografía', 'Ultrasonido'], 'medical'],
+  ['Farmacia', 'Farmacia Sendero', 'Orientación farmacéutica', ['Dispensación de medicamentos'], 'medical'],
+  [
+    'Consultorio',
+    'Consultorio Alborada',
+    'Medicina general',
+    ['Consulta general', 'Orientación a especialistas'],
+    'medical',
+  ],
   [
     'Taller automotriz',
     'Taller Ruta Serena',
     'Mecánica automotriz',
     ['Reparación de vehículos', 'Valoración de daños'],
+    'auto',
   ],
-  ['Grúa', 'Grúas Camino Claro', 'Traslado vehicular', ['Traslado de vehículo']],
-  ['Asistencia vial', 'Asistencia Vía Abierta', 'Apoyo en carretera', ['Cambio de llanta', 'Apoyo por batería']],
-  ['Asistencia para el hogar', 'Hogar Buen Rumbo', 'Mantenimiento del hogar', ['Fontanería', 'Cerrajería']],
+  ['Grúa', 'Grúas Camino Claro', 'Traslado vehicular', ['Traslado de vehículo'], 'auto'],
+  [
+    'Asistencia vial',
+    'Asistencia Vía Abierta',
+    'Apoyo en carretera',
+    ['Cambio de llanta', 'Apoyo por batería'],
+    'auto',
+  ],
+  ['Asistencia para el hogar', 'Hogar Buen Rumbo', 'Mantenimiento del hogar', ['Fontanería', 'Cerrajería'], 'home'],
   [
     'Orientación en seguros',
     'Orientación Destino Seguro',
     'Seguros de viaje y vida',
     ['Orientación sobre viaje', 'Orientación sobre trámites de vida'],
+    'travel',
   ],
 ];
 const IDENTITY = `SELECT current_database() AS database, current_user AS "currentUser", session_user AS "sessionUser",
@@ -45,7 +65,7 @@ const FIXTURES = ORGANIZATIONS.flatMap((organization) =>
   PROVINCES.flatMap((province, provinceIndex) =>
     Array.from({ length: 3 }, (_, slot) => {
       const index = provinceIndex * 3 + slot;
-      const [category, name, specialty, services] = TYPES[index % TYPES.length];
+      const [category, name, specialty, services, policyType] = TYPES[index % TYPES.length];
       const id = fixtureId(`${organization.key}:${index}`);
       return {
         id,
@@ -57,6 +77,7 @@ const FIXTURES = ORGANIZATIONS.flatMap((organization) =>
         category,
         specialty,
         services,
+        policyType,
         province,
         email: `directorio.${organization.key}.${index}@example.test`,
         visibility: index === 20 ? 'organization' : 'insured',
@@ -112,8 +133,8 @@ async function seedProviders(client, action = 'status') {
         await client.query(
           `INSERT INTO public.assistance_providers
           (id,organization_id,data_origin,name,category,specialty,services,location,service_area,source_name,source_updated_at,
-           verified_at,verified_by_user_id,effective_from,effective_until,visibility,status)
-          VALUES ($1,$2,'synthetic',$3,$4,$5,$6::jsonb,$7,$7,$8,'2026-12-09',now(),$9,'2026-01-01','2030-12-31',$10,'active')`,
+           verified_at,verified_by_user_id,effective_from,effective_until,visibility,status,policy_type)
+          VALUES ($1,$2,'synthetic',$3,$4,$5,$6::jsonb,$7,$7,$8,'2026-12-09',now(),$9,'2026-01-01','2030-12-31',$10,'active',$11)`,
           [
             fixture.id,
             owner.organization_id,
@@ -125,6 +146,7 @@ async function seedProviders(client, action = 'status') {
             SOURCE,
             owner.manager_id,
             fixture.visibility,
+            fixture.policyType,
           ],
         );
         inserted += 1;
