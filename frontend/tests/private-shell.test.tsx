@@ -99,17 +99,14 @@ test.each<UserRole>(["insured", "insurer_manager", "platform_admin"])(
     expect(screen.getAllByRole("main")).toHaveLength(1);
   },
 );
-test("el asegurado ve Notificaciones con el conteo de la bandeja compartida", async () => {
+test("el asegurado ve la campanita sin enlace lateral de Notificaciones", async () => {
   await renderShell("insured");
-  const link = await screen.findByRole("link", { name: /Notificaciones/ });
-  expect(link).toHaveAttribute("href", "/asegurado/notificaciones");
-  expect(within(link).getByText("1")).toHaveAttribute(
-    "aria-label",
-    "1 sin leer",
-  );
-  expect(within(nav()).queryByRole("link", { name: /Notificaciones/ })).toBe(
-    link,
-  );
+  expect(
+    await screen.findByRole("button", { name: /Notificaciones: 1 sin leer/ }),
+  ).toBeInTheDocument();
+  expect(
+    within(nav()).queryByRole("link", { name: /Notificaciones/ }),
+  ).not.toBeInTheDocument();
 });
 test("marca la secciÃ³n activa", async () => {
   await renderShell("insured", "/asegurado/polizas/abc");

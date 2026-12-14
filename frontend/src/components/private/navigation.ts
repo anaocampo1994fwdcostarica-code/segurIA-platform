@@ -71,7 +71,6 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
       title: "Cuenta",
       items: [
         item("/mi-cuenta", "Mi cuenta", "account"),
-        item("/asegurado/notificaciones", "Notificaciones", "bell"),
         item("/asegurado/privacidad", "Privacidad", "privacy"),
       ],
     },
