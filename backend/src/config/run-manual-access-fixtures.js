@@ -34,8 +34,8 @@ const USERS = Object.freeze([
   {
     key: 'insured-a',
     email: 'asegurado.a@example.test',
-    name: 'Valeria Solís',
-    legacyName: 'Asegurado Sintético A',
+    name: 'Daniela Mora Rojas',
+    legacyName: 'Valeria Solís',
     role: 'insured',
   },
   {
