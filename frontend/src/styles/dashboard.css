@@ -208,6 +208,13 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   max-width: none;
   background: #fff;
 }
+.private-main .insured-dashboard > .dash-hero {
+  width: 100%;
+  max-width: none;
+  margin-inline: 0;
+  justify-self: stretch;
+  box-sizing: border-box;
+}
 .private-layout:has(.insured-dashboard),
 .private-column:has(.insured-dashboard),
 .private-main:has(.insured-dashboard) {
