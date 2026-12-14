@@ -21,9 +21,12 @@ const SECTIONS = [
   ['skip', /definicion|glosario|terminologia|ejemplo|contacto|terminacion/],
   [
     'economic',
-    /resumen|datos clave|condiciones (particulares|economicas)|suma maxima|limites? asegurados?|montos? asegurados?|deducible|coaseguro|copago/,
+    /resumen|datos clave|condiciones (particulares|economicas)|suma maxima|sumas aseguradas|participacion del asegurado|limites? asegurados?|montos? asegurados?|deducible|coaseguro|copago/,
   ],
-  ['requirement', /obligacion|requisito|reclamo|reclamacion|reembolso|autorizacion|procedimiento|como (usar|utilizar|presentar)/],
+  [
+    'requirement',
+    /obligacion|requisito|reclamo|reclamacion|reembolso|autorizacion|procedimiento|como (usar|utilizar|presentar)/,
+  ],
   ['coverage', /beneficio|cobertura/],
 ];
 const SUMMARY_SECTION = /resumen (para|del) |datos clave/;
@@ -55,7 +58,8 @@ const NAMED_HEADING = /^(seccion|articulo|capitulo) +[\divxl]+\b/;
 const BARE_HEADING =
   /^(exclusiones|coberturas|beneficios|periodos? de (espera|carencia)|requisitos|obligaciones|procedimiento de reclamo|glosario|definiciones)\b[^.:]*:?$/;
 const TABLE_HEADER = /^(concepto|beneficio|cobertura|dato clave|servicio|descripcion)s?$/;
-const TABLE_ROW_START = /^(?:suma maxima|limite|tope|deducible|coaseguro|copago|periodo de espera|plazo de espera|requisito|aviso)\b/i;
+const TABLE_ROW_START =
+  /^(?:suma maxima|limite|tope|deducible|coaseguro|copago|periodo de espera|plazo de espera|requisito|aviso)\b/i;
 const MONEY = /(₡|CRC|US\$|USD)\s?(\d{1,3}(?:[\s.]\d{3})+|\d+)(?!\d)/g;
 
 function moneyIn(text) {
@@ -276,7 +280,11 @@ function readClauses(pages, { rows = false } = {}) {
       const isRow = cells.length > 1;
       const isItem = ITEM.test(block);
       if (section === 'economic') {
-        const concept = isRow && CONCEPTS.find(([, pattern]) => pattern.test(plain(cells[0])));
+        // «Consulta general en red ⇥ Copago fijo de ₡5.000»: el concepto está en la segunda celda.
+        const concept =
+          isRow &&
+          (CONCEPTS.find(([, pattern]) => pattern.test(plain(cells[0]))) ??
+            (/^copago /.test(plain(cells[1])) ? ['copay'] : null));
         if (concept)
           add(
             concept[0],
@@ -293,7 +301,13 @@ function readClauses(pages, { rows = false } = {}) {
       if (section === 'coverage' && !isRow && !isItem) continue;
       // Un renglón que empieza en minúscula continúa el ítem anterior de la lista.
       const previous = clauses.at(-1);
-      if (!isRow && !isItem && /^\p{Ll}/u.test(quote) && previous?.pageNumber === pageNumber && ITEM.test(previous.quote)) {
+      if (
+        !isRow &&
+        !isItem &&
+        /^\p{Ll}/u.test(quote) &&
+        previous?.pageNumber === pageNumber &&
+        ITEM.test(previous.quote)
+      ) {
         previous.quote = `${previous.quote} ${quote}`.slice(0, 2000);
         previous.title = previous.quote.slice(0, 200);
         continue;

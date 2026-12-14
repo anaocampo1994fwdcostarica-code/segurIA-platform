@@ -45,6 +45,7 @@ const mask = (value) => `••••${value.replace(/[^\p{L}\p{N}]/gu, '').slic
 /** Solo las dos primeras páginas (allí van las condiciones particulares); manda la portada. */
 function policyData(pages, { policyNumber } = {}) {
   const found = { insurer: null, product: null, policyNumber: null, validity: null, premium: null };
+  const dates = {};
   const put = (key, value, pageNumber) => {
     if (!NOT_A_VALUE.test(plain(value))) found[key] ??= { value: value.slice(0, 200), pageNumber };
   };
@@ -55,10 +56,19 @@ function policyData(pages, { policyNumber } = {}) {
       const label = plain(labelled[0]);
       for (const [key, pattern] of Object.entries(LABELS))
         if (pattern.test(label)) put(key, flat(labelled[1]), pageNumber);
+      const bound = /^(inicio|finalizacion)( de( la)? vigencia)?$/.exec(label)?.[1];
+      const date = bound && /\d{2}\/\d{2}\/\d{4}/.exec(labelled[1])?.[0];
+      if (date) dates[bound === 'inicio' ? 'start' : 'end'] ??= { value: date, pageNumber };
     }
     for (const line of text.split('\n'))
       if (!line.includes('\t') && INSURER_LINE.test(plain(line))) put('insurer', flat(line), pageNumber);
   }
+  // Sin línea de «Vigencia», las fechas de inicio y finalización de la carátula la forman.
+  if (!found.validity && dates.start)
+    found.validity = {
+      value: dates.end ? `Del ${dates.start.value} al ${dates.end.value}` : `Desde el ${dates.start.value}`,
+      pageNumber: dates.start.pageNumber,
+    };
   if (found.policyNumber) {
     // Las páginas llegan minimizadas: si el número ya venía registrado, se usa ese.
     const written = found.policyNumber.value;
