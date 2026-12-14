@@ -98,7 +98,7 @@ jobs:
       - name: Pruebas unitarias y de integración con cobertura combinada
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-        run: npm run test:coverage
+        run: npm run test:coverage -- --detectOpenHandles
       - name: Publicar cobertura backend combinada
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
