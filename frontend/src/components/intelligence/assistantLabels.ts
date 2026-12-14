@@ -13,7 +13,8 @@ export function originLabel(reply: ChatReply): string {
       : "Generada con IA";
   if (reply.mode === "simulated")
     return `${subject} simulada, sin modelo de IA`;
-  return "Respuesta de SegurIA, sin consultar un modelo de IA";
+  // Modo «none»: respuesta determinista a partir de lo que ya está guardado.
+  return "Respuesta basada en su póliza guardada";
 }
 
 export const SUGGESTIONS = [

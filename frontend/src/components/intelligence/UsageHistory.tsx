@@ -6,12 +6,14 @@ import LoadState from "./LoadState";
 import { areaLabel, STATUS_LABELS } from "./labels";
 import { formatDateTime } from "../../utils/format";
 
+/** Cómo se respondió; un fallo del modelo no se rotula como respuesta suya. */
 function origin(item: Interaction) {
   if (item.mode === "none" || item.promptVersion === "sin-llamada")
-    return "Preparado por SegurIA, sin modelo de IA";
-  if (item.mode === "simulated") return "Simulado";
-  if (item.status === "provider_error") return "No se pudo completar";
-  return "Procesado con inteligencia artificial";
+    return "Sin modelo (determinista)";
+  if (item.mode !== "live") return "Simulado";
+  return item.status === "provider_error"
+    ? "No se completó"
+    : "Modelo (DeepSeek)";
 }
 
 export default function UsageHistory({
@@ -22,7 +24,11 @@ export default function UsageHistory({
   return (
     <Card aria-labelledby="usage-history-title">
       <h2 id="usage-history-title">Historial de uso de IA</h2>
-      <p>Las veces que SegurIA usó inteligencia artificial para atenderle.</p>
+      <p>
+        Sus consultas y cómo se respondió cada una. Las marcadas «Modelo
+        (DeepSeek)» enviaron datos a un tercero; una consulta con modelo que no
+        se completó también pudo haberlos enviado.
+      </p>
       {!history.data ? (
         <LoadState
           error={history.error}

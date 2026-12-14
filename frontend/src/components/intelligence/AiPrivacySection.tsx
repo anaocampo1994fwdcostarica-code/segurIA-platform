@@ -28,7 +28,8 @@ export default function AiPrivacySection() {
       <h2 id="ai-privacy-title">Inteligencia artificial</h2>
       <p>
         Controle si SegurIA puede usar inteligencia artificial con sus
-        documentos, consulte cuándo la usó y borre lo que recuerda.
+        documentos, consulte cómo se respondieron sus consultas y borre lo que
+        recuerda.
       </p>
       <ConsentGate onDecision={reload}>{() => null}</ConsentGate>
       <UsageHistory history={history} />

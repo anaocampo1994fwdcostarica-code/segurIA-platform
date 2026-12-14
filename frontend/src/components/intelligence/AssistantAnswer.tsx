@@ -1,9 +1,11 @@
 // Cuerpo de una respuesta del Asistente: lo importante primero (texto y cálculo), las fuentes
 // en chips y los detalles técnicos plegados en «Cómo se obtuvo esta respuesta».
+import { Link } from "react-router-dom";
 import { Alert } from "../design-system";
 import type {
   ChatReply,
   CitedStatement,
+  PointBasis,
   Target,
 } from "../../services/intelligenceService";
 import ActivityLog from "./ActivityLog";
@@ -14,6 +16,15 @@ import SourceChips from "./SourceChips";
 import { uniqueCitations } from "./citationSources";
 import { originLabel } from "./assistantLabels";
 import { formatMoney } from "../../utils/format";
+
+/** En este orden se muestran los grupos: de lo más respaldado a lo estimado. */
+const BASIS_TITLES: Record<PointBasis, string> = {
+  contract_confirmed: "Confirmado en su póliza",
+  contract_pending: "Identificado en su PDF, pendiente de confirmar",
+  institutional: "Información de la institución",
+  personal: "Sus registros",
+  estimate: "Estimación",
+};
 
 function Points({
   title,
@@ -61,17 +72,27 @@ export default function AssistantAnswer({
 }) {
   const { points, notFound } = answer.result;
   const { clarification, calculation, scenario } = answer;
-  const needsConfirmation = answer.result.needsConfirmation.filter(
-    (item) => item !== clarification,
-  );
-  const fromPolicy = points.filter((point) =>
+  // Solo rutas internas: una dirección externa no se enlaza.
+  const related = answer.module?.path.match(/^\/(?!\/)/)
+    ? answer.module
+    : undefined;
+  const local = Boolean(answer.kind);
+  const lead = answer.text !== clarification ? answer.text : undefined;
+  // Ningún aviso se repite: ni entre sí ni con lo que ya se ve en otra parte.
+  const shown = [clarification, lead, local ? undefined : answer.disclaimer];
+  const unique = (items: string[]) =>
+    [...new Set(items)].filter((item) => !shown.includes(item));
+  const needsConfirmation = unique(answer.result.needsConfirmation);
+  // Sin `basis` (modelo e historial antiguo) se separa según el tipo de cita.
+  const unlabeled = points.filter((point) => !point.basis);
+  const fromPolicy = unlabeled.filter((point) =>
     point.citations.some((citation) => citation.type === "clause"),
   );
-  const general = points.filter((point) => !fromPolicy.includes(point));
+  const general = unlabeled.filter((point) => !fromPolicy.includes(point));
   const citations = uniqueCitations(points.flatMap((p) => p.citations));
-  const local = Boolean(answer.kind);
   const empty =
     !local &&
+    !answer.text &&
     !clarification &&
     !calculation &&
     points.length === 0 &&
@@ -80,7 +101,7 @@ export default function AssistantAnswer({
 
   return (
     <div className="assistant-answer">
-      {answer.kind && answer.text && <RichText text={answer.text} />}
+      {lead && <RichText text={lead} />}
       {answer.status === "provider_error" && (
         <Alert tone="warning" title="Proveedor no disponible">
           No se pudo generar la explicación con IA.
@@ -129,18 +150,30 @@ export default function AssistantAnswer({
           <CostBreakdown calculation={calculation} />
         </section>
       )}
+      {Object.entries(BASIS_TITLES).map(([basis, title]) => (
+        <Points
+          key={basis}
+          title={title}
+          points={points.filter((point) => point.basis === basis)}
+        />
+      ))}
       <Points title="Encontrado en su póliza" points={fromPolicy} />
       <Points
         title="Información general (no es parte de su póliza)"
         points={general}
       />
-      <Notes title="No encontrado" items={notFound} />
+      <Notes title="No encontrado" items={unique(notFound)} />
       <Notes title="Confirme con su aseguradora" items={needsConfirmation} />
       {citations.length > 0 && (
         <details className="assistant-quotes">
           <summary>Ver citas textuales ({citations.length})</summary>
           <Citations citations={citations} target={target} />
         </details>
+      )}
+      {related && (
+        <p>
+          <Link to={related.path}>Ir a {related.label}</Link>
+        </p>
       )}
       <p className="assistant-origin">
         <span className="assistant-badge">{originLabel(answer)}</span>

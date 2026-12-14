@@ -10,6 +10,7 @@ const interactions = require('./interaction.service');
 const memory = require('./agent-memory.service');
 const { DISCLAIMER } = require('./answer.service');
 const { execute } = require('./agents/execute');
+const { answerFromData } = require('./chat-answers');
 const { hintFor, routeQuestion } = require('./agents/routing');
 const { redact } = require('./text-safety');
 const { requestsPrivateDisclosure } = require('./safety-intents');
@@ -124,13 +125,13 @@ async function saveExchange(ctx, conversation, message, assistant, aiInteraction
 const sending = new Set();
 
 async function send(ctx, id, message) {
-  const memoryGeneration = await interactions.assertCanRun(ctx);
+  // Primero la propiedad: un tercero recibe 404 antes que cualquier 403 o 503 de IA.
   const conversation = await findOwn(ctx, id);
   if (sending.has(id))
     throw new AppError(409, 'PROCESSING_IN_PROGRESS', 'La consulta anterior todavía se está procesando');
   sending.add(id);
   try {
-    return await exchange(ctx, conversation, message, memoryGeneration);
+    return await exchange(ctx, conversation, message);
   } finally {
     sending.delete(id);
   }
@@ -144,10 +145,12 @@ function shortTerm(messages, version) {
   const lines = [];
   let size = 0;
   for (const message of messages.slice(-SHORT_TERM_MESSAGES).reverse()) {
+    // Respuestas locales con montos o expediente: nunca viajan a un proveedor.
+    if (message.private) continue;
     const text =
       message.role === 'user'
         ? `Titular: ${message.text}`
-        : `Asistente: ${[message.text ?? '', ...message.result.points.map((p) => p.statement), message.clarification ?? ''].join(' ')}`;
+        : `Asistente: ${[message.text ?? '', ...(message.result?.points ?? []).map((p) => p.statement), message.clarification ?? ''].join(' ')}`;
     const line = redact(text, version).slice(0, 600);
     size += line.length;
     if (size > SHORT_TERM_CHARS) break;
@@ -177,10 +180,10 @@ const localReply = (kind, text) => ({
   disclaimer: DISCLAIMER,
 });
 
-async function exchange(ctx, conversation, message, memoryGeneration) {
+async function exchange(ctx, conversation, message) {
   const { id } = conversation;
   const version = await policies.getOwnVersion(ctx, conversation.policyId, conversation.policyVersionId);
-  const previous = await history(id);
+  let previous = await history(id);
   if (previous.length >= MAX_MESSAGES)
     throw new AppError(409, 'CONVERSATION_FULL', 'La conversación alcanzó su límite; cree una nueva');
   const local = classifyLocalMessage(message);
@@ -189,6 +192,29 @@ async function exchange(ctx, conversation, message, memoryGeneration) {
     await saveExchange(ctx, conversation, message, assistant, null);
     return { ...assistant, policyVersion: { id: version.versionId, versionNumber: version.versionNumber } };
   }
+  // Datos exactos (PDF y registros propios): sin modelo, sin consentimiento, sin cuota y sin memoria.
+  const exact = await answerFromData(ctx, {
+    version,
+    message,
+    previousUserMessages: previous.filter((m) => m.role === 'user').map((m) => m.text),
+  });
+  if (exact) {
+    // HU-29 a HU-36: toda ejecución queda registrada, también la determinista (modo «none»).
+    const interaction = await interactions.record(ctx, {
+      agent: 'seguro_chat',
+      policyId: conversation.policyId,
+      policyVersionId: conversation.policyVersionId,
+      promptVersion: 'sin-llamada',
+      isSimulated: false,
+      status: exact.status,
+      result: { engine: 'chat-answers.v1', ...exact },
+    });
+    await saveExchange(ctx, conversation, message, exact, interaction.id);
+    return { ...exact, policyVersion: { id: version.versionId, versionNumber: version.versionNumber } };
+  }
+  // Camino con modelo: la generación de memoria se captura antes de leer lo que viajará al proveedor.
+  const memoryGeneration = await interactions.assertCanRun(ctx);
+  previous = await history(id);
   const claimId = await claims.findLatestForPolicy(ctx, conversation.policyId);
   const reply = await execute(ctx, 'seguro_chat', {
     scope: { version, conversationId: id, claimId, memoryGeneration },
