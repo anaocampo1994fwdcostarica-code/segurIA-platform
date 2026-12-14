@@ -1,5 +1,6 @@
 // Estimar costos: los parámetros salen del PDF de la póliza (solo lectura, con página) y el cálculo
-// lo hace el servidor de forma determinista. No usa IA: no pide consentimiento ni consume cuota.
+// lo hace el servidor de forma determinista, sin IA. Solo la explicación opcional del resultado
+// puede usar un modelo, y únicamente cuando la persona la pide.
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
@@ -149,7 +150,8 @@ export default function CostEstimatePage() {
         </>
       )}
       <p className="cost-fine cost-consent">
-        Este módulo no usa inteligencia artificial.{" "}
+        El cálculo no usa inteligencia artificial; solo la explicación, si usted
+        la pide.{" "}
         <Link to="/asegurado/privacidad">
           Consultar o revocar mi consentimiento de IA
         </Link>

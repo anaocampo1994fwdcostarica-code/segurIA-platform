@@ -4,6 +4,7 @@ import type { BenefitOverviewItem } from "../../services/intelligenceService";
 import { coverageView, NOT_IN_DOCUMENT } from "./benefitView";
 import { keepAmounts } from "../../utils/format";
 import BenefitIcon from "./BenefitIcon";
+import ConfirmationBadge from "../insights/ConfirmationBadge";
 
 export default function BenefitCard({
   benefit,
@@ -84,6 +85,12 @@ export default function BenefitCard({
             </dd>
           </div>
         </dl>
+      )}
+
+      {benefit.confirmation && (
+        <p>
+          <ConfirmationBadge value={benefit.confirmation} />
+        </p>
       )}
 
       <footer className="benefit-card__foot">

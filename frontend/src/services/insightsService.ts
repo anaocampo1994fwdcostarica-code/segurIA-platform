@@ -5,6 +5,8 @@ import { apiRequest, type HttpMethod } from "./api";
 import type { AssistanceContact } from "./assistanceService";
 import { AI_TIMEOUT_MS } from "./intelligenceService";
 import type {
+  ClaimOrientation,
+  ClaimRequirementsSummary,
   CostData,
   CostEstimateHistoryItem,
   CostEstimateInput,
@@ -14,6 +16,7 @@ import type {
   FinancialData,
   GuidanceData,
   InsightView,
+  PolicyFallbackData,
   ProfileData,
 } from "../types/insights";
 
@@ -51,8 +54,11 @@ export interface PolicyInsights {
   analysis: { status: string; confirmed: boolean; errorCode: string | null };
   coverage: InsightView<ProfileData>;
   exclusions: InsightView<ProfileData>;
+  fallback?: PolicyFallbackData | null;
 }
 export interface ClaimInsights {
+  /** Requisitos y pasos sin modelo; ausente con un backend sin actualizar. */
+  orientation?: ClaimOrientation | null;
   documentCheck: InsightView<DocumentCheckData>;
   guidance: InsightView<GuidanceData>;
   /** Contactos vigentes de la aseguradora de la póliza del trámite (no proceden del análisis). */
@@ -119,7 +125,10 @@ export const refreshClaimInsights = (token: string, claimId: string) =>
   );
 
 export const getDocumentInsights = (token: string) =>
-  call<{ items: DocumentInsightItem[] }>(token, "/api/documents/insights");
+  call<{
+    items: DocumentInsightItem[];
+    claimRequirements?: ClaimRequirementsSummary[];
+  }>(token, "/api/documents/insights");
 
 export const getFinanceInsights = (
   token: string,

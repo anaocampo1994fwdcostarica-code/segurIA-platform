@@ -9,7 +9,6 @@ const { decryptJson } = require('../../shared/crypto/field-crypto');
 const policies = require('../insurance-policies/policy.service');
 const reader = require('./policy-reader.service');
 const interactions = require('./interaction.service');
-const { readCostParameters } = require('./cost-parameters');
 const { resolveCost } = require('./cost-resolution');
 
 const ENGINE = 'cost-engine.v1';
@@ -25,24 +24,25 @@ async function resolveVersion(ctx, policyId, versionId) {
 async function load(ctx, policyId, versionId) {
   ownerScope(ctx);
   const resolved = await resolveVersion(ctx, policyId, versionId);
-  const { version, pages } = await reader.readPolicyPages(ctx, policyId, resolved);
-  return { version, versionId: resolved, pages, params: readCostParameters(pages, version) };
+  const data = await reader.loadPolicyFacts(ctx, policyId, resolved);
+  return { versionId: resolved, data, params: data.facts.costs };
 }
 
 /** Datos para armar el formulario: aseguradora, servicios de la póliza y si el documento es legible. */
 async function setup(ctx, policyId, versionId) {
-  const { versionId: resolved, pages, params } = await load(ctx, policyId, versionId);
+  const { versionId: resolved, data, params } = await load(ctx, policyId, versionId);
   const analysis = await reader.getAnalysis(ctx, policyId, resolved);
   return {
     policyId,
     versionId: resolved,
-    readable: pages.some((page) => page.text.trim()),
+    readable: data.facts.readable,
     demo: params.demo,
     currency: params.currency,
     documentData: params.documentData,
     validity: params.validity,
     analysis: { status: analysis.status, confirmed: analysis.confirmed },
     services: params.services.map((item) => ({
+      confirmation: data.isConfirmed(item.page, item.quote) ? 'confirmed' : 'pending',
       key: item.key,
       name: item.name,
       page: item.page,
@@ -79,17 +79,17 @@ function publicResult(resolution) {
 }
 
 async function conditions(ctx, policyId, input) {
-  const { params } = await load(ctx, policyId, input.versionId);
+  const { data, params } = await load(ctx, policyId, input.versionId);
   const resolution = resolveCost(params, { ...input, amount: undefined });
   if (resolution.error) throw new AppError(400, 'VALIDATION_ERROR', 'El servicio no consta en la póliza');
-  return publicResult(resolution);
+  return data.annotate(publicResult(resolution));
 }
 
 async function calculateAndRecord(ctx, policyId, input) {
-  const { versionId, params } = await load(ctx, policyId, input.versionId);
+  const { versionId, data, params } = await load(ctx, policyId, input.versionId);
   const resolution = resolveCost(params, input);
   if (resolution.error) throw new AppError(400, 'VALIDATION_ERROR', 'El servicio no consta en la póliza');
-  const result = publicResult(resolution);
+  const result = data.annotate(publicResult(resolution));
   const complete = Boolean(result.calculation);
   const row = await interactions.record(ctx, {
     agent: 'cost_advisor',

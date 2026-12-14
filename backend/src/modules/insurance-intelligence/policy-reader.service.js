@@ -14,9 +14,11 @@ const outbox = require('./orchestration/outbox');
 const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require('./text-safety');
 const { segmentPages } = require('./policy-reader-segments');
 const deterministic = require('./deterministic-reader');
+const { confirmationOf } = require('./confirmation');
 const { policyData, tableRows } = require('./document-facts');
 const benefitUsage = require('../insurance-policies/benefit.service');
-const { buildBenefitOverview, withUsage } = require('./benefit-overview');
+const { withUsage } = require('./benefit-overview');
+const { SCHEMA: FACTS_SCHEMA, extractFacts } = require('./policy-facts');
 
 /**
  * Única fuente del estado: la consulta y la confirmación usan esta misma regla. Manda lo que
@@ -235,7 +237,12 @@ async function runReading(ctx, version, previous, memoryGeneration) {
       {
         ...trace,
         status: found ? 'answered' : 'insufficient_info',
-        result: { summary: reading.summary, processing, runIds: runs.map((run) => run.id) },
+        result: {
+          summary: reading.summary,
+          processing,
+          runIds: runs.map((run) => run.id),
+          facts: extractFacts(pages, version),
+        },
       },
       transaction,
     );
@@ -359,6 +366,7 @@ async function analyze(ctx, policyId, versionId, options) {
 }
 
 /**
+ * El resultado queda pendiente de confirmación: lo vigente no cambia hasta que el titular confirme.
  * Relee el PDF con el parser determinÃ­stico versionado. No consulta consentimiento, cuota ni modelo.
  * El intercambio de clÃ¡usulas y la traza se confirman juntos: si no se obtiene evidencia citables,
  * se conserva intacto el anÃ¡lisis anterior.
@@ -398,14 +406,11 @@ async function refreshDeterministic(ctx, policyId, versionId) {
       throw new AppError(409, 'PROCESSING_IN_PROGRESS', 'La pÃ³liza ya se estÃ¡ analizando');
 
     await clauses.replacePending(ctx, version.policyId, version.versionId, reading.clauses, transaction);
-    const swapped = await clauses.confirmForVersion(ctx, version.policyId, version.versionId, transaction);
-    if (swapped.confirmed === 0)
-      throw new AppError(409, 'ANALYSIS_NOT_READY', 'No se encontraron clÃ¡usulas para actualizar');
     await documents.finishReadingJob(
       ctx,
       version.documentId,
       {
-        status: 'succeeded',
+        status: 'needs_review',
         errorCode: null,
         pageCount: pages.length,
         characterCount,
@@ -428,7 +433,7 @@ async function refreshDeterministic(ctx, policyId, versionId) {
         inputTokens: null,
         outputTokens: null,
         latencyMs: Date.now() - started,
-        result: { summary: reading.summary, processing },
+        result: { summary: reading.summary, processing, facts: extractFacts(pages, version) },
       },
       transaction,
     );
@@ -514,16 +519,37 @@ async function getPage(ctx, policyId, versionId, pageNumber) {
 }
 
 /**
- * «Mis beneficios»: beneficios y coaseguro leídos del PDF vigente, más lo que la persona registró.
- * Solo lectura local: no llama al modelo, no guarda nada y no exige confirmar el análisis.
+ * Fuente única de los datos de una póliza propia: la estructura guardada al analizarla o, para
+ * análisis anteriores que no la tienen, la lectura local del PDF. `annotate` marca cada dato citado
+ * como confirmado o pendiente de confirmar.
+ */
+async function loadPolicyFacts(ctx, policyId, versionId) {
+  const version = await policies.getOwnVersion(ctx, policyId, versionId);
+  const [latest, current] = await Promise.all([
+    interactions.findLatestResult(ctx, 'policy_reader', version.versionId, { status: 'answered' }),
+    clauses.listForVersion(ctx, policyId, versionId, { scope: 'current' }),
+  ]);
+  const stored = latest?.result?.facts?.schema === FACTS_SCHEMA ? latest.result.facts : null;
+  const facts = stored ?? extractFacts((await readRedactedPages(ctx, version)).pages, version);
+  return {
+    version,
+    versionId: version.versionId,
+    facts,
+    source: stored ? 'analysis' : 'pdf',
+    ...confirmationOf(current),
+  };
+}
+
+/**
+ * «Mis beneficios»: beneficios y coaseguro de la póliza, más lo que la persona registró.
+ * Solo consulta: no llama al modelo, no guarda nada y no exige confirmar el análisis.
  */
 async function getBenefitOverview(ctx, policyId, versionId) {
-  const version = await policies.getOwnVersion(ctx, policyId, versionId);
-  const [{ pages }, records] = await Promise.all([
-    readRedactedPages(ctx, version),
+  const [data, records] = await Promise.all([
+    loadPolicyFacts(ctx, policyId, versionId),
     benefitUsage.usageSummary(ctx, policyId),
   ]);
-  return withUsage(buildBenefitOverview(pages, version), records);
+  return data.annotate(withUsage(data.facts.overview, records));
 }
 
 /** Páginas (minimizadas) del PDF vigente, para lecturas locales sin modelo. */
@@ -535,6 +561,7 @@ async function readPolicyPages(ctx, policyId, versionId) {
 
 module.exports = {
   analysisStatus,
+  loadPolicyFacts,
   readPolicyPages,
   getBenefitOverview,
   analyze,

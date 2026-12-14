@@ -130,3 +130,70 @@ export interface DocumentInsightItem {
   /** Cómo se produjo la revisión; `null` si todavía no hay resultado. */
   mode: "live" | "simulated" | "none" | null;
 }
+
+/** Si el dato coincide con una cláusula que el titular ya confirmó. */
+export type Confirmation = "confirmed" | "pending";
+export interface PolicyFact {
+  statement: string;
+  page: number;
+  quote: string;
+  confirmation?: Confirmation;
+}
+/** Lectura determinista de la póliza, para cuando no hay un análisis guardado. */
+export interface PolicyFallbackData {
+  source: "policy_data";
+  label: string;
+  coverage: PolicyFact[];
+  exclusions: PolicyFact[];
+  waitingPeriods: PolicyFact[];
+  requirements: PolicyFact[];
+}
+export interface OrientationStep {
+  order: number;
+  text: string;
+  page?: number;
+  quote?: string;
+  confirmation?: Confirmation;
+}
+export interface Guidance {
+  source: "policy_data" | "general";
+  label: string;
+  steps: OrientationStep[];
+}
+/** `linked` y `possible_on_file` no afirman que el documento sea suficiente. */
+export interface RequirementStatus {
+  title: string;
+  status: "linked" | "possible_on_file" | "missing";
+  files: Array<{ id: string; filename: string }>;
+  page?: number;
+  quote?: string;
+  confirmation?: Confirmation;
+}
+export interface ClaimOrientation {
+  source: "claim" | "policy" | "none";
+  policyVersionId: string | null;
+  requirements: RequirementStatus[];
+  missingCount: number;
+  steps: OrientationStep[];
+  stepsSource: "policy_data" | "general";
+  stepsLabel: string;
+  deadlines: Array<{
+    label: string;
+    text: string;
+    page?: number;
+    quote?: string;
+    confirmation?: Confirmation;
+  }>;
+  note: string | null;
+  disclaimer: string;
+}
+export interface ClaimRequirementsSummary {
+  claimId: string;
+  claimTitle: string;
+  claimStatus: string;
+  source: ClaimOrientation["source"];
+  requirements: RequirementStatus[];
+  missingCount: number;
+  note: string | null;
+  documentCheck: InsightView<DocumentCheckData>;
+}

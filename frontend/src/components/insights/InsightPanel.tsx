@@ -13,6 +13,7 @@ export default function InsightPanel<T>({
   disclaimer,
   originNote,
   children,
+  fallback,
   headingLevel = 3,
 }: {
   view: InsightView<T>;
@@ -22,6 +23,8 @@ export default function InsightPanel<T>({
   /** Origen concreto cuando el resultado procede de una lectura determinÃ­stica. */
   originNote?: string;
   children?: (data: T) => ReactNode;
+  /** Se muestra cuando no hay un resultado que enseñar. */
+  fallback?: ReactNode;
   headingLevel?: 2 | 3;
 }) {
   const state = describeInsight(view);
@@ -53,6 +56,7 @@ export default function InsightPanel<T>({
         </p>
       )}
       {showData && children && children(view.data as T)}
+      {!showData && fallback}
       {showData && (originNote || view.mode) && (
         <p className="ds-note">
           {originNote ?? (view.mode ? ORIGIN_NOTES[view.mode] : null)}

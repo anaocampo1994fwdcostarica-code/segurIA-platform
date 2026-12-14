@@ -3,9 +3,7 @@
 // determinista: no llama a ningún modelo, no guarda nada y no aprueba ni rechaza nada.
 // Cada afirmación lleva su página y su cita literal; lo que el documento no dice se declara así:
 // ausencia de información no es ausencia de cobertura.
-const { readClauses } = require('./deterministic-reader');
-const { buildBenefitOverview } = require('./benefit-overview');
-const { readCostParameters } = require('./cost-parameters');
+const { authorizationRule, claimDocuments, extractFacts } = require('./policy-facts');
 const { quoteMatches, stripAccents } = require('./text-safety');
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
@@ -63,8 +61,8 @@ function minusBusinessDays(value, count) {
 }
 
 /** Servicios que puede elegir la persona: los de la tabla de beneficios y los que el documento nombra para autorización previa. */
-function listServices(pages) {
-  const overview = buildBenefitOverview(pages);
+function listServices(facts) {
+  const { overview, clauses } = facts;
   const services = overview.benefits.map((item) => ({
     key: item.key,
     label: item.name,
@@ -72,11 +70,10 @@ function listServices(pages) {
     page: item.page,
     optional: item.optional,
   }));
-  const clauses = readClauses(pages, { rows: true });
   for (const clause of clauses) {
-    const match = AUTH.test(clause.quote) && /antes de\s+([^.]+)\./i.exec(flat(clause.quote));
-    if (!match) continue;
-    for (const raw of match[1].split(/,| y /).map(flat).filter(Boolean)) {
+    const list = authorizationRule([clause])?.list;
+    if (!list) continue;
+    for (const raw of list.split(/,| y /).map(flat).filter(Boolean)) {
       const label = capitalize(raw);
       if (!services.some((item) => slug(item.label) === slug(label)))
         services.push({
@@ -107,12 +104,15 @@ function onFile(title, documents) {
     .map((doc) => ({ id: doc.id, filename: doc.filename }));
 }
 
-function buildPreanalysis({ pages, version = {}, situation, documents = [] }) {
+/** `facts`: estructura ya interpretada (citas verificadas al extraerla); si no, se leen las `pages`. */
+function buildPreanalysis({ pages, version = {}, facts, situation, documents = [] }) {
   if (!STAGES.has(situation.stage)) throw new Error('Etapa no admitida');
-  const { services, overview, clauses } = listServices(pages);
-  const costParams = readCostParameters(pages, version);
-  const text = new Map(pages.map((page) => [page.pageNumber, page.text]));
-  const cite = (page, quote) => (quoteMatches(text.get(page) ?? '', quote) ? { page, quote: flat(quote) } : null);
+  const data = facts ?? extractFacts(pages, version);
+  const { services, overview, clauses } = listServices(data);
+  const costParams = data.costs;
+  const text = facts ? null : new Map(pages.map((page) => [page.pageNumber, page.text]));
+  const verified = (page, quote) => (text ? quoteMatches(text.get(page) ?? '', quote) : Boolean(page && quote));
+  const cite = (page, quote) => (verified(page, quote) ? { page, quote: flat(quote) } : null);
   const citesFor = (...items) => items.filter(Boolean);
 
   const chosen = services.find((item) => item.key === situation.serviceKey) ?? null;
@@ -179,19 +179,17 @@ function buildPreanalysis({ pages, version = {}, situation, documents = [] }) {
     note:
       exclusions.length === 0
         ? 'Ninguna exclusión del documento menciona expresamente este servicio. Revise la lista completa de exclusiones de su póliza.'
-        : 'Estas exclusiones mencionan su servicio; la aseguradora determina si aplican a su caso.',
+        : 'Estas exclusiones podrían relacionarse con su servicio; requiere revisión. La aseguradora determina si aplican a su caso.',
     exclusionsListed: exclusionTotal.length,
     exclusionsPage: exclusionTotal[0]?.pageNumber ?? null,
   };
 
   // Autorización previa y referencia médica.
-  const authClauses = clauses.filter(
-    (clause) => clause.clauseType === 'requirement' && AUTH.test(clause.quote) && /antes de/i.test(clause.quote),
-  );
-  const rule = authClauses[0] ?? null;
+  const found = authorizationRule(clauses);
+  const rule = found?.clause ?? null;
   const lead = rule ? /(\d+)\s+d[ií]as\s+h[aá]biles/i.exec(rule.quote)?.[1] : null;
   const penalty = rule ? /reducir el pago en un\s+(\d{1,3})\s*%/i.exec(rule.quote)?.[1] : null;
-  const named = rule ? hits(/antes de\s+([^.]+)\./i.exec(flat(rule.quote))?.[1] ?? '') : false;
+  const named = found ? hits(found.list) : false;
   const rowMention = [direct, ...related]
     .filter(Boolean)
     .find((item) => AUTH.test(`${item.conditions.join(' ')} ${item.quote}`));
@@ -239,23 +237,24 @@ function buildPreanalysis({ pages, version = {}, situation, documents = [] }) {
 
   // Documentos (DocumentCheck) y plazos del reclamo.
   const requirements = clauses.filter((clause) => clause.clauseType === 'requirement');
-  const claimDocs = requirements
-    .filter((clause) => /reclamo|reembolso/i.test(clause.sectionRef ?? '') && /^\d+\.\d+\s/.test(clause.quote))
-    .map((clause) => {
-      const title = flat(clause.quote.replace(/^\d+\.\d+\s+/, '')).replace(/\.$/, '');
+  const claimDocs = claimDocuments(clauses)
+    .map(({ title, pageNumber, quote }) => {
       const files = onFile(title, documents);
       return {
         title,
-        ...cite(clause.pageNumber, clause.quote),
+        ...cite(pageNumber, quote),
         onFile: files,
         status: files.length ? 'possible_on_file' : 'missing',
       };
     })
     .filter((item) => item.page);
   const deadlineClause = requirements.find(
-    (clause) => /dentro de los\s+\d+\s+d[ií]as/i.test(clause.quote) && /documentos/i.test(clause.quote),
+    (clause) => /dentro de los\s+\d+\s+d[ií]as/i.test(clause.quote) && /documentos|reclam/i.test(clause.quote),
   );
-  const responseClause = requirements.find((clause) => /responder[aá] en un plazo/i.test(clause.quote));
+  // La respuesta a una autorización previa no es la respuesta a un reclamo.
+  const responseClause = requirements.find(
+    (clause) => /(responder|resolver)[aá] en un plazo/i.test(clause.quote) && !/autorizaci|solicitud/i.test(clause.quote),
+  );
   const claimDays = deadlineClause ? Number(/dentro de los\s+(\d+)\s+d[ií]as/i.exec(deadlineClause.quote)[1]) : null;
   const responseDays = responseClause
     ? Number(/(\d+)\s+d[ií]as h[aá]biles/i.exec(responseClause.quote)?.[1] ?? NaN)

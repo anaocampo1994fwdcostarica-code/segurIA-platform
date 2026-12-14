@@ -23,7 +23,7 @@ const SECTIONS = [
     'economic',
     /resumen|datos clave|condiciones (particulares|economicas)|suma maxima|limites? asegurados?|montos? asegurados?|deducible|coaseguro|copago/,
   ],
-  ['requirement', /obligacion|requisito|reclamo|reembolso|autorizacion|procedimiento|como (usar|utilizar|presentar)/],
+  ['requirement', /obligacion|requisito|reclamo|reclamacion|reembolso|autorizacion|procedimiento|como (usar|utilizar|presentar)/],
   ['coverage', /beneficio|cobertura/],
 ];
 const SUMMARY_SECTION = /resumen (para|del) |datos clave/;
@@ -137,7 +137,8 @@ function blocksOf(text) {
         if (headingOf(current, null)) {
           flush();
           current = trimmed;
-        } else if (TABLE_ROW_START.test(plain(trimmed))) {
+        } else if (TABLE_ROW_START.test(plain(trimmed)) && /^\p{Lu}/u.test(trimmed)) {
+          // «coaseguro)» o «deducible.» en minúscula continúan la frase: no abren una fila.
           flush();
           current = trimmed;
         } else if (header) {
@@ -201,7 +202,7 @@ function readClauses(pages, { rows = false } = {}) {
   const repeated = new Map();
   const signature = (block) => plain(block).replace(/\d+/g, '#');
   // Solo el primer y el último bloque de cada página pueden ser encabezado o pie.
-  const margins = (blocks) => new Set([blocks[0], blocks.at(-1)].filter(Boolean).map(signature));
+  const margins = (blocks) => new Set([blocks[0], blocks[1], blocks.at(-1)].filter(Boolean).map(signature));
   for (const page of pages)
     for (const key of margins(blocksOf(page.text))) repeated.set(key, (repeated.get(key) ?? 0) + 1);
 
@@ -241,7 +242,7 @@ function readClauses(pages, { rows = false } = {}) {
   for (const { pageNumber, text } of pages) {
     const blocks = blocksOf(text);
     for (const [position, block] of blocks.entries()) {
-      const margin = position === 0 || position === blocks.length - 1;
+      const margin = position <= 1 || position === blocks.length - 1;
       if (/pagina \d+ de \d+/.test(plain(block)) || (margin && (repeated.get(signature(block)) ?? 0) >= 3)) continue;
       // 4. El mismo des-guionado que aplica la verificación de citas.
       const quote = flat(dehyphenate(block));
@@ -290,6 +291,15 @@ function readClauses(pages, { rows = false } = {}) {
       // La frase introductoria de una lista («lo siguiente:») no es una cláusula.
       if (!isRow && !isItem && quote.endsWith(':') && !/\d/.test(quote)) continue;
       if (section === 'coverage' && !isRow && !isItem) continue;
+      // Un renglón que empieza en minúscula continúa el ítem anterior de la lista.
+      const previous = clauses.at(-1);
+      if (!isRow && !isItem && /^\p{Ll}/u.test(quote) && previous?.pageNumber === pageNumber && ITEM.test(previous.quote)) {
+        previous.quote = `${previous.quote} ${quote}`.slice(0, 2000);
+        previous.title = previous.quote.slice(0, 200);
+        continue;
+      }
+      // La nota sobre cómo se cuentan los plazos no es un período de espera.
+      if (section === 'waiting_period' && !isRow && !isItem && !/\d/.test(quote)) continue;
       const several = isRow && severalValues(cells, columns);
       const tabularConcept = isRow && CONCEPTS.find(([, pattern]) => pattern.test(plain(cells[0])));
       const type =

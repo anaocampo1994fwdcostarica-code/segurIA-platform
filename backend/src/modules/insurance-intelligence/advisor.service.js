@@ -38,8 +38,10 @@ const WITHOUT_EXPLANATION = new Set([
   'AI_BUDGET_EXHAUSTED',
 ]);
 
-function degraded(error) {
-  if (!WITHOUT_EXPLANATION.has(error.code)) throw error;
+function degraded(error, agentId) {
+  // Los indicadores los calcula el código: sin IA real autorizada se entregan sin explicación.
+  const unauthorized = agentId === 'financial_insights' && error.code === 'AI_REAL_NOT_AUTHORIZED';
+  if (!WITHOUT_EXPLANATION.has(error.code) && !unauthorized) throw error;
   return {
     status: 'provider_error',
     mode: 'none',
@@ -73,7 +75,7 @@ async function runHybrid(ctx, agentId, request, base) {
     return { outcome, run, trace, mode: trace.isSimulated ? 'simulated' : 'live' };
   } catch (error) {
     await interactions.recordFailure(ctx, known, error, Date.now() - started);
-    return { failure: degraded(error) };
+    return { failure: degraded(error, agentId) };
   }
 }
 

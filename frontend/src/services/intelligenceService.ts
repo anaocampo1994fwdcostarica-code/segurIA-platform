@@ -131,6 +131,7 @@ export interface BenefitCoverage {
   label: string | null;
 }
 export interface BenefitOverviewItem {
+  confirmation?: "confirmed" | "pending";
   key: string;
   name: string;
   page: number;
@@ -152,6 +153,7 @@ export interface BenefitOverviewItem {
 export interface BenefitOverview {
   documentData: DocumentData | null;
   policyCoinsurance: {
+    confirmation?: "confirmed" | "pending";
     page: number;
     quote: string;
     inNetwork: number;
@@ -176,8 +178,16 @@ export interface Citation {
   sourceUrl: string | null;
   verifiedAt: string | null;
 }
+/** Respaldo de un punto en las respuestas deterministas; ausente en modelo e historial antiguo. */
+export type PointBasis =
+  | "contract_confirmed"
+  | "contract_pending"
+  | "institutional"
+  | "personal"
+  | "estimate";
 export interface CitedStatement {
   statement: string;
+  basis?: PointBasis;
   citations: Citation[];
 }
 export interface GroundedResult {
@@ -245,6 +255,7 @@ export type ChatRoute =
   | "cost_advisor"
   | "document_check"
   | "claim_assistant"
+  | "financial_insights"
   | "general";
 export interface Conversation extends Target {
   id: string;
@@ -255,9 +266,13 @@ export interface Conversation extends Target {
 export type LocalReplyKind = "social" | "out_of_scope" | "private_refusal";
 export interface ChatReply extends Answer {
   route: ChatRoute;
-  /** Presente solo en respuestas locales; `text` es entonces el mensaje del asistente. */
+  /** Presente solo en respuestas locales (sin trazas ni aviso). */
   kind?: LocalReplyKind;
+  /** Respuesta directa: se muestra antes que los puntos. */
   text?: string;
+  private?: boolean;
+  /** Pantalla de SegurIA relacionada con la respuesta. */
+  module?: { label: string; path: string };
 }
 export type ChatMessage =
   | { id: string; role: "user"; createdAt: string; text: string }

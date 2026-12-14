@@ -1,10 +1,18 @@
 // Preanálisis de cobertura: el PDF de la póliza aplicado a una situación concreta (sin IA).
 import { apiRequest, type HttpMethod } from "./api";
+import type {
+  Confirmation,
+  Guidance,
+  InsightView,
+  PolicyFallbackData,
+  ProfileData,
+} from "../types/insights";
 
 export type Stage = "before" | "after" | "authorization";
 export interface Cited {
   page: number;
   quote: string;
+  confirmation?: Confirmation;
 }
 export interface PreanalysisService {
   key: string;
@@ -100,6 +108,12 @@ export interface PreanalysisResult {
   deadlines: Array<Cited & { label: string; text: string }>;
   abstentions: string[];
   disclaimer: string;
+  savedInsights?: {
+    coverage: InsightView<ProfileData> | null;
+    exclusions: InsightView<ProfileData> | null;
+  };
+  fallback?: PolicyFallbackData | null;
+  guidance?: Guidance | null;
 }
 
 function call<T>(

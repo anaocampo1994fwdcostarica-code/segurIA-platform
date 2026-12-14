@@ -189,8 +189,9 @@ async function registerAll(ctx, event, payload, { safe }) {
         summary.registered.push({ agentId, ...entry });
       }
       // Sin trabajo pendiente del padre, el siguiente de la cadena decide por su cuenta (caché).
+      // También si el padre se omite porque la póliza no tiene requisitos confirmados.
       const next = CHAIN[agentId];
-      if (next && entry.outcome === 'current') {
+      if (next && (entry.outcome === 'current' || entry.reason === 'NO_REQUIREMENTS')) {
         const child = await register(ctx, event, next, payload, { parentJobId: entry.job?.id ?? null });
         if (child.outcome === 'queued') summary.queued += 1;
         else summary.skipped.push(child.reason);
@@ -269,7 +270,12 @@ async function runClaimed(claimed, { ctx: given, payload: givenPayload } = {}) {
       (await queue.finish(job.id, { status, skipReason, refund: true, ...fence }))
         ? { status, skipReason }
         : { status: 'fenced' };
-    if (plan.skip) return stop('skipped', plan.skip);
+    if (plan.skip) {
+      const stopped = await stop('skipped', plan.skip);
+      if (plan.skip === 'NO_REQUIREMENTS' && CHAIN[job.agent] && stopped.status !== 'fenced')
+        await chain(ctx, job, payload, { granted });
+      return stopped;
+    }
     const reason = await guards.runGuard(ctx, job, { noCall: Boolean(plan.noCall) });
     if (reason) return stop('skipped', reason);
     // ADR 0035: sin autorización para la IA real no se ejecuta. En cola queda pendiente; en línea se

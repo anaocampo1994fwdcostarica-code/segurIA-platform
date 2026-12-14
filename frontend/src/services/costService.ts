@@ -86,6 +86,7 @@ export interface CostInput {
   deductiblePending?: string;
   assumeBilledAsRecognized?: boolean;
 }
+export type CostCalculationInput = CostInput & { amount: string };
 export interface CostHistory {
   calculated: Array<{
     id: string;
@@ -111,10 +112,12 @@ function call<T>(
   path: string,
   method: HttpMethod = "GET",
   body?: unknown,
+  timeoutMs?: number,
 ) {
   return apiRequest<T>(path, {
     method,
     body,
+    timeoutMs,
     headers: { Authorization: `Bearer ${token}` },
   });
 }
@@ -144,7 +147,7 @@ export const getCostConditions = (
 export const calculateCost = (
   token: string,
   policyId: string,
-  input: CostInput & { amount: string },
+  input: CostCalculationInput,
 ) =>
   call<CostRecord>(token, `${base(policyId)}/cost-calculations`, "POST", input);
 export const getCostHistory = (token: string, policyId: string) =>

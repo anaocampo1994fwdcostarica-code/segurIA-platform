@@ -1,4 +1,5 @@
 // «Resultado de su estimación»: cuánto cubre el seguro, cuánto paga la persona y por qué.
+import type { ReactNode } from "react";
 import type { CostCalculation } from "../../services/costService";
 import { LINE_LABELS, money } from "./costFormat";
 
@@ -6,10 +7,12 @@ export default function CostResult({
   calculation,
   warnings,
   partial,
+  children,
 }: {
   calculation: CostCalculation;
   warnings: string[];
   partial: boolean;
+  children?: ReactNode;
 }) {
   const { currency, advance } = calculation;
   const reimbursement = advance !== null;
@@ -75,6 +78,7 @@ export default function CostResult({
         Estimación orientativa, sujeta a las condiciones de su seguro y a la
         evaluación de la aseguradora.
       </p>
+      {children}
     </section>
   );
 }

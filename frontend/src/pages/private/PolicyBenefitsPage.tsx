@@ -7,6 +7,8 @@ import { StaleSessionError } from "../../auth/sessionCoordinator";
 import BenefitCard from "../../components/benefits/BenefitCard";
 import { NOT_IN_DOCUMENT } from "../../components/benefits/benefitView";
 import BenefitDialog from "../../components/benefits/BenefitDialog";
+import ConfirmationBadge from "../../components/insights/ConfirmationBadge";
+import SavedCoverage from "../../components/insights/SavedCoverage";
 import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useResource } from "../../hooks/useResource";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
@@ -233,6 +235,17 @@ export default function PolicyBenefitsPage() {
                       />
                     ))}
                   </div>
+                  {data.policyCoinsurance && (
+                    <p className="benefits-note">
+                      Coaseguro a su cargo según su póliza:{" "}
+                      {data.policyCoinsurance.inNetwork} % en la red y{" "}
+                      {data.policyCoinsurance.outOfNetwork} % fuera de la red
+                      (página {data.policyCoinsurance.page}).{" "}
+                      <ConfirmationBadge
+                        value={data.policyCoinsurance.confirmation}
+                      />
+                    </p>
+                  )}
                   <p className="benefits-note">
                     La cobertura que no trae un porcentaje propio se calcula con
                     el coaseguro de su póliza. Confirmar las cláusulas es un
@@ -244,6 +257,7 @@ export default function PolicyBenefitsPage() {
               )}
             </>
           )}
+          {versionId && <SavedCoverage target={{ policyId, versionId }} />}
         </>
       )}
       {selected && (

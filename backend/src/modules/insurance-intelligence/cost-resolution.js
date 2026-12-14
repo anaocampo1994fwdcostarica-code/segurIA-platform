@@ -54,7 +54,7 @@ function resolveCost(params, request) {
       quote: service.quote,
     });
   } else {
-    const general = params.coinsurance[side];
+    const general = service.coinsurance?.[side] ?? params.coinsurance[side];
     coinsurance = cond('coinsurance', 'Coaseguro', general.status, {
       value: general.value,
       text: general.text,
@@ -133,7 +133,7 @@ function resolveCost(params, request) {
   // Deducible pendiente (no es el contractual): lo que falta cubrir este año.
   let deductiblePending = null;
   let deductible;
-  const contractual = params.deductible[side];
+  const contractual = service.deductible?.[side] ?? params.deductible[side];
   if (service.deductibleWaived && scoped) {
     deductiblePending = 0;
     deductible = cond('deductible', 'Deducible pendiente', 'not_applicable', {
@@ -235,11 +235,11 @@ function resolveCost(params, request) {
       'El documento no indica el orden de aplicación del deducible y el coaseguro; se aplicó primero el deducible.',
     );
   const { validity } = params;
-  if (
-    validity &&
-    request.serviceDate &&
-    (request.serviceDate < validity.from || (validity.to && request.serviceDate > validity.to))
-  )
+  if (validity && request.serviceDate && request.serviceDate < validity.from)
+    warnings.push(
+      `La fecha de atención está fuera de la vigencia que indica el documento: es anterior a su inicio (${validity.from.split('-').reverse().join('/')}). Es solo una simulación.`,
+    );
+  else if (validity?.to && request.serviceDate && request.serviceDate > validity.to)
     warnings.push('La fecha de atención está fuera de la vigencia que indica el documento.');
 
   const ready = missing.length === 0;

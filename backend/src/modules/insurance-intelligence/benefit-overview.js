@@ -4,6 +4,7 @@
 // queda en null (la pantalla lo muestra como «No consta en el documento»).
 const { readClauses } = require('./deterministic-reader');
 const { policyData } = require('./document-facts');
+const { planRows } = require('./plan-rows');
 const { quoteMatches, stripAccents } = require('./text-safety');
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
@@ -77,6 +78,8 @@ function readBenefits(pages) {
         limitText: first ?? '',
         conditions: rest,
         quotes: [clause.quote],
+        // «Cobertura | Incluye | Condiciones»: la segunda columna describe, no es un límite.
+        describes: /^incluye/.test(plain(row.values[0]?.label ?? '')),
       };
       items.push(previous);
       continue;
@@ -151,6 +154,41 @@ function readPolicyCoinsurance(pages) {
   return null;
 }
 
+const rootsOf = (value) =>
+  plain(value)
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length > 2)
+    .map((word) => word.slice(0, 6));
+
+/** Fila «Beneficio ⇥ ₡ …» de la tabla de sumas: empieza como el beneficio y nombra lo mismo. */
+function limitRow(rows, name) {
+  const wanted = rootsOf(name);
+  return rows.find((row) => {
+    const own = rootsOf(row.label);
+    // Un límite para el extranjero no es el límite local del beneficio.
+    const abroad = /extranjero|internacional/.test(row.label) && !/extranjero|internacional/.test(plain(name));
+    return !abroad && own[0] === wanted[0] && wanted.every((root) => own.includes(root)) && /₡\s?\d/.test(row.value);
+  });
+}
+
+/** Beneficios cuya tabla solo describe: el límite sale de la tabla de sumas, o no consta. */
+function withPlanLimit(item, rows) {
+  const row = limitRow(rows, item.name);
+  const abroad = /^urgencias$/.test(plain(item.name))
+    ? rows.find((other) => /^urgencia en el extranjero$/.test(other.label))
+    : null;
+  return {
+    ...item,
+    limit: row ? { kind: 'money', text: row.value } : null,
+    conditions: [
+      `Incluye: ${item.limitText}`,
+      ...item.conditions,
+      ...(abroad ? [`En el extranjero: ${abroad.value}`] : []),
+    ],
+    extra: [row, abroad].filter(Boolean).map(({ page, quote }) => ({ page, quote })),
+  };
+}
+
 const complement = (percent) => (percent >= 0 && percent <= 100 ? 100 - percent : null);
 
 /** Porcentaje de cobertura: el propio del beneficio o, rotulado como tal, el derivado del coaseguro. */
@@ -188,17 +226,21 @@ const slug = (value) =>
 
 function buildBenefitOverview(pages, version = {}) {
   const policy = readPolicyCoinsurance(pages);
+  const rows = planRows(pages);
   const benefits = readBenefits(pages)
     .filter((item) => item.quoteVerified)
-    .map((item) => ({
+    .map((item) => ({ item, plan: item.describes ? withPlanLimit(item, rows) : null }))
+    .map(({ item, plan }) => ({
       key: `${slug(item.name)}-p${item.page}`,
       name: item.name,
       page: item.page,
       section: item.section,
       optional: /\bopcional\b/i.test(item.name) || /prima adicional/i.test(item.limitText),
-      limit: parseLimit(item.limitText),
-      conditions: item.conditions,
-      coverage: coverageOf(item, policy),
+      limit: plan ? plan.limit : parseLimit(item.limitText),
+      conditions: plan ? plan.conditions : item.conditions,
+      // Citas adicionales del límite cuando viene de otra tabla.
+      ...(plan && { extraSources: plan.extra }),
+      coverage: plan ? null : coverageOf(item, policy),
       quote: flat(item.quotes.join(' ')),
       quoteVerified: true,
     }))

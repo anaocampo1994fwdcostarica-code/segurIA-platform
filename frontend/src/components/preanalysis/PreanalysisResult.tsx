@@ -1,5 +1,9 @@
 // Resultado del preanálisis: secciones comprensibles, cada afirmación con su fuente y página.
 import { Link } from "react-router-dom";
+import FactList from "../insights/FactList";
+import InsightPanel from "../insights/InsightPanel";
+import PointsList from "../insights/PointsList";
+import PolicySteps from "../insights/PolicySteps";
 import type {
   DocumentItem,
   PreanalysisResult,
@@ -41,6 +45,51 @@ function Documents({ title, items }: { title: string; items: DocumentItem[] }) {
   );
 }
 
+/** Coberturas y exclusiones guardadas o, sin ellas, las leídas de la póliza. */
+function PolicyReading({ result }: { result: PreanalysisResult }) {
+  const { savedInsights, fallback } = result;
+  const target = {
+    policyId: result.policyId,
+    versionId: result.versionId,
+  };
+  const saved = [savedInsights?.coverage, savedInsights?.exclusions].filter(
+    (view) => view?.data,
+  );
+  if (saved.length === 0 && !fallback) return null;
+  return (
+    <section className="pre-card" aria-labelledby="pre-reading">
+      <h3 id="pre-reading">Coberturas y exclusiones de su póliza</h3>
+      {saved.map((view) => (
+        <InsightPanel
+          key={view!.kind}
+          view={view!}
+          disclaimer={view!.data?.disclaimer}
+        >
+          {(data) => (
+            <PointsList
+              points={data.points}
+              target={target}
+              label="Puntos del análisis guardado"
+            />
+          )}
+        </InsightPanel>
+      ))}
+      {fallback && (
+        <details>
+          <summary>{fallback.label}</summary>
+          <FactList title="Coberturas" facts={fallback.coverage} />
+          <FactList title="Exclusiones" facts={fallback.exclusions} />
+          <FactList
+            title="Períodos de espera"
+            facts={fallback.waitingPeriods}
+          />
+          <FactList title="Requisitos" facts={fallback.requirements} />
+        </details>
+      )}
+    </section>
+  );
+}
+
 export default function PreanalysisResultView({
   result,
 }: {
@@ -48,9 +97,15 @@ export default function PreanalysisResultView({
 }) {
   const { coverage, restrictions, authorization, documents, payments } = result;
   const policyQuery = `policyId=${encodeURIComponent(result.policyId)}&versionId=${encodeURIComponent(result.versionId)}`;
+  // Los que ya figuran en «Pasos a seguir» no se repiten.
+  const extraSteps =
+    result.guidance?.steps.filter(
+      (step) => !result.steps.some((item) => item.text === step.text),
+    ) ?? [];
   const benefitKey = coverage.benefit?.key ?? coverage.related[0]?.key;
   const costLink = `/asegurado/estimar-costos?${policyQuery}${benefitKey ? `&serviceKey=${encodeURIComponent(benefitKey)}` : ""}`;
-  const claimLink = `/asegurado/reembolsos?policyId=${encodeURIComponent(result.policyId)}&title=${encodeURIComponent(result.situation.service)}&eventDate=${encodeURIComponent(result.situation.date)}${result.situation.text ? `&description=${encodeURIComponent(result.situation.text)}` : ""}`;
+  const claimLink = `/asegurado/reembolsos?policyId=${encodeURIComponent(result.policyId)}&title=${encodeURIComponent(result.situation.service)}&eventDate=${encodeURIComponent(result.situation.date)}`;
+  // El texto libre de la situación no se traslada al trámite: no debe persistirse.
   return (
     <div className="pre-result" aria-live="polite">
       <section className="pre-card pre-summary" aria-label="Su consulta">
@@ -165,11 +220,11 @@ export default function PreanalysisResultView({
 
       <section className="pre-card" aria-labelledby="pre-steps">
         <h3 id="pre-steps">Pasos a seguir</h3>
-        {result.steps.length === 0 ? (
+        {result.steps.length === 0 && extraSteps.length === 0 ? (
           <p>
             El documento no permite armar pasos concretos para este servicio.
           </p>
-        ) : (
+        ) : result.steps.length === 0 ? null : (
           <ol className="pre-steps">
             {result.steps.map((item) => (
               <li key={item.order}>
@@ -178,6 +233,13 @@ export default function PreanalysisResultView({
               </li>
             ))}
           </ol>
+        )}
+        {extraSteps.length > 0 && (
+          <>
+            <h4>Pasos orientativos</h4>
+            <p className="pre-fine">{result.guidance!.label}</p>
+            <PolicySteps steps={extraSteps} />
+          </>
         )}
       </section>
 
@@ -211,6 +273,8 @@ export default function PreanalysisResultView({
           </p>
         </section>
       )}
+
+      <PolicyReading result={result} />
 
       <nav className="pre-links" aria-label="Siguientes pasos">
         <Link to={costLink}>Estimar costos</Link>

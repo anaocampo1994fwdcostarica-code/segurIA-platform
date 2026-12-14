@@ -12,6 +12,7 @@ import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
 import * as costs from "../../services/costService";
 import type {
+  CostCalculationInput,
   CostHistory,
   CostInput,
   CostRecord,
@@ -183,17 +184,17 @@ export default function CostWorkspace({
       return setError("Indique la fecha de atención.");
     setError(null);
     setBusy(true);
+    const input: CostCalculationInput = {
+      versionId,
+      serviceKey,
+      serviceDate: date,
+      modality,
+      amount: cost,
+      ...optionalInputs(),
+    };
     try {
       const result = await authorized(
-        (token) =>
-          costs.calculateCost(token, policyId, {
-            versionId,
-            serviceKey,
-            serviceDate: date,
-            modality,
-            amount: cost,
-            ...optionalInputs(),
-          }),
+        (token) => costs.calculateCost(token, policyId, input),
         { safeToRepeat: false },
       );
       setRecord(result);
@@ -217,140 +218,147 @@ export default function CostWorkspace({
   const missing = resolution?.missing ?? [];
   const tariffMissing = missing.some((item) => item.key === "tariff");
   return (
-    <form className="cost-form" onSubmit={submit} noValidate>
-      <section className="cost-card" aria-labelledby="cost-service-title">
-        <h2 id="cost-service-title">Información del servicio médico</h2>
-        <div className="cost-field">
-          <label htmlFor="cost-service">Servicio médico</label>
-          <select
-            id="cost-service"
-            value={serviceKey}
-            onChange={(event) => setServiceKey(event.target.value)}
-          >
-            {services.map((item) => (
-              <option key={item.key} value={item.key}>
-                {item.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="cost-field">
-          <label htmlFor="cost-date">Fecha de atención</label>
-          <input
-            id="cost-date"
-            type="date"
-            value={date}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </div>
-        <div className="cost-field">
-          <label htmlFor="cost-modality">Modalidad</label>
-          <select
-            id="cost-modality"
-            value={modality}
-            onChange={(event) => setModality(event.target.value as Modality)}
-          >
-            <option value="in">Dentro de la red · Pago directo</option>
-            <option value="out">Fuera de la red · Reembolso</option>
-          </select>
-        </div>
-        <div className="cost-field">
-          <label htmlFor="cost-amount">
-            Costo del servicio ({currency === "USD" ? "US$" : "₡"})
-          </label>
-          <input
-            id="cost-amount"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="Ej. 100000"
-            value={amount}
-            onChange={(event) => setAmount(event.target.value)}
-          />
-        </div>
-
-        <CostConditions
-          conditions={resolution?.conditions ?? []}
-          currency={currency}
-          demo={setup.demo}
-        />
-
-        <MissingInfo
-          missing={missing}
-          policyId={policyId}
-          versionId={versionId}
-          analysisConfirmed={setup.analysis.confirmed}
-          onEnter={enterData}
-        />
-
-        <details
-          className="cost-adjust"
-          open={adjust}
-          onToggle={(event) => setAdjust(event.currentTarget.open)}
-        >
-          <summary>Completar o ajustar datos (simulación)</summary>
-          <div ref={adjustRef}>
-            <p className="cost-fine">
-              Son datos ingresados por usted para esta simulación: no modifican
-              su póliza ni se guardan como cláusulas.
-            </p>
-            <div className="cost-field">
-              <label htmlFor="cost-tariff">
-                Tarifa reconocida por la aseguradora
-              </label>
-              <input
-                id="cost-tariff"
-                inputMode="decimal"
-                autoComplete="off"
-                value={tariff}
-                onChange={(event) => setTariff(event.target.value)}
-                placeholder="Déjelo vacío si no la conoce"
-              />
-            </div>
-            {tariffMissing && (
-              <label className="cost-check">
-                <input
-                  type="checkbox"
-                  checked={assume}
-                  onChange={(event) => setAssume(event.target.checked)}
-                />
-                No conozco la tarifa: usar el costo del servicio como monto
-                reconocido
-              </label>
-            )}
-            <div className="cost-field">
-              <label htmlFor="cost-deductible">Deducible pendiente</label>
-              <input
-                id="cost-deductible"
-                inputMode="decimal"
-                autoComplete="off"
-                value={deductible}
-                onChange={(event) => setDeductible(event.target.value)}
-                placeholder="Lo que aún le falta cubrir este año"
-              />
-            </div>
+    // El resultado queda fuera del formulario: la autorización de IA tiene el suyo propio.
+    <div className="cost-form">
+      <form onSubmit={submit} noValidate>
+        <section className="cost-card" aria-labelledby="cost-service-title">
+          <h2 id="cost-service-title">Información del servicio médico</h2>
+          <div className="cost-field">
+            <label htmlFor="cost-service">Servicio médico</label>
+            <select
+              id="cost-service"
+              value={serviceKey}
+              onChange={(event) => setServiceKey(event.target.value)}
+            >
+              {services.map((item) => (
+                <option key={item.key} value={item.key}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
           </div>
-        </details>
+          <div className="cost-field">
+            <label htmlFor="cost-date">Fecha de atención</label>
+            <input
+              id="cost-date"
+              type="date"
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </div>
+          <div className="cost-field">
+            <label htmlFor="cost-modality">Modalidad</label>
+            <select
+              id="cost-modality"
+              value={modality}
+              onChange={(event) => setModality(event.target.value as Modality)}
+            >
+              <option value="in">Dentro de la red · Pago directo</option>
+              <option value="out">Fuera de la red · Reembolso</option>
+            </select>
+          </div>
+          <div className="cost-field">
+            <label htmlFor="cost-amount">
+              Costo del servicio ({currency === "USD" ? "US$" : "₡"})
+            </label>
+            <input
+              id="cost-amount"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="Ej. 100000"
+              value={amount}
+              onChange={(event) => setAmount(event.target.value)}
+            />
+          </div>
 
-        {error && (
-          <p role="alert" className="cost-error">
-            {error}
-          </p>
-        )}
-        <button
-          className="cost-submit"
-          type="submit"
-          disabled={busy || !resolution}
-        >
-          {busy ? "Calculando…" : "Calcular estimación"}
-        </button>
-      </section>
+          <CostConditions
+            conditions={resolution?.conditions ?? []}
+            currency={currency}
+            demo={setup.demo}
+          />
+
+          <MissingInfo
+            missing={missing}
+            policyId={policyId}
+            versionId={versionId}
+            analysisConfirmed={setup.analysis.confirmed}
+            onEnter={enterData}
+          />
+
+          <details
+            className="cost-adjust"
+            open={adjust}
+            onToggle={(event) => setAdjust(event.currentTarget.open)}
+          >
+            <summary>Completar o ajustar datos (simulación)</summary>
+            <div ref={adjustRef}>
+              <p className="cost-fine">
+                Son datos ingresados por usted para esta simulación: no
+                modifican su póliza ni se guardan como cláusulas.
+              </p>
+              <div className="cost-field">
+                <label htmlFor="cost-tariff">
+                  Tarifa reconocida por la aseguradora
+                </label>
+                <input
+                  id="cost-tariff"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={tariff}
+                  onChange={(event) => setTariff(event.target.value)}
+                  placeholder="Déjelo vacío si no la conoce"
+                />
+              </div>
+              {tariffMissing && (
+                <label className="cost-check">
+                  <input
+                    type="checkbox"
+                    checked={assume}
+                    onChange={(event) => setAssume(event.target.checked)}
+                  />
+                  No conozco la tarifa: usar el costo del servicio como monto
+                  reconocido
+                </label>
+              )}
+              <div className="cost-field">
+                <label htmlFor="cost-deductible">Deducible pendiente</label>
+                <input
+                  id="cost-deductible"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={deductible}
+                  onChange={(event) => setDeductible(event.target.value)}
+                  placeholder="Lo que aún le falta cubrir este año"
+                />
+              </div>
+            </div>
+          </details>
+
+          {error && (
+            <p role="alert" className="cost-error">
+              {error}
+            </p>
+          )}
+          <button
+            className="cost-submit"
+            type="submit"
+            disabled={busy || !resolution}
+          >
+            {busy ? "Calculando…" : "Calcular estimación"}
+          </button>
+        </section>
+      </form>
 
       {record?.calculation && (
         <CostResult
           calculation={record.calculation}
           warnings={record.warnings}
           partial={record.partial}
-        />
+        >
+          <p className="cost-fine">
+            La explicación con IA no está activada en este entorno.
+          </p>
+        </CostResult>
       )}
       {record && !record.calculation && (
         <p className="cost-fine" role="status">
@@ -366,6 +374,6 @@ export default function CostWorkspace({
         </p>
       )}
       {history && <CostHistoryList history={history} />}
-    </form>
+    </div>
   );
 }

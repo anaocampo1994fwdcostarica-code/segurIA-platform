@@ -554,10 +554,7 @@ export function PolicyDetailPage() {
     } catch (error) {
       if (!(error instanceof StaleSessionError))
         setError(
-          describeApiError(
-            error,
-            "No se pudo confirmar la cita del PolicyReader.",
-          ),
+          describeApiError(error, "No se pudo confirmar la cita propuesta."),
         );
     } finally {
       setBusy(false);
@@ -976,10 +973,10 @@ export function PolicyDetailPage() {
               <Card>
                 <h2>Cláusulas contractuales verificables</h2>
                 <p>
-                  PolicyReader compara en una ejecución los documentos tipados y
-                  confirmados, dentro del límite de lectura. Revise cada
-                  propuesta y confírmela antes de usarla. Sin OCR; esto no
-                  determina cobertura oficial.
+                  SegurIA compara en una sola revisión los documentos que usted
+                  clasificó y confirmó, dentro del límite de lectura. Revise
+                  cada propuesta y confírmela antes de usarla. No lee imágenes
+                  escaneadas y no determina la cobertura oficial.
                 </p>
                 {contractAnalysisNotice && (
                   <Alert tone="success">{contractAnalysisNotice}</Alert>

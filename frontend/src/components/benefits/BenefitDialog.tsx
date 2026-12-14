@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import type { BenefitOverviewItem } from "../../services/intelligenceService";
 import { keepAmounts } from "../../utils/format";
 import BenefitUsageTracker from "../../pages/private/BenefitUsageTracker";
+import ConfirmationBadge from "../insights/ConfirmationBadge";
 import { coverageView, NOT_IN_DOCUMENT } from "./benefitView";
 
 export default function BenefitDialog({
@@ -93,6 +94,7 @@ export default function BenefitDialog({
           </p>
         )}
         <h3>Origen de la información</h3>
+        <ConfirmationBadge value={benefit.confirmation} />
         <blockquote>{keepAmounts(benefit.quote)}</blockquote>
         {benefit.usage.benefitId ? (
           <BenefitUsageTracker

@@ -2,6 +2,7 @@
 // Cada dato es un «hecho» con estado: identified | zero_explicit | not_applicable | not_found.
 // Nada se infiere: lo que el documento no dice queda en not_found y nunca se trata como cero.
 const { buildBenefitOverview } = require('./benefit-overview');
+const { planRows } = require('./plan-rows');
 const { quoteMatches, stripAccents } = require('./text-safety');
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
@@ -80,7 +81,7 @@ function peelValue(label) {
 }
 
 /** Tabla con columnas «Red Preferente | Fuera de la red»: filas de condiciones económicas. */
-function readNetworkRows(pages) {
+function readColumnRows(pages) {
   const rows = [];
   for (const { pageNumber, text } of pages) {
     const blocks = paragraphs(text);
@@ -130,6 +131,107 @@ function readSummaryRows(pages) {
   return rows;
 }
 
+/** «Consulta general en red ⇥ Copago fijo de ₡5.000»: copagos de una tabla de participación. */
+function readConsultRows(pages) {
+  const rows = planRows(pages);
+  const outside = rows.find((row) => /^consulta fuera de (la )?red$/.test(row.label));
+  return rows.flatMap((row) => {
+    const kind = /^consulta (general|especialista|de especialista) en (la )?red$/.exec(row.label)?.[1];
+    const copay = kind && /copago[^₡]*(₡\s?\d[\d .]*\d)/i.exec(row.value)?.[1];
+    return copay
+      ? [
+          {
+            label: `Copago por consulta ${kind.replace('de ', '')}`,
+            inside: flat(copay),
+            outside: outside?.value ?? 'No consta',
+            page: row.page,
+            quote: row.quote,
+          },
+        ]
+      : [];
+  });
+}
+
+/** Coaseguro por modalidad declarado en filas «… en red» y «… fuera de red». */
+function readCoinsuranceRows(rows) {
+  const inside = rows.find((row) => /^coaseguro[a-z ]* en (la )?red$/.test(row.label));
+  const outside = rows.find((row) => /^coaseguro[a-z ]* fuera de (la )?red$/.test(row.label));
+  if (!inside || !outside) return null;
+  const side = (row, key) =>
+    cellFact(row.value, 'percent', { page: row.page, quote: row.quote, label: row.name, side: key });
+  return { in: side(inside, 'in'), out: side(outside, 'out'), hospitalOnly: /hospitalari/.test(inside.label) };
+}
+
+/**
+ * Participación propia de cada servicio cuando el coaseguro general es solo hospitalario: nada se
+ * hereda, y las consultas, medicamentos, diagnóstico y urgencia internacional llevan la suya.
+ */
+function participationByService(rows, services, consults) {
+  const none = () => ({ ...NOT_FOUND });
+  const percent = (row) => cellFact(row.value, 'percent', { page: row.page, quote: row.quote, label: row.name });
+  const find = (pattern) => rows.find((row) => pattern.test(row.label) && /%|₡/.test(row.value));
+  const drugs = find(/^medicamentos/);
+  const drugRow = rows.find((row) => /^medicamentos/.test(row.label) && /%/.test(row.value));
+  const diagnosis = find(/^diagnostico[a-z ]* en (la )?red$/);
+  const abroad = rows.find((row) => /^urgencia internacional$/.test(row.label));
+  const own = services.map((service) => {
+    const name = plain(service.name);
+    if (/^(hospitalizacion|cirugia)/.test(name)) return service;
+    if (/^medicamentos/.test(name) && drugs && drugRow)
+      return { ...service, coinsurance: { in: percent(drugRow), out: percent(drugRow) } };
+    if (/^diagnostico/.test(name) && diagnosis)
+      return { ...service, coinsurance: { in: percent(diagnosis), out: none() } };
+    return { ...service, coinsurance: { in: none(), out: none() } };
+  });
+  const extra = (row, key, name, copay, coinsurance, deductible) => ({
+    key: `${key}-p${row.page}`,
+    name,
+    page: row.page,
+    quote: row.quote,
+    optional: false,
+    limit: null,
+    copay,
+    coinsurance,
+    ...(deductible && { deductible }),
+    coverage: null,
+    scope: ['in', 'out'],
+    deductibleWaived: false,
+  });
+  const outside = rows.find((row) => /^consulta fuera de (la )?red$/.test(row.label));
+  for (const row of consults) {
+    const source = { page: row.page, quote: row.quote, label: row.label };
+    const money = parseMoney(row.inside);
+    const copayFact = fact('identified', money.cents, { ...source, currency: money.currency, text: row.inside });
+    const zero = fact('zero_explicit', 0, { ...source, text: 'El copago en red sustituye al coaseguro' });
+    const item = extra(
+      row,
+      row.label.toLowerCase().replace('copago por ', '').replace(/ /g, '-'),
+      row.label.replace('Copago por consulta', 'Consulta'),
+      { in: copayFact, out: none() },
+      { in: zero, out: outside ? percent(outside) : none() },
+    );
+    // Consultas en red: solo el copago, sin deducible (lo sustituye el copago fijo).
+    item.scope = ['in'];
+    item.deductibleWaived = true;
+    own.push(item);
+  }
+  if (abroad) {
+    const source = { page: abroad.page, quote: abroad.quote, label: abroad.name };
+    const money = parseMoney(abroad.value);
+    const both = { in: percent(abroad), out: percent(abroad) };
+    const perEvent = money && fact('identified', money.cents, { ...source, currency: money.currency, text: abroad.value });
+    own.push(
+      extra(abroad, 'urgencia-internacional', 'Urgencia internacional', { in: none(), out: none() }, both, perEvent && { in: perEvent, out: perEvent }),
+    );
+  }
+  return own;
+}
+
+const dmy = (value) => {
+  const found = /(\d{2})\/(\d{2})\/(\d{4})/.exec(value ?? '');
+  return found ? `${found[3]}-${found[2]}-${found[1]}` : null;
+};
+
 const stems = (value) =>
   plain(value)
     .split(/[^a-z0-9]+/)
@@ -177,10 +279,13 @@ function singleFact(pages, pattern, kind) {
 /** Parámetros de costo de la póliza a partir de las páginas (ya minimizadas) de su PDF. */
 function readCostParameters(pages, version = {}) {
   const overview = buildBenefitOverview(pages, version);
-  const networkRows = readNetworkRows(pages);
-  const rows = networkRows.length ? networkRows : readSummaryRows(pages);
+  const columnRows = readColumnRows(pages);
+  const rows = columnRows.length ? columnRows : readSummaryRows(pages);
+  const listed = planRows(pages);
+  const byRows = rows.length ? null : readCoinsuranceRows(listed);
   const network = networkFacts(rows);
-  const hasNetworks = rows.length > 0;
+  if (byRows) network.coinsurance = { in: byRows.in, out: byRows.out };
+  const hasNetworks = rows.length > 0 || Boolean(byRows);
   // Sin distinción de red, un dato único aplica a ambas modalidades (marcado como tal).
   const generic = (pattern, kind) => {
     const found = singleFact(pages, pattern, kind);
@@ -192,10 +297,11 @@ function readCostParameters(pages, version = {}) {
     hasNetworks && network.coinsurance.in.status !== 'not_found'
       ? network.coinsurance
       : generic(/^coaseguro/, 'percent');
-  const sumInsured = singleFact(pages, /suma maxima asegurada/, 'money');
+  const sumInsured = singleFact(pages, /suma maxima asegurada|maximo anual por asegurado/, 'money');
 
-  const copayRows = rows.filter((row) => /^copago por /.test(plain(row.label)));
-  const services = overview.benefits.map((benefit) => {
+  const consults = rows.length ? [] : readConsultRows(pages);
+  const copayRows = [...rows, ...consults].filter((row) => /^copago por /.test(plain(row.label)));
+  const listedServices = overview.benefits.map((benefit) => {
     const own = copayRows.find((row) => sameService(row.label.replace(/^copago por /i, ''), benefit.name));
     const text = flat(benefit.conditions.join(' '));
     const stated = /copago de\s+((?:₡|US\$|\$|CRC|USD)\s?\d[\d\u00a0\u202f .,]*)/i.exec(text);
@@ -242,10 +348,17 @@ function readCostParameters(pages, version = {}) {
     };
   });
 
+  const services = byRows?.hospitalOnly ? participationByService(listed, listedServices, consults) : listedServices;
+
   const documentText = pages.map((page) => page.text).join('\n');
   const afterDeductible = pages
     .map((page) => ({ page: page.pageNumber, text: flat(page.text) }))
-    .map(({ page, text }) => ({ page, match: /(coaseguro[^.]{0,120}despu[eé]s de aplicar el deducible)/i.exec(text) }))
+    .map(({ page, text }) => ({
+      page,
+      match: /(coaseguro[^.]{0,120}despu[eé]s de aplicar el deducible|primero se resta el saldo de deducible[^.]{0,120})/i.exec(
+        text,
+      ),
+    }))
     .find((item) => item.match);
   const example = pages
     .map((page) => ({
@@ -264,7 +377,12 @@ function readCostParameters(pages, version = {}) {
   return {
     demo: /documento ficticio de demostraci[oó]n/i.test(flat(documentText)),
     documentData: overview.documentData,
-    validity: parseValidity(validity),
+    validity:
+      parseValidity(validity) ??
+      (dmy(listed.find((row) => row.label === 'inicio')?.value) && {
+        from: dmy(listed.find((row) => row.label === 'inicio').value),
+        to: dmy(listed.find((row) => row.label === 'finalizacion')?.value),
+      }),
     currency: currencies.size === 1 ? [...currencies][0] : currencies.has('CRC') ? 'CRC' : null,
     hasNetworks,
     deductible,
@@ -281,7 +399,15 @@ function readCostParameters(pages, version = {}) {
       : { ...NOT_FOUND },
     copayListed: copayRows.length > 0,
     services,
+    // Si el coaseguro general es solo hospitalario no se aplica a otros servicios.
+    hospitalCoinsurance: Boolean(byRows?.hospitalOnly),
   };
 }
 
-module.exports = { parseMoney, parseValidity, readCostParameters };
+/** Filas con valores por red; sin tabla de columnas, los copagos de consulta de la participación. */
+function readNetworkRows(pages) {
+  const rows = readColumnRows(pages);
+  return rows.length ? rows : readConsultRows(pages).map((row) => ({ ...row }));
+}
+
+module.exports = { parseMoney, parseValidity, readCostParameters, readNetworkRows };

@@ -1,5 +1,8 @@
 // Coberturas y exclusiones se presentan desde las clÃ¡usulas verificadas del lector local.
+import { useCallback } from "react";
 import { useAction } from "../../hooks/useAction";
+import { useResource } from "../../hooks/useResource";
+import * as insights from "../../services/insightsService";
 import { Card } from "../design-system";
 import type {
   Analysis,
@@ -12,6 +15,7 @@ import type {
   InsightView,
   ProfileData,
 } from "../../types/insights";
+import FactList from "./FactList";
 import InsightPanel from "./InsightPanel";
 import PointsList, { TextSection } from "./PointsList";
 import { Alert, Button } from "../design-system";
@@ -69,6 +73,75 @@ function view(
   };
 }
 
+/** Resultados guardados del servidor, o la lectura de la póliza cuando no los hay. */
+function SavedInsights({
+  target,
+  server,
+}: {
+  target: Target;
+  server: insights.PolicyInsights;
+}) {
+  const { coverage, exclusions, fallback } = server;
+  const points = (data: ProfileData, label: string) => (
+    <>
+      <PointsList points={data.points} target={target} label={label} />
+      <TextSection tone="missing" title="No encontrado" items={data.notFound} />
+      <TextSection
+        tone="confirm"
+        title="Confirme con su aseguradora"
+        items={data.needsConfirmation}
+      />
+    </>
+  );
+  const label = fallback && <p className="ds-note">{fallback.label}</p>;
+  return (
+    <>
+      <InsightPanel
+        view={coverage}
+        disclaimer={coverage.data?.disclaimer}
+        fallback={
+          fallback && (
+            <>
+              {label}
+              <FactList
+                title="Coberturas leídas de su póliza"
+                facts={fallback.coverage}
+              />
+              <FactList
+                title="Requisitos indicados en su póliza"
+                facts={fallback.requirements}
+              />
+            </>
+          )
+        }
+      >
+        {(data) => points(data, "Coberturas encontradas en su póliza")}
+      </InsightPanel>
+      <InsightPanel
+        view={exclusions}
+        disclaimer={exclusions.data?.disclaimer}
+        fallback={
+          fallback && (
+            <>
+              {label}
+              <FactList
+                title="Exclusiones leídas de su póliza"
+                facts={fallback.exclusions}
+              />
+              <FactList
+                title="Períodos de espera"
+                facts={fallback.waitingPeriods}
+              />
+            </>
+          )
+        }
+      >
+        {(data) => points(data, "Exclusiones encontradas en su póliza")}
+      </InsightPanel>
+    </>
+  );
+}
+
 export default function PolicyInsights({
   target,
   analysis,
@@ -81,6 +154,18 @@ export default function PolicyInsights({
   disabled?: boolean;
 }) {
   const refresh = useAction();
+  const { policyId, versionId } = target;
+  // Confirmar o volver a leer cambia los datos: se consultan de nuevo (solo lectura).
+  const stamp = `${analysis.analyzedAt}-${analysis.confirmed}`;
+  const load = useCallback(
+    (token: string) => {
+      void stamp;
+      return insights.getPolicyInsights(token, policyId, versionId);
+    },
+    [policyId, versionId, stamp],
+  );
+  const saved = useResource(load, "No pudimos cargar el análisis guardado.");
+  const server = saved.data?.coverage ? saved.data : null;
   const coverage = view(
     "coverage",
     profile(analysis, ["coverage", "limit", "deductible", "copay"]),
@@ -105,7 +190,9 @@ export default function PolicyInsights({
           ? "Coberturas y exclusiones"
           : "Lectura automática del documento"}
       </h2>
-      {analysis.confirmed && (
+      {saved.error && <Alert tone="warning">{saved.error}</Alert>}
+      {server && <SavedInsights target={target} server={server} />}
+      {!server && analysis.confirmed && (
         <>
           {analysis.readerStale && (
             <p role="status">
