@@ -100,10 +100,12 @@ function sample(overrides: Partial<Dashboard> = {}) {
         claimSpend: [
           {
             currency: "CRC",
+            providerPaid: "400000.00",
+            requestedOnly: "265000.00",
             medicalSpend: "665000.00",
             approvedPending: "40000.00",
             approvedWithoutAmount: 0,
-            withoutProviderAmount: 0,
+            withoutProviderAmount: 1,
           },
         ],
         claimSpendMonthly: [spendRow(currentMonth)],
@@ -168,8 +170,9 @@ test("muestra bienvenida, indicadores y enlaces con una sola consulta", async ()
     kpi("Pólizas activas").getByText("4 documentos guardados"),
   ).toBeInTheDocument();
   expect(
-    kpi("Gastos médicos registrados").getByText(/665\s000,00/),
+    kpi("Gastos médicos registrados").getByText(/400\s000,00/),
   ).toBeInTheDocument();
+  expect(kpi("Gastos médicos registrados").getByText(/falta lo pagado/)).toBeInTheDocument();
   // Sin movimientos personales el recibido es un cero conocido.
   expect(kpi("Reembolsos recibidos").getByText(/₡0,00/)).toBeInTheDocument();
   expect(
@@ -364,6 +367,20 @@ test("buildTrend no rellena meses sin registros", () => {
     received: "5.00",
   });
   expect(trend).toMatchObject({ monthsWithData: 2, monthsOutside: 1 });
+});
+
+test("buildTrend usa el último mes persistido para datos de demostración futuros", () => {
+  const trend = buildTrend(
+    { claimSpendMonthly: [spendRow("2027-06")], monthly: [] },
+    "CRC",
+    3,
+    new Date(2026, 11, 14),
+  );
+  expect(trend.referenceMonth).toBe("2027-06");
+  expect(trend.points.map((point) => point.label)).toEqual([
+    "Abr 27", "May 27", "Jun 27",
+  ]);
+  expect(trend.monthsWithData).toBe(1);
 });
 
 test("los grupos cubren los once estados una sola vez", () => {

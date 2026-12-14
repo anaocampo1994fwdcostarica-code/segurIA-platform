@@ -71,7 +71,7 @@ export default function TrendPanel({
             >
               {PERIODS.map((months) => (
                 <option key={months} value={months}>
-                  Últimos {months} meses
+                  {months} meses
                 </option>
               ))}
             </select>
@@ -134,6 +134,7 @@ function TrendBody({
 
   return (
     <>
+      <p className="dash-trend__reference">Período hasta {monthLabel(trend.referenceMonth)}</p>
       <div className="dash-chart" aria-hidden="true">
         <Suspense fallback={<Spinner label="Cargando el gráfico" />}>
           <TrendChart

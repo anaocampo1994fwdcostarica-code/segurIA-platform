@@ -195,6 +195,8 @@ test('el panel separa monedas y cuenta biblioteca y trámites sin mezclar póliz
     byStatus: { partially_paid: 1, information_required: 1, draft: 1, closed: 2, approved: 1, paid: 1 },
   });
   const [crc, usd] = dashboard.finance.claimSpend;
+  expect(crc).toEqual(expect.objectContaining({ providerPaid: expect.any(String), requestedOnly: expect.any(String) }));
+  expect(usd).toEqual(expect.objectContaining({ providerPaid: expect.any(String), requestedOnly: expect.any(String) }));
   expect(crc).toMatchObject({
     currency: 'CRC',
     approvedTotal: '100.00',

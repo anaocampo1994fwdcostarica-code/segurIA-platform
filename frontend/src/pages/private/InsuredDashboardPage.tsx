@@ -130,7 +130,7 @@ function Indicator({
 function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
   const spend = dashboard.finance?.claimSpend;
   const personal = dashboard.finance?.currencies;
-  const amounts = (key: "medicalSpend" | "approvedPending") =>
+  const amounts = (key: "providerPaid" | "approvedPending") =>
     spend?.every((row) => row[key] !== undefined)
       ? spend.map((row) => ({ currency: row.currency, value: row[key]! }))
       : undefined;
@@ -173,7 +173,7 @@ function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
             : undefined
         }
       >
-        <Amounts rows={amounts("medicalSpend")} />
+        <Amounts rows={amounts("providerPaid")} />
       </Indicator>
       <Indicator
         icon="check"

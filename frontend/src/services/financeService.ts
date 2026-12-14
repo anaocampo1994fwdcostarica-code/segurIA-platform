@@ -57,6 +57,8 @@ export interface FinanceSummary {
   /** Totales de «Mis reembolsos» por moneda. Los campos opcionales pueden faltar. */
   claimSpend?: Array<{
     currency: "CRC" | "USD";
+    providerPaid?: string;
+    requestedOnly?: string;
     medicalSpend?: string;
     received?: string;
     approvedPending?: string;

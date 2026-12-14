@@ -1086,6 +1086,8 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId, monthly 
     currency: row.currency,
     count: row.total,
     openCount: row.open_count,
+    providerPaid: Number(row.provider_paid).toFixed(2),
+    requestedOnly: Number(row.requested_only).toFixed(2),
     medicalSpend: Number(row.medical_spend).toFixed(2),
     received: Number(row.received).toFixed(2),
     assumed: Number(row.assumed).toFixed(2),

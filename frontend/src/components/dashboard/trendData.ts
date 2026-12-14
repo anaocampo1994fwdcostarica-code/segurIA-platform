@@ -22,6 +22,7 @@ export interface TrendPoint {
 
 export interface Trend {
   points: TrendPoint[];
+  referenceMonth: string;
   monthsWithData: number;
   /** Meses con registros anteriores o posteriores al período elegido. */
   monthsOutside: number;
@@ -78,7 +79,15 @@ export function buildTrend(
       )
       .map((row) => [row.month, row.reimbursementsReceived]),
   );
-  const months = lastMonths(period, today);
+  const latestRecorded = [...spend.keys(), ...received.keys()].sort().at(-1);
+  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  // Los movimientos de una demostración futura conservan su fecha. Se usa el
+  // último mes registrado como referencia visible, sin cambiar el reloj.
+  const referenceMonth = latestRecorded && latestRecorded > currentMonth
+    ? latestRecorded
+    : currentMonth;
+  const [year, monthNumber] = referenceMonth.split("-").map(Number);
+  const months = lastMonths(period, new Date(year!, monthNumber! - 1, 1));
   const points = months.map((month): TrendPoint => {
     const row = spend.get(month);
     const paid = received.get(month);
@@ -98,6 +107,7 @@ export function buildTrend(
   const inPeriod = months.filter((month) => all.has(month));
   return {
     points,
+    referenceMonth,
     monthsWithData: inPeriod.length,
     monthsOutside: all.size - inPeriod.length,
     withoutProviderAmount: months.reduce(
