@@ -132,3 +132,11 @@ Cerrarlo exige escribir pruebas, no bajar umbrales. No está entre las causas ap
 - Registro: integración focal aprobada, 7/7, con rol Asegurado por defecto y rechazo de `role` extra. El test de saldo por moneda pasó aislado, 1/1, con borrador descartado y montos decimales.
 - Se revisó otra vez el test entero `chat-data`: dos pruebas ajenas al saldo dependen del fixture de consentimiento legal y fallan si ese fixture no está preparado; no se clasifican entre los 15 fallos unitarios de baseline.
 - El test `/api/documents/insights` ya no es un fallo vigente. No se rehizo la comparación completa contra baseline.
+
+## Actualización posterior al cierre de las causas de la CI (2026-12-14)
+
+- Rama `fix/ci-verde`, sin push ni merge. Causas aplicadas: 1 (`0036960`), 3 (`335fa58`), 4 (`95d5810`), `demo-supabase-sql` (`fe0c0e5`), 2 (`5860777`) y versiones en la pantalla (`717d31b`). Backend: unitarias 1787/1787 e integración 363/363 con `--runInBand`; frontend 773/773.
+- **Pendiente · `auth-session` intermitente:** en una corrida completa de integración fallaron 2 pruebas por tiempo de espera (30 s) y un bloqueo al borrar `auth_sessions`; aisladas pasan 15/15 y en la corrida siguiente completa también pasaron. Sin causa identificada; no se tocó. Sospecha: estado o procesos compartidos entre suites.
+- **Pendiente · cobertura:** la CI seguiría en rojo por ramas y funciones de backend (unitarias) y ramas de frontend. No se bajaron umbrales.
+- **Hallazgo:** `frontend/src/pages/private/AgentsPage.tsx` (664 líneas) no la importa ninguna ruta, solo su prueba; contradice el ADR 0034 (punto 9). Decisión pendiente: retirarla o dejarla.
+- **Hallazgo:** la cobertura de backend de la CI solo cuenta las pruebas unitarias; el código cubierto solo por integración (p. ej. `document-library.service.js`, `privacy.service.js`) figura al 0 % de funciones.
