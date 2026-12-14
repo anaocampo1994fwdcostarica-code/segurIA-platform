@@ -99,3 +99,6 @@ automation/n8n-workflows/raw/
 backend/evals/.gasto-real.json
 backend/evals/.gasto-real.json.lock
 backend/evals/reports/simulado-*.json
+
+# Capturas y perfiles de navegador de las verificaciones manuales
+frontend/.chat-evidence/
