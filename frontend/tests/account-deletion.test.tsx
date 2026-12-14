@@ -172,7 +172,7 @@ describe("Eliminar cuenta", () => {
   it.each([
     [
       httpError(409, "LAST_PLATFORM_ADMIN"),
-      /única cuenta de Administrador de SegurIA/,
+      /única cuenta de Administrador de plataforma/,
     ],
     [httpError(400), /Revise la contraseña/],
     [httpError(403, "ORIGIN_NOT_ALLOWED"), /validar el origen/],

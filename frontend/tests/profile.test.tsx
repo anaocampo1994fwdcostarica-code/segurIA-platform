@@ -78,7 +78,7 @@ beforeEach(() => {
 test.each([
   ["insured", "/asegurado/perfil", "Asegurado"],
   ["insurer_manager", "/aseguradora/perfil", "Administrador de aseguradora"],
-  ["platform_admin", "/admin/perfil", "Administrador de SegurIA"],
+  ["platform_admin", "/admin/perfil", "Administrador de plataforma"],
 ] as const)(
   "%s tiene su ruta de perfil, con enlace y datos de solo lectura",
   async (role, path, roleText) => {

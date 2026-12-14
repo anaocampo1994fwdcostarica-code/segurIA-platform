@@ -12,7 +12,7 @@ export const ROLE_HOME: Readonly<Record<UserRole, string>> = Object.freeze({
 export const ROLE_LABELS: Readonly<Record<UserRole, string>> = Object.freeze({
   insured: "Asegurado",
   insurer_manager: "Administrador de aseguradora",
-  platform_admin: "Administrador de SegurIA",
+  platform_admin: "Administrador de plataforma",
 });
 
 /** Ruta de inicio del rol; ante un rol desconocido, la cuenta (nunca un portal ajeno). */

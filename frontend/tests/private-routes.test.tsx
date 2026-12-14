@@ -134,7 +134,7 @@ describe("portales", () => {
       "platform_admin",
       "SegurIA Administración",
       "Portal interno del proveedor tecnológico",
-      "Administrador de SegurIA",
+      "Administrador de plataforma",
     ],
   ])(
     "%s ve la identidad y la denominación de su portal",
@@ -154,7 +154,7 @@ describe("portales", () => {
     const nav = screen.getByRole("navigation", { name: "Navegación privada" });
     expect(nav).toHaveTextContent("Inicio");
     expect(nav).toHaveTextContent("Mi cuenta");
-    expect(screen.getByText("Administrador de SegurIA")).toBeInTheDocument();
+    expect(screen.getByText("Administrador de plataforma")).toBeInTheDocument();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Cerrar sesión" }));

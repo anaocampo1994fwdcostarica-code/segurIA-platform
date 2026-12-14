@@ -67,7 +67,7 @@ export default function BusinessDashboardPage() {
         />
         <Alert tone="warning">
           Su cuenta no está asociada a una aseguradora activa. Contacte al
-          Administrador de SegurIA.
+          Administrador de plataforma.
         </Alert>
         <div>
           <Button
