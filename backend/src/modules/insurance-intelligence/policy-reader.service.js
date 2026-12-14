@@ -69,7 +69,7 @@ async function getAnalysis(ctx, policyId, versionId) {
     readerVersion: latest?.row.promptVersion ?? null,
     readerStale: Boolean(
       (latest && latest.row.promptVersion !== deterministic.VERSION) ||
-        (!latest && (pending.length > 0 || current.length > 0)),
+      (!latest && (pending.length > 0 || current.length > 0)),
     ),
     // Solo se expone lo ya registrado de la ejecución que produjo este resultado.
     model: latest && !latest.row.isSimulated ? (latest.row.model ?? null) : null,
@@ -378,10 +378,7 @@ async function refreshDeterministic(ctx, policyId, versionId) {
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no tiene texto extraÃ­ble (posible documento escaneado)');
 
   const extracted = deterministic.readClauses(pages);
-  const reading = validateReading(
-    { clauses: extracted, summary: deterministic.outline(extracted) },
-    pages,
-  );
+  const reading = validateReading({ clauses: extracted, summary: deterministic.outline(extracted) }, pages);
   if (reading.clauses.length === 0)
     throw new AppError(422, 'NO_CITABLE_CLAUSES', 'No encontramos clÃ¡usulas completas para actualizar el anÃ¡lisis');
 
@@ -406,20 +403,22 @@ async function refreshDeterministic(ctx, policyId, versionId) {
       throw new AppError(409, 'PROCESSING_IN_PROGRESS', 'La pÃ³liza ya se estÃ¡ analizando');
 
     await clauses.replacePending(ctx, version.policyId, version.versionId, reading.clauses, transaction);
-    await documents.finishReadingJob(
-      ctx,
-      version.documentId,
-      {
-        status: 'needs_review',
-        errorCode: null,
-        pageCount: pages.length,
-        characterCount,
-      },
-      transaction,
-    ).catch((error) => {
-      // Versiones antiguas pueden no tener trabajo policy_reading; las clÃ¡usulas siguen siendo la fuente del estado.
-      if (error.code !== 'NOT_FOUND') throw error;
-    });
+    await documents
+      .finishReadingJob(
+        ctx,
+        version.documentId,
+        {
+          status: 'needs_review',
+          errorCode: null,
+          pageCount: pages.length,
+          characterCount,
+        },
+        transaction,
+      )
+      .catch((error) => {
+        // Versiones antiguas pueden no tener trabajo policy_reading; las clÃ¡usulas siguen siendo la fuente del estado.
+        if (error.code !== 'NOT_FOUND') throw error;
+      });
     await interactions.record(
       ctx,
       {

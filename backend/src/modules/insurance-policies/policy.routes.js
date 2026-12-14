@@ -174,16 +174,14 @@ router.post(
   handle(async (req, res) => {
     const parsed = createBenefitUsage.safeParse(req.body);
     if (!parsed.success) throw new AppError(400, 'INVALID_BENEFIT_USAGE', 'Revise los datos de utilización');
-    return res
-      .status(201)
-      .json({
-        usage: await benefitUsages.create(
-          req.accessContext,
-          id(req.params.policyId),
-          id(req.params.benefitId),
-          parsed.data,
-        ),
-      });
+    return res.status(201).json({
+      usage: await benefitUsages.create(
+        req.accessContext,
+        id(req.params.policyId),
+        id(req.params.benefitId),
+        parsed.data,
+      ),
+    });
   }),
 );
 router.patch(

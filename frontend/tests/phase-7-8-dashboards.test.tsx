@@ -27,9 +27,7 @@ import {
   listExpenses,
 } from "../src/services/financeService";
 import { listClaims } from "../src/services/claimsService";
-import {
-  getFinanceInsights,
-} from "../src/services/insightsService";
+import { getFinanceInsights } from "../src/services/insightsService";
 import {
   assignUserAccess,
   createOrganization,

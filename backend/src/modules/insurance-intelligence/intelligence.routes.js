@@ -64,9 +64,7 @@ router.post(
 router.post(
   `${version}/analysis/refresh`,
   pageReads,
-  handle(async (ctx, req, res) =>
-    sendAnalysis(ctx, req, res, await reader.refreshDeterministic(ctx, ...ids(req))),
-  ),
+  handle(async (ctx, req, res) => sendAnalysis(ctx, req, res, await reader.refreshDeterministic(ctx, ...ids(req)))),
 );
 router.post(
   `${version}/coverage`,

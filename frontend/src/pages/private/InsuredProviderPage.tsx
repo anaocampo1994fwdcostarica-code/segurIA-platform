@@ -118,8 +118,7 @@ export default function InsuredProviderPage() {
   );
   const allProviders = providersResource.data?.providers ?? [];
   const providers = allProviders.filter((provider) => {
-    if (provider.policyType && provider.policyType !== "medical")
-      return false;
+    if (provider.policyType && provider.policyType !== "medical") return false;
     if (linked && provider.organizationId !== policy?.insurerOrganizationId)
       return false;
     const searchable =

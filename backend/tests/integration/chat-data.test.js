@@ -265,8 +265,13 @@ test('saldos por moneda: solo presentados; los borradores van aparte', async () 
   const url = `/api/claims/${await create('120000.45')}`;
   await create('545000.67');
   expect((await api('titular', 'patch', url).send({ status: 'submitted' })).status).toBe(200);
-  expect((await api('titular', 'patch', url).send({ status: 'approved', amountApproved: '100000.45' })).status).toBe(200);
-  const receipt = await api('titular', 'post', `${url}/receipts`).send({ amount: '60000.12', receivedOn: '2026-06-10' });
+  expect((await api('titular', 'patch', url).send({ status: 'approved', amountApproved: '100000.45' })).status).toBe(
+    200,
+  );
+  const receipt = await api('titular', 'post', `${url}/receipts`).send({
+    amount: '60000.12',
+    receivedOn: '2026-06-10',
+  });
   expect(receipt.status).toBeLessThan(300);
 
   const finance = await api('titular', 'get', '/api/finance/summary');

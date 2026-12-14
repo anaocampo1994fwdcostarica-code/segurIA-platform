@@ -89,7 +89,11 @@ function Benefits({
       <h2 id="report-benefits-title">Beneficios</h2>
       {coverage.length === 0 && <p className="key-data__empty">{empty}</p>}
       {tabular.length > 0 && (
-        <BenefitsTable clauses={tabular} target={target} generalTerms={generalTerms} />
+        <BenefitsTable
+          clauses={tabular}
+          target={target}
+          generalTerms={generalTerms}
+        />
       )}
       {additional.length > 0 && (
         <>

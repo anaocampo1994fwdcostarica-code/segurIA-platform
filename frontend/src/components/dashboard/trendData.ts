@@ -83,9 +83,10 @@ export function buildTrend(
   const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
   // Los movimientos de una demostración futura conservan su fecha. Se usa el
   // último mes registrado como referencia visible, sin cambiar el reloj.
-  const referenceMonth = latestRecorded && latestRecorded > currentMonth
-    ? latestRecorded
-    : currentMonth;
+  const referenceMonth =
+    latestRecorded && latestRecorded > currentMonth
+      ? latestRecorded
+      : currentMonth;
   const [year, monthNumber] = referenceMonth.split("-").map(Number);
   const months = lastMonths(period, new Date(year!, monthNumber! - 1, 1));
   const points = months.map((month): TrendPoint => {
