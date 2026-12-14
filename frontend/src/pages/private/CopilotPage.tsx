@@ -1,8 +1,9 @@
 // M04 SegurIA Asistente: conversaciones sobre una versión de póliza propia, con citas.
 // (El nombre del archivo, la ruta y los endpoints conservan «copilot» por compatibilidad.)
-import { useSearchParams } from "react-router-dom";
-import ConsentGate from "../../components/intelligence/ConsentGate";
+import { Link, useSearchParams } from "react-router-dom";
+import ChatConsentGate from "../../components/intelligence/ChatConsentGate";
 import Conversations from "../../components/intelligence/Conversations";
+import AssistantAvatar from "../../components/intelligence/AssistantAvatar";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
 
 export default function CopilotPage() {
@@ -13,19 +14,35 @@ export default function CopilotPage() {
   );
   return (
     <div className="insurance-page ai-page assistant-page segurochat-page">
-      <header className="assistant-header">
-        <h1>SeguroChat</h1>
-        <p>Tu guía inteligente en seguros</p>
-      </header>
-      <ConsentGate compact>
-        {(granted) => (
-          <Conversations
-            selection={selection}
-            canRun={granted}
-            benefitContext={params.get("benefitId") ?? undefined}
-          />
+      <ChatConsentGate>
+        {({ granted, canRequest, requestConsent, cancelCount }) => (
+          <>
+            <header className="assistant-header">
+              <AssistantAvatar large />
+              <div>
+                <h1>SeguroChat</h1>
+                <p>Tu guía inteligente en seguros</p>
+              </div>
+              {granted && (
+                <Link
+                  className="assistant-consent-status"
+                  to="/asegurado/privacidad#inteligencia-artificial"
+                >
+                  Procesamiento con IA autorizado
+                </Link>
+              )}
+            </header>
+            <Conversations
+              selection={selection}
+              canRun={granted}
+              canRequestConsent={canRequest}
+              onNeedConsent={requestConsent}
+              consentCancelCount={cancelCount}
+              benefitContext={params.get("benefitId") ?? undefined}
+            />
+          </>
         )}
-      </ConsentGate>
+      </ChatConsentGate>
     </div>
   );
 }

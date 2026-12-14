@@ -7,10 +7,10 @@ import {
 } from "./assistantLabels";
 
 const descriptions = [
-  "Consulta los servicios, límites y condiciones de tu póliza.",
-  "Revisa las situaciones y servicios excluidos.",
-  "Conoce los pasos para solicitar un reembolso.",
-  "Consulta los documentos necesarios para tu trámite.",
+  "Conozca qué servicios cubre su seguro, porcentajes, límites y condiciones.",
+  "Descubra qué situaciones, tratamientos o servicios no están cubiertos.",
+  "Conozca los pasos y requisitos para realizar un reembolso.",
+  "Consulte qué documentos necesita presentar para cada trámite.",
 ];
 
 export default function AssistantWelcome({
@@ -26,6 +26,10 @@ export default function AssistantWelcome({
   return (
     <section className="assistant-welcome" aria-labelledby={titleId}>
       <h2 id={titleId}>{greetingFor(fullName)}</h2>
+      <p>
+        Estoy aquí para ayudarte a comprender tu seguro y aprovechar tus
+        beneficios. ¿En qué puedo ayudarte hoy?
+      </p>
       <p>Elige una opción o escribe tu pregunta.</p>
       <ul className="assistant-suggestions" aria-label="Preguntas sugeridas">
         {SUGGESTIONS.map((question, index) => (

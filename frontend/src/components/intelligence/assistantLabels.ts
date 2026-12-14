@@ -33,7 +33,5 @@ export const SUGGESTION_PROMPTS = [
 /** Solo el nombre de pila; sin nombre, el saludo es genérico. */
 export function greetingFor(fullName: string | undefined | null): string {
   const first = fullName?.trim().split(/\s+/)[0];
-  return first
-    ? `¡Hola, ${first}! Estoy aquí para ayudarte a comprender tu seguro y aprovechar tus beneficios. ¿En qué puedo ayudarte hoy?`
-    : "¡Hola! Estoy aquí para ayudarte a comprender tu seguro y aprovechar tus beneficios. ¿En qué puedo ayudarte hoy?";
+  return first ? `¡Hola, ${first}!` : "¡Hola!";
 }

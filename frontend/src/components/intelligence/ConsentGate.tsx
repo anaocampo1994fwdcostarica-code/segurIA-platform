@@ -12,10 +12,8 @@ import { formatDateTime } from "../../utils/format";
 export default function ConsentGate({
   children,
   onDecision,
-  compact = false,
 }: {
   children: (granted: boolean) => ReactNode;
-  compact?: boolean;
   /** Se llama después de autorizar o revocar con éxito. */
   onDecision?: (decision: "granted" | "revoked") => void;
 }) {
@@ -67,38 +65,7 @@ export default function ConsentGate({
       </Alert>
     );
   else if (!data.granted)
-    panel = compact ? (
-      <details className="ai-consent">
-        <summary>Autorizar procesamiento con IA</summary>
-        <Card aria-labelledby="ai-consent-title">
-          <h2 id="ai-consent-title">Autorización para usar IA</h2>
-          <p>
-            Lea el texto (versión {data.document?.version}). Sin su autorización
-            no se envía información a la IA.
-          </p>
-          {text}
-          <form
-            className="ai-stack"
-            onSubmit={(event: FormEvent) => {
-              event.preventDefault();
-              if (accepted) void decide("granted");
-            }}
-          >
-            <label className="ai-check">
-              <input
-                type="checkbox"
-                checked={accepted}
-                onChange={(event) => setAccepted(event.target.checked)}
-              />
-              He leído el texto y autorizo el procesamiento con IA.
-            </label>
-            <Button type="submit" disabled={!accepted || action.busy}>
-              Autorizar procesamiento con IA
-            </Button>
-          </form>
-        </Card>
-      </details>
-    ) : (
+    panel = (
       <Card aria-labelledby="ai-consent-title">
         <h2 id="ai-consent-title">Autorización para usar IA</h2>
         <p>

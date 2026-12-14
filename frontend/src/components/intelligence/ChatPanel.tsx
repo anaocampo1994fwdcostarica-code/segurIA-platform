@@ -91,6 +91,9 @@ function Pending({ text }: { text: string }) {
 export default function ChatPanel({
   conversationId,
   canRun,
+  canRequestConsent = false,
+  onNeedConsent,
+  consentCancelCount = 0,
   canStart = true,
   onStart,
   startError,
@@ -100,6 +103,9 @@ export default function ChatPanel({
   /** Sin conversación abierta se muestra el saludo y el primer mensaje la crea. */
   conversationId: string | null;
   canRun: boolean;
+  canRequestConsent?: boolean;
+  onNeedConsent?: () => void;
+  consentCancelCount?: number;
   canStart?: boolean;
   onStart?: (message: string) => Promise<boolean>;
   startError?: string | null;
@@ -120,6 +126,8 @@ export default function ChatPanel({
   const action = useAction();
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
+  const awaitingConsent = useRef<string | null>(null);
+  const cancelCountSeen = useRef(consentCancelCount);
   const data = conversation.data?.conversation;
   const end = useRef<HTMLDivElement>(null);
   const started = useRef(false);
@@ -131,9 +139,16 @@ export default function ChatPanel({
 
   async function send(raw: string) {
     const message = raw.trim();
-    if (action.busy || pending || !canRun) return;
+    if (action.busy || pending) return;
     if (message.length < 3) {
       action.setError("Escriba un mensaje de al menos 3 caracteres.");
+      return;
+    }
+    if (!canRun) {
+      if (canRequestConsent && onNeedConsent) {
+        awaitingConsent.current = message;
+        onNeedConsent();
+      }
       return;
     }
     if (!conversationId) {
@@ -168,6 +183,19 @@ export default function ChatPanel({
     if (!ok) setText((current) => current || message);
     setPending(null);
   }
+
+  useEffect(() => {
+    if (cancelCountSeen.current !== consentCancelCount) {
+      cancelCountSeen.current = consentCancelCount;
+      awaitingConsent.current = null;
+      return;
+    }
+    if (!canRun || !awaitingConsent.current || (conversationId && !data))
+      return;
+    const message = awaitingConsent.current;
+    awaitingConsent.current = null;
+    void send(message);
+  });
 
   // Primera consulta de una conversación creada a partir del saludo o de una sugerencia.
   useEffect(() => {
@@ -206,7 +234,11 @@ export default function ChatPanel({
               <p>Consulta sobre el beneficio seleccionado</p>
               <Button
                 type="button"
-                disabled={!canRun || busy || (!conversationId && !canStart)}
+                disabled={
+                  (!canRun && !canRequestConsent) ||
+                  busy ||
+                  (!conversationId && !canStart)
+                }
                 onClick={() => void send(initialPrompt)}
               >
                 Consultar ahora
@@ -215,7 +247,11 @@ export default function ChatPanel({
           ) : (
             <AssistantWelcome
               fullName={user?.fullName}
-              disabled={!canRun || busy || (!conversationId && !canStart)}
+              disabled={
+                (!canRun && !canRequestConsent) ||
+                busy ||
+                (!conversationId && !canStart)
+              }
               onPick={(question) => void send(question)}
             />
           ))}
@@ -247,7 +283,9 @@ export default function ChatPanel({
           value={text}
           onChange={setText}
           onSubmit={() => void send(text)}
-          disabled={!canRun || (!conversationId && !canStart)}
+          disabled={
+            (!canRun && !canRequestConsent) || (!conversationId && !canStart)
+          }
           busy={busy}
           error={error}
         />

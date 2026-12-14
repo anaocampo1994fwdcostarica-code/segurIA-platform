@@ -15,10 +15,16 @@ import { formatDate, formatDateTime } from "../../utils/format";
 export default function Conversations({
   selection,
   canRun,
+  canRequestConsent = false,
+  onNeedConsent,
+  consentCancelCount = 0,
   benefitContext,
 }: {
   selection: PolicySelection;
   canRun: boolean;
+  canRequestConsent?: boolean;
+  onNeedConsent?: () => void;
+  consentCancelCount?: number;
   benefitContext?: string;
 }) {
   const list = useResource(
@@ -258,6 +264,9 @@ export default function Conversations({
           key={selected ?? "nueva"}
           conversationId={selected}
           canRun={canRun}
+          canRequestConsent={canRequestConsent}
+          onNeedConsent={onNeedConsent}
+          consentCancelCount={consentCancelCount}
           canStart={Boolean(versionId) && !needsPolicyChoice}
           onStart={start}
           startError={selected ? null : action.error}

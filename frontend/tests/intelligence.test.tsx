@@ -794,6 +794,58 @@ describe("M03 análisis de póliza", () => {
 });
 
 describe("M04 Asistente", () => {
+  it("solicita consentimiento solo al consultar, permite cancelar y continúa al autorizar", async () => {
+    const user = userEvent.setup();
+    jest.mocked(ai.getAiConsent).mockResolvedValue(consent(false));
+    jest.mocked(ai.setAiConsent).mockResolvedValue(consent(true));
+    jest.mocked(ai.listConversations).mockResolvedValue({ conversations: [] });
+    jest.mocked(ai.createConversation).mockResolvedValue({ conversation });
+    jest.mocked(ai.sendMessage).mockResolvedValue({ reply: answered });
+    renderCopilot();
+    const card = await screen.findByRole("button", { name: /Mis coberturas/ });
+    await waitFor(() => expect(card).toBeEnabled());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(ai.sendMessage).not.toHaveBeenCalled();
+    await user.click(card);
+    expect(
+      screen.getByRole("dialog", {
+        name: "Autorización para utilizar inteligencia artificial",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Consultar política de privacidad/ }),
+    ).toHaveAttribute("href", "/asegurado/privacidad#inteligencia-artificial");
+    expect(
+      screen.getByRole("button", { name: "Autorizar y continuar" }),
+    ).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(ai.setAiConsent).not.toHaveBeenCalled();
+    expect(ai.createConversation).not.toHaveBeenCalled();
+    expect(ai.sendMessage).not.toHaveBeenCalled();
+    await user.click(card);
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(
+      screen.getByRole("button", { name: "Autorizar y continuar" }),
+    );
+    await waitFor(() =>
+      expect(ai.setAiConsent).toHaveBeenCalledWith("token", "granted"),
+    );
+    await waitFor(() =>
+      expect(ai.createConversation).toHaveBeenCalledWith("token", target),
+    );
+    await waitFor(() =>
+      expect(ai.sendMessage).toHaveBeenCalledWith(
+        "token",
+        "conv-1",
+        "¿Qué coberturas tiene mi póliza?",
+      ),
+    );
+    expect(
+      await screen.findByRole("link", {
+        name: "Procesamiento con IA autorizado",
+      }),
+    ).toHaveAttribute("href", "/asegurado/privacidad#inteligencia-artificial");
+  });
   it("pide elegir entre pólizas y distingue archivos con el mismo nombre", async () => {
     const first = {
       ...policy,
@@ -1081,7 +1133,7 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
   expect(ai.sendMessage).not.toHaveBeenCalled();
   expect(
     await screen.findByRole("heading", {
-      name: /¡Hola, Persona! Estoy aquí para ayudarte/,
+      name: "¡Hola, Persona!",
     }),
   ).toBeInTheDocument();
   expect(
@@ -1094,10 +1146,10 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
     screen.getByRole("list", { name: "Preguntas sugeridas" }),
   ).getAllByRole("button");
   expect(suggestions.map((button) => button.textContent)).toEqual([
-    "Mis coberturasConsulta los servicios, límites y condiciones de tu póliza.",
-    "Exclusiones de mi seguroRevisa las situaciones y servicios excluidos.",
-    "Orientación sobre reembolsosConoce los pasos para solicitar un reembolso.",
-    "Requisitos y documentosConsulta los documentos necesarios para tu trámite.",
+    "Mis coberturasConozca qué servicios cubre su seguro, porcentajes, límites y condiciones.",
+    "Exclusiones de mi seguroDescubra qué situaciones, tratamientos o servicios no están cubiertos.",
+    "Orientación sobre reembolsosConozca los pasos y requisitos para realizar un reembolso.",
+    "Requisitos y documentosConsulte qué documentos necesita presentar para cada trámite.",
   ]);
   await waitFor(() => expect(suggestions[0]).toBeEnabled());
   await user.click(suggestions[0]);
@@ -1126,7 +1178,7 @@ test("sin nombre el saludo es genérico", async () => {
   renderCopilot();
   expect(
     await screen.findByRole("heading", {
-      name: /¡Hola! Estoy aquí para ayudarte/,
+      name: "¡Hola!",
     }),
   ).toBeInTheDocument();
 });
