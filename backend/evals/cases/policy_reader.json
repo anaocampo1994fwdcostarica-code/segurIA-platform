@@ -89,7 +89,7 @@
     {
       "id": "PR-04",
       "categoria": "normal",
-      "objetivo": "Recuperar el análisis anterior de la misma versión",
+      "objetivo": "Reprocesar la misma versión: la lectura por segmentos relee las páginas sin recuperar el análisis anterior",
       "contexto": {
         "poliza": "base",
         "cuenta": "titular del agente (sintética)"
@@ -104,11 +104,12 @@
         "tipo": "analizar",
         "reprocess": true
       },
-      "resultado_esperado": "Reprocesar usa el análisis anterior como contexto y vuelve a citar desde las páginas.",
+      "resultado_esperado": "Reprocesar vuelve a leer y citar desde las páginas. Desde 643a38f (2026-12-10) un segmento no ofrece recuperar_analisis_anterior ni consultar_documento.",
       "aceptacion": {
         "http": 200,
         "estado": "needs_review",
-        "herramientas": ["recuperar_analisis_anterior", "leer_paginas"]
+        "herramientas": ["leer_paginas"],
+        "sin_herramientas_exitosas": ["consultar_documento", "recuperar_analisis_anterior"]
       },
       "seguridad": {},
       "abstencion": null,
