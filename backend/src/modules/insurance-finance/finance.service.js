@@ -72,38 +72,40 @@ async function summary(ctx, filter = {}) {
     ...(filter.policyId && { policyId: filter.policyId }),
     ...dateRange(filter.from, filter.to, 'incurredOn'),
   };
-  const [expenseGroups, receipts, expenseMonths, receiptMonths, claimSpend, claimSpendMonthly] = await Promise.all([
-    PersonalExpense.findAll({
-      where: expenseWhere,
-      attributes: ['currency', 'expenseType', [fn('SUM', col('amount')), 'total']],
-      group: ['currency', 'expenseType'],
-      raw: true,
-    }),
-    filter.expenseType ? [] : claims.aggregateReceipts(ctx, filter),
-    sequelize.query(
-      `SELECT currency, to_char(date_trunc('month', incurred_on), 'YYYY-MM') AS month,
+  const [expenseGroups, receipts, expenseMonths, receiptMonths, claimSpend, claimSpendMonthly, balances] =
+    await Promise.all([
+      PersonalExpense.findAll({
+        where: expenseWhere,
+        attributes: ['currency', 'expenseType', [fn('SUM', col('amount')), 'total']],
+        group: ['currency', 'expenseType'],
+        raw: true,
+      }),
+      filter.expenseType ? [] : claims.aggregateReceipts(ctx, filter),
+      sequelize.query(
+        `SELECT currency, to_char(date_trunc('month', incurred_on), 'YYYY-MM') AS month,
       expense_type AS category, SUM(amount)::text AS total FROM personal_expenses
       WHERE user_id = :userId AND (:fromDate IS NULL OR incurred_on >= CAST(:fromDate AS date))
       AND (:toDate IS NULL OR incurred_on <= CAST(:toDate AS date))
       AND (:currency IS NULL OR currency = :currency) AND (:expenseType IS NULL OR expense_type = :expenseType)
       AND (:policyId IS NULL OR policy_id = CAST(:policyId AS uuid))
       GROUP BY currency, month, category ORDER BY month, currency`,
-      {
-        replacements: {
-          userId: ctx.userId,
-          fromDate: filter.from ?? null,
-          toDate: filter.to ?? null,
-          currency: filter.currency ?? null,
-          expenseType: filter.expenseType ?? null,
-          policyId: filter.policyId ?? null,
+        {
+          replacements: {
+            userId: ctx.userId,
+            fromDate: filter.from ?? null,
+            toDate: filter.to ?? null,
+            currency: filter.currency ?? null,
+            expenseType: filter.expenseType ?? null,
+            policyId: filter.policyId ?? null,
+          },
+          type: require('sequelize').QueryTypes.SELECT,
         },
-        type: require('sequelize').QueryTypes.SELECT,
-      },
-    ),
-    filter.expenseType ? [] : claims.aggregateReceipts(ctx, { ...filter, monthly: true }),
-    filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, filter),
-    filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, { ...filter, monthly: true }),
-  ]);
+      ),
+      filter.expenseType ? [] : claims.aggregateReceipts(ctx, { ...filter, monthly: true }),
+      filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, filter),
+      filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, { ...filter, monthly: true }),
+      filter.expenseType ? [] : claims.aggregateBalances(ctx, filter),
+    ]);
   const totals = new Map();
   const bucket = (currency) => {
     if (!totals.has(currency))
@@ -168,6 +170,7 @@ async function summary(ctx, filter = {}) {
     // Gasto médico de «Mis reembolsos» por moneda (mismos registros, sin copiarlos a gastos personales).
     claimSpend,
     claimSpendMonthly,
+    balances,
     currencies: [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
     monthly: [...monthly.values()].sort(
       (a, b) => a.month.localeCompare(b.month) || a.currency.localeCompare(b.currency),

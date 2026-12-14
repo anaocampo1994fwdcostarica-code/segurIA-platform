@@ -5,6 +5,7 @@ import type { PolicySummary } from "../../services/insuranceService";
 import { policyTypeLabel } from "../intelligence/labels";
 import { formatDate, formatMoney } from "../../utils/format";
 import ClaimStatusChip from "./ClaimStatusChip";
+import { APPROVED_PENDING_FORMULA } from "./claimLabels";
 
 function Row({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -78,10 +79,12 @@ export default function ClaimSummaryTab({
               : "Pendiente"}
           </Row>
           <Row term="Monto recibido">{money(finance.amountReceived)}</Row>
-          <Row term="Saldo aprobado pendiente de pago">
-            {finance.approvedPending !== null
-              ? money(finance.approvedPending)
-              : "Pendiente"}
+          <Row term="Aprobado pendiente de pago">
+            {claim.status === "closed"
+              ? "Sin saldo: trámite cerrado"
+              : finance.approvedPending !== null
+                ? money(finance.approvedPending)
+                : "Pendiente"}
           </Row>
           <Row
             term={
@@ -93,6 +96,7 @@ export default function ClaimSummaryTab({
             {money(finance.unrecovered)}
           </Row>
         </dl>
+        <p className="claims-fine">{APPROVED_PENDING_FORMULA}</p>
         <div className="claims-progress">
           <div className="claims-progress__label">
             <span id={`pct-${claim.id}`}>Porcentaje recuperado</span>

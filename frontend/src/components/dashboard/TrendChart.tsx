@@ -38,11 +38,12 @@ export default function TrendChart({
     received: plot(point.received),
     outOfPocket: plot(point.outOfPocket),
   }));
-  const axis = new Intl.NumberFormat("es-CR", {
-    notation: "compact",
-    maximumFractionDigits: 1,
-  });
   const symbol = currency === "CRC" ? "₡" : "US$";
+  const tick = (value: number) => {
+    return `${symbol}${new Intl.NumberFormat("es-CR", {
+      maximumFractionDigits: 0,
+    }).format(value)}`;
+  };
   return (
     <ComposedChart width={width} height={240} data={data} margin={{ top: 8, right: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="#e3e9ee" />
@@ -52,7 +53,7 @@ export default function TrendChart({
           tickLine={false}
           axisLine={false}
           fontSize={12}
-          tickFormatter={(value: number) => `${symbol}${axis.format(value)}`}
+          tickFormatter={tick}
         />
         <Tooltip
           formatter={(value) => formatMoney(Number(value).toFixed(2), currency)}

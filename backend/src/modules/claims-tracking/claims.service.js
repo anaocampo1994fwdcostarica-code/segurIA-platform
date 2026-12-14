@@ -48,6 +48,8 @@ const PENDING_GROUP = [
   'partially_approved',
   'partially_paid',
 ];
+// Un borrador descartado (cerrado sin haberse presentado nunca) no suma en ningún monto.
+const DISCARDED_DRAFT = `status = 'closed' AND submitted_at IS NULL AND submitted_on IS NULL`;
 // Grupos de «group=» del listado: los mismos que cuenta la dona del inicio.
 const STATUS_GROUP_MEMBERS = Object.freeze({
   pending: PENDING_GROUP,
@@ -1051,6 +1053,7 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId, monthly 
             count(*) FILTER (WHERE amount_paid_provider IS NULL)::int AS without_provider_amount
        FROM claim_trackings
       WHERE user_id = :userId
+        AND NOT (${DISCARDED_DRAFT})
         AND (CAST(:fromDate AS date) IS NULL OR event_date >= CAST(:fromDate AS date))
         AND (CAST(:toDate AS date) IS NULL OR event_date <= CAST(:toDate AS date))
         AND (CAST(:currency AS text) IS NULL OR currency = CAST(:currency AS text))
@@ -1153,6 +1156,57 @@ async function listReminderCandidates({ afterId = null, limit }) {
 }
 
 /** Indicadores de «Mis reembolsos»: salen de la base de datos y se separan por moneda (nunca se suman CRC y USD). */
+/**
+ * HU-11: saldos por moneda, sin mezclarlas. Solo cuentan los trámites PRESENTADOS; lo solicitado en
+ * borradores va aparte (notPresented). No reconocido: todo lo solicitado si se rechazó; con monto
+ * aprobado, la diferencia no aprobada; si no, nada. Un trámite cerrado no deja saldo pendiente.
+ * NUMERIC en la base: aritmética exacta.
+ */
+async function aggregateBalances(ctx, { from, to, currency, policyId } = {}) {
+  ownerScope(ctx);
+  // Cerrar un trámite rechazado no lo convierte en saldo pendiente: se mira su historial.
+  const unrecognized = `CASE WHEN status = 'rejected' THEN amount_requested
+         WHEN status = 'closed' AND amount_approved IS NULL AND EXISTS (SELECT 1 FROM claim_tracking_steps s
+           WHERE s.claim_tracking_id = claim_trackings.id AND s.to_status = 'rejected') THEN amount_requested
+         WHEN amount_approved IS NOT NULL THEN GREATEST(amount_requested - amount_approved, 0)
+         ELSE 0 END`;
+  const rows = await sequelize.query(
+    `SELECT currency,
+            round(COALESCE(sum(amount_requested) FILTER (WHERE status NOT IN (:preparing)), 0), 2)::text AS requested,
+            round(COALESCE(sum(amount_received) FILTER (WHERE status NOT IN (:preparing)), 0), 2)::text AS received,
+            round(COALESCE(sum(${unrecognized}) FILTER (WHERE status NOT IN (:preparing)), 0), 2)::text AS unrecognized,
+            round(COALESCE(sum(GREATEST(amount_requested - amount_received - (${unrecognized}), 0))
+              FILTER (WHERE status NOT IN (:preparing) AND status <> 'closed'), 0), 2)::text AS pending_balance,
+            round(COALESCE(sum(amount_requested) FILTER (WHERE status IN (:preparing)), 0), 2)::text AS not_presented
+       FROM claim_trackings
+      WHERE user_id = :userId
+        AND NOT (${DISCARDED_DRAFT})
+        AND (CAST(:fromDate AS date) IS NULL OR event_date >= CAST(:fromDate AS date))
+        AND (CAST(:toDate AS date) IS NULL OR event_date <= CAST(:toDate AS date))
+        AND (CAST(:currency AS text) IS NULL OR currency = CAST(:currency AS text))
+        AND (CAST(:policyId AS uuid) IS NULL OR policy_id = CAST(:policyId AS uuid))
+      GROUP BY currency ORDER BY currency`,
+    {
+      replacements: {
+        userId: ctx.userId,
+        fromDate: from ?? null,
+        toDate: to ?? null,
+        currency: currency ?? null,
+        policyId: policyId ?? null,
+        preparing: PREPARING_STATUSES,
+      },
+      type: QueryTypes.SELECT,
+    },
+  );
+  return rows.map((row) => ({
+    currency: row.currency,
+    requested: row.requested,
+    received: row.received,
+    unrecognized: row.unrecognized,
+    pendingBalance: row.pending_balance,
+    notPresented: row.not_presented,
+  }));
+}
 async function summary(ctx) {
   ownerScope(ctx);
   const rows = await sequelize.query(
@@ -1160,11 +1214,12 @@ async function summary(ctx) {
             count(*)::int AS total,
             count(*) FILTER (WHERE status = 'paid')::int AS paid_count,
             count(*) FILTER (WHERE status IN (:open))::int AS open_count,
-            COALESCE(sum(amount_requested), 0)::text AS total_requested,
+            COALESCE(sum(amount_requested) FILTER (WHERE NOT (${DISCARDED_DRAFT})), 0)::text AS total_requested,
             COALESCE(sum(amount_received), 0)::text AS total_received,
             COALESCE(sum(amount_requested) FILTER (WHERE status IN (:open)), 0)::text AS open_requested,
             COALESCE(sum(amount_approved - amount_received) FILTER (WHERE status IN (:approved)), 0)::text AS approved_pending,
-            COALESCE(sum(COALESCE(amount_paid_provider, amount_requested)), 0)::text AS total_cost
+            COALESCE(sum(COALESCE(amount_paid_provider, amount_requested))
+              FILTER (WHERE NOT (${DISCARDED_DRAFT})), 0)::text AS total_cost
        FROM claim_trackings WHERE user_id = :userId GROUP BY currency ORDER BY currency`,
     { replacements: { userId: ctx.userId, open: OPEN_STATUSES, approved: APPROVED_STATUSES }, type: QueryTypes.SELECT },
   );
@@ -1259,6 +1314,7 @@ module.exports = {
   // Esquema Zod del manifiesto de composición, reutilizado por la biblioteca «Mis documentos».
   expedientManifest: require('./claims.schema').expedientManifest,
   normalizeManifest,
+  aggregateBalances,
   aggregateClaimSpend,
   financials,
   emailDraft,

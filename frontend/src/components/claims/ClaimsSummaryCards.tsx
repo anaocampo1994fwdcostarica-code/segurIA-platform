@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ClaimsSummary } from "../../services/claimsService";
 import { formatMoney } from "../../utils/format";
+import { APPROVED_PENDING_FORMULA } from "./claimLabels";
 
 type Field =
   "totalRequested" | "totalReceived" | "openRequested" | "approvedPending";
@@ -63,6 +64,12 @@ export default function ClaimsSummaryCards({
         note="No incluye montos ya aprobados pendientes de pago"
       >
         <Amounts summary={summary} field="openRequested" />
+      </Indicator>
+      <Indicator
+        title="Aprobado pendiente de pago"
+        note={APPROVED_PENDING_FORMULA}
+      >
+        <Amounts summary={summary} field="approvedPending" />
       </Indicator>
       <Indicator title="Reembolsos pagados" note="Pagados por completo">
         <div className="claims-kpi__values">

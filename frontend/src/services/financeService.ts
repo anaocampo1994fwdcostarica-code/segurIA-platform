@@ -44,6 +44,18 @@ export interface FinanceSummary {
     categories: Record<string, string>;
   }>;
   methodology: string;
+  /**
+   * Saldo por moneda, solo de trámites presentados; los demás van en `notPresented`.
+   * Ausente con un backend sin actualizar.
+   */
+  balances?: Array<{
+    currency: "CRC" | "USD";
+    requested: string;
+    received: string;
+    unrecognized: string;
+    pendingBalance: string;
+    notPresented?: string;
+  }>;
   /** Gasto de «Mis reembolsos» por mes de atención. Ausente con un backend sin actualizar. */
   claimSpendMonthly?: Array<{
     month: string;

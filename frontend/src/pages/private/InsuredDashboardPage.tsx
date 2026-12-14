@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOptionalAuth } from "../../auth/useAuth";
 import { claimGroupPath } from "../../components/claims/claimGroups";
+import { APPROVED_PENDING_FORMULA } from "../../components/claims/claimLabels";
 import ActivePolicies from "../../components/dashboard/ActivePolicies";
 import ClaimStatusPanel from "../../components/dashboard/ClaimStatusPanel";
 import RecentClaims from "../../components/dashboard/RecentClaims";
@@ -190,7 +191,7 @@ function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
       </Indicator>
       <Indicator
         icon="clock"
-        label="Aprobado pendiente de recibir"
+        label="Aprobado pendiente de pago"
         to={claimGroupPath("aprobados-pendientes")}
         linkLabel="Consultar pendientes"
         note={
@@ -200,6 +201,7 @@ function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
         }
       >
         <Amounts rows={amounts("approvedPending")} />
+        <p className="dash-note">{APPROVED_PENDING_FORMULA}</p>
       </Indicator>
     </ul>
   );

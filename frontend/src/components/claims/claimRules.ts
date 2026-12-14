@@ -83,7 +83,7 @@ export function paymentDisabledReason(claim: ClaimTracking): string | null {
   if (claim.status === "paid") return "Este reembolso ya está pagado.";
   if (!PAYABLE.includes(claim.status))
     return "Solo se registran pagos de reembolsos aprobados.";
-  return "No queda saldo aprobado pendiente de pago.";
+  return "No queda monto aprobado pendiente de pago.";
 }
 export function trackingDisabledReason(claim: ClaimTracking): string | null {
   return canUpdateTracking(claim)

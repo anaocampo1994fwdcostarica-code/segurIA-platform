@@ -104,6 +104,11 @@ export default function ClaimStatusPanel({
         </div>
       )}
       <p className="dash-note">
+        Pendientes de presentar = trámites en preparación o listos para enviar.
+        Aprobados pendientes de pago = trámites aprobados que aún no completan
+        su pago.
+      </p>
+      <p className="dash-note">
         {partial > 0 && `Pendientes de pago: ${partial} con pago parcial. `}
         Son estados que usted registró; la aseguradora no los ha confirmado.
       </p>

@@ -1,6 +1,7 @@
 import ExpenseCategories from "../../components/dashboard/ExpenseCategories";
 import { useCallback, useState, type FormEvent } from "react";
 import { Alert, Button, Card, FormField } from "../../components/design-system";
+import { APPROVED_PENDING_FORMULA } from "../../components/claims/claimLabels";
 import FinanceInsights from "../../components/insights/FinanceInsights";
 import LoadState from "../../components/intelligence/LoadState";
 import { policyTypeLabel } from "../../components/intelligence/labels";
@@ -41,6 +42,106 @@ function toQuery(filters: {
       expenseType: filters.expenseType as finance.Expense["expenseType"],
     }),
   };
+}
+
+type Balance = NonNullable<finance.FinanceSummary["balances"]>[number];
+const BALANCE_ROWS = [
+  ["requested", "Solicitado"],
+  ["received", "Recibido"],
+  ["unrecognized", "No reconocido (estimado)"],
+  ["pendingBalance", "Saldo pendiente"],
+] as const;
+const NOT_PRESENTED_ROWS = [["notPresented", "Monto solicitado"]] as const;
+
+/** Una tarjeta por moneda: CRC y USD nunca se suman entre sí. */
+function BalanceGrid({
+  balances,
+  rows,
+}: {
+  balances: Balance[];
+  rows: ReadonlyArray<readonly [Exclude<keyof Balance, "currency">, string]>;
+}) {
+  return (
+    <div className="phase-currency-grid">
+      {balances.map((balance) => (
+        <section className="phase-currency" key={balance.currency}>
+          <h4>{balance.currency}</h4>
+          <dl>
+            {rows.map(([key, label]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{formatMoney(balance[key]!, balance.currency)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Cifra aparte: ya aprobada por la aseguradora y todavía no recibida. */
+function ApprovedPending({
+  spend = [],
+}: {
+  spend?: finance.FinanceSummary["claimSpend"];
+}) {
+  const rows = spend.filter((row) => row.approvedPending !== undefined);
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <h3>Aprobado pendiente de pago</h3>
+      <p className="phase-muted">{APPROVED_PENDING_FORMULA}</p>
+      <div className="phase-currency-grid">
+        {rows.map((row) => (
+          <section className="phase-currency" key={row.currency}>
+            <h4>{row.currency}</h4>
+            <dl>
+              <div>
+                <dt>Aprobado por recibir</dt>
+                <dd>{formatMoney(row.approvedPending!, row.currency)}</dd>
+              </div>
+            </dl>
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PendingBalances({ balances = [] }: { balances?: Balance[] }) {
+  if (balances.length === 0) return null;
+  const notPresented = balances.filter(
+    (balance) => balance.notPresented !== undefined,
+  );
+  return (
+    <>
+      <section>
+        <h3>Saldo pendiente</h3>
+        <p className="phase-muted">
+          Saldo pendiente = solicitado − recibido − no reconocido (estimado),
+          calculado trámite por trámite, sin negativos y solo en trámites
+          presentados. Los trámites cerrados no dejan saldo.
+        </p>
+        <BalanceGrid balances={balances} rows={BALANCE_ROWS} />
+        <p className="phase-muted">
+          No reconocido (estimado) = monto completo de los trámites rechazados
+          + solicitado − aprobado en los demás que tienen monto aprobado. SegurIA
+          no registra este dato de la aseguradora.
+        </p>
+      </section>
+      {notPresented.length > 0 && (
+        <section>
+          <h3>Pendiente de presentar</h3>
+          <p className="phase-muted">
+            Pendiente de presentar = monto solicitado de trámites en preparación
+            o listos para enviar.
+          </p>
+          <BalanceGrid balances={notPresented} rows={NOT_PRESENTED_ROWS} />
+        </section>
+      )}
+    </>
+  );
 }
 
 export default function FinancePage() {
@@ -292,6 +393,8 @@ export default function FinancePage() {
             ))}
           </div>
         )}
+        <ApprovedPending spend={summary?.claimSpend} />
+        <PendingBalances balances={summary?.balances} />
         {summary && <ExpenseCategories summary={summary} />}
         {summary?.monthly.length ? (
           <section>

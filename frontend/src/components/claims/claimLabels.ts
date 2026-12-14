@@ -70,3 +70,7 @@ export const documentCategoryLabel = (category: string) =>
   (/^[a-z]+(_[a-z]+)*$/.test(category) && category.includes("_")
     ? "Documento del trámite"
     : category);
+
+/** Fórmula visible junto a la cifra, en el resumen y en Mis reembolsos. */
+export const APPROVED_PENDING_FORMULA =
+  "Aprobado pendiente de pago = aprobado − recibido, en trámites aprobados.";

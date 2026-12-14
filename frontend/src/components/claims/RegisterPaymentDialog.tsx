@@ -4,6 +4,7 @@ import { ApiError } from "../../services/api";
 import * as claims from "../../services/claimsService";
 import { formatMoney, localIsoDate } from "../../utils/format";
 import ClaimDialog from "./ClaimDialog";
+import { APPROVED_PENDING_FORMULA } from "./claimLabels";
 import { parseAmount, toCents } from "./claimRules";
 import { useClaimMutation } from "./useClaimMutation";
 
@@ -32,7 +33,7 @@ export default function RegisterPaymentDialog({
     if (!value || toCents(value) <= 0n)
       next.amount = "Ingrese el monto recibido, mayor que cero.";
     else if (toCents(value) > toCents(pending))
-      next.amount = `El pago no puede superar el saldo aprobado pendiente (${formatMoney(pending, claim.currency)}).`;
+      next.amount = `El pago no puede superar el monto aprobado pendiente de pago (${formatMoney(pending, claim.currency)}).`;
     if (!receivedOn) next.date = "Indique la fecha en que recibió el pago.";
     else if (receivedOn > today)
       next.date = "La fecha de recepción no puede ser futura.";
@@ -69,9 +70,10 @@ export default function RegisterPaymentDialog({
       >
         {mutation.error && <Alert tone="error">{mutation.error}</Alert>}
         <p className="claims-callout">
-          Saldo aprobado pendiente de pago:{" "}
+          Aprobado pendiente de pago:{" "}
           <strong>{formatMoney(pending, claim.currency)}</strong>
         </p>
+        <p className="claims-fine">{APPROVED_PENDING_FORMULA}</p>
         <FormField
           label="Monto recibido"
           required
