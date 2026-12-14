@@ -12,6 +12,7 @@ import {
 } from "../../components/claims/claimRules";
 import ClaimsList from "../../components/claims/ClaimsList";
 import ClaimsSummaryCards from "../../components/claims/ClaimsSummaryCards";
+import { filterFromParam } from "../../components/claims/claimGroups";
 import NewClaimDialog, {
   type NewClaimPrefill,
 } from "../../components/claims/NewClaimDialog";
@@ -62,7 +63,11 @@ export default function ClaimsPage() {
 function ClaimsPageContent() {
   const [params, setParams] = useSearchParams();
   const selectedId = params.get("reembolso");
-  const [filters, setFilters] = useState<ClaimFilterState>(NO_FILTERS);
+  // El inicio puede pedir un grupo de estados con «?estado=».
+  const [filters, setFilterState] = useState<ClaimFilterState>(() => ({
+    ...NO_FILTERS,
+    state: filterFromParam(params.get("estado")),
+  }));
   const [prefill] = useState(() => readPrefill(params));
   const [creating, setCreating] = useState(prefill !== null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -85,6 +90,16 @@ function ClaimsPageContent() {
     },
     [params, setParams],
   );
+
+  /** Al cambiar el estado a mano, la dirección deja de imponer el filtro. */
+  function setFilters(next: ClaimFilterState) {
+    setFilterState(next);
+    if (params.has("estado") && next.state !== filters.state) {
+      const rest = new URLSearchParams(params);
+      rest.delete("estado");
+      setParams(rest, { replace: true });
+    }
+  }
 
   const policiesResource = useResource(
     listOwnPolicies,
@@ -112,7 +127,7 @@ function ClaimsPageContent() {
       claims.listClaims(token, {
         ...(debouncedQ && { q: debouncedQ }),
         ...(filters.state.startsWith("group:")
-          ? { group: filters.state.slice(6) as "pending" | "paid" }
+          ? { group: filters.state.slice(6) as claims.ClaimGroupName }
           : filters.state && { status: filters.state as claims.ClaimStatus }),
         ...(insurerId && { insurerId }),
         ...(filters.careType && {

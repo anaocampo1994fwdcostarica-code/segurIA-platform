@@ -37,7 +37,7 @@ const CARE_TYPES = [
   'hospitalization',
   'other',
 ];
-const STATUS_GROUPS = ['pending', 'paid'];
+const STATUS_GROUPS = ['pending', 'paid', 'preparing', 'open', 'approved_pending'];
 const providerName = z.string().trim().min(2).max(160);
 
 const createClaim = z

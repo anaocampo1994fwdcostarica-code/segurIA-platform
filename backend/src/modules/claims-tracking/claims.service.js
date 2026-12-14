@@ -48,6 +48,14 @@ const PENDING_GROUP = [
   'partially_approved',
   'partially_paid',
 ];
+// Grupos de «group=» del listado: los mismos que cuenta la dona del inicio.
+const STATUS_GROUP_MEMBERS = Object.freeze({
+  pending: PENDING_GROUP,
+  paid: ['paid'],
+  preparing: PREPARING_STATUSES,
+  open: OPEN_STATUSES,
+  approved_pending: APPROVED_STATUSES,
+});
 const normalizeText = (value) =>
   String(value)
     .normalize('NFD')
@@ -204,14 +212,14 @@ async function findOwn(ctx, id, { detail = false, transaction } = {}) {
 async function list(ctx, filter = {}) {
   const where = { ...ownerScope(ctx) };
   for (const key of ['status', 'claimType', 'policyId', 'currency']) if (filter[key]) where[key] = filter[key];
-  if (filter.group === 'pending' && filter.status && !PENDING_GROUP.includes(filter.status)) return [];
+  const members = filter.group ? STATUS_GROUP_MEMBERS[filter.group] : null;
+  if (members && filter.status && !members.includes(filter.status)) return [];
   if (filter.from || filter.to)
     where.eventDate = { ...(filter.from && { [Op.gte]: filter.from }), ...(filter.to && { [Op.lte]: filter.to }) };
   if (filter.careType) where.careType = filter.careType;
   // «Aprobado» incluye la aprobación parcial histórica: comparten etiqueta en la interfaz.
   if (filter.status === 'approved') where.status = { [Op.in]: ['approved', 'partially_approved'] };
-  if (filter.group === 'paid') where.status = 'paid';
-  if (filter.group === 'pending') where.status = filter.status ?? { [Op.in]: PENDING_GROUP };
+  if (members) where.status = filter.status ?? { [Op.in]: members };
   if (filter.insurerId) {
     const own = await policies.listOwnPolicyIdsByInsurer(ctx, filter.insurerId);
     where.policyId = { [Op.in]: filter.policyId ? own.filter((id) => id === filter.policyId) : own };
@@ -1022,11 +1030,17 @@ async function addReceipt(ctx, claimId, input) {
  * que llegaron a recibir dinero. La base de datos impide recibir más de lo aprobado, así que el
  * pendiente de un trámite nunca es negativo ni resta del de otro.
  */
-async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
+async function aggregateClaimSpend(ctx, { from, to, currency, policyId, monthly = false } = {}) {
   ownerScope(ctx);
   const cost = 'COALESCE(amount_paid_provider, amount_requested)';
+  // Con «monthly», las mismas sumas agrupadas además por mes de la fecha de atención.
+  const month = "to_char(date_trunc('month', event_date), 'YYYY-MM')";
   const rows = await sequelize.query(
-    `SELECT currency, count(*)::int AS total,
+    `SELECT currency, ${monthly ? `${month} AS month,` : ''} count(*)::int AS total,
+            COALESCE(sum(amount_paid_provider), 0)::text AS provider_paid,
+            COALESCE(sum(amount_requested) FILTER (WHERE amount_paid_provider IS NULL), 0)::text AS requested_only,
+            COALESCE(sum(GREATEST(amount_paid_provider - amount_received, 0)), 0)::text AS out_of_pocket,
+            count(*) FILTER (WHERE status NOT IN ('paid','rejected','closed') OR amount_paid_provider IS NULL)::int AS out_of_pocket_unknown,
             COALESCE(sum(${cost}), 0)::text AS medical_spend,
             COALESCE(sum(amount_received), 0)::text AS received,
             COALESCE(sum(GREATEST(${cost} - amount_received, 0)) FILTER (WHERE status IN ('paid','rejected','closed')), 0)::text AS assumed,
@@ -1041,7 +1055,7 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
         AND (CAST(:toDate AS date) IS NULL OR event_date <= CAST(:toDate AS date))
         AND (CAST(:currency AS text) IS NULL OR currency = CAST(:currency AS text))
         AND (CAST(:policyId AS uuid) IS NULL OR policy_id = CAST(:policyId AS uuid))
-      GROUP BY currency ORDER BY currency`,
+      GROUP BY currency${monthly ? `, ${month}` : ''} ORDER BY ${monthly ? 'month, ' : ''}currency`,
     {
       replacements: {
         userId: ctx.userId,
@@ -1056,6 +1070,18 @@ async function aggregateClaimSpend(ctx, { from, to, currency, policyId } = {}) {
       type: QueryTypes.SELECT,
     },
   );
+  if (monthly)
+    return rows.map((row) => ({
+      month: row.month,
+      currency: row.currency,
+      count: row.total,
+      providerPaid: Number(row.provider_paid).toFixed(2),
+      // Trámites sin lo pagado al proveedor: su monto solicitado va aparte, nunca mezclado.
+      requestedOnly: Number(row.requested_only).toFixed(2),
+      withoutProviderAmount: row.without_provider_amount,
+      // Solo se conoce si todos los trámites del mes están resueltos y tienen lo pagado al proveedor.
+      outOfPocket: row.out_of_pocket_unknown > 0 ? null : Number(row.out_of_pocket).toFixed(2),
+    }));
   return rows.map((row) => ({
     currency: row.currency,
     count: row.total,

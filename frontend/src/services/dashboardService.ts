@@ -8,6 +8,17 @@ export interface InsuredDashboard {
     active: number;
     pendingAnalysis: number;
     missingRenewalDate: number;
+    /** Ausente si el backend aún no se ha actualizado. */
+    activeList?: Array<{
+      id: string;
+      policyType: string;
+      insurerName: string | null;
+      productName: string | null;
+      policyNumberMasked: string;
+      startDate: string | null;
+      endDate: string | null;
+      renewalDate: string | null;
+    }>;
     upcomingRenewals: Array<{
       id: string;
       policyType: string;
@@ -25,6 +36,17 @@ export interface InsuredDashboard {
   claims: {
     total: number;
     byStatus: Record<string, number>;
+    /** Ausente si el backend aún no se ha actualizado. */
+    recent?: Array<{
+      id: string;
+      careLabel: string;
+      status: string;
+      trackingNumber: string | null;
+      eventDate: string;
+      amountRequested: string;
+      amountReceived: string;
+      currency: "CRC" | "USD";
+    }>;
     upcomingDeadlines: Array<{
       id: string;
       title: string;

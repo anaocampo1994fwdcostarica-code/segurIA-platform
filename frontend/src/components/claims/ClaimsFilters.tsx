@@ -47,6 +47,11 @@ export default function ClaimsFilters({
         >
           <option value="">Todos</option>
           <option value="group:pending">Pendientes</option>
+          <option value="group:preparing">Pendientes de presentar</option>
+          <option value="group:open">En trámite</option>
+          <option value="group:approved_pending">
+            Aprobados pendientes de pago
+          </option>
           <option value="group:paid">Pagados</option>
           {STATUS_OPTIONS.map((key) => (
             <option key={key} value={key}>

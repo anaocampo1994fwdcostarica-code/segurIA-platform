@@ -182,9 +182,11 @@ export interface ClaimEmailDraft {
   subject: string;
   body: string;
 }
+export type ClaimGroupName =
+  "pending" | "paid" | "preparing" | "open" | "approved_pending";
 export interface ClaimFilters {
   status?: ClaimStatus;
-  group?: "pending" | "paid";
+  group?: ClaimGroupName;
   careType?: CareType;
   insurerId?: string;
   claimType?: "reimbursement" | "indemnity";

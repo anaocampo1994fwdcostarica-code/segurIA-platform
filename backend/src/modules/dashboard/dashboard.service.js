@@ -62,6 +62,17 @@ async function getInsuredDashboard(ctx, now = new Date()) {
       pendingAnalysis: ownPolicies.filter((policy) => ['pending_review', 'needs_review'].includes(policy.status))
         .length,
       upcomingRenewals,
+      // Lista compacta del inicio: el número ya llega enmascarado desde pólizas.
+      activeList: activePolicies.map((policy) => ({
+        id: policy.id,
+        policyType: policy.policyType,
+        insurerName: policy.insurerName,
+        productName: policy.productName,
+        policyNumberMasked: policy.policyNumberMasked,
+        startDate: policy.startDate,
+        endDate: policy.endDate,
+        renewalDate: policy.renewalDate,
+      })),
       missingRenewalDate: activePolicies.filter((policy) => !(policy.renewalDate ?? policy.endDate)).length,
     },
     documents: { total: ownDocuments.length },
@@ -71,6 +82,17 @@ async function getInsuredDashboard(ctx, now = new Date()) {
     claims: {
       total: ownClaims.length,
       byStatus: claimsByStatus,
+      // El listado ya llega del más reciente al más antiguo.
+      recent: ownClaims.slice(0, 5).map((claim) => ({
+        id: claim.id,
+        careLabel: claim.careLabel,
+        status: claim.status,
+        trackingNumber: claim.trackingNumber,
+        eventDate: claim.eventDate,
+        amountRequested: claim.amountRequested,
+        amountReceived: claim.amountReceived,
+        currency: claim.currency,
+      })),
       upcomingDeadlines,
       pendingRequirements: ownClaims.flatMap((claim) =>
         (claim.requirements ?? [])

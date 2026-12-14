@@ -224,6 +224,76 @@ test('otro asegurado ve ceros', async () => {
   expect(dashboard.finance.claimSpend).toEqual([]);
 });
 
+test('el inicio entrega meses, recientes y pólizas activas solo del titular', async () => {
+  const before = await agentCounts();
+  const month = day(-20).slice(0, 7);
+  await version.update({ status: 'active' });
+  const mine = (await get('titular', '/api/dashboard')).body.dashboard;
+  const theirs = (await get('otro', '/api/dashboard')).body.dashboard;
+  await version.update({ status: 'pending_review' });
+
+  // Lo pagado al proveedor y lo solo solicitado viajan separados; con trámites abiertos, el
+  // gasto de bolsillo es desconocido (null), no cero.
+  expect(mine.finance.claimSpendMonthly).toEqual([
+    {
+      month,
+      currency: 'CRC',
+      count: 4,
+      providerPaid: '120.00',
+      requestedOnly: '90.00',
+      withoutProviderAmount: 3,
+      outOfPocket: null,
+    },
+    {
+      month,
+      currency: 'USD',
+      count: 3,
+      providerPaid: '0.00',
+      requestedOnly: '63.00',
+      withoutProviderAmount: 3,
+      outOfPocket: null,
+    },
+  ]);
+  expect(mine.claims.recent).toHaveLength(5);
+  expect(mine.claims.recent[0].id).toBe(claims.noAmount.id);
+  expect(mine.policies.activeList).toEqual([
+    expect.objectContaining({ id: policy.id, policyNumberMasked: '••••0001' }),
+  ]);
+  expect(theirs.finance.claimSpendMonthly).toEqual([]);
+  expect(theirs.claims.recent).toEqual([]);
+  expect(theirs.policies.activeList).toEqual([]);
+  expect(await agentCounts()).toEqual(before);
+});
+
+test('el gasto de bolsillo aparece cuando el mes está resuelto y con pago al proveedor', async () => {
+  const eventDate = day(-400);
+  const row = await createClaim({
+    status: 'rejected',
+    amountRequested: '40.00',
+    amountPaidProvider: '30.00',
+    eventDate,
+  });
+  const { dashboard } = (await get('titular', '/api/dashboard')).body;
+  await row.destroy();
+  expect(dashboard.finance.claimSpendMonthly[0]).toMatchObject({
+    month: eventDate.slice(0, 7),
+    providerPaid: '30.00',
+    requestedOnly: '0.00',
+    outOfPocket: '30.00',
+  });
+});
+
+test('cada grupo de la dona filtra «Mis reembolsos» sin salir del titular', async () => {
+  const ids = async (who, group) =>
+    (await get(who, `/api/claims?group=${group}`)).body.claims.map((claim) => claim.id).sort();
+  expect(await ids('titular', 'preparing')).toEqual([claims.docs.id]);
+  expect(await ids('titular', 'open')).toEqual([claims.info.id]);
+  expect(await ids('titular', 'approved_pending')).toEqual([claims.paid.id, claims.usd.id].sort());
+  expect(await ids('titular', 'paid')).toEqual([claims.noAmount.id]);
+  expect(await ids('otro', 'approved_pending')).toEqual([]);
+  expect((await get('titular', '/api/claims?group=inventado')).status).toBe(400);
+});
+
 test('los recordatorios son internos, neutros, idempotentes y enlazan solo registros propios', async () => {
   const userId = users.titular.id;
   await post('titular', '/api/notifications/preferences', { type: 'claim_deadline', emailEnabled: true });

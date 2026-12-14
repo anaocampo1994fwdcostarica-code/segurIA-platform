@@ -72,7 +72,7 @@ async function summary(ctx, filter = {}) {
     ...(filter.policyId && { policyId: filter.policyId }),
     ...dateRange(filter.from, filter.to, 'incurredOn'),
   };
-  const [expenseGroups, receipts, expenseMonths, receiptMonths, claimSpend] = await Promise.all([
+  const [expenseGroups, receipts, expenseMonths, receiptMonths, claimSpend, claimSpendMonthly] = await Promise.all([
     PersonalExpense.findAll({
       where: expenseWhere,
       attributes: ['currency', 'expenseType', [fn('SUM', col('amount')), 'total']],
@@ -102,6 +102,7 @@ async function summary(ctx, filter = {}) {
     ),
     filter.expenseType ? [] : claims.aggregateReceipts(ctx, { ...filter, monthly: true }),
     filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, filter),
+    filter.expenseType ? [] : claims.aggregateClaimSpend(ctx, { ...filter, monthly: true }),
   ]);
   const totals = new Map();
   const bucket = (currency) => {
@@ -166,6 +167,7 @@ async function summary(ctx, filter = {}) {
     policyId: filter.policyId ?? null,
     // Gasto médico de «Mis reembolsos» por moneda (mismos registros, sin copiarlos a gastos personales).
     claimSpend,
+    claimSpendMonthly,
     currencies: [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency)),
     monthly: [...monthly.values()].sort(
       (a, b) => a.month.localeCompare(b.month) || a.currency.localeCompare(b.currency),

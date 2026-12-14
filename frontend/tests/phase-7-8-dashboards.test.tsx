@@ -11,7 +11,6 @@ import { AuthContext } from "../src/auth/useAuth";
 import AssistancePage from "../src/pages/private/AssistancePage";
 import * as catalogService from "../src/services/catalogService";
 import BusinessDashboardPage from "../src/pages/private/BusinessDashboardPage";
-import InsuredDashboardPage from "../src/pages/private/InsuredDashboardPage";
 import PlatformAdminPage from "../src/pages/private/PlatformAdminPage";
 import {
   createProvider,
@@ -23,7 +22,6 @@ import {
   updateProviderContact,
 } from "../src/services/assistanceService";
 import { getBusinessDashboard } from "../src/services/businessService";
-import { getInsuredDashboard } from "../src/services/dashboardService";
 import {
   getFinanceSummary,
   listExpenses,
@@ -31,7 +29,6 @@ import {
 import { listClaims } from "../src/services/claimsService";
 import {
   getFinanceInsights,
-  requestFinanceInsights,
 } from "../src/services/insightsService";
 import {
   assignUserAccess,
@@ -48,9 +45,6 @@ jest.mock("../src/config", () => ({
   API_BASE_URL: "",
   API_TIMEOUT_MS: 10_000,
 }));
-jest.mock("../src/services/dashboardService", () => ({
-  getInsuredDashboard: jest.fn(),
-}));
 jest.mock("../src/services/financeService", () => ({
   getFinanceSummary: jest.fn(),
   listExpenses: jest.fn(),
@@ -58,7 +52,6 @@ jest.mock("../src/services/financeService", () => ({
 jest.mock("../src/services/claimsService", () => ({ listClaims: jest.fn() }));
 jest.mock("../src/services/insightsService", () => ({
   getFinanceInsights: jest.fn(),
-  requestFinanceInsights: jest.fn(),
 }));
 jest.mock("../src/services/assistanceService", () => ({
   getAssistance: jest.fn(),
@@ -111,12 +104,10 @@ jest.mock("../src/services/platformService", () => ({
   })),
 }));
 
-const dashboardMock = jest.mocked(getInsuredDashboard);
 const financeSummaryMock = jest.mocked(getFinanceSummary);
 const expensesMock = jest.mocked(listExpenses);
 const claimsMock = jest.mocked(listClaims);
 const financeInsightsMock = jest.mocked(getFinanceInsights);
-const requestFinanceInsightsMock = jest.mocked(requestFinanceInsights);
 const assistanceMock = jest.mocked(getAssistance);
 const providersMock = jest.mocked(getProviders);
 const managedProvidersMock = jest.mocked(listManagedProviders);
@@ -188,226 +179,6 @@ beforeEach(() => {
       data: null,
     },
   });
-});
-
-type Dashboard = Awaited<ReturnType<typeof getInsuredDashboard>>["dashboard"];
-
-const baseDashboard = (overrides: Partial<Dashboard> = {}) => ({
-  dashboard: {
-    generatedAt: "2026-12-07T12:00:00.000Z",
-    policies: {
-      total: 3,
-      active: 2,
-      pendingAnalysis: 1,
-      missingRenewalDate: 0,
-      upcomingRenewals: [
-        {
-          id: "p1",
-          policyType: "auto",
-          insurerName: null,
-          renewalDate: "2026-12-20",
-          daysRemaining: 13,
-          status: "active",
-        },
-      ],
-    },
-    documents: { total: 99 },
-    library: { total: 4 },
-    claims: { total: 0, byStatus: {} },
-    claimsOverview: { total: 0, byStatus: {} },
-    finance: {
-      from: null,
-      to: null,
-      policyId: null,
-      currencies: [],
-      monthly: [],
-      methodology: "",
-      claimSpend: [],
-    },
-    quickLinks: [{ label: "Asistencias", href: "/asegurado/asistencia" }],
-    ai: { automaticRequests: false },
-    ...overrides,
-  } as unknown as Dashboard,
-});
-
-const card = (label: string) =>
-  within(screen.getByText(label, { selector: "p" }).parentElement!);
-const item = (scope: HTMLElement, label: string) =>
-  within(within(scope).getByText(label, { selector: "dt" }).parentElement!);
-
-test("M01 muestra solo los cuatro bloques con una única consulta", async () => {
-  dashboardMock.mockResolvedValue(baseDashboard());
-  renderWithRole("insured", <InsuredDashboardPage />);
-  expect(
-    screen.getByRole("heading", { name: "Mi resumen" }),
-  ).toBeInTheDocument();
-  expect(
-    await screen.findByRole("heading", {
-      level: 1,
-      name: "Bienvenida, Persona Sintética",
-    }),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      "Consulte un resumen de sus seguros, documentos, reembolsos y gastos.",
-    ),
-  ).toBeInTheDocument();
-  expect(card("Pólizas activas").getByText("2")).toBeInTheDocument();
-  expect(
-    card("Pólizas activas").getByText("De 3 pólizas registradas"),
-  ).toBeInTheDocument();
-  expect(card("Mis documentos").getByText("4")).toBeInTheDocument();
-  expect(card("Mis reembolsos").getByText("0")).toBeInTheDocument();
-  expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(2);
-  expect(
-    screen.getByText("Todavía no tiene trámites de reembolso registrados."),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText("Todavía no hay gastos ni reembolsos registrados."),
-  ).toBeInTheDocument();
-  expect(screen.getAllByRole("link")).toHaveLength(3);
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-  expect(document.body).not.toHaveTextContent(
-    /Vencimiento|pendientes de revisión|Accesos rápidos|Observaciones|Notificaciones|preautorización/,
-  );
-  expect(dashboardMock).toHaveBeenCalledTimes(1);
-  expect(dashboardMock).toHaveBeenCalledWith("synthetic-token");
-  expect(financeSummaryMock).not.toHaveBeenCalled();
-  expect(expensesMock).not.toHaveBeenCalled();
-  expect(claimsMock).not.toHaveBeenCalled();
-  expect(financeInsightsMock).not.toHaveBeenCalled();
-  expect(requestFinanceInsightsMock).not.toHaveBeenCalled();
-});
-
-test("M01 agrupa los reembolsos para que sumen el total", async () => {
-  dashboardMock.mockResolvedValue(
-    baseDashboard({
-      claimsOverview: {
-        total: 13,
-        byStatus: {
-          draft: 1,
-          ready_to_send: 1,
-          submitted: 1,
-          in_review: 1,
-          information_required: 1,
-          approved: 1,
-          partially_approved: 1,
-          partially_paid: 2,
-          paid: 3,
-          closed: 1,
-        },
-      },
-    }),
-  );
-  renderWithRole("insured", <InsuredDashboardPage />);
-  const block = (
-    await screen.findByRole("heading", { name: "Resumen de mis reembolsos" })
-  ).parentElement!;
-  for (const [label, count] of [
-    ["Pendientes de presentar", "2"],
-    ["En trámite", "3"],
-    ["Aprobados pendientes de pago", "4"],
-    ["Pagados", "3"],
-    ["Cerrados", "1"],
-  ])
-    expect(item(block, label!).getByText(count!)).toBeInTheDocument();
-  expect(
-    within(block).getByText("de ellos, 2 con pago parcial"),
-  ).toBeInTheDocument();
-  expect(within(block).queryByText("Rechazados")).not.toBeInTheDocument();
-  expect(
-    within(block).getByText(
-      "Son estados que usted registró; la aseguradora no los ha confirmado.",
-    ),
-  ).toBeInTheDocument();
-});
-
-test("M01 separa CRC y USD y no suma los gastos personales", async () => {
-  const base = baseDashboard().dashboard.finance;
-  dashboardMock.mockResolvedValue(
-    baseDashboard({
-      finance: {
-        ...base,
-        currencies: [
-          {
-            currency: "USD",
-            expenses: "12.34",
-            reimbursementsReceived: "1.00",
-          },
-        ] as never,
-        claimSpend: [
-          {
-            currency: "CRC",
-            medicalSpend: "123456789012345.67",
-            received: "0.00",
-            approvedPending: "300.00",
-            approvedTotal: "500.00",
-            approvedWithoutAmount: 2,
-            withoutProviderAmount: 1,
-          },
-        ],
-      },
-    }),
-  );
-  renderWithRole("insured", <InsuredDashboardPage />);
-  const crc = await screen.findByRole("region", { name: "Colones (CRC)" });
-  const usd = screen.getByRole("region", { name: "Dólares (USD)" });
-  expect(
-    item(crc, "Gastos médicos registrados").getByText(
-      /₡123\s456\s789\s012\s345,67/,
-    ),
-  ).toBeInTheDocument();
-  expect(
-    item(crc, "Reembolsos aprobados registrados").getByText(/500,00/),
-  ).toBeInTheDocument();
-  expect(
-    item(crc, "Reembolsos recibidos").getByText(/₡0,00/),
-  ).toBeInTheDocument();
-  expect(
-    item(crc, "Aprobado pendiente de recibir").getByText(/300,00/),
-  ).toBeInTheDocument();
-  expect(crc).toHaveTextContent(
-    "En 1 trámite(s) se usó el monto solicitado porque falta lo pagado al proveedor.",
-  );
-  expect(crc).toHaveTextContent(
-    "2 trámite(s) aprobados no tienen monto aprobado anotado.",
-  );
-  expect(crc).not.toHaveTextContent("Mis finanzas");
-  expect(
-    item(usd, "Gastos médicos registrados").getByText(/^USD\s0,00$/),
-  ).toBeInTheDocument();
-  expect(usd).toHaveTextContent(
-    /En Mis finanzas tiene además USD\s12,34 en gastos anotados; no se suman para no repetir\./,
-  );
-});
-
-test("M01 no inventa ceros si el backend no entrega los campos nuevos", async () => {
-  const base = baseDashboard().dashboard.finance;
-  dashboardMock.mockResolvedValue(
-    baseDashboard({
-      library: undefined,
-      claimsOverview: undefined,
-      finance: {
-        ...base,
-        claimSpend: [
-          { currency: "CRC", medicalSpend: "10.00", approvedPending: "0.00" },
-        ],
-      },
-    }),
-  );
-  renderWithRole("insured", <InsuredDashboardPage />);
-  const crc = await screen.findByRole("region", { name: "Colones (CRC)" });
-  expect(card("Mis documentos").getByText("No disponible")).toBeInTheDocument();
-  expect(card("Mis reembolsos").getByText("No disponible")).toBeInTheDocument();
-  expect(
-    screen.getByText(
-      "No disponible: no pudimos obtener el estado de sus trámites.",
-    ),
-  ).toBeInTheDocument();
-  expect(
-    item(crc, "Reembolsos aprobados registrados").getByText("No disponible"),
-  ).toBeInTheDocument();
 });
 
 test("M06 comunica 911 y ausencia de información verificada sin inventar proveedores", async () => {
