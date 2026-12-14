@@ -6,7 +6,6 @@ import {
   ComposedChart,
   Legend,
   Line,
-  ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
@@ -26,10 +25,12 @@ export default function TrendChart({
   points,
   currency,
   showOutOfPocket,
+  width,
 }: {
   points: TrendPoint[];
   currency: Currency;
   showOutOfPocket: boolean;
+  width: number;
 }) {
   const data = points.map((point) => ({
     label: point.label,
@@ -43,8 +44,7 @@ export default function TrendChart({
   });
   const symbol = currency === "CRC" ? "₡" : "US$";
   return (
-    <ResponsiveContainer width="100%" height={240}>
-      <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0 }}>
+    <ComposedChart width={width} height={240} data={data} margin={{ top: 8, right: 8, bottom: 0 }}>
         <CartesianGrid vertical={false} stroke="#e3e9ee" />
         <XAxis dataKey="label" tickLine={false} fontSize={12} />
         <YAxis
@@ -87,7 +87,6 @@ export default function TrendChart({
             isAnimationActive={false}
           />
         )}
-      </ComposedChart>
-    </ResponsiveContainer>
+    </ComposedChart>
   );
 }

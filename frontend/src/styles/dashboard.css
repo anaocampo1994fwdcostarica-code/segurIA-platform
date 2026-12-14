@@ -395,6 +395,7 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
 .dash-chart {
   min-width: 0;
   min-height: 15rem;
+  overflow: hidden;
 }
 .insured-dashboard .dash-chart ul {
   list-style: none;

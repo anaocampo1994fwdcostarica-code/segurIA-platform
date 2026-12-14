@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Card, Spinner } from "../design-system";
 import Icon from "../private/Icon";
 import type { FinanceSummary } from "../../services/financeService";
@@ -119,6 +119,22 @@ function TrendBody({
   currency: Currency;
   period: Period;
 }) {
+  const chartRef = useRef<HTMLDivElement>(null);
+  const [chartWidth, setChartWidth] = useState(0);
+  useEffect(() => {
+    const element = chartRef.current;
+    if (!element) return;
+    if (typeof ResizeObserver === "undefined") {
+      setChartWidth(element.clientWidth || 600);
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) setChartWidth(Math.floor(entry.contentRect.width));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const money = (value: string | null) =>
     value === null ? "Sin dato" : formatMoney(value, currency);
   const notes: string[] = [];
@@ -146,13 +162,14 @@ function TrendBody({
   return (
     <>
       <p className="dash-trend__reference">Período hasta {monthLabel(trend.referenceMonth)}</p>
-      <div className="dash-chart" aria-hidden="true">
+      <div className="dash-chart" ref={chartRef} aria-hidden="true">
         <Suspense fallback={<Spinner label="Cargando el gráfico" />}>
-          <TrendChart
+          {chartWidth > 0 && <TrendChart
             points={trend.points}
             currency={currency}
             showOutOfPocket={trend.hasOutOfPocket}
-          />
+            width={chartWidth}
+          />}
         </Suspense>
       </div>
       {/* Las mismas cifras en texto, para lectores de pantalla. */}
