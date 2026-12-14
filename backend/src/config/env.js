@@ -140,6 +140,10 @@ const envSchema = z.object({
     .string()
     .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
     .default('0.10'),
+  // Intentos por llamada al proveedor real. Con 1 no hay reintento automático: se detiene al primer error.
+  AI_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(2).default(2),
+  // Llamadas al proveedor por ejecución de una consulta, delegaciones y reintentos incluidos.
+  AI_MAX_RUN_CALLS: z.coerce.number().int().min(1).max(10).default(10),
   AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),

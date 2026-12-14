@@ -9,7 +9,7 @@ const { estimateNano } = require('../../../config/ai-pricing');
 const MIN_OUTPUT_TOKENS = 256;
 
 const RUN_LIMITS = Object.freeze({
-  providerCalls: 10,
+  providerCalls: env.AI_MAX_RUN_CALLS,
   inputTokens: env.AI_MAX_INPUT_TOKENS * 2,
   outputTokens: 24_576,
   costNano: 100_000_000n, // 0,10 USD

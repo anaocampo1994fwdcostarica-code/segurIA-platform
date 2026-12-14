@@ -114,7 +114,7 @@ const addUsage = (total, usage) => {
   return { input: add(total.input, usage?.prompt_tokens), output: add(total.output, usage?.completion_tokens) };
 };
 
-/** Como máximo un reintento, dentro del mismo tiempo total; cada intento paga su reserva. */
+/** Como máximo un reintento (AI_MAX_ATTEMPTS), dentro del mismo tiempo total; cada intento paga su reserva. */
 async function callProvider({ agent, payload, maxTokens, inputTokens, beforeCall, timeLimitMs, meter }) {
   const duration = Math.max(1, Math.min(env.LLM_TIMEOUT_MS, timeLimitMs));
   const deadline = Date.now() + duration;
@@ -124,7 +124,7 @@ async function callProvider({ agent, payload, maxTokens, inputTokens, beforeCall
   let usage = { input: null, output: null };
   let previous;
 
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
+  for (let attempt = 1; attempt <= env.AI_MAX_ATTEMPTS; attempt += 1) {
     let ticket;
     let reservation;
     try {

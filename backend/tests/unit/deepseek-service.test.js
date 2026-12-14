@@ -92,6 +92,28 @@ test('reintenta una sola vez ante 429/5xx y no reintenta un 401', async () => {
   expect(spy).toHaveBeenCalledTimes(1);
 });
 
+test('con AI_MAX_ATTEMPTS=1 se detiene al primer error, sin reintento', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(response({}, 429));
+  await expect(live({ AI_MAX_ATTEMPTS: '1' }).decide(request)).rejects.toMatchObject({ status: 502 });
+  expect(spy).toHaveBeenCalledTimes(1);
+  expect(mockBudget.reserve.mock.calls.map(([item]) => item.attempt)).toEqual([1]);
+});
+
+test('AI_MAX_RUN_CALLS limita las llamadas de una ejecución', async () => {
+  const spy = jest.spyOn(global, 'fetch').mockResolvedValue(reply());
+  const service = live({ AI_MAX_RUN_CALLS: '1' });
+  let meter;
+  jest.isolateModules(() => {
+    const previous = { ...process.env };
+    process.env.AI_MAX_RUN_CALLS = '1';
+    meter = require('../../src/modules/insurance-intelligence/agents/meter').createMeter();
+    process.env = previous;
+  });
+  await service.decide({ ...request, meter });
+  await expect(service.decide({ ...request, meter })).rejects.toMatchObject({ code: 'RUN_LIMIT', limit: 'calls' });
+  expect(spy).toHaveBeenCalledTimes(1);
+});
+
 test.each([
   ['tiempo agotado', () => Promise.reject(Object.assign(new Error(), { name: 'TimeoutError' })), 'AI_TIMEOUT'],
   ['red caída', () => Promise.reject(new TypeError('fetch failed')), 'AI_PROVIDER_ERROR'],
