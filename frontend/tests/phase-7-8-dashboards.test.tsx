@@ -361,7 +361,9 @@ test("M06 presenta fuentes, pólizas, contactos y filtros del directorio", async
     expect(assistanceMock).toHaveBeenCalledWith("synthetic-token", "medical"),
   );
   await waitFor(() =>
-    expect(providersMock).toHaveBeenCalledWith("synthetic-token"),
+    expect(providersMock).toHaveBeenCalledWith("synthetic-token", {
+      service: undefined,
+    }),
   );
 });
 
