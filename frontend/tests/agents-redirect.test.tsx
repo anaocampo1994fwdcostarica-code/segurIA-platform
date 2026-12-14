@@ -30,17 +30,24 @@ function renderAs(role: UserRole) {
   );
 }
 
-it("oculta el catálogo al asegurado y muestra la ruta de SeguroChat", async () => {
+// ADR 0038 (2026-12-11): M05 es el catálogo de los ocho agentes y se presenta al asegurado.
+// a95b88d (13/12) lo había redirigido a /asegurado por error; esta prueba lo fija.
+it("muestra el catálogo de agentes al asegurado y el menú lo enlaza", async () => {
   renderAs("insured");
   expect(
-    await screen.findByRole("link", { name: "SeguroChat" }),
-  ).toHaveAttribute("href", "/asegurado/copilot");
+    await screen.findByRole("heading", { name: "Agentes IA" }),
+  ).toBeInTheDocument();
   expect(
-    screen.queryByRole("button", { name: /Abrir SeguroChat/ }),
-  ).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole("heading", { name: "Agentes IA" }),
-  ).not.toBeInTheDocument();
+    screen.getByRole("heading", { name: "PolicyReader" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "Agentes IA" })).toHaveAttribute(
+    "href",
+    "/asegurado/agentes",
+  );
+  expect(screen.getByRole("link", { name: "SeguroChat" })).toHaveAttribute(
+    "href",
+    "/asegurado/copilot",
+  );
 });
 
 it("no abre la ruta a otros roles", async () => {
