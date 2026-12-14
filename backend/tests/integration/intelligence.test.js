@@ -277,7 +277,8 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(created.status).toBe(201);
     ids.conversation = created.body.conversation.id;
     const url = `/api/ai/conversations/${ids.conversation}/messages`;
-    const found = await as('titular').post(url, { message: '¿Qué exclusiones hay sobre cirugías?' });
+    // Pregunta abierta («en mi caso»): no tiene respuesta guardada y la razona el motor de agentes.
+    const found = await as('titular').post(url, { message: '¿En mi caso, qué exclusiones hay sobre cirugías?' });
     expect(found.body.reply).toMatchObject({ status: 'answered', route: 'exclusion_ai', mode: 'simulated' });
     expect(found.body.reply.result.points[0].citations[0].pageNumber).toBe(2);
     const missing = await as('titular').post(url, { message: '¿Ofrecen asistencia para mascotas?' });
@@ -288,6 +289,10 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     const stored = await models.ChatMessage.findOne({ where: { conversationId: ids.conversation, role: 'user' } });
     expect(stored.contentEncrypted).not.toContain('cirugías');
     expect((await as('titular').get('/api/ai/conversations')).body.conversations).toHaveLength(1);
+    // La pregunta directa se responde con las cláusulas guardadas, sin modelo (ADR 0034, enmienda del 14/12).
+    const direct = await as('titular').post(url, { message: '¿Qué exclusiones hay sobre cirugías?' });
+    expect(direct.body.reply).toMatchObject({ status: 'answered', route: 'exclusion_ai', mode: 'none' });
+    expect(direct.body.reply.result.points[0].citations[0].pageNumber).toBe(2);
   });
 
   test('CostAdvisor calcula de forma determinista y DocumentCheck lista faltantes', async () => {
