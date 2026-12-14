@@ -17,6 +17,7 @@ jest.mock('../../src/modules/insurance-intelligence/budget.service', () => ({
 }));
 
 const { Op } = require('sequelize');
+const crypto = require('node:crypto');
 const request = require('supertest');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
@@ -24,6 +25,7 @@ const models = require('../../src/database/models');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const storage = require('../../src/modules/document-management/document-storage.service');
 const jobs = require('../../src/modules/insurance-intelligence/orchestration/agent-jobs.service');
+const { buildAccessContext } = require('../../src/shared/access/access-context');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
 const { uniquePdf } = require('../../scripts/unique-pdf');
 const aiSeeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
@@ -117,6 +119,15 @@ test('un evento automático queda pendiente sin consumir intentos ni llamar al p
     .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   target = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
+  // Comportamiento actual (ec532ba, 2026-12-10): el alta no emite evento, no encola nada y no llama al proveedor.
+  expect(await jobsOfUser()).toHaveLength(0);
+  expect(calls).toHaveLength(0);
+  // El evento se emite de forma explícita, con la misma llamada que hacía la ruta antes de ec532ba.
+  await jobs.emitSafely(
+    buildAccessContext({ userId, sessionId: crypto.randomUUID(), role: 'insured' }),
+    'policy_created',
+    target,
+  );
   const [job] = await jobsOfUser();
   expect(job).toMatchObject({ status: 'queued', skipReason: 'AWAITING_AUTHORIZATION', attempts: 0 });
   expect(calls).toHaveLength(0);

@@ -120,7 +120,21 @@ const ctxOf = (who) => buildAccessContext({ userId: users[who], sessionId: crypt
 const base = (target) => `/api/ai/policies/${target.policyId}/versions/${target.versionId}`;
 const insightsUrl = (target) => `/api/policies/${target.policyId}/versions/${target.versionId}/insights`;
 
-async function createPolicy(who, number, { confirm = true } = {}) {
+/**
+ * Desde ec532ba (2026-12-10) el alta de póliza no emite policy_created ni escribe el evento en la
+ * bandeja: la pantalla pide el análisis. La bandeja y la cola siguen soportando el evento; estas
+ * pruebas lo emiten de forma explícita (misma llamada que hacía la ruta). «emit: false» deja el alta
+ * como es hoy.
+ */
+/** Lo que hacían juntos el servicio (evento en la bandeja) y la ruta (vía directa) antes de ec532ba. */
+async function emitPolicyCreated(who, target) {
+  await sequelize.transaction((transaction) =>
+    outbox.recordEvent(ctxOf(who), 'policy_created', target, { transaction }),
+  );
+  await jobs.emitSafely(ctxOf(who), 'policy_created', target);
+}
+
+async function createPolicy(who, number, { confirm = true, emit = true } = {}) {
   const created = await request(app)
     .post('/api/policies')
     .set('Authorization', `Bearer ${tokens[who]}`)
@@ -131,6 +145,7 @@ async function createPolicy(who, number, { confirm = true } = {}) {
     .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   const target = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
+  if (emit) await emitPolicyCreated(who, target);
   if (confirm) {
     expect((await as(who).post(`${base(target)}/analysis/confirm`, {})).status).toBe(200);
     expect((await as(who).post(`/api/policies/${target.policyId}/versions/${target.versionId}/confirm`)).status).toBe(
@@ -206,8 +221,11 @@ afterAll(async () => {
 });
 
 describe('bandeja transaccional (outbox)', () => {
-  test('el alta y el evento se confirman juntos; la vía directa cierra el evento', async () => {
-    const policy = await createPolicy('titular', 'SINT-OBX-0001', { confirm: false });
+  test('el alta de póliza ya no escribe evento en la bandeja (ec532ba); emitido, la vía directa lo cierra', async () => {
+    const policy = await createPolicy('titular', 'SINT-OBX-0001', { confirm: false, emit: false });
+    expect(await eventsOf('titular', { event: 'policy_created' })).toHaveLength(0);
+    expect(await jobsOf('titular')).toHaveLength(0);
+    await emitPolicyCreated('titular', policy);
     const [created] = await eventsOf('titular', { event: 'policy_created' });
     expect(created).toMatchObject({ subjectType: 'policy_version', subjectId: policy.versionId, status: 'processed' });
     expect(created.processedAt).not.toBeNull();

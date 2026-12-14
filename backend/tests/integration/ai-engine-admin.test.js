@@ -19,6 +19,7 @@ const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.
 const storage = require('../../src/modules/document-management/document-storage.service');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const jobs = require('../../src/modules/insurance-intelligence/orchestration/agent-jobs.service');
+const { buildAccessContext } = require('../../src/shared/access/access-context');
 const { createPolicyPdf } = require('../../scripts/synthetic-policy-pdf');
 const { uniquePdf } = require('../../scripts/unique-pdf');
 const { withTestDatabase } = require('../support/assert-test-database');
@@ -179,6 +180,13 @@ beforeAll(async () => {
     .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   titularPolicy = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
+  // Desde ec532ba (2026-12-10) el alta de póliza no emite policy_created: se emite aquí de forma
+  // explícita, con la misma llamada que hacía la ruta, para ejercitar la cola y el panel.
+  await jobs.emitSafely(
+    buildAccessContext({ userId: users.titular.id, sessionId: crypto.randomUUID(), role: 'insured' }),
+    'policy_created',
+    titularPolicy,
+  );
   const base = `/api/ai/policies/${titularPolicy.policyId}/versions/${titularPolicy.versionId}`;
   expect((await as('titular').post(`${base}/analysis/confirm`)).status).toBe(200);
   const chat = await as('titular').post('/api/ai/conversations', titularPolicy);

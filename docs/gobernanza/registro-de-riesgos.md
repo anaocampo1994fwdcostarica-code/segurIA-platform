@@ -394,3 +394,10 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 | R124 | En `automatic`, el arranque procesa el atraso acumulado | Baja | Medio | `off` por defecto; los pendientes obsoletos se cierran. Abierto |
 | R125 | La autorización de una persona se pierde al reiniciar | Media | Bajo | El trabajo queda pendiente y visible; se vuelve a pedir. Aceptación pendiente |
 | R126 | Provincias sin fuente oficial y catálogos sin consumidor | Media | Bajo | Marcado en pantalla y ADR 0036. Abierto |
+
+## Riesgos del análisis al subir pólizas y versiones (2026-12-14, ADR 0034 enmienda del 14/12)
+
+| ID | Riesgo | Probabilidad | Impacto | Mitigación y estado |
+|---|---|---|---|---|
+| R138 | Una versión nueva de póliza no se analiza: desde `ec532ba` (2026-12-10) el alta y la subida de versión no emiten `policy_created` ni `policy_version_added`, y la pantalla solo pedía el análisis al crear la póliza | Alta (ocurre siempre) | Medio | El titular debe pulsar «Analizar póliza». Se corrige en la pantalla (`PoliciesPage.tsx`, subida de versión) en un commit aparte. La cola conserva el soporte de ambos eventos sin emisor en producción. Abierto hasta ese commit |
+| R139 | Si la llamada de análisis falla tras subir una póliza o una versión, la pantalla descarta el error y no reintenta | Media | Bajo | El titular llega a la pantalla de análisis, que muestra el estado real (`not_started`) y permite «Analizar póliza». No hay reintento automático ni aviso del fallo. Aceptado; vigilar si la demostración lo exige |
