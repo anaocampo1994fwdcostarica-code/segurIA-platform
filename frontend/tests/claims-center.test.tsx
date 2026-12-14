@@ -181,7 +181,15 @@ function Where() {
     <output data-testid="where">{location.pathname + location.search}</output>
   );
 }
-const renderPage = (path = "/asegurado/reembolsos") =>
+const renderPage = (
+  path:
+    | string
+    | {
+        pathname: string;
+        search: string;
+        state: unknown;
+      } = "/asegurado/reembolsos",
+) =>
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
@@ -439,9 +447,11 @@ describe("Nuevo reembolso", () => {
   });
 
   test("llega prellenado desde el preanálisis y mapea un tipo de atención exacto", async () => {
-    renderPage(
-      "/asegurado/reembolsos?policyId=policy-1&title=Psicolog%C3%ADa&eventDate=2026-01-05&description=Sesi%C3%B3n",
-    );
+    renderPage({
+      pathname: "/asegurado/reembolsos",
+      search: "?policyId=policy-1&title=Psicolog%C3%ADa&eventDate=2026-01-05",
+      state: { description: "Sesión" },
+    });
     const dialog = await screen.findByRole("dialog", {
       name: "Nuevo reembolso",
     });
@@ -454,9 +464,10 @@ describe("Nuevo reembolso", () => {
     expect(within(dialog).getByLabelText("Fecha de atención")).toHaveValue(
       "05/01/2026",
     );
+    // El texto libre del preanálisis no se traslada: quedaría guardado en el trámite.
     expect(
       within(dialog).getByLabelText("Observaciones (opcional)"),
-    ).toHaveValue("Sesión");
+    ).toHaveValue("");
   });
 
   test("un título que no coincide deja el tipo de atención en blanco", async () => {
@@ -743,7 +754,9 @@ describe("acciones", () => {
       within(dialog).getByRole("button", { name: "Registrar pago" }),
     );
     expect(
-      within(dialog).getByText(/no puede superar el saldo aprobado pendiente/),
+      within(dialog).getByText(
+        /no puede superar el monto aprobado pendiente de pago/,
+      ),
     ).toBeInTheDocument();
     expect(claims.recordReceipt).not.toHaveBeenCalled();
     await user.clear(amount);
@@ -794,6 +807,16 @@ describe("acciones", () => {
     ).toBeDisabled();
     expect(
       screen.getByText(/cuando indique el monto aprobado/),
+    ).toBeInTheDocument();
+  });
+
+  test("un trámite cerrado no muestra saldo pendiente de pago", async () => {
+    jest.mocked(claims.getClaim).mockResolvedValue({
+      claim: { ...approvedClaim, status: "closed" },
+    });
+    renderPage("/asegurado/reembolsos?reembolso=claim-approved");
+    expect(
+      await screen.findByText("Sin saldo: trámite cerrado"),
     ).toBeInTheDocument();
   });
 

@@ -260,11 +260,12 @@ test('la categoría de producto debe ser global o de la propia organización y e
 });
 
 test('HU-33: solo contactos vigentes de la aseguradora de la póliza del trámite', async () => {
-  const provider = async (who, name, visibility = 'insured') => {
+  const provider = async (who, name, visibility = 'insured', policyType = 'medical', withContact = true) => {
     const created = await send('post', '/api/organizations/current/providers', who, {
       name: `Proveedor ${name}`,
       dataOrigin: 'synthetic',
       category: 'medical',
+      policyType,
       sourceName: 'Fuente sintética',
       sourceUrl: null,
       sourceUpdatedAt: today,
@@ -273,6 +274,7 @@ test('HU-33: solo contactos vigentes de la aseguradora de la póliza del trámit
       verificationConfirmed: true,
     });
     expect(created.status).toBe(201);
+    if (!withContact) return;
     const contact = await send(
       'post',
       `/api/organizations/current/providers/${created.body.provider.id}/contacts`,
@@ -291,9 +293,14 @@ test('HU-33: solo contactos vigentes de la aseguradora de la póliza del trámit
   await provider('managerA', 'visible');
   await provider('managerA', 'interno', 'organization');
   await provider('managerB', 'ajeno');
+  await provider('managerA', 'vehicular', 'insured', 'auto', false);
   const linked = await createPolicy('insured', organizationA.id);
   await createPolicy('insured', organizationB.id);
   const unlinked = await createPolicy('insured', null);
+  const medicalDirectory = await get('/api/providers?policyType=medical', 'insured');
+  expect(medicalDirectory.status).toBe(200);
+  expect(medicalDirectory.body.providers.map((item) => item.name)).toContain('Proveedor visible');
+  expect(medicalDirectory.body.providers.map((item) => item.name)).not.toContain('Proveedor vehicular');
   const claim = (policy) =>
     models.ClaimTracking.create({
       userId: users.insured.id,

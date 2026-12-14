@@ -155,6 +155,8 @@ test("muestra propuestas de PolicyReader y exige confirmarlas antes de usarlas",
   await screen.findByRole("heading", {
     name: "Cláusulas contractuales verificables",
   });
+  // El titular no ve nombres técnicos de agentes.
+  expect(document.body).not.toHaveTextContent("PolicyReader");
   fireEvent.click(
     screen.getByRole("button", { name: "Analizar texto extraíble" }),
   );

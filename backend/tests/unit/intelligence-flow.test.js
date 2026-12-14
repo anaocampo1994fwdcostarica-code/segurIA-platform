@@ -267,7 +267,7 @@ test('actualiza desde el lector determinístico, sustituye lo anterior y no llam
   const response = await as('owner').post(`${base(policy)}/analysis/refresh`, {});
   expect(response.status).toBe(200);
   expect(response.body).toMatchObject({
-    status: 'succeeded',
+    status: 'needs_review',
     mode: 'none',
     readerVersion: 'deterministic-reader.v3',
     readerStale: false,
@@ -276,8 +276,9 @@ test('actualiza desde el lector determinístico, sustituye lo anterior y no llam
   expect(response.body.analyzedAt).toBeTruthy();
   expect(spy).not.toHaveBeenCalled();
   const allClauses = db.ExtractedClause.rows.filter((row) => row.policyVersionId === policy.versionId);
-  expect(oldClause.supersededAt).toBeTruthy();
-  expect(allClauses.filter((row) => row.confirmedAt && !row.supersededAt).length).toBeGreaterThan(0);
+  // Queda pendiente: lo confirmado sigue vigente hasta que el titular confirme.
+  expect(oldClause.supersededAt).toBeFalsy();
+  expect(allClauses.filter((row) => !row.confirmedAt).length).toBeGreaterThan(0);
   expect(response.body.clauses.some((item) => item.quote.includes('Deducible: monto'))).toBe(false);
   expect(response.body.clauses.every((item) => item.quote.length >= 12)).toBe(true);
   expect((await as('other').post(`${base(policy)}/analysis/refresh`, {})).status).toBe(404);

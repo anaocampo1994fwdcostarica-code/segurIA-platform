@@ -934,7 +934,7 @@ describe("M04 Asistente", () => {
     ).toBeInTheDocument();
     expect(
       within(log).getByText(
-        "Respuesta de SegurIA, sin consultar un modelo de IA",
+        "Respuesta basada en su póliza guardada",
       ),
     ).toBeInTheDocument();
 
@@ -1215,6 +1215,71 @@ test("Enter envía, Mayús+Enter agrega una línea y un saludo local se identifi
   ).toBeInTheDocument();
   expect(within(log).queryByText(/información suficiente/)).toBeNull();
   expect(input).toHaveValue("");
+});
+
+test("una respuesta determinista muestra el texto primero y agrupa los puntos por respaldo", async () => {
+  const user = userEvent.setup();
+  const point = (
+    statement: string,
+    basis: ai.PointBasis,
+    citations: ai.Citation[] = [],
+  ) => ({ statement, basis, citations });
+  jest.mocked(ai.sendMessage).mockResolvedValue({
+    reply: {
+      ...answered,
+      mode: "none",
+      route: "financial_insights",
+      module: { label: "Gastos y reembolsos", path: "/asegurado/finanzas" },
+      text: "Este es el resumen de sus gastos.",
+      result: {
+        points: [
+          point("Gasto registrado.", "personal"),
+          point("Hospitalización confirmada.", "contract_confirmed", [
+            citation,
+          ]),
+          point("Cobertura leída del PDF.", "contract_pending", [citation]),
+          point("Paso de la institución.", "institutional"),
+          point("Reembolso aproximado.", "estimate"),
+        ],
+        notFound: [],
+        needsConfirmation: [answered.disclaimer],
+      },
+    },
+  });
+  renderCopilot();
+  await user.click(
+    await screen.findByRole("button", { name: /^Médico ••••1234/ }),
+  );
+  const input = await screen.findByLabelText("Su mensaje");
+  await waitFor(() => expect(input).toBeEnabled());
+  await user.type(input, "Mis gastos{Enter}");
+  const log = screen.getByRole("log", { name: "Mensajes" });
+  const lead = await within(log).findByText(
+    "Este es el resumen de sus gastos.",
+  );
+  const headings = within(log).getAllByRole("heading", { level: 3 });
+  expect(headings.map((heading) => heading.textContent)).toEqual([
+    "Confirmado en su póliza",
+    "Identificado en su PDF, pendiente de confirmar",
+    "Información de la institución",
+    "Sus registros",
+    "Estimación",
+  ]);
+  expect(
+    lead.compareDocumentPosition(headings[0] as Node) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    within(log).getByText(
+      "Respuesta basada en su póliza guardada",
+    ),
+  ).toBeInTheDocument();
+  // El aviso repetido por el servidor se muestra una sola vez.
+  expect(within(log).getAllByText(answered.disclaimer)).toHaveLength(1);
+  expect(within(log).queryByText(/información suficiente/)).toBeNull();
+  expect(
+    within(log).getByRole("link", { name: "Ir a Gastos y reembolsos" }),
+  ).toHaveAttribute("href", "/asegurado/finanzas");
 });
 
 test("la respuesta muestra fuentes en chips, formato seguro y detalles técnicos plegados", async () => {

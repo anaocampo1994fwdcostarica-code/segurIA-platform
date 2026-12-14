@@ -1,5 +1,5 @@
 // Tarea 1.7: Centro de Privacidad con sesión simulada y servicio simulado (datos sintéticos).
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -132,6 +132,43 @@ describe("Centro de Privacidad", () => {
     expect(
       screen.getByRole("heading", { name: "Lo que SegurIA recuerda" }),
     ).toBeInTheDocument();
+  });
+
+  it("indica el modo de cada registro y solo el modelo real menciona DeepSeek", async () => {
+    const record = {
+      agent: "coverage_ai",
+      status: "answered" as const,
+      model: null,
+      promptVersion: "v1",
+      createdAt: "2026-12-01T12:00:00.000Z",
+    };
+    jest.mocked(ai.listInteractions).mockResolvedValue({
+      interactions: [
+        ...(["none", "simulated", "live"] as const).map((mode) => ({
+          ...record,
+          id: mode,
+          mode,
+        })),
+        {
+          ...record,
+          id: "failed",
+          mode: "live" as const,
+          status: "provider_error" as const,
+        },
+      ],
+    });
+    renderAs("insured");
+    const list = await screen.findByRole("list", {
+      name: "Historial de uso de IA",
+    });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Sin modelo (determinista)");
+    expect(rows[0]).not.toHaveTextContent("DeepSeek");
+    expect(rows[1]).toHaveTextContent("Simulado");
+    expect(rows[1]).not.toHaveTextContent("DeepSeek");
+    expect(rows[2]).toHaveTextContent("Modelo (DeepSeek)");
+    expect(rows[3]).toHaveTextContent("No se completó");
+    expect(rows[3]).not.toHaveTextContent("DeepSeek");
   });
 
   it("no se muestra a otros roles ni consulta el backend", async () => {

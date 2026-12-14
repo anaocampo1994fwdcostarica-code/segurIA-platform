@@ -107,6 +107,16 @@ test('M06/M11: directorio institucional con autorización por organización y ro
     name: 'Proveedor de prueba institucional',
     dataOrigin: 'institutional',
     category: 'medical',
+    policyType: 'medical',
+    details: {
+      provinceCode: '1',
+      cantonCode: '101',
+      districtCode: '10101',
+      address: 'Dirección sintética',
+      paymentMode: 'direct',
+      appointmentRequired: true,
+      plans: ['Plan sintético'],
+    },
     specialty: null,
     services: ['orientación'],
     location: null,
@@ -121,6 +131,8 @@ test('M06/M11: directorio institucional con autorización por organización y ro
   });
   expect(created.status).toBe(201);
   const providerId = created.body.provider.id;
+  expect(created.body.provider.details).toMatchObject({ districtCode: '10101', paymentMode: 'direct' });
+  expect((await get('/api/organizations/current/providers', 'managerA')).body.providers[0].policyType).toBe('medical');
   expect((await get('/api/providers', 'managerA')).status).toBe(403);
   expect((await get('/api/organizations/current/providers', 'managerB')).body.providers).toEqual([]);
   expect(

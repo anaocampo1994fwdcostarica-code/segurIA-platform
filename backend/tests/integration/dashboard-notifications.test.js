@@ -153,7 +153,8 @@ beforeAll(async () => {
     title: 'Factura sintética',
     description: 'Requisito sintético',
   });
-  await createClaim({ status: 'closed', amountRequested: '70.00', amountApproved: '70.00' });
+  await // Cerrados de verdad: se presentaron. Cerrado sin presentar es un borrador descartado.
+  await createClaim({ status: 'closed', submittedAt: new Date(), amountRequested: '70.00', amountApproved: '70.00' });
   claims.usd = await createClaim({
     status: 'approved',
     amountRequested: '50.00',
@@ -162,6 +163,7 @@ beforeAll(async () => {
   });
   await createClaim({
     status: 'closed',
+    submittedAt: new Date(),
     amountRequested: '5.00',
     amountApproved: '5.00',
     amountReceived: '5.00',

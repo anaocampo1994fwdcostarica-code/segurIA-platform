@@ -127,6 +127,7 @@ afterAll(async () => {
   await sequelize.close();
 });
 
+const PHRASE = 'Solicitada tras mi caída junto al faro zafiro.';
 const url = (path) => `/api/policies/${policy.policyId}/${path}`;
 const body = (extra = {}) => ({
   versionId: policy.versionId,
@@ -148,7 +149,7 @@ describe('Preanálisis de cobertura con PDF real', () => {
 
   test('resonancia antes de la atención: autorización previa, reducción del 30 % y documentos con página', async () => {
     const aiBefore = await models.AiInteraction.count();
-    const response = await as('titular').post(url('preanalysis'), body({ situation: 'Solicitada por mi médico.' }));
+    const response = await as('titular').post(url('preanalysis'), body({ situation: PHRASE }));
     expect(response.status).toBe(200);
     expect(response.body.coverage.statement).toMatch(/no consta como beneficio específico/);
     expect(response.body.authorization).toMatchObject({ status: 'required', leadDays: 3, reductionPercent: 30 });
@@ -159,8 +160,24 @@ describe('Preanálisis de cobertura con PDF real', () => {
     ]);
     expect(response.body.deadlines.some((item) => /90 días naturales/.test(item.text))).toBe(true);
     expect(response.body.disclaimer).toMatch(/No aprueba ni garantiza/);
-    // Sin modelo, sin trámites y sin registros nuevos.
-    expect(await models.AiInteraction.count()).toBe(aiBefore);
+    // Un envío, un registro técnico sin modelo y sin el texto de la persona.
+    expect(await models.AiInteraction.count()).toBe(aiBefore + 1);
+    const rows = await models.AiInteraction.findAll({ order: [['createdAt', 'DESC']], limit: 1, raw: true });
+    expect(rows[0]).toMatchObject({
+      agent: 'coverage_ai',
+      promptVersion: 'deterministic-reader.preanalysis.v1',
+      isSimulated: false,
+      model: null,
+      resultEncrypted: null,
+    });
+    const stored = await Promise.all(
+      [models.AiInteraction, models.AiCitation, models.AuditLog, models.AgentRun]
+        .filter(Boolean)
+        .map((model) => model.findAll({ raw: true })),
+    );
+    expect(JSON.stringify(stored)).not.toContain('zafiro');
+    for (const path of ['/api/ai/interactions', '/api/privacy/export'])
+      expect(JSON.stringify((await as('titular').get(path)).body)).not.toContain('zafiro');
   });
 
   test('ya recibí la atención y autorización previa cambian los pasos', async () => {

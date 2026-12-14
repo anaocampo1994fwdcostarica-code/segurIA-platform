@@ -1,6 +1,13 @@
 jest.mock('../../src/database/models', () => ({
   AssistanceContact: { findAll: jest.fn(), findOne: jest.fn(), create: jest.fn() },
-  AssistanceProvider: { findAll: jest.fn(), findOne: jest.fn(), create: jest.fn() },
+  AssistanceProvider: {
+    findAll: jest.fn(),
+    findOne: jest.fn(),
+    create: jest.fn(),
+    rawAttributes: {},
+    // El servicio comprueba si la migración del ramo ya está aplicada.
+    sequelize: { getQueryInterface: () => ({ describeTable: async () => ({ policy_type: {}, details: {} }) }) },
+  },
   sequelize: { query: jest.fn() },
 }));
 jest.mock('../../src/modules/insurance-policies/policy.service', () => ({

@@ -164,3 +164,28 @@ test('recompone filas de tabla cortadas en celdas y renglones de PDF', () => {
   expect(coverage[1].quote).toContain('Sin deducible ni coaseguro en la Red Preferente.');
   expect(extracted.some((item) => item.clauseType === 'limit' && /suma máxima/i.test(item.title))).toBe(false);
 });
+
+test('una continuación en minúscula («coaseguro)», «deducible.») no parte la fila', () => {
+  const extracted = readClauses([
+    {
+      pageNumber: 1,
+      text: [
+        '2. Resumen de condiciones económicas',
+        '',
+        'Concepto\tRed Preferente\tFuera de la red',
+        '',
+        'Copago por consulta de especialista\t₡ 15 000\tNo aplica (se reembolsa con',
+        'coaseguro)',
+        '',
+        '5. Beneficios y coberturas',
+        '',
+        'Maternidad\tHasta ₡ 3 500 000 por parto\tPeríodo de espera de 10 meses; no aplica',
+        'deducible.',
+      ].join('\n'),
+    },
+  ]);
+  expect(extracted.map((item) => item.quote)).toEqual([
+    'Copago por consulta de especialista ₡ 15 000 No aplica (se reembolsa con coaseguro)',
+    'Maternidad Hasta ₡ 3 500 000 por parto Período de espera de 10 meses; no aplica deducible.',
+  ]);
+});

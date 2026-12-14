@@ -265,6 +265,74 @@ test("muestra finanzas por moneda, registra un pago y filtra sin pedir explicaci
   expect(insights.requestFinanceInsights).not.toHaveBeenCalled();
 });
 
+test("muestra el saldo pendiente por moneda con su explicación", async () => {
+  jest.mocked(finance.getFinanceSummary).mockResolvedValue({
+    summary: {
+      ...emptySummary,
+      balances: [
+        {
+          currency: "CRC",
+          requested: "500.00",
+          received: "100.00",
+          unrecognized: "50.00",
+          pendingBalance: "350.00",
+          notPresented: "25.00",
+        },
+        {
+          currency: "USD",
+          requested: "80.00",
+          received: "0.00",
+          unrecognized: "0.00",
+          pendingBalance: "80.00",
+          notPresented: "0.00",
+        },
+      ],
+    },
+  });
+  renderFinance();
+  await screen.findByRole("heading", { level: 3, name: "Saldo pendiente" });
+  expect(
+    screen.getByText(
+      /^Saldo pendiente = solicitado − recibido − no reconocido \(estimado\)/,
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/^Pendiente de presentar = monto solicitado/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/SegurIA no registra este dato de la aseguradora/),
+  ).toBeInTheDocument();
+  expect(screen.getAllByText("No reconocido (estimado)")).toHaveLength(2);
+  expect(
+    screen.getByRole("heading", { level: 3, name: "Pendiente de presentar" }),
+  ).toBeInTheDocument();
+  const pending = screen.getAllByText("Saldo pendiente", { selector: "dt" });
+  expect(pending.map((term) => term.nextElementSibling?.textContent)).toEqual([
+    expect.stringMatching(/350,00/),
+    expect.stringMatching(/80,00/),
+  ]);
+});
+
+test("muestra aparte lo aprobado pendiente de pago, con su fórmula", async () => {
+  jest.mocked(finance.getFinanceSummary).mockResolvedValue({
+    summary: {
+      ...emptySummary,
+      claimSpend: [{ currency: "CRC", approvedPending: "125.00" }],
+    },
+  });
+  renderFinance();
+  await screen.findByRole("heading", {
+    level: 3,
+    name: "Aprobado pendiente de pago",
+  });
+  expect(
+    screen.getByText(/^Aprobado pendiente de pago = aprobado − recibido/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText("Aprobado por recibir").nextElementSibling,
+  ).toHaveTextContent(/125,00/);
+});
+
 test("muestra Otros gastos por separado de los gastos de bolsillo", async () => {
   jest.mocked(finance.getFinanceSummary).mockResolvedValue({
     summary: {

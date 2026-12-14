@@ -9,6 +9,7 @@ import { MemoryRouter } from "react-router-dom";
 import { useAuth } from "../src/auth/useAuth";
 import { normalizeMoney } from "../src/components/cost/costFormat";
 import CostEstimatePage from "../src/pages/private/CostEstimatePage";
+import * as ai from "../src/services/intelligenceService";
 import * as costs from "../src/services/costService";
 import * as insurance from "../src/services/insuranceService";
 import type {
@@ -23,6 +24,10 @@ jest.mock("../src/services/costService", () => ({
   getCostConditions: jest.fn(),
   calculateCost: jest.fn(),
   getCostHistory: jest.fn(),
+}));
+jest.mock("../src/services/intelligenceService", () => ({
+  getAiConsent: jest.fn(),
+  setAiConsent: jest.fn(),
 }));
 jest.mock("../src/services/insuranceService", () => ({
   listPolicies: jest.fn(),
@@ -352,14 +357,12 @@ test("los datos que ingresa la persona se envían como tales y se rotulan", asyn
 });
 
 test("una póliza sin servicios legibles explica el motivo y ofrece enlaces", async () => {
-  jest
-    .mocked(costs.getCostSetup)
-    .mockResolvedValue(
-      setup({
-        services: [],
-        analysis: { status: "not_started", confirmed: false },
-      }),
-    );
+  jest.mocked(costs.getCostSetup).mockResolvedValue(
+    setup({
+      services: [],
+      analysis: { status: "not_started", confirmed: false },
+    }),
+  );
   renderPage();
   expect(
     await screen.findByText("No encontramos servicios en su póliza"),
@@ -371,11 +374,9 @@ test("una póliza sin servicios legibles explica el motivo y ofrece enlaces", as
 });
 
 test("con varias pólizas se elige la que tiene servicios y análisis confirmado", async () => {
-  jest
-    .mocked(insurance.listPolicies)
-    .mockResolvedValue({
-      policies: [policy("p0", null), policy("p1", null)],
-    } as never);
+  jest.mocked(insurance.listPolicies).mockResolvedValue({
+    policies: [policy("p0", null), policy("p1", null)],
+  } as never);
   jest
     .mocked(costs.getCostSetup)
     .mockImplementation(async (_token, policyId) =>
@@ -447,4 +448,41 @@ describe("normalizeMoney", () => {
     expect(normalizeMoney("")).toBeNull();
     expect(normalizeMoney("1,2,3")).toBeNull();
   });
+});
+
+test("la explicación con IA se muestra como no activada, sin botón ni llamadas", async () => {
+  jest.mocked(costs.calculateCost).mockResolvedValue({
+    ...resolution({
+      calculation: {
+        currency: "CRC",
+        modality: "in",
+        amount: "100000.00",
+        recognizedAmount: "100000.00",
+        advance: null,
+        insurerPays: "90000.00",
+        patientPays: "10000.00",
+        lines: [{ key: "coinsurance", amount: "10000.00" }],
+        share: 90,
+      },
+    }),
+    id: "r3",
+    createdAt: "2026-12-11T12:00:00.000Z",
+    status: "calculated",
+  });
+  renderPage();
+  await screen.findByText("90 %");
+  fireEvent.change(screen.getByLabelText(/Costo del servicio/), {
+    target: { value: "100000" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Calcular estimación" }));
+  expect(
+    await screen.findByText(
+      "La explicación con IA no está activada en este entorno.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("button", { name: "Explicar con IA" }),
+  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  expect(ai.getAiConsent).not.toHaveBeenCalled();
 });

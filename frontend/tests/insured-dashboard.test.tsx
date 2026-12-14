@@ -20,10 +20,7 @@ jest.mock("../src/services/dashboardService", () => ({
 // El dibujo (SVG) se comprueba en navegador; aquí importan las series pedidas.
 jest.mock("../src/components/dashboard/TrendChart", () => ({
   __esModule: true,
-  default: (props: {
-    currency: string;
-    showOutOfPocket: boolean;
-  }) => (
+  default: (props: { currency: string; showOutOfPocket: boolean }) => (
     <div data-testid="chart">
       {`${props.currency} ${props.showOutOfPocket}`}
     </div>
@@ -171,17 +168,24 @@ test("muestra bienvenida, indicadores y enlaces con una sola consulta", async ()
   expect(
     kpi("Gastos médicos registrados").getByText(/400\s000,00/),
   ).toBeInTheDocument();
-  expect(kpi("Gastos médicos registrados").getByText(/falta lo pagado/)).toBeInTheDocument();
+  expect(
+    kpi("Gastos médicos registrados").getByText(/falta lo pagado/),
+  ).toBeInTheDocument();
   // Sin movimientos personales el recibido es un cero conocido.
   expect(kpi("Reembolsos recibidos").getByText(/₡0,00/)).toBeInTheDocument();
   expect(
-    kpi("Aprobado pendiente de recibir").getByRole("link", {
+    kpi("Aprobado pendiente de pago").getByRole("link", {
       name: /Consultar pendientes/,
     }),
   ).toHaveAttribute(
     "href",
     "/asegurado/reembolsos?estado=aprobados-pendientes",
   );
+  expect(
+    kpi("Aprobado pendiente de pago").getByText(
+      /= aprobado − recibido, en trámites aprobados/,
+    ),
+  ).toBeInTheDocument();
   expect(screen.getByRole("link", { name: /Consultar ahora/ })).toHaveAttribute(
     "href",
     "/asegurado/copilot",
@@ -235,9 +239,7 @@ test("el gráfico avisa de un solo mes, sin bolsillo, y cambia con el período",
   const user = userEvent.setup();
   dashboardMock.mockResolvedValue(sample());
   renderDashboard();
-  expect(await screen.findByTestId("chart")).toHaveTextContent(
-    "CRC false",
-  );
+  expect(await screen.findByTestId("chart")).toHaveTextContent("CRC false");
   expect(screen.getByText(/Solo hay registros de/)).toBeInTheDocument();
   expect(screen.getByText(/Sin gasto de bolsillo/)).toBeInTheDocument();
   expect(screen.getAllByRole("row")).toHaveLength(6 + 1 + 2);
@@ -267,9 +269,7 @@ test("separa CRC y USD y muestra el bolsillo solo cuando se conoce", async () =>
     }),
   );
   renderDashboard();
-  expect(await screen.findByTestId("chart")).toHaveTextContent(
-    "CRC true",
-  );
+  expect(await screen.findByTestId("chart")).toHaveTextContent("CRC true");
   await user.selectOptions(screen.getByLabelText("Moneda"), "USD");
   expect(screen.getByText(/Hay solicitudes registradas/)).toBeInTheDocument();
   expect(
@@ -292,7 +292,7 @@ test("con un backend sin actualizar dice «No disponible» en vez de ceros", asy
   for (const name of [
     "Gastos médicos registrados",
     "Reembolsos recibidos",
-    "Aprobado pendiente de recibir",
+    "Aprobado pendiente de pago",
   ])
     expect(kpi(name).getByText("No disponible")).toBeInTheDocument();
   expect(screen.getAllByText(/^No disponible:/)).toHaveLength(4);
@@ -377,7 +377,9 @@ test("buildTrend usa el último mes persistido para datos de demostración futur
   );
   expect(trend.referenceMonth).toBe("2027-06");
   expect(trend.points.map((point) => point.label)).toEqual([
-    "Abr 27", "May 27", "Jun 27",
+    "Abr 27",
+    "May 27",
+    "Jun 27",
   ]);
   expect(trend.monthsWithData).toBe(1);
 });

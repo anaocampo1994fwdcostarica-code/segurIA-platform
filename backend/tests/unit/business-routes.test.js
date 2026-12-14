@@ -215,7 +215,7 @@ describe('lecturas (GET): nunca encolan ni llaman al modelo', () => {
     expect(finance.body.filters).toEqual({ currency: 'CRC', from: '2026-01-01', to: '2026-12-31' });
     expect(finance.body.insights.kind).toBe('financial');
     expect((await as('owner', 'get', `/api/policies/${P}/cost-estimates`)).body).toEqual({ estimates: [] });
-    expect((await as('owner', 'get', '/api/documents/insights')).body).toEqual({ items: [] });
+    expect((await as('owner', 'get', '/api/documents/insights')).body).toEqual({ items: [], claimRequirements: [] });
     expect(jobs.emitSafely).not.toHaveBeenCalled();
     expect(jobs.runInline).not.toHaveBeenCalled();
   });

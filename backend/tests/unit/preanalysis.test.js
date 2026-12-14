@@ -5,6 +5,7 @@ const {
   minusBusinessDays,
 } = require('../../src/modules/insurance-intelligence/preanalysis');
 const schema = require('../../src/modules/insurance-intelligence/business.schema');
+const { extractFacts } = require('../../src/modules/insurance-intelligence/policy-facts');
 
 // Póliza sintética con la misma disposición que la de demostración (tabulador entre celdas).
 const pages = [
@@ -167,7 +168,7 @@ describe('abstención y datos', () => {
   test('un beneficio listado trae su límite y sus condiciones con página', () => {
     const result = ask({
       serviceText: undefined,
-      serviceKey: listServices(pages).services.find((item) => item.label.startsWith('Salud mental')).key,
+      serviceKey: listServices(extractFacts(pages)).services.find((item) => item.label.startsWith('Salud mental')).key,
     });
     expect(result.coverage.status).toBe('listed');
     expect(result.coverage.benefit).toMatchObject({ page: 3, limit: '20 sesiones por año' });
