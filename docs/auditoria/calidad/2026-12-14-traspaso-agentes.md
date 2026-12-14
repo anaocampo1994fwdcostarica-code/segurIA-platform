@@ -1,6 +1,6 @@
 # Traspaso entre agentes — 2026-12-14
 
-Rama `Ana`. Congelamiento de código: 14/12 a las 21:00 (después, solo correcciones que rompan la demo y con aprobación de la responsable).
+Rama de trabajo actual: `fix/ci-verde`, creada desde `Ana` (`bf66cad`), sin push; primer commit `aca4c7c` (solo formato). Congelamiento de código: 14/12 a las 21:00 (después, solo correcciones que rompan la demo y con aprobación de la responsable).
 
 ## Estado (sesión de Claude)
 
@@ -20,7 +20,11 @@ Rama `Ana`. Congelamiento de código: 14/12 a las 21:00 (después, solo correcci
 
 Comparación contra el árbol limpio `c2e0fea`, en serie sobre `seguria_test`. Lint y `tsc -b` sin errores.
 
-RESULTADOS
+| Suite | Árbol limpio | Actual (`bf66cad`) | Nuevos reales |
+|---|---|---|---|
+| Integración | 101 de 350 | 101 de 362 | 0 |
+| Unitarias de backend | 15 de 1689 | 15 de 1774 | 0 |
+| Frontend | 6 de 761 | 22 de 770 | 0 (18 fallan solo en la suite completa; sus archivos pasan aislados, 107/107) |
 
 Los 101 fallos de integración de la base son más que los conocidos; su causa no se investigó.
 
@@ -41,6 +45,14 @@ Pendientes en `seguria_manual`: `20261222000001-provider-medical-details` y `202
 5. SeguroChat: TC-001, 002, 004, 009 y 015 responden «pendiente de información, requiere revisión» en lugar del resultado de la sección 31.
 6. Ejecución real con DeepSeek: sin autorizar. Plan: una pregunta (cirugía programada), 3 llamadas previstas, `AI_MAX_ATTEMPTS=1`, `AI_MAX_RUN_CALLS=5`, `LLM_MAX_TOKENS=1024`, `AI_TOTAL_CAP_USD=0.015` con un `AI_SHARED_LEDGER_FILE` nuevo.
 7. Auditoría (solo lectura): sin fallos de seguridad críticos ni altos en lo revisado; la recuperación es léxica (no llamarla semántica) y las respuestas deterministas no son IA.
+
+## Pendientes anotados, sin corregir
+
+- SeguroChat: TC-001, 002, 004, 009 y 015 responden «requiere revisión».
+- SeguroChat, preguntas abiertas: muestran citas sin texto de resumen.
+- La póliza aparece como «Médico · Sin confirmar» en SeguroChat, reembolsos y finanzas.
+
+Verificado, no es un pendiente: la frase única de la situación **no** quedó guardada (comportamiento correcto de privacidad).
 
 ## Reglas vigentes
 
