@@ -252,7 +252,7 @@ function readClauses(pages, { rows = false } = {}) {
       const quote = flat(dehyphenate(block));
       const lower = plain(block);
       // En definiciones o ejemplos, «Deducible: …» explica el término; no es una condición.
-      const labelled = section && section !== 'skip' && LABELS.find(([, pattern]) => pattern.test(lower));
+      const labelled = section !== 'skip' && LABELS.find(([, pattern]) => pattern.test(lower));
       if (labelled) {
         const label = LABELS.find(([, pattern]) => pattern.test(plain(quote)));
         if (label) add(label[0], pageNumber, quote, quote.slice(quote.indexOf(':') + 1).trim(), quote);
