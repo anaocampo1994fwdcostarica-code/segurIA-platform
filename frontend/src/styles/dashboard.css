@@ -208,6 +208,15 @@ html[data-a11y-contrast="high"] :is(.module-tile, .dashboard-page .ds-card) {
   max-width: none;
   background: #fff;
 }
+.private-layout:has(.insured-dashboard),
+.private-column:has(.insured-dashboard),
+.private-main:has(.insured-dashboard) {
+  background: #fff;
+}
+.private-main:has(.insured-dashboard) {
+  max-width: none;
+  padding: 1rem 1rem 4rem;
+}
 .insured-dashboard :is(h1, h2, p, ul) {
   margin: 0;
 }
