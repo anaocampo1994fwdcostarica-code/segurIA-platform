@@ -34,6 +34,12 @@ export default function TrendPanel({
     ? chosen
     : (currencies[0] ?? "CRC");
   const trend = available ? buildTrend(available, currency, period) : null;
+  const hasPlottedAmounts = trend?.points.some(
+    (point) =>
+      Number(point.providerPaid) > 0 ||
+      Number(point.received) > 0 ||
+      Number(point.outOfPocket) > 0,
+  );
 
   return (
     <Card className="dash-panel dash-trend" aria-labelledby="dash-trend-title">
@@ -92,6 +98,11 @@ export default function TrendPanel({
           No hay gastos ni pagos en los últimos {period} meses. Tiene registros
           fuera de este período.
         </p>
+      ) : !hasPlottedAmounts ? (
+        <p className="dash-empty">
+          Hay solicitudes registradas, pero todavía no hay montos pagados al
+          proveedor ni reembolsos recibidos para graficar en este período.
+        </p>
       ) : (
         <TrendBody trend={trend} currency={currency} period={period} />
       )}
@@ -127,7 +138,7 @@ function TrendBody({
     );
   if (trend.withoutProviderAmount > 0)
     notes.push(
-      `${trend.withoutProviderAmount} trámite(s) no tienen anotado lo pagado al proveedor; su monto solicitado se muestra rayado, aparte.`,
+      `${trend.withoutProviderAmount} trámite(s) tienen monto solicitado sin pago al proveedor registrado; no se incluyen como gasto médico en el gráfico.`,
     );
   if (trend.monthsOutside > 0)
     notes.push(`Hay ${trend.monthsOutside} mes(es) fuera del período elegido.`);
@@ -140,7 +151,6 @@ function TrendBody({
           <TrendChart
             points={trend.points}
             currency={currency}
-            showRequestedOnly={trend.withoutProviderAmount > 0}
             showOutOfPocket={trend.hasOutOfPocket}
           />
         </Suspense>

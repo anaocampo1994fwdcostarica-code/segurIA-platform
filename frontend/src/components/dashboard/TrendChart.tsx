@@ -16,7 +16,6 @@ import type { Currency, TrendPoint } from "./trendData";
 
 const SERIES = {
   providerPaid: "Gastos médicos (pagado al proveedor)",
-  requestedOnly: "Gastos sin pago anotado (monto solicitado)",
   received: "Reembolsos recibidos",
   outOfPocket: "Gasto de bolsillo",
 };
@@ -26,18 +25,15 @@ const plot = (value: string | null) => (value === null ? null : Number(value));
 export default function TrendChart({
   points,
   currency,
-  showRequestedOnly,
   showOutOfPocket,
 }: {
   points: TrendPoint[];
   currency: Currency;
-  showRequestedOnly: boolean;
   showOutOfPocket: boolean;
 }) {
   const data = points.map((point) => ({
     label: point.label,
     providerPaid: plot(point.providerPaid),
-    requestedOnly: plot(point.requestedOnly),
     received: plot(point.received),
     outOfPocket: plot(point.outOfPocket),
   }));
@@ -49,19 +45,6 @@ export default function TrendChart({
   return (
     <ResponsiveContainer width="100%" height={240}>
       <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0 }}>
-        <defs>
-          {/* Rayado: distingue «solo solicitado» sin depender del color. */}
-          <pattern
-            id="dash-requested"
-            width="6"
-            height="6"
-            patternUnits="userSpaceOnUse"
-            patternTransform="rotate(45)"
-          >
-            <rect width="6" height="6" fill="#caf0f8" />
-            <rect width="3" height="6" fill="#07075c" />
-          </pattern>
-        </defs>
         <CartesianGrid vertical={false} stroke="#e3e9ee" />
         <XAxis dataKey="label" tickLine={false} fontSize={12} />
         <YAxis
@@ -82,21 +65,10 @@ export default function TrendChart({
         <Bar
           dataKey="providerPaid"
           name={SERIES.providerPaid}
-          stackId="spend"
           fill="#07075c"
           maxBarSize={22}
           isAnimationActive={false}
         />
-        {showRequestedOnly && (
-          <Bar
-            dataKey="requestedOnly"
-            name={SERIES.requestedOnly}
-            stackId="spend"
-            fill="url(#dash-requested)"
-            maxBarSize={22}
-            isAnimationActive={false}
-          />
-        )}
         <Bar
           dataKey="received"
           name={SERIES.received}

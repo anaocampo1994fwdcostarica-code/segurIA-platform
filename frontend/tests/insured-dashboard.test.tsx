@@ -22,11 +22,10 @@ jest.mock("../src/components/dashboard/TrendChart", () => ({
   __esModule: true,
   default: (props: {
     currency: string;
-    showRequestedOnly: boolean;
     showOutOfPocket: boolean;
   }) => (
     <div data-testid="chart">
-      {`${props.currency} ${props.showRequestedOnly} ${props.showOutOfPocket}`}
+      {`${props.currency} ${props.showOutOfPocket}`}
     </div>
   ),
 }));
@@ -237,7 +236,7 @@ test("el gráfico avisa de un solo mes, sin bolsillo, y cambia con el período",
   dashboardMock.mockResolvedValue(sample());
   renderDashboard();
   expect(await screen.findByTestId("chart")).toHaveTextContent(
-    "CRC false false",
+    "CRC false",
   );
   expect(screen.getByText(/Solo hay registros de/)).toBeInTheDocument();
   expect(screen.getByText(/Sin gasto de bolsillo/)).toBeInTheDocument();
@@ -269,12 +268,12 @@ test("separa CRC y USD y muestra el bolsillo solo cuando se conoce", async () =>
   );
   renderDashboard();
   expect(await screen.findByTestId("chart")).toHaveTextContent(
-    "CRC false true",
+    "CRC true",
   );
   await user.selectOptions(screen.getByLabelText("Moneda"), "USD");
-  expect(screen.getByTestId("chart")).toHaveTextContent("USD true false");
+  expect(screen.getByText(/Hay solicitudes registradas/)).toBeInTheDocument();
   expect(
-    screen.getByText(/1 trámite\(s\) no tienen anotado lo pagado/),
+    kpi("Gastos médicos registrados").getByText(/falta lo pagado/),
   ).toBeInTheDocument();
 });
 
