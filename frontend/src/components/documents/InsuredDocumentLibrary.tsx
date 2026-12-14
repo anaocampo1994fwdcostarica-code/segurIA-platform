@@ -10,6 +10,7 @@ import { downloadDocument } from "../../services/insuranceService";
 import { useResource } from "../../hooks/useResource";
 import type { DocCategory, LibraryDocument } from "../../types/documentLibrary";
 import ClaimDocumentationPanel from "./ClaimDocumentationPanel";
+import ClaimRequirementsOverview from "./ClaimRequirementsOverview";
 import DocumentEditor from "./DocumentEditor";
 import EmailPdfDialog from "./EmailPdfDialog";
 import PdfViewer from "../pdf/PdfViewer";
@@ -582,6 +583,7 @@ export default function InsuredDocumentLibrary() {
           </div>
         </div>
       </div>
+      <ClaimRequirementsOverview />
       {renderDialog()}
     </div>
   );
