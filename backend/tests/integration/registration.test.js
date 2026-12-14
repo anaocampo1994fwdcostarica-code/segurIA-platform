@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const request = require('supertest');
+const { Op } = require('sequelize');
 const app = require('../../src/app');
 const {
   sequelize,
@@ -15,6 +16,8 @@ const { releaseTestAdmins } = require('../support/test-admin');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 
 const password = 'contraseña suficientemente larga';
+const DOMAIN = '@registration.example.test';
+const LEGAL_SLUGS = ['synthetic-registration-terms', 'synthetic-registration-privacy'];
 const hash = (content) => crypto.createHash('sha256').update(content, 'utf8').digest('hex');
 
 async function createLegalDocument(documentType, slug, content) {
@@ -33,22 +36,42 @@ async function createLegalDocument(documentType, slug, content) {
 async function legalFixtures() {
   const terms = await createLegalDocument(
     'terms_and_conditions',
-    'synthetic-terms',
+    LEGAL_SLUGS[0],
     'Términos sintéticos para pruebas',
   );
-  const privacy = await createLegalDocument('privacy_notice', 'synthetic-privacy', 'Aviso sintético para pruebas');
+  const privacy = await createLegalDocument('privacy_notice', LEGAL_SLUGS[1], 'Aviso sintético para pruebas');
   return { terms, privacy };
 }
 
 async function clearIdentityFixtures() {
   await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
-    await EmailVerificationToken.destroy({ where: {}, transaction });
-    await UserConsent.destroy({ where: {}, transaction });
-    await deleteAuthArtifacts(transaction);
-    await User.destroy({ where: {}, transaction });
-    await LegalDocumentVersion.destroy({ where: {}, transaction });
-    await LegalDocument.destroy({ where: {}, transaction });
+    const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, attributes: ['id'], transaction });
+    const userIds = users.map((user) => user.id);
+    const documents = await LegalDocument.findAll({
+      where: { slug: LEGAL_SLUGS },
+      attributes: ['id'],
+      transaction,
+    });
+    const documentIds = documents.map((document) => document.id);
+    const versions = await LegalDocumentVersion.findAll({
+      where: { legalDocumentId: documentIds },
+      attributes: ['id'],
+      transaction,
+    });
+    const versionIds = versions.map((version) => version.id);
+    const priorConsents = await UserConsent.findAll({
+      where: { legalDocumentVersionId: versionIds },
+      attributes: ['userId'],
+      transaction,
+    });
+    const ownedUserIds = [...new Set([...userIds, ...priorConsents.map((consent) => consent.userId)])];
+    await EmailVerificationToken.destroy({ where: { userId: ownedUserIds }, transaction });
+    await UserConsent.destroy({ where: { userId: ownedUserIds }, transaction });
+    await deleteAuthArtifacts(transaction, ownedUserIds);
+    await User.destroy({ where: { id: ownedUserIds }, transaction });
+    await LegalDocumentVersion.destroy({ where: { legalDocumentId: documentIds }, transaction });
+    await LegalDocument.destroy({ where: { id: documentIds }, transaction });
   });
 }
 
@@ -97,7 +120,7 @@ describe('registro público de asegurados', () => {
       .post('/api/auth/register')
       .send({
         fullName: 'Persona Sintética',
-        email: 'PERSONA@EXAMPLE.TEST',
+        email: `PERSONA${DOMAIN.toUpperCase()}`,
         password,
         legalDecisions: [
           { legalDocumentVersionId: terms.id, decision: 'granted' },
@@ -109,7 +132,7 @@ describe('registro público de asegurados', () => {
       message: 'Si la solicitud puede procesarse, se continuará con el registro de la cuenta.',
     });
     expect(JSON.stringify(response.body)).not.toMatch(/password|hash|token|session/i);
-    const user = await User.findOne({ where: { email: 'persona@example.test' } });
+    const user = await User.findOne({ where: { email: `persona${DOMAIN}` } });
     expect(user).toMatchObject({ role: 'insured', status: 'pending_email_verification', emailVerifiedAt: null });
     expect(user.passwordHash).not.toBe(password);
     expect(await UserConsent.count({ where: { userId: user.id } })).toBe(2);
@@ -119,7 +142,7 @@ describe('registro público de asegurados', () => {
     const { terms, privacy } = await legalFixtures();
     const payload = {
       fullName: 'Persona Sintética',
-      email: 'persona@example.test',
+      email: `persona${DOMAIN}`,
       password,
       legalDecisions: [
         { legalDocumentVersionId: terms.id, decision: 'granted' },
@@ -145,7 +168,7 @@ describe('registro público de asegurados', () => {
       .post('/api/auth/register')
       .send({
         fullName: 'Persona Sintética',
-        email: 'persona@example.test',
+        email: `persona${DOMAIN}`,
         password,
         role: 'platform_admin',
         legalDecisions: [{ legalDocumentVersionId: terms.id, decision: 'granted' }],
@@ -156,20 +179,20 @@ describe('registro público de asegurados', () => {
       .post('/api/auth/register')
       .send({
         fullName: 'Persona Sintética',
-        email: 'persona@example.test',
+        email: `persona${DOMAIN}`,
         password,
         legalDecisions: [{ legalDocumentVersionId: terms.id, decision: 'granted' }],
       })
       .expect(400);
     expect(missing.body.error).toBe('REQUIRED_LEGAL_DECISION_MISSING');
-    expect(await User.count()).toBe(0);
+    expect(await User.count({ where: { email: { [Op.endsWith]: DOMAIN } } })).toBe(0);
   });
 
   test('mantiene una sola cuenta ante duplicados concurrentes', async () => {
     const { terms, privacy } = await legalFixtures();
     const payload = {
       fullName: 'Persona Sintética',
-      email: 'concurrente@example.test',
+      email: `concurrente${DOMAIN}`,
       password,
       legalDecisions: [
         { legalDocumentVersionId: terms.id, decision: 'granted' },
