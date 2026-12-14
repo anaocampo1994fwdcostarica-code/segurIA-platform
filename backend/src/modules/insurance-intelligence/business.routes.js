@@ -135,7 +135,13 @@ const documentInsightsRouter = express.Router();
 documentInsightsRouter.get(
   '/insights',
   insured,
-  handle(async (ctx) => ({ items: await service.documentInsights(ctx) })),
+  handle(async (ctx) => {
+    const [items, claimRequirements] = await Promise.all([
+      service.documentInsights(ctx),
+      service.claimRequirements(ctx),
+    ]);
+    return { items, claimRequirements };
+  }),
 );
 
 const financeInsightsRouter = express.Router();

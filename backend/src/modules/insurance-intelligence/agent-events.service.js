@@ -4,8 +4,33 @@
 const jobs = require('./orchestration/agent-jobs.service');
 const metrics = require('./orchestration/ai-engine-metrics.service');
 
+const CLAIM_EVENTS = new Set([
+  'claim_created',
+  'claim_document_attached',
+  'claim_status_changed',
+  'claim_insights_refresh_requested',
+]);
+
+const pendingRecords = new Set();
+/** Deja constancia determinista del trámite sin que la operación espere ni falle por ello. */
+const recordInBackground = (ctx, claimId) => {
+  const task = Promise.resolve()
+    .then(() => require('./claim-orientation').recordClaimRun(ctx, claimId))
+    .catch(() => {
+      // eslint-disable-next-line no-console
+      console.error('Orientación del trámite: no se pudo registrar la ejecución determinista');
+    })
+    .finally(() => pendingRecords.delete(task));
+  pendingRecords.add(task);
+};
+/** Espera los registros en curso (pruebas y cierre ordenado). */
+const settleClaimRecords = () => Promise.all([...pendingRecords]);
+
 /** Nunca lanza: un fallo de IA no revierte ni retrasa la operación de negocio ya confirmada. */
-const emitSafely = (ctx, event, payload) => jobs.emitSafely(ctx, event, payload);
+const emitSafely = async (ctx, event, payload) => {
+  if (CLAIM_EVENTS.has(event) && payload?.claimId) recordInBackground(ctx, payload.claimId);
+  return jobs.emitSafely(ctx, event, payload);
+};
 /** ¿Hay ya un análisis reciente del trámite? Para no reencolar en cada alternancia de requisito. */
 const hasRecentClaimAnalysis = (ctx, claimId, seconds) => jobs.hasRecentClaimAnalysis(ctx, claimId, seconds);
 const getEngineOverview = (ctx, options) => metrics.getEngineOverview(ctx, options);
@@ -20,4 +45,10 @@ const readPolicyGuidance = (ctx, versionId) =>
     })),
   );
 
-module.exports = { emitSafely, getEngineOverview, hasRecentClaimAnalysis, readPolicyGuidance };
+module.exports = {
+  emitSafely,
+  getEngineOverview,
+  hasRecentClaimAnalysis,
+  readPolicyGuidance,
+  settleClaimRecords,
+};

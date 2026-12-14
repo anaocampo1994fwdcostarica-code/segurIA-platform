@@ -22,7 +22,7 @@ import { useResource } from "../../hooks/useResource";
 import * as claims from "../../services/claimsService";
 import "../../components/claims/claims-center.css";
 
-const PREFILL_KEYS = ["policyId", "title", "eventDate", "description"];
+const PREFILL_KEYS = ["policyId", "title", "eventDate"];
 const DESKTOP = "(min-width: 60rem)";
 
 const listOwnPolicies = (token: string) => claims.listOwnPolicies(token);
@@ -37,9 +37,6 @@ function readPrefill(params: URLSearchParams): NewClaimPrefill | null {
     ...(params.get("policyId") && { policyId: params.get("policyId") ?? "" }),
     ...(careType && { careType }),
     ...(/^\d{4}-\d{2}-\d{2}$/.test(date) && { eventDate: date }),
-    ...(params.get("description") && {
-      description: (params.get("description") ?? "").slice(0, 2000),
-    }),
   };
 }
 

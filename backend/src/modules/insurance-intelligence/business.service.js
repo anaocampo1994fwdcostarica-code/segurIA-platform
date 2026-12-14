@@ -9,6 +9,9 @@ const assistance = require('../assistance/assistance.service');
 const consent = require('../identity-access/ai-consent.service');
 const policies = require('../insurance-policies/policy.service');
 const reader = require('./policy-reader.service');
+const claims = require('../claims-tracking/claims.service');
+const { openClaimRequirements, orientation, recordClaimRun } = require('./claim-orientation');
+const { policyFallback } = require('./policy-fallback');
 const jobs = require('./orchestration/agent-jobs.service');
 const { canonicalKey } = require('./orchestration/input-hash');
 
@@ -21,22 +24,33 @@ async function policyInsights(ctx, policyId, versionId) {
     insight(ctx, 'coverage', 'policy_version', versionId),
     insight(ctx, 'exclusions', 'policy_version', versionId),
   ]);
+  const fallback = await reader
+    .loadPolicyFacts(ctx, policyId, versionId)
+    .then(policyFallback)
+    .catch(() => null);
   return {
     policyVersion: analysis.policyVersion,
     analysis: { status: analysis.status, confirmed: analysis.confirmed, errorCode: analysis.errorCode },
     coverage,
     exclusions,
+    // Siempre presente si hay datos legibles: la pantalla lo usa cuando coverage/exclusions no traen `data`.
+    fallback,
   };
 }
 
 // HU-33: los contactos se leen en el momento; no forman parte del resultado guardado ni llegan al modelo.
 async function claimInsights(ctx, claimId, policyId) {
-  const [documentCheck, guidance, contacts] = await Promise.all([
+  const [documentCheck, guidance, contacts, orientationData] = await Promise.all([
     insight(ctx, 'document_check', 'claim', claimId),
     insight(ctx, 'claim_guidance', 'claim', claimId),
     policyId ? assistance.contactsForPolicy(ctx, policyId) : [],
+    // Siempre disponible, también sin IA: la pantalla la usa cuando no hay resultado del agente.
+    claims
+      .get(ctx, claimId)
+      .then((claim) => orientation(ctx, claim))
+      .catch(() => null),
   ]);
-  return { documentCheck, guidance, contacts };
+  return { documentCheck, guidance, contacts, orientation: orientationData };
 }
 
 const financeInsights = (ctx, filters) =>
@@ -159,6 +173,7 @@ async function requestPolicyRefresh(ctx, policyId, versionId) {
 
 async function requestClaimRefresh(ctx, claimId, policyId) {
   await consent.assertGranted(ctx);
+  await recordClaimRun(ctx, claimId).catch(() => {});
   assertAccepted(await jobs.emitSafely(ctx, 'claim_insights_refresh_requested', { claimId }));
   return claimInsights(ctx, claimId, policyId);
 }
@@ -190,6 +205,15 @@ async function requestFinanceInsights(ctx, filters) {
 
 module.exports = {
   claimInsights,
+  claimRequirements: async (ctx) => {
+    const list = await openClaimRequirements(ctx);
+    return Promise.all(
+      list.map(async (item) => ({
+        ...item,
+        documentCheck: await insight(ctx, 'document_check', 'claim', item.claimId, '', undefined, true),
+      })),
+    );
+  },
   documentInsights,
   estimateCost,
   financeInsights,

@@ -8,6 +8,7 @@ import type { Target } from "../../services/intelligenceService";
 import type { DocumentCheckData, GuidanceData } from "../../types/insights";
 import LoadState from "../intelligence/LoadState";
 import Citations from "../intelligence/Citations";
+import ClaimOrientationView from "./ClaimOrientationView";
 import InsightPanel from "./InsightPanel";
 import InsurerContacts from "./InsurerContacts";
 import PointsList, { TextSection } from "./PointsList";
@@ -25,7 +26,7 @@ function Check({ data, target }: { data: DocumentCheckData; target?: Target }) {
     <>
       <p>
         {data.missingCount === 0
-          ? "No le falta ningún documento según los requisitos confirmados."
+          ? "No hay requisitos confirmados sin documento. La aseguradora decide si son suficientes."
           : `Le falta${data.missingCount === 1 ? "" : "n"} ${data.missingCount} requisito${data.missingCount === 1 ? "" : "s"}.`}
       </p>
       <ul aria-label="Requisitos documentales">
@@ -97,6 +98,9 @@ export default function ClaimInsights({
     );
   return (
     <div className="phase-agent ai-stack">
+      {data.orientation && (
+        <ClaimOrientationView orientation={data.orientation} />
+      )}
       <InsightPanel
         view={data.documentCheck}
         disclaimer={data.documentCheck.data?.disclaimer}
