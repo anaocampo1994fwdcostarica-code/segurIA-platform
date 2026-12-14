@@ -12,6 +12,565 @@
     }
   ],
   "paths": {
+    "/api/ai/policies/{policyId}/versions/{versionId}/analysis/refresh": {
+      "post": {
+        "summary": "Relee el PDF propio sin modelo ni cuota de IA",
+        "operationId": "refreshDeterministicAnalysis",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Análisis actualizado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/coverage": {
+      "post": {
+        "summary": "Pregunta de cobertura sobre la póliza propia",
+        "operationId": "askCoverage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 800
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta con citas"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado o sin consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          },
+          "429": {
+            "description": "Cuota o límite alcanzado"
+          },
+          "503": {
+            "description": "IA no disponible"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/exclusions": {
+      "post": {
+        "summary": "Pregunta sobre exclusiones de la póliza propia",
+        "operationId": "askExclusions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 800
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta con citas"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado o sin consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          },
+          "429": {
+            "description": "Cuota o límite alcanzado"
+          },
+          "503": {
+            "description": "IA no disponible"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/metadata": {
+      "patch": {
+        "summary": "Actualiza los datos administrativos de una póliza propia",
+        "operationId": "updatePolicyMetadata",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyNumber": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "startDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "renewalDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "premiumAmount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "paymentFrequency": {
+                    "type": "string",
+                    "enum": ["monthly", "quarterly", "semiannual", "annual", "single"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Póliza actualizada"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/benefits/{benefitId}/usages": {
+      "get": {
+        "summary": "Lista los usos registrados por el titular de un beneficio",
+        "operationId": "listBenefitUsages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usos registrados"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      },
+      "post": {
+        "summary": "Registra un uso de un beneficio; no es un saldo oficial",
+        "operationId": "createBenefitUsage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["usedOn", "quantity", "clientKey"],
+                "properties": {
+                  "usedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "string"
+                  },
+                  "amountPaid": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "clientKey": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Uso registrado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/benefits/{benefitId}/usages/{usageId}": {
+      "patch": {
+        "summary": "Corrige un uso registrado",
+        "operationId": "updateBenefitUsage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["usedOn", "quantity"],
+                "properties": {
+                  "usedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "string"
+                  },
+                  "amountPaid": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Uso actualizado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina un uso registrado",
+        "operationId": "deleteBenefitUsage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
     "/api/public/catalogs/{catalogCode}": {
       "get": {
         "tags": ["Catálogos"],
