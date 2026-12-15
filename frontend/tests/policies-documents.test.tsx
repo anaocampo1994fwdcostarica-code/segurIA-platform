@@ -392,6 +392,42 @@ test("muestra pólizas solo desde el servicio autenticado", async () => {
   expect(insurance.listPolicies).toHaveBeenCalledWith("synthetic-access-token");
 });
 
+describe("lista de pólizas desde el inicio (#mis-polizas)", () => {
+  const renderAt = (entry: string) =>
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Routes>
+          <Route path="/asegurado/polizas" element={<PoliciesPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  const details = () =>
+    screen
+      .getByText("Consultar análisis anteriores")
+      .closest("details") as HTMLDetailsElement;
+
+  test("con el ancla, la lista llega abierta y con su identificador", async () => {
+    jest
+      .mocked(insurance.listPolicies)
+      .mockResolvedValue({ policies: [policy] });
+    renderAt("/asegurado/polizas#mis-polizas");
+    expect(
+      await screen.findByRole("heading", { name: "Médico · ••••1234" }),
+    ).toBeVisible();
+    expect(details()).toHaveAttribute("id", "mis-polizas");
+    expect(details().open).toBe(true);
+  });
+
+  test("sin el ancla, la lista sigue plegada como antes", async () => {
+    jest
+      .mocked(insurance.listPolicies)
+      .mockResolvedValue({ policies: [policy] });
+    renderAt("/asegurado/polizas");
+    await screen.findByText("Consultar análisis anteriores");
+    expect(details().open).toBe(false);
+  });
+});
+
 test("carga una p\u00f3liza sint\u00e9tica sin pedir datos que debe extraer el an\u00e1lisis", async () => {
   const user = userEvent.setup();
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });

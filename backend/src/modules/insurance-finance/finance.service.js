@@ -180,6 +180,24 @@ async function summary(ctx, filter = {}) {
   };
 }
 
+// Gasto médico que la persona anota en «Mis finanzas» y que el inicio suma al de «Mis reembolsos»:
+// deducibles, copagos y gasto directo sin trámite asociado (los ligados a un trámite ya están en su monto).
+const DASHBOARD_MEDICAL_TYPES = ['deductible', 'copay', 'out_of_pocket'];
+async function dashboardMedicalExpenses(ctx) {
+  ownerScope(ctx);
+  const rows = await sequelize.query(
+    `SELECT currency, to_char(date_trunc('month', incurred_on), 'YYYY-MM') AS month, SUM(amount)::text AS total
+       FROM personal_expenses
+      WHERE user_id = :userId AND claim_tracking_id IS NULL AND expense_type IN (:types)
+      GROUP BY currency, month ORDER BY month, currency`,
+    {
+      replacements: { userId: ctx.userId, types: DASHBOARD_MEDICAL_TYPES },
+      type: require('sequelize').QueryTypes.SELECT,
+    },
+  );
+  return rows.map((row) => ({ month: row.month, currency: row.currency, total: fromMinor(toMinor(row.total)) }));
+}
+
 async function exportOwn(ctx) {
   const rows = await PersonalExpense.findAll({
     where: ownerScope(ctx),
@@ -201,7 +219,7 @@ async function exportOwn(ctx) {
   }));
 }
 
-module.exports = { createExpense, exportOwn, fromMinor, listExpenses, summary, toMinor };
+module.exports = { createExpense, dashboardMedicalExpenses, exportOwn, fromMinor, listExpenses, summary, toMinor };
 
 /** RF-17: borra los movimientos financieros del titular. */
 async function eraseOwn(userId, transaction) {

@@ -18,7 +18,10 @@ jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
 jest.mock('../../src/modules/document-management/document.service', () => ({ list: jest.fn() }));
 jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ list: jest.fn(), countByStatus: jest.fn() }));
 jest.mock('../../src/modules/document-management/document-library.service', () => ({ count: jest.fn() }));
-jest.mock('../../src/modules/insurance-finance/finance.service', () => ({ summary: jest.fn() }));
+jest.mock('../../src/modules/insurance-finance/finance.service', () => ({
+  summary: jest.fn(),
+  dashboardMedicalExpenses: jest.fn(),
+}));
 jest.mock('../../src/modules/knowledge/knowledge.service', () => ({ listVisible: jest.fn(), listManaged: jest.fn() }));
 jest.mock('../../src/modules/organizations/organization.service', () => ({ getActiveOrganization: jest.fn() }));
 jest.mock('../../src/modules/assistance/assistance.service', () => ({
@@ -150,6 +153,8 @@ describe('M06/M11: asistencia y directorio', () => {
 });
 
 describe('M01: dashboard de solo lectura', () => {
+  beforeEach(() => finance.dashboardMedicalExpenses.mockResolvedValue([]));
+
   test('compone los servicios autorizados, separa finanzas y no invoca agentes', async () => {
     const now = new Date('2026-12-07T12:00:00.000Z');
     policies.list.mockResolvedValue([
@@ -184,6 +189,37 @@ describe('M01: dashboard de solo lectura', () => {
     expect(result.finance.currencies.map((item) => item.currency)).toEqual(['CRC', 'USD']);
     expect(result.ai.automaticRequests).toBe(false);
     expect(finance.summary).toHaveBeenCalledWith(insured);
+  });
+
+  test('suma al gasto de los trámites el gasto médico propio de «Mis finanzas» y no toca el resto', async () => {
+    const now = new Date('2026-12-15T12:00:00.000Z');
+    policies.list.mockResolvedValue([]);
+    documents.list.mockResolvedValue([]);
+    claims.list.mockResolvedValue([]);
+    const claimSpend = [
+      { currency: 'CRC', providerPaid: '45000.00', approvedPending: '1000.00', approvedWithoutAmount: 0 },
+    ];
+    finance.summary.mockResolvedValue({
+      currencies: [{ currency: 'CRC', expenses: '110000.00', reimbursementsReceived: '0.00' }],
+      claimSpend,
+      claimSpendMonthly: [{ month: '2026-12', currency: 'CRC', providerPaid: '45000.00', outOfPocket: '0.00' }],
+      monthly: [],
+    });
+    finance.dashboardMedicalExpenses.mockResolvedValue([{ month: '2026-12', currency: 'CRC', total: '65000.00' }]);
+    const result = await getInsuredDashboard(insured, now);
+    expect(finance.dashboardMedicalExpenses).toHaveBeenCalledWith(insured);
+    expect(result.finance.claimSpend[0]).toMatchObject({
+      currency: 'CRC',
+      providerPaid: '110000.00',
+      approvedPending: '1000.00',
+    });
+    expect(result.finance.claimSpendMonthly).toEqual([
+      { month: '2026-12', currency: 'CRC', providerPaid: '110000.00', outOfPocket: '65000.00' },
+    ]);
+    // Lo mostrado en «Mis finanzas» (currencies) no cambia.
+    expect(result.finance.currencies[0].expenses).toBe('110000.00');
+    // El resumen original no se modifica.
+    expect(claimSpend[0].providerPaid).toBe('45000.00');
   });
 
   test('excluye pólizas vencidas y usa endDate cuando falta renewalDate', async () => {

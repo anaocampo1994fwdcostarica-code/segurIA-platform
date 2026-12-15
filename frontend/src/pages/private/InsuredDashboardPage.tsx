@@ -153,7 +153,7 @@ function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
       <Indicator
         icon="policy"
         label="Pólizas activas"
-        to="/asegurado/polizas"
+        to="/asegurado/polizas#mis-polizas"
         linkLabel="Ver mis pólizas"
         note={
           documents === undefined

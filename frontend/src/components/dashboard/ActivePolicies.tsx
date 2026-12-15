@@ -39,7 +39,7 @@ export default function ActivePolicies({
         <div className="dash-panel__title">
           <h2 id="dash-policies-title">Mis pólizas activas</h2>
         </div>
-        <Link className="dash-link" to="/asegurado/polizas">
+        <Link className="dash-link" to="/asegurado/polizas#mis-polizas">
           Ver todas <Icon name="arrow" />
         </Link>
       </header>
