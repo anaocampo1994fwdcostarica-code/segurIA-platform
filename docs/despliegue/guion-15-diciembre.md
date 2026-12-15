@@ -320,6 +320,49 @@ $LASTEXITCODE   # debe ser 0
 3. «Mis reembolsos» → crear el trámite **«Hospitalización»** con sus requisitos y dejar al menos uno faltante.
 4. Comprobar un caso de «Estimar costos» y una pregunta a SeguroChat.
 
+## 7 bis. Cuentas de personal de la demo (Administrador y Gestor)
+
+El registro público solo crea `insured`. El personal se crea así, sin saltar validaciones (ADR 0028, R107):
+
+| Cuenta | Nombre sintético | Rol final |
+| ------ | ---------------- | --------- |
+| `admin.demo@example.test` | Laura Jiménez Vargas | `platform_admin` |
+| `gestor.demo@example.test` | Carlos Solís Méndez | `insurer_manager` de «Aseguradora Demo S.A.» |
+
+1. **Contraseñas.** Se generan con `%LOCALAPPDATA%\SegurIA\scripts\staff-secret.ps1 generate` (43 caracteres, aleatorias) y viven
+   en el Administrador de credenciales como `SegurIA.Demo.<correo>`. El script no está en el repositorio, no imprime valores y no
+   sobrescribe. Para copiar una sin mostrarla: `staff-secret.ps1 copy <correo>` (limpia el portapapeles al pulsar Enter).
+2. **Registro** por la API pública (`POST /api/auth/register`, solo términos y aviso de privacidad; sin consentimiento opcional).
+   Las dos cuentas nacen `insured` y `pending_email_verification`. Responde 202 aunque la cuenta ya exista.
+3. **Verificar el correo** (no llega correo a `example.test`), con el rol de la aplicación `seguria_demo_app`, que ya hace esta
+   actualización en la aplicación. La guarda revierte si no afecta exactamente 2 filas:
+   ```sql
+   DO $ DECLARE n integer; BEGIN
+     UPDATE seguria.users SET status='active', email_verified_at=now()
+      WHERE status='pending_email_verification' AND email IN ('admin.demo@example.test','gestor.demo@example.test');
+     GET DIAGNOSTICS n = ROW_COUNT;
+     IF n <> 2 THEN RAISE EXCEPTION 'Se esperaban 2 filas y se afectaron %', n; END IF;
+   END $;
+   ```
+   El SQL Editor de Supabase (rol `postgres`) **no** sirve: no tiene `UPDATE` sobre las tablas de `seguria` (`42501`).
+4. **Ascender solo al administrador, con el migrador `seguria_demo_migrator`.** `user_roles` es la fuente de verdad y
+   `users.role` es una copia que sincroniza el disparador `user_roles_sync_copy`; escribir `users.role` falla con `SG002`. Solo el
+   dueño de las tablas puede conceder `platform_admin` (R107). Guarda de exactamente 1 fila:
+   ```sql
+   UPDATE seguria.user_roles SET role_code='platform_admin'
+    WHERE role_code='insured'
+      AND user_id=(SELECT id FROM seguria.users WHERE email='admin.demo@example.test' AND status='active' AND role='insured');
+   ```
+   Este paso **no deja fila en `audit_logs`** (lo hace el migrador, no la aplicación): es el alta controlada del ADR 0028.
+5. **Aseguradora y gestor por la API, con un único login de `admin.demo`:** `POST /api/admin/organizations`
+   (`Aseguradora Demo S.A.`, `DEMO-0001`) y `PUT /api/admin/users/<id>/access` con `insurer_manager` y esa organización.
+   La aplicación audita `access.user_updated` y revoca las sesiones del gestor.
+6. **Comprobaciones con un único login de `gestor.demo`** (el límite de intentos es compartido; R141): su organización responde 200,
+   una organización ajena 404, `/api/admin/*` 403 y `/api/policies` 403. La auditoría muestra `auth.registered`, `auth.login` y
+   `access.user_updated` con organización.
+
+Los scripts de apoyo (registro, SQL, comprobaciones) se ejecutan desde una carpeta temporal y no guardan secretos.
+
 ## 8. Si algo falla
 
 - Parar y no improvisar. Render y Vercel permiten volver al despliegue anterior.
