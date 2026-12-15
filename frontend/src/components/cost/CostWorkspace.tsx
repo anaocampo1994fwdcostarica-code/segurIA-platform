@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
@@ -66,9 +67,13 @@ function SetupProblem({ setup }: { setup: CostSetup }) {
 export default function CostWorkspace({
   setup,
   initialServiceKey = "",
+  onCalculated,
+  renderExplanation,
 }: {
   setup: CostSetup;
   initialServiceKey?: string;
+  onCalculated?: () => void;
+  renderExplanation?: (calculationId: string) => ReactNode;
 }) {
   const { authorized } = useAuth();
   const { policyId, versionId } = setup;
@@ -199,6 +204,7 @@ export default function CostWorkspace({
       );
       setRecord(result);
       void loadHistory();
+      onCalculated?.();
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
         setError(describeApiError(cause, "No pudimos calcular la estimación."));
@@ -355,9 +361,11 @@ export default function CostWorkspace({
           warnings={record.warnings}
           partial={record.partial}
         >
-          <p className="cost-fine">
-            La explicación con IA no está activada en este entorno.
-          </p>
+          {renderExplanation?.(record.id) ?? (
+            <p className="cost-fine">
+              La explicación con IA no está activada en este entorno.
+            </p>
+          )}
         </CostResult>
       )}
       {record && !record.calculation && (

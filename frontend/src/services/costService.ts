@@ -107,6 +107,14 @@ export interface CostHistory {
   }>;
 }
 
+export interface CostExplanationReply {
+  status: "answered" | "blocked_by_validator";
+  mode: "simulated" | "live";
+  explanation: string[];
+  citations: Array<{ quote: string; pageNumber: number; title: string }>;
+  disclaimer: string;
+}
+
 function call<T>(
   token: string,
   path: string,
@@ -152,3 +160,17 @@ export const calculateCost = (
   call<CostRecord>(token, `${base(policyId)}/cost-calculations`, "POST", input);
 export const getCostHistory = (token: string, policyId: string) =>
   call<CostHistory>(token, `${base(policyId)}/cost-calculations`);
+
+/** Explicación opcional con IA de un cálculo propio; puede tardar lo que tarde el modelo. */
+export const explainCost = (
+  token: string,
+  policyId: string,
+  calculationId: string,
+) =>
+  call<CostExplanationReply>(
+    token,
+    `${base(policyId)}/cost-calculations/${encodeURIComponent(calculationId)}/explanation`,
+    "POST",
+    {},
+    120_000,
+  );

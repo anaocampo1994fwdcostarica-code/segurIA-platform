@@ -378,6 +378,24 @@ async function getOwnVersion(ctx, policyId, versionId) {
   };
 }
 
+/**
+ * Guarda el número leído del documento cuando la póliza no tiene ninguno, cifrado y con HMAC.
+ * Nunca sustituye uno existente. Si el titular ya tiene otra póliza con ese número, queda sin él.
+ */
+async function setNumberIfMissing(ctx, policyId, number) {
+  const encrypted = encryptPolicyNumber(number);
+  try {
+    const [changed] = await Policy.update(
+      { policyNumberEncrypted: encrypted.encrypted, policyNumberHash: encrypted.hash },
+      { where: { id: policyId, ...ownerScope(ctx, 'ownerUserId'), policyNumberEncrypted: null } },
+    );
+    return changed === 1;
+  } catch (error) {
+    if (error instanceof UniqueConstraintError) return false;
+    throw error;
+  }
+}
+
 /** Metadatos mínimos de una póliza propia para asociar un seguimiento personal. */
 async function getOwnPolicyReference(ctx, policyId) {
   const policy = await Policy.findOne({
@@ -667,6 +685,7 @@ module.exports = {
   exportOwn,
   getOwnVersion,
   getOwnPolicyReference,
+  setNumberIfMissing,
   listOwnPolicyIdsByInsurer,
   list,
   listLinkedInsurers,

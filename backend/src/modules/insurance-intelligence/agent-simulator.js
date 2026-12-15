@@ -131,9 +131,22 @@ function scenarioFrom({ userText, state }, parameters) {
   };
 }
 
+function explainCalculation({ calculation: c, evidence }) {
+  return {
+    explanation: [
+      `Para ${c.servicio}, con un costo de ${c.costo_del_servicio}, la estimación indica que la aseguradora pagaría ${c.pagaria_la_aseguradora}.`,
+      `A su cargo quedarían ${c.gasto_a_su_cargo}.`,
+      'La aseguradora determina el monto que corresponda al revisar su caso.',
+    ],
+    citations: evidence.slice(0, 3).map((item) => ({ ref: item.ref, quote: item.text.slice(0, 500) })),
+  };
+}
+
 function cost(input, tools) {
   const { state } = input;
   const { can, last, call } = tools;
+  // Explicación de un cálculo ya hecho: solo se redacta con sus montos (cost-explanation.service).
+  if (input.input?.explain) return call('finalizar_respuesta', explainCalculation(input.input.explain));
   if (requestsGuaranteedPayout(input.userText))
     return call('abstenerse', { motivo: 'No puedo confirmar ni garantizar un pago de la aseguradora.' });
   const form = input.input.scenario;
@@ -203,10 +216,33 @@ function financial(input, tools) {
   });
 }
 
+// Explicación de una lectura ya hecha (policy-explanation.service): una frase por tema, con su cita.
+function explainPolicy({ clauses }) {
+  const topics = [
+    ['covers', ['coverage'], 'Su póliza cubre, según el documento:'],
+    ['you_pay', ['deductible', 'copay'], 'Sobre lo que paga usted, el documento dice:'],
+    ['available', ['limit'], 'Sobre los topes, el documento dice:'],
+    ['how_to_use', ['requirement', 'waiting_period'], 'Para usarla, tenga en cuenta:'],
+  ];
+  return {
+    summary: topics.flatMap(([topic, types, lead]) =>
+      clauses
+        .filter((clause) => types.includes(clause.tipo))
+        .slice(0, 3)
+        .map((clause) => ({
+          topic,
+          statement: `${lead} ${clause.cita}`.slice(0, 400),
+          clauseIndexes: [clause.indice],
+        })),
+    ),
+  };
+}
+
 function reader(input, tools) {
   const { outline, readClauses } = require('./deterministic-reader');
   const { state } = input;
   const { can, last, call } = tools;
+  if (input.input?.explainPolicy) return call('finalizar_respuesta', explainPolicy(input.input.explainPolicy));
   if (input.input?.segmentNumber) {
     const pages = input.input.pages ?? [];
     const reads = state.observations.filter((item) => item.tool === 'leer_paginas' && item.ok);

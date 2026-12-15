@@ -41,12 +41,14 @@ const MATRIX = Object.fromEntries([
     [
       'POST /api/ai/conversations/:conversationId/messages',
       'POST /api/ai/policies/:policyId/versions/:versionId/analysis',
+      'POST /api/ai/policies/:policyId/versions/:versionId/analysis/explanation',
       // Preguntas dirigidas a CoverageAI y ExclusionAI: exigen consentimiento y consumen cuota.
       'POST /api/ai/policies/:policyId/versions/:versionId/coverage',
       'POST /api/ai/policies/:policyId/versions/:versionId/exclusions',
       // ADR 0034: solicitudes explícitas que encolan o ejecutan agentes.
       'POST /api/policies/:policyId/versions/:versionId/insights/refresh',
       'POST /api/policies/:policyId/cost-estimate',
+      'POST /api/policies/:policyId/cost-calculations/:calculationId/explanation',
       'POST /api/claims/:claimId/insights/refresh',
       'POST /api/finance/insights',
     ],

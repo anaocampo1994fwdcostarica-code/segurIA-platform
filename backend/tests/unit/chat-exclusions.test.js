@@ -165,3 +165,45 @@ test.each([
   );
   expect(specific).toHaveLength(1);
 });
+
+describe('cirugía sin nombrar cuál', () => {
+  const coverage = {
+    clauseType: 'coverage',
+    quote: 'Cirugía Honorarios de cirujano. Autorización previa para cirugía programada.',
+    title: 'Cirugía',
+    pageNumber: 4,
+  };
+  const excluded = [
+    ['5. Cirugía estética o cosmética, salvo reconstrucción necesaria.', 5],
+    ['6. Programas de pérdida de peso y cirugía bariátrica.', 5],
+    ['12. Anteojos, cirugía refractiva y aparatos auditivos.', 6],
+  ].map(([quote, pageNumber]) => ({ ...clause(quote), pageNumber }));
+
+  beforeEach(() => {
+    reader.loadPolicyFacts.mockResolvedValue({
+      source: 'analysis',
+      isConfirmed: () => true,
+      facts: {
+        clauses: [coverage, ...excluded],
+        overview: { benefits: [benefit('Cirugía')] },
+        costs: { sumInsured: { status: 'not_identified' } },
+        networkRows: [],
+        notes: { definitions: [] },
+      },
+    });
+  });
+
+  test('describe lo que dice la póliza y cita la página de cada exclusión, sin insinuar que sea una', async () => {
+    const reply = await ask('¿Me cubre una cirugía programada?');
+    expect(reply.text).toContain('Según la página 4');
+    expect(reply.text).toContain('estética (página 5), bariátrica (página 5) y refractiva (página 6)');
+    expect(reply.text).toMatch(/La aprobación corresponde a la aseguradora\.$/);
+    expect(reply.text).not.toMatch(/podría relacionarse|no cubierto/i);
+    expect(reply.result.points).toHaveLength(4);
+  });
+
+  test('si nombra una cirugía concreta sigue la revisión de exclusiones', async () => {
+    const reply = await ask('¿Me cubre una cirugía bariátrica?');
+    expect(reply.text).not.toContain('Algunas cirugías concretas');
+  });
+});

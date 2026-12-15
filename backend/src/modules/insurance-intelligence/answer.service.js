@@ -1,5 +1,6 @@
 // CoverageAI, ExclusionAI y ClaimAssistant como agentes del motor compartido (ADR 0032).
 const interactions = require('./interaction.service');
+const sources = require('./agents/sources');
 const policies = require('../insurance-policies/policy.service');
 const { execute } = require('./agents/execute');
 const { shapeResult, validatePoints } = require('./agents/shape');
@@ -22,9 +23,49 @@ async function respond(ctx, agent, { scope, question, sections }) {
   };
 }
 
+// Preguntas generales («¿qué exclusiones tiene?»): ExclusionAI y CoverageAI responden con el mismo
+// lector que SeguroChat, sin modelo, para que las tres vías digan lo mismo. Solo con cláusulas
+// confirmadas de ese tipo; sin ellas sigue el camino habitual, que se abstiene sin llamar.
+const GENERAL = Object.freeze({
+  coverage_ai: { intents: ['coverage'], types: ['coverage'] },
+  exclusion_ai: { intents: ['exclusions', 'waiting'], types: ['exclusion', 'waiting_period'] },
+});
+
+async function answerGeneral(ctx, agent, { policyId, version, question }) {
+  // Carga diferida: chat-answers ya importa DISCLAIMER de este módulo.
+  const { answerFromData, isGeneralQuestion } = require('./chat-answers');
+  const rule = GENERAL[agent];
+  if (!rule || !rule.intents.includes(isGeneralQuestion(question))) return null;
+  if (!(await sources.confirmedClauses(ctx, version, rule.types)).length) return null;
+  const exact = await answerFromData(ctx, { version, message: question });
+  if (!exact) return null;
+  const row = await interactions.record(ctx, {
+    agent,
+    policyId,
+    policyVersionId: version.versionId,
+    promptVersion: 'sin-llamada',
+    isSimulated: false,
+    status: exact.status,
+    result: { engine: 'chat-answers.v1', ...exact },
+  });
+  return {
+    status: exact.status,
+    mode: 'none',
+    result: exact.result,
+    activity: [],
+    interactionId: row.id,
+    runId: null,
+    agent,
+    policyVersion: { id: version.versionId, versionNumber: version.versionNumber },
+    disclaimer: DISCLAIMER,
+  };
+}
+
 async function ask(ctx, agent, { policyId, versionId, question }) {
   const memoryGeneration = await interactions.assertCanRun(ctx);
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
+  const general = await answerGeneral(ctx, agent, { policyId, version, question });
+  if (general) return general;
   return respond(ctx, agent, { scope: { version, memoryGeneration }, question });
 }
 

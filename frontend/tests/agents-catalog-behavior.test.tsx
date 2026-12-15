@@ -18,6 +18,7 @@ import * as insurance from "../src/services/insuranceService";
 import * as insights from "../src/services/insightsService";
 import * as claims from "../src/services/claimsService";
 import * as finance from "../src/services/financeService";
+import * as costs from "../src/services/costService";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -28,6 +29,7 @@ jest.mock("../src/services/insuranceService");
 jest.mock("../src/services/insightsService");
 jest.mock("../src/services/claimsService");
 jest.mock("../src/services/financeService");
+jest.mock("../src/services/costService");
 
 const target = { policyId: "policy-own", versionId: "version-own" };
 const policy = {
@@ -110,6 +112,36 @@ const view = (status: string, data: unknown, extra: object = {}) =>
     ...extra,
   }) as never;
 
+const costSetup = {
+  policyId: target.policyId,
+  versionId: target.versionId,
+  readable: true,
+  demo: false,
+  currency: "CRC" as const,
+  documentData: null,
+  validity: null,
+  analysis: { status: "succeeded", confirmed: false },
+  networks: false,
+  services: [
+    {
+      key: "cirugia",
+      name: "Cirugía",
+      page: 4,
+      optional: false,
+      limit: null,
+    },
+  ],
+};
+const costResolution = {
+  ready: true,
+  partial: false,
+  conditions: [],
+  missing: [],
+  warnings: [],
+  calculation: null,
+  serviceName: "Cirugía",
+  currency: "CRC" as const,
+};
 beforeEach(() => {
   jest.resetAllMocks();
   consent(true);
@@ -128,6 +160,11 @@ beforeEach(() => {
   jest
     .mocked(finance.listExpenses)
     .mockResolvedValue({ expenses: [] } as never);
+  jest.mocked(costs.getCostSetup).mockResolvedValue(costSetup);
+  jest.mocked(costs.getCostConditions).mockResolvedValue(costResolution);
+  jest
+    .mocked(costs.getCostHistory)
+    .mockResolvedValue({ calculated: [], incomplete: [] });
 });
 
 describe("según la autorización de IA", () => {
@@ -137,17 +174,18 @@ describe("según la autorización de IA", () => {
     expect(
       await screen.findByRole("heading", { name: "Autorización para usar IA" }),
     ).toBeInTheDocument();
-    for (const name of [
-      "PolicyReader",
-      "CoverageAI",
-      "CostAdvisor",
-      "SeguroChat",
-    ])
+    for (const name of ["PolicyReader", "CoverageAI", "SeguroChat"])
       expect(
         within(card(name)).getByRole("button", {
           name: /Ejecutar|Leer mi póliza/,
         }),
       ).toBeDisabled();
+    // CostAdvisor no usa IA: calcula como «Estimar costos», sin autorización.
+    expect(
+      await within(card("CostAdvisor")).findByRole("button", {
+        name: "Calcular estimación",
+      }),
+    ).toBeInTheDocument();
   });
 
   test("si la autorización no está disponible lo avisa y bloquea las consultas nuevas", async () => {
@@ -224,7 +262,6 @@ describe("según los datos propios", () => {
       "PolicyReader",
       "CoverageAI",
       "ExclusionAI",
-      "CostAdvisor",
       "SeguroChat",
     ])
       expect(
@@ -232,6 +269,10 @@ describe("según los datos propios", () => {
           name: /Ejecutar|Leer mi póliza/,
         }),
       ).toBeDisabled();
+    expect(
+      within(card("CostAdvisor")).getByText(/Seleccione una póliza propia/),
+    ).toBeInTheDocument();
+    expect(costs.getCostSetup).not.toHaveBeenCalled();
   });
 });
 
@@ -317,6 +358,34 @@ describe("PolicyReader", () => {
     ).toBeNull();
   });
 
+  test("con IA autorizada explica la lectura a pedido, por tema, con página y como simulado", async () => {
+    jest.mocked(ai.analyzePolicy).mockResolvedValue(analysis());
+    jest.mocked(ai.explainPolicy).mockResolvedValue({
+      status: "answered",
+      mode: "simulated",
+      points: [
+        { topic: "you_pay", statement: "Paga un deducible.", pages: [3] },
+      ],
+      disclaimer: "La aseguradora decide.",
+    });
+    await renderPage();
+    await run("PolicyReader", "Leer mi póliza");
+    expect(ai.explainPolicy).not.toHaveBeenCalled();
+    await userEvent.click(
+      await within(card("PolicyReader")).findByRole("button", {
+        name: "Explicar mi póliza en lenguaje sencillo (IA)",
+      }),
+    );
+    const panel = within(card("PolicyReader"));
+    expect(
+      await panel.findByRole("heading", { name: "Cuánto paga usted" }),
+    ).toBeInTheDocument();
+    expect(
+      panel.getByText("Paga un deducible. (página 3)"),
+    ).toBeInTheDocument();
+    expect(panel.getByText("Resultado simulado")).toBeInTheDocument();
+  });
+
   test("si la lectura falla avisa y no muestra resultado", async () => {
     jest.mocked(ai.analyzePolicy).mockRejectedValue(new Error("synthetic"));
     await renderPage();
@@ -330,6 +399,34 @@ describe("PolicyReader", () => {
 
 describe("CoverageAI y ExclusionAI", () => {
   const point = { statement: "Se cubre la hospitalización", citations: [] };
+
+  test("el resultado aparece dentro de la tarjeta ejecutada y la pantalla se desplaza a él", async () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    jest.mocked(ai.askExclusions).mockResolvedValue({
+      status: "answered",
+      mode: "simulated",
+      result: { points: [point], notFound: [], needsConfirmation: [] },
+    } as never);
+    await renderPage();
+    await userEvent.type(
+      within(card("ExclusionAI")).getByLabelText("Pregunta sobre su póliza"),
+      "¿Qué excluye?",
+    );
+    await run("ExclusionAI");
+    expect(
+      await within(card("ExclusionAI")).findByRole("heading", {
+        name: "Resultado: ExclusionAI",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(card("CoverageAI")).queryByRole("heading", {
+        name: /^Resultado:/,
+      }),
+    ).toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
   test("ExclusionAI consulta exclusiones con la pregunta y muestra lo no encontrado", async () => {
     jest.mocked(ai.askExclusions).mockResolvedValue({
       status: "answered",
@@ -375,91 +472,181 @@ describe("CoverageAI y ExclusionAI", () => {
 });
 
 describe("CostAdvisor", () => {
-  const estimate = (data: unknown, status = "ready") =>
-    ({ estimate: view(status, data) }) as never;
-  async function submitCost(amount = "1500000", currency?: string) {
+  const record = (extra: object) => ({
+    ...costResolution,
+    id: "r1",
+    createdAt: "2026-12-14T12:00:00.000Z",
+    ...extra,
+  });
+  async function submitCost(amount = "2000000") {
+    const panel = card("CostAdvisor");
     await userEvent.type(
-      within(card("CostAdvisor")).getByLabelText("Monto del gasto"),
+      await within(panel).findByLabelText(/Costo del servicio/),
       amount,
     );
-    if (currency)
-      fireEvent.change(within(card("CostAdvisor")).getByLabelText("Moneda"), {
-        target: { value: currency },
-      });
-    await run("CostAdvisor");
+    const button = within(panel).getByRole("button", {
+      name: "Calcular estimación",
+    });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
   }
 
-  test("estima con la moneda elegida y muestra el desglose y su explicación", async () => {
-    jest.mocked(insights.estimateCost).mockResolvedValue(
-      estimate({
+  test("usa los datos y el cálculo de Estimar costos, sin la estimación anterior", async () => {
+    jest.mocked(costs.calculateCost).mockResolvedValue(
+      record({
+        status: "calculated",
         calculation: {
-          currency: "USD",
-          amount: "1500000",
-          deductibleApplied: "100",
-          copayApplied: "50",
-          excessOverLimit: "0",
-          estimatedInsurer: "900",
-          estimatedOutOfPocket: "150",
+          currency: "CRC",
+          modality: "in",
+          amount: "2000000.00",
+          recognizedAmount: "2000000.00",
+          advance: null,
+          insurerPays: "1732500.00",
+          patientPays: "267500.00",
+          lines: [{ key: "deductible", amount: "75000.00" }],
+          share: 87,
         },
-        explanation: [
-          { statement: "Se aplicó el deducible primero", citations: [] },
-        ],
-      }),
+      }) as never,
     );
     await renderPage();
-    await submitCost("1500000", "USD");
-    expect(await screen.findByText("Estimado a su cargo")).toBeInTheDocument();
+    await submitCost();
+    const panel = card("CostAdvisor");
     expect(
-      screen.getByText("Se aplicó el deducible primero"),
+      await within(panel).findByText(/Estimación orientativa/),
     ).toBeInTheDocument();
-    expect(insights.estimateCost).toHaveBeenCalledWith(
+    expect(
+      within(panel).getByText(/mismo cálculo que Estimar costos/),
+    ).toBeInTheDocument();
+    expect(costs.getCostSetup).toHaveBeenCalledWith(
       expect.any(String),
       target.policyId,
-      { amount: "1500000", currency: "USD", versionId: target.versionId },
+      target.versionId,
+    );
+    expect(costs.calculateCost).toHaveBeenCalledWith(
+      expect.any(String),
+      target.policyId,
+      expect.objectContaining({ amount: "2000000", serviceKey: "cirugia" }),
+    );
+    expect(insights.estimateCost).not.toHaveBeenCalled();
+  });
+
+  const calculated = record({
+    status: "calculated",
+    calculation: {
+      currency: "CRC",
+      modality: "in",
+      amount: "2000000.00",
+      recognizedAmount: "2000000.00",
+      advance: null,
+      insurerPays: "1732500.00",
+      patientPays: "267500.00",
+      lines: [],
+      share: 87,
+    },
+  }) as never;
+
+  test("con IA autorizada explica a pedido, con etiqueta de simulado y página", async () => {
+    jest.mocked(costs.calculateCost).mockResolvedValue(calculated);
+    jest.mocked(costs.explainCost).mockResolvedValue({
+      status: "answered",
+      mode: "simulated",
+      explanation: ["A su cargo quedarían ₡267 500."],
+      citations: [{ quote: "10% a cargo", pageNumber: 3, title: "Coaseguro" }],
+      disclaimer: "No es una liquidación.",
+    });
+    await renderPage();
+    await submitCost();
+    const panel = card("CostAdvisor");
+    expect(costs.explainCost).not.toHaveBeenCalled();
+    await userEvent.click(
+      await within(panel).findByRole("button", {
+        name: "Explicar en lenguaje sencillo (IA)",
+      }),
+    );
+    expect(
+      await within(panel).findByText("A su cargo quedarían ₡267 500."),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("Resultado simulado")).toBeInTheDocument();
+    expect(within(panel).getByText(/página 3/)).toBeInTheDocument();
+    expect(costs.explainCost).toHaveBeenCalledWith(
+      expect.any(String),
+      target.policyId,
+      "r1",
     );
   });
 
-  test("sin datos suficientes se abstiene y nombra lo que falta", async () => {
-    jest.mocked(insights.estimateCost).mockResolvedValue(
-      estimate(
-        {
-          calculation: null,
-          missingParameters: ["deducible", "copago"],
-          explanation: null,
-        },
-        "waiting_user",
-      ),
+  test("sin autorización de IA muestra solo el cálculo", async () => {
+    consent(false);
+    jest.mocked(costs.calculateCost).mockResolvedValue(calculated);
+    await renderPage();
+    await submitCost();
+    const panel = card("CostAdvisor");
+    expect(
+      await within(panel).findByText(/se muestra solo el cálculo/),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).queryByRole("button", { name: /Explicar/ }),
+    ).toBeNull();
+  });
+
+  test("una explicación descartada lo dice y no cambia el cálculo", async () => {
+    jest.mocked(costs.calculateCost).mockResolvedValue(calculated);
+    jest.mocked(costs.explainCost).mockResolvedValue({
+      status: "blocked_by_validator",
+      mode: "live",
+      explanation: [],
+      citations: [],
+      disclaimer: "x",
+    });
+    await renderPage();
+    await submitCost();
+    await userEvent.click(
+      await within(card("CostAdvisor")).findByRole("button", {
+        name: /Explicar/,
+      }),
+    );
+    expect(
+      await screen.findByText(/no superó la verificación/),
+    ).toBeInTheDocument();
+  });
+
+  test("sin datos suficientes se abstiene y nombra en español lo que falta", async () => {
+    jest.mocked(costs.calculateCost).mockResolvedValue(
+      record({
+        status: "incomplete",
+        missing: [
+          {
+            key: "tariff",
+            title: "Tarifa reconocida",
+            why: "Su póliza no la indica.",
+            state: "not_in_document",
+            userCanEnter: null,
+          },
+        ],
+      }) as never,
     );
     await renderPage();
     await submitCost();
     expect(
-      await screen.findByText(/Faltan: deducible, copago/),
+      await screen.findByText(/Falta: Tarifa reconocida/),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Estimado a su cargo")).toBeNull();
   });
 
-  test("sin lista de faltantes remite a los datos de la póliza", async () => {
-    jest
-      .mocked(insights.estimateCost)
-      .mockResolvedValue(
-        estimate({ calculation: null, explanation: null }, "unavailable"),
-      );
+  test("si no se puede leer la póliza avisa", async () => {
+    jest.mocked(costs.getCostSetup).mockRejectedValue(new Error("synthetic"));
+    await renderPage();
+    expect(
+      await within(card("CostAdvisor")).findByRole("alert"),
+    ).toHaveTextContent("No pudimos leer esta póliza.");
+  });
+
+  test("si el cálculo falla avisa", async () => {
+    jest.mocked(costs.calculateCost).mockRejectedValue(new Error("synthetic"));
     await renderPage();
     await submitCost();
     expect(
-      await screen.findByText(/Faltan: datos de la póliza/),
-    ).toBeInTheDocument();
-  });
-
-  test("si la estimación falla avisa", async () => {
-    jest
-      .mocked(insights.estimateCost)
-      .mockRejectedValue(new Error("synthetic"));
-    await renderPage();
-    await submitCost();
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "No pudimos estimar el gasto.",
-    );
+      await within(card("CostAdvisor")).findByRole("alert"),
+    ).toHaveTextContent("No pudimos calcular la estimación.");
   });
 });
 

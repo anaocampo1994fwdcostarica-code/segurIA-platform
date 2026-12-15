@@ -9,6 +9,7 @@ const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
 const schema = require('./intelligence.schema');
 const reader = require('./policy-reader.service');
+const explanation = require('./policy-explanation.service');
 const chat = require('./chat.service');
 const interactions = require('./interaction.service');
 const memory = require('./agent-memory.service');
@@ -59,6 +60,12 @@ router.post(
   handle(async (ctx, req, res) =>
     sendAnalysis(ctx, req, res, await reader.analyze(ctx, ...ids(req), schema.parse('analyze', req.body))),
   ),
+);
+// Explicación opcional con IA de la lectura ya hecha (ADR 0037): acción explícita.
+router.post(
+  `${version}/analysis/explanation`,
+  consumption,
+  handle(async (ctx, req, res) => res.status(201).json(await explanation.explain(ctx, ...ids(req)))),
 );
 // Â«Actualizar anÃ¡lisisÂ»: nuevo parseo local del PDF, sin pasar por el motor ni consumir cuota IA.
 router.post(

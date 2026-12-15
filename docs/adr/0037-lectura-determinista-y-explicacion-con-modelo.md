@@ -21,3 +21,13 @@
 ## Nota del 2026-12-11
 
 Al consultar el análisis, el lector determinista aporta además, sin guardar nada ni llamar a un modelo, los datos de portada (aseguradora, producto, número enmascarado y vigencia) y las columnas de las filas de tabla. Lo que el documento no dice queda vacío. El saldo disponible no se calcula.
+
+## Enmienda del 2026-12-14 · Explicación a pedido de una lectura ya hecha
+
+Autorizada por la responsable.
+
+- Una lectura guardada (incluida la de «Actualizar análisis», que no usa modelo) puede explicarse en lenguaje sencillo con `POST …/analysis/explanation`. Es una acción explícita, con consentimiento de IA y cuota.
+- El modelo recibe **las cláusulas ya leídas** (con cita y página), no el PDF, y reutiliza la instrucción de explicación del punto 3. Cada frase señala sus cláusulas; se descarta si no lo hace, si trae una cifra que no conste en esas citas o si usa lenguaje prohibido.
+- No cambia cláusulas, confirmaciones ni memoria, y no sustituye al análisis vigente (`policy-explanation.v1` queda fuera de la búsqueda del último resultado).
+- Se ofrece en la tarjeta PolicyReader de M05 y en «Analizar mi póliza». Con el simulador se rotula como resultado simulado.
+- Sigue sin validarse con el proveedor real.
