@@ -6,6 +6,12 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 
 ## 0. Estado final (CI en verde)
 
+### Integración por pull requests (actualiza los dos apartados siguientes)
+
+- **PR #10 `fix/ci-verde` → `Ana`:** fusionado con merge commit (`99b5ca6`); contenido idéntico a `c9264b5`. Se fusionó antes de que terminara la CI del PR (#119); la #119 y la #120 (`Ana` tras el merge) terminaron en verde.
+- **Excepción al flujo de Git:** el 2026-12-14 la responsable autorizó `git push origin origin/main:refs/heads/develop`, un *fast-forward* sin contenido nuevo (`658e0fa` → `295092d`) para reconciliar `develop` con el merge del PR #9.
+- **Siguiente:** PR `Ana` → `develop` y, después, `develop` → `main`.
+
 ### Git y CI
 
 - Rama de trabajo: **`fix/ci-verde`**, publicada en `origin/fix/ci-verde` en `295fff8`. Sin merge. Árbol limpio.

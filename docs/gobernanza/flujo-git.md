@@ -51,6 +51,14 @@ git push origin Ana
 
 Si `--ff-only` falla, detenerse: revisar la divergencia antes de decidir.
 
+## Excepciones autorizadas
+
+| Fecha | Excepción | Motivo |
+|---|---|---|
+| 2026-12-14 | Push directo a `develop`: *fast-forward* sin contenido nuevo (`658e0fa` → `295092d`), autorizado por la responsable | Reconciliar `develop` con el merge del PR #9 en `main` |
+
+La excepción no autoriza otros push directos.
+
 ## Prohibido
 
 `push --force`, `reset --hard` sobre trabajo publicado, reescritura de historial, borrar ramas sin
