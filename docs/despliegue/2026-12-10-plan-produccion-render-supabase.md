@@ -152,7 +152,7 @@ Los valores son tarifas públicas consultadas el 10-12-2026, antes de impuestos/
 
 1. Confirmar si el proyecto Supabase existente se mantiene en Free para una prueba con baja disponibilidad o si autorizas evaluar/cambiar a Pro; no haré el upgrade.
 2. Confirmar si ya existe dominio propio para usar el origen público o si se usará temporalmente el subdominio Render; indicar el hostname público una vez elegido.
-3. Autorizar el uso de Render y la conexión del repositorio GitHub privado cuando el plan y las variables estén revisados. Esto no autoriza todavía desplegar, publicar, hacer push ni cambiar de rama.
+3. Autorizar el uso de Render y la conexión del repositorio GitHub (público a propósito desde 2026-12-14, para que el profesor acceda sin invitación; sin secretos y solo datos sintéticos) cuando el plan y las variables estén revisados. Esto no autoriza todavía desplegar, publicar, hacer push ni cambiar de rama.
 4. Disponer del panel Supabase para verificar estado de migraciones y Storage, sin compartir claves en chat. El `.env.demo` actual no configura Storage; se requiere bucket privado y disponibilidad de las claves/envs en gestor seguro.
 5. Decidir si los tres workflows n8n deben correr en la presentación. Si sí, confirmar alternativa y presupuesto; actualmente están inactivos y su URL es local.
 6. Confirmar remitente/dominio para Resend o mantener correo desactivado, recomendado para la primera publicación.

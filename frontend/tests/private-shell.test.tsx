@@ -99,6 +99,92 @@ test.each<UserRole>(["insured", "insurer_manager", "platform_admin"])(
     expect(screen.getAllByRole("main")).toHaveLength(1);
   },
 );
+const agentsButton = () =>
+  within(nav()).getByRole("button", { name: "Agentes IA" });
+
+test("Agentes IA se despliega con el catálogo y los ocho agentes, y Escape lo pliega", async () => {
+  const actor = userEvent.setup();
+  await renderShell("insured");
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "false");
+  expect(
+    within(nav()).queryByRole("link", { name: "CoverageAI" }),
+  ).not.toBeInTheDocument();
+
+  await actor.click(agentsButton());
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
+  const list = document.getElementById(
+    agentsButton().getAttribute("aria-controls")!,
+  )!;
+  const links = within(list).getAllByRole("link");
+  expect(links.map((link) => link.textContent)).toEqual([
+    "Catálogo de agentes",
+    "PolicyReader",
+    "CoverageAI",
+    "ExclusionAI",
+    "CostAdvisor",
+    "ClaimAssistant",
+    "DocumentCheck",
+    "FinancialInsights",
+    "SeguroChat",
+  ]);
+  for (const link of links.slice(1, -1))
+    expect(link.getAttribute("href")).toMatch(/^\/asegurado\/agentes\/\w+$/);
+
+  act(() => links[2].focus());
+  await actor.keyboard("{Escape}");
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "false");
+  expect(agentsButton()).toHaveFocus();
+  // Ya plegado, Escape no hace nada; el botón lo vuelve a abrir y cerrar.
+  await actor.keyboard("{Escape}{Enter}");
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
+  await actor.click(agentsButton());
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "false");
+});
+
+test("en una ruta de agentes el grupo aparece abierto y marca la página", async () => {
+  await renderShell("insured", "/asegurado/agentes/coverage_ai");
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
+  expect(agentsButton()).toHaveClass("sidebar-item--section");
+  expect(
+    within(nav()).getByRole("link", { name: "CoverageAI" }),
+  ).toHaveAttribute("aria-current", "page");
+  expect(
+    within(nav()).getByRole("link", { name: "Catálogo de agentes" }),
+  ).not.toHaveAttribute("aria-current");
+});
+
+test("el grupo se pliega al salir de la sección", async () => {
+  const actor = userEvent.setup();
+  await renderShell("insured", "/asegurado/agentes");
+  await actor.click(within(nav()).getByRole("link", { name: "Inicio" }));
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "false");
+});
+
+test("con el menú contraído Agentes IA es un enlace al catálogo", async () => {
+  const actor = userEvent.setup();
+  await renderShell("insured");
+  await actor.click(screen.getByRole("button", { name: "Contraer menú" }));
+  expect(
+    within(nav()).getByRole("link", { name: "Agentes IA" }),
+  ).toHaveAttribute("href", "/asegurado/agentes");
+  expect(
+    within(nav()).queryByRole("button", { name: "Agentes IA" }),
+  ).not.toBeInTheDocument();
+});
+
+test("en móvil, Escape pliega primero el grupo y después cierra el panel", async () => {
+  setWidth(390);
+  const actor = userEvent.setup();
+  await renderShell("insured");
+  await actor.click(screen.getByRole("button", { name: "Abrir menú" }));
+  await actor.click(agentsButton());
+  await actor.keyboard("{Escape}");
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "false");
+  await actor.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+});
+
 test("el asegurado ve la campanita sin enlace lateral de Notificaciones", async () => {
   await renderShell("insured");
   expect(
@@ -210,4 +296,12 @@ test("al ampliar la ventana el panel abierto se descarta", async () => {
   expect(
     screen.getByRole("button", { name: "Contraer menú" }),
   ).toBeInTheDocument();
+});
+
+test("SeguroChat solo está dentro de Agentes IA, que se abre en su pantalla", async () => {
+  await renderShell("insured", "/asegurado/copilot");
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
+  const links = within(nav()).getAllByRole("link", { name: "SeguroChat" });
+  expect(links).toHaveLength(1);
+  expect(links[0]).toHaveAttribute("aria-current", "page");
 });

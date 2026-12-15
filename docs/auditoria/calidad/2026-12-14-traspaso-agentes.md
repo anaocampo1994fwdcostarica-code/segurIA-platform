@@ -2,7 +2,48 @@
 
 Este documento es el punto de partida de la próxima sesión. Sustituye los estados anteriores del mismo día.
 
-**Léase primero la sección 0 (estado final).** Las secciones 1 a 4 describen el estado al inicio de la sesión de corrección de la CI y se conservan como historial: sus fallos y su cobertura ya no son vigentes.
+**Léase primero «Cierre de la noche del 14 al 15/12».** La sección 0 y las siguientes se conservan como historial: donde digan otra cosa sobre ramas, PR, Supabase o la letra g, manda el cierre.
+
+## Cierre de la noche del 14 al 15/12
+
+### Ramas y pull requests
+
+- Fusionados: PR #12 (correcciones → `Ana`), #13 (`Ana` → `develop`), #14 (`develop` → `main`), #15 (corrección de la migración → `develop`) y #16 (`develop` → `main`, `822de6e`). La CI de `main` en `822de6e` terminó en verde.
+- #14, #15 y #16 se fusionaron **antes** de que terminara su CI; las CI posteriores salieron en verde.
+- `Ana` sincronizada con `main` en `c33375b` (sin el #15 ni el #16).
+- **Sin PR todavía:** `feature/menu-agentes` (letra g, documento del rediseño y este traspaso) y `feature/respaldo-demo` (`3672187`, `8cc871f`). Se despliega desde `main`: lo que deba verse en la demo necesita PR a `develop` y después a `main`.
+- El repositorio es **público a propósito**, para que el profesor pueda revisarlo. Solo datos sintéticos y sin secretos.
+
+### Supabase (demo)
+
+- Respaldo cifrado previo (9 migraciones): `%LOCALAPPDATA%\SegurIA\backups\20261215044650-demo-protegido`, clave en `keys\20261215044650-demo.dpapi`. Restauración **no probada**.
+- **58 de 58 migraciones aplicadas** desde `main` el 14/12. `20261219000001` falló primero porque `addColumn` anteponía `public`; corregida en el #15.
+- **Pendiente:** `verify-demo-supabase.sql` (lo ejecuta la responsable), contenido sintético y datos de demo. La activación de la cuenta y el resto del guion, en `docs/despliegue/guion-15-diciembre.md`.
+
+### Letra g (hecha, sin PR)
+
+- «Agentes IA» desplegable con página por agente, botón flotante de SeguroChat y enmienda 1 al ADR 0038. La opción suelta «SeguroChat» se retiró del menú; el submenú es compacto.
+- Como la CI: lint, tipos, 896 pruebas, cobertura de ramas 81,09 % (mínimo 80 %) y build. `format:check` falla en local solo por `frontend/.chat-evidence/`, carpeta ignorada por Git.
+- Revisada en navegador con base desechable e IA simulada. El último ajuste del menú se comprobó con captura de escritorio, no de móvil. No pasó por el agente `revisor`.
+
+### Decisiones de la responsable para el despliegue
+
+PDF en bucket privado de Supabase; DeepSeek con `AI_BUDGET_USD` y `AI_TOTAL_CAP_USD` en 0,50, un intento, `LLM_MAX_TOKENS=6144`, `AI_DEMO_ENABLED=true`, `AGENT_JOBS_ENABLED=true`, `AI_REAL_EXECUTION=automatic`; Resend gratuito hacia un único buzón que ella escribe en Render. No se ha creado ningún servicio en Render ni en Vercel.
+
+### Bloque 1 del rediseño: aprobado para después del despliegue
+
+- Documento: `docs/diseno/rediseno-visual-portal-asegurado-integracion-ocho-agentes.md`. Las imágenes de `docs/diseno/referencias/` son locales (ignoradas por Git).
+- Rama `feature/rediseno-portal` desde `develop` (con la letra g ya fusionada). Push solo en esa rama, sin merge; un PR por bloque con la CI en verde. Capturas de escritorio y móvil junto a su referencia y aprobación antes de cada commit.
+- Plan: tokens (tamaños, bordes, superficies celestes); encabezado de pantalla, ficha de póliza, franja de indicadores, barra de filtros, tabla que en móvil pasa a tarjetas, insignia de estado, panel lateral, aviso, pestañas, botones e iconos; componentes en `components/design-system/` con pruebas; se aplica solo el encabezado a las seis pantallas; sin dependencias nuevas; ninguna carga llama al proveedor.
+- Textos que no se copian de las referencias: «Con cobertura», «Enviar preanálisis», «Solicitar reembolso» ni estados que la plataforma no puede conocer. Solo datos reales de la base de demostración.
+- **El documento se leyó después de aprobar el plan.** Añade al Bloque 1 formularios, fondo blanco, diseño sin tarjetas ni sombras decorativas y líneas divisorias. **Contradicciones por resolver antes de los bloques siguientes:** pide nombres en español en el submenú (hoy son los técnicos, ADR 0038) y mantener «SeguroChat» suelto en el menú (se retiró el 14/12); su §12 manda trabajar en `Ana` sin push, y prevalecen los ajustes de la responsable.
+
+### Entorno local
+
+- La aplicación manual de la responsable (`npm run manual` en 3001, Vite en 5173) quedó en marcha; no la inició el asistente.
+- **Incidente:** por no comprobar que esos puertos estaban ocupados, el asistente envió **un formulario de registro** (`daniela@example.test`, «Daniela Mora Rojas») a esa aplicación, es decir, a `seguria_manual`. No hubo inicio de sesión ni activación. Si no existía esa cuenta, puede haber quedado una pendiente de verificación. No se consultó ni se borró nada; revisarlo requiere autorización.
+- La copia `..\baseline` (worktree en `592f43c`) es anterior a esta sesión.
+
 
 ## 0. Estado final (CI en verde)
 

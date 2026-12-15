@@ -1,5 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AgentsPage from "../src/pages/private/AgentsPage";
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -57,6 +56,7 @@ async function authenticatedBuild() {
 }
 
 beforeEach(() => {
+  jest.clearAllMocks();
   jest.mocked(ai.getAiConsent).mockResolvedValue({
     available: true,
     granted: true,
@@ -82,7 +82,7 @@ beforeEach(() => {
   jest.mocked(finance.listExpenses).mockResolvedValue({ expenses: [] });
 });
 
-it("presenta los ocho agentes y requiere sesión de asegurado", async () => {
+async function renderCatalog() {
   const built = await authenticatedBuild();
   render(
     <AuthProvider coordinator={built.coordinator}>
@@ -91,73 +91,66 @@ it("presenta los ocho agentes y requiere sesión de asegurado", async () => {
       </MemoryRouter>
     </AuthProvider>,
   );
-  for (const name of [
-    "PolicyReader",
-    "CoverageAI",
-    "ExclusionAI",
-    "CostAdvisor",
-    "ClaimAssistant",
-    "DocumentCheck",
-    "FinancialInsights",
-    "SeguroChat",
-  ])
-    expect(await screen.findByRole("heading", { name })).toBeInTheDocument();
-  expect(screen.getAllByText(/Entrada:/)).toHaveLength(8);
-  await waitFor(() =>
-    expect(insurance.getPolicy).toHaveBeenCalledWith(
-      target.policyId,
-      expect.any(String),
+  await screen.findByText("Aún no hay ejecuciones registradas.");
+}
+
+const NAMES = [
+  "PolicyReader",
+  "CoverageAI",
+  "ExclusionAI",
+  "DocumentCheck",
+  "FinancialInsights",
+  "CostAdvisor",
+  "ClaimAssistant",
+  "SeguroChat",
+];
+
+it("orienta sobre los ocho agentes en los tres grupos, con enlace a cada uno", async () => {
+  await renderCatalog();
+  for (const name of ["Motores internos", "Híbridos guiados", "Conversacional"])
+    expect(screen.getByRole("heading", { level: 2, name })).toBeInTheDocument();
+  expect(
+    screen
+      .getAllByRole("heading", { level: 3 })
+      .map((heading) => heading.textContent),
+  ).toEqual(NAMES);
+  for (const text of [/Entrada:/, /Salida:/, /Cuándo actúa:/])
+    expect(screen.getAllByText(text)).toHaveLength(8);
+  expect(
+    screen.getByRole("link", { name: "Abrir CoverageAI" }),
+  ).toHaveAttribute("href", "/asegurado/agentes/coverage_ai");
+  expect(
+    screen.getByRole("link", { name: "Abrir SeguroChat" }),
+  ).toHaveAttribute("href", "/asegurado/copilot");
+  const card = within(screen.getByRole("region", { name: "CostAdvisor" }));
+  expect(
+    card.getByRole("link", { name: "Ir a Estimar costos" }),
+  ).toHaveAttribute("href", "/asegurado/estimar-costos");
+  expect(
+    within(screen.getByRole("region", { name: "SeguroChat" })).getAllByRole(
+      "link",
     ),
-  );
+  ).toHaveLength(1);
 });
 
-it("no muestra opciones de ejecución para terceros: usa solo pólizas, trámites y gastos propios", async () => {
-  const built = await authenticatedBuild();
-  render(
-    <AuthProvider coordinator={built.coordinator}>
-      <MemoryRouter>
-        <AgentsPage />
-      </MemoryRouter>
-    </AuthProvider>,
-  );
-  expect(
-    await screen.findByRole("heading", { name: "Agentes IA" }),
-  ).toBeInTheDocument();
+it("no tiene formularios ni consentimiento y solo lee las ejecuciones", async () => {
+  await renderCatalog();
+  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  expect(screen.queryByRole("main")).toBeNull();
   expect(screen.queryByText(/tercero|otro titular/i)).not.toBeInTheDocument();
-  expect(
-    screen.getByText(/mismo cálculo que Estimar costos/i),
-  ).toBeInTheDocument();
-});
-
-it("envía una pregunta de cobertura y muestra abstención/cita y modo del resultado", async () => {
-  const user = userEvent.setup();
-  const built = await authenticatedBuild();
-  jest.mocked(ai.askCoverage).mockResolvedValue({
-    status: "insufficient_info",
-    mode: "simulated",
-    result: { points: [], notFound: [], needsConfirmation: [] },
-    disclaimer: "Orientación informativa.",
-  });
-  render(
-    <AuthProvider coordinator={built.coordinator}>
-      <MemoryRouter>
-        <AgentsPage />
-      </MemoryRouter>
-    </AuthProvider>,
-  );
-  const card = await screen.findByRole("region", { name: "CoverageAI" });
-  await user.type(
-    within(card).getByLabelText("Pregunta sobre su póliza"),
-    "¿Qué cubre mi póliza?",
-  );
-  await user.click(within(card).getByRole("button", { name: "Ejecutar" }));
-  expect(
-    await screen.findByText(/Información insuficiente; se abstuvo/),
-  ).toBeInTheDocument();
-  expect(screen.getByText(/Resultado simulado/)).toBeInTheDocument();
-  expect(ai.askCoverage).toHaveBeenCalledWith(
-    expect.any(String),
-    target,
-    "¿Qué cubre mi póliza?",
-  );
+  expect(ai.listInteractions).toHaveBeenCalledTimes(1);
+  for (const call of [
+    ai.getAiConsent,
+    ai.analyzePolicy,
+    ai.askCoverage,
+    ai.askExclusions,
+    ai.createConversation,
+    ai.sendMessage,
+    insurance.listPolicies,
+    claims.listClaims,
+    finance.listExpenses,
+  ])
+    expect(call).not.toHaveBeenCalled();
 });

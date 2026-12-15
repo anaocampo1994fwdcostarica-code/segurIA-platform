@@ -1,5 +1,5 @@
 // M05 está disponible solo para el asegurado.
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
 import { AppRoutes } from "../src/routes/AppRoutes";
@@ -15,7 +15,10 @@ jest.mock("../src/pages/private/PoliciesPage", () => ({
   PolicyDetailPage: () => null,
 }));
 
-function renderAs(role: UserRole) {
+function renderAs(
+  role: UserRole,
+  path = "/asegurado/agentes?agent=cost_advisor",
+) {
   const built = build();
   built.api.refreshSession.mockImplementation(async () =>
     session({ user: { id: "u-1", fullName: "Persona Sintética", role } }),
@@ -23,7 +26,7 @@ function renderAs(role: UserRole) {
   built.api.getMe.mockResolvedValue({ user: { ...identity, role } });
   render(
     <AuthProvider coordinator={built.coordinator}>
-      <MemoryRouter initialEntries={["/asegurado/agentes?agent=cost_advisor"]}>
+      <MemoryRouter initialEntries={[path]}>
         <AppRoutes />
       </MemoryRouter>
     </AuthProvider>,
@@ -40,14 +43,16 @@ it("muestra el catálogo de agentes al asegurado y el menú lo enlaza", async ()
   expect(
     screen.getByRole("heading", { name: "PolicyReader" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Agentes IA" })).toHaveAttribute(
-    "href",
-    "/asegurado/agentes",
+  const nav = within(
+    screen.getByRole("navigation", { name: "Navegación privada" }),
   );
-  expect(screen.getByRole("link", { name: "SeguroChat" })).toHaveAttribute(
-    "href",
-    "/asegurado/copilot",
+  expect(nav.getByRole("button", { name: "Agentes IA" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
   );
+  expect(
+    nav.getByRole("link", { name: "Catálogo de agentes" }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 it("no abre la ruta a otros roles", async () => {
@@ -58,4 +63,15 @@ it("no abre la ruta a otros roles", async () => {
   expect(
     screen.queryByRole("heading", { name: "Agentes IA" }),
   ).not.toBeInTheDocument();
+});
+
+it("abre la página propia de un agente desde su ruta", async () => {
+  renderAs("insured", "/asegurado/agentes/coverage_ai");
+  expect(
+    await screen.findByRole("heading", { level: 1, name: "CoverageAI" }),
+  ).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "CoverageAI" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
 });

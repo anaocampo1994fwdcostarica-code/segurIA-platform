@@ -44,8 +44,21 @@ M05 (`/asegurado/agentes`) es un catálogo de orientación y acceso a los ocho a
 
 ## Evidencia del repositorio
 
-- Catálogo y formularios: `frontend/src/pages/private/AgentsPage.tsx`.
+- Catálogo: `frontend/src/pages/private/AgentsPage.tsx`; página y formulario por agente: `frontend/src/pages/private/AgentPage.tsx` y `frontend/src/components/agents/`; botón flotante: `frontend/src/components/intelligence/FloatingSeguroChat.tsx` (enmienda 1).
 - Activadores y cadena de negocio: `backend/src/modules/insurance-intelligence/orchestration/triggers.js`.
 - Protección, validación y lectura del propio contexto: `business.routes.js`, `business.schema.js`, `business.service.js` y los manejadores de `orchestration/handlers/`.
 - Restricciones de cita y abstención: `agents/outcome.js` y `agents/sources.js`.
 - Detalle técnico y pruebas: `docs/arquitectura/28-motor-interno-de-agentes.md` y `docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md`.
+
+## Enmienda 1 (2026-12-14) · Un espacio por agente y SeguroChat flotante
+
+Estado: **Aceptada** por la responsable del proyecto.
+
+- El menú lateral del asegurado muestra «Agentes IA» como grupo desplegable con «Catálogo de agentes» y los ocho agentes por su nombre técnico. Con el menú contraído es un enlace al catálogo. La opción suelta «SeguroChat» del menú se retira: queda dentro del grupo y en el botón flotante. Al estar en `/asegurado/copilot`, el grupo se muestra abierto y marca esa opción.
+- Siete agentes tienen página propia en `/asegurado/agentes/:agentId`, con su formulario o acción guiada, su consentimiento y sus ejecuciones recientes. SeguroChat se atiende en `/asegurado/copilot`; `/asegurado/agentes/seguro_chat` redirige allí.
+- M05 (`/asegurado/agentes`) queda como catálogo de orientación, agrupado según las tres clases, sin formularios, selector de póliza ni consentimiento; las ejecuciones recientes son de solo lectura.
+- El portal del asegurado tiene un botón flotante de SeguroChat, apilado sobre el de accesibilidad, solo con la conversación y con el mismo consentimiento que la página. No consulta nada hasta que se abre; en móvil o con texto ampliado lleva a la página.
+- Navegar, abrir una página o recargar no llama al proveedor de IA: solo una acción explícita de la persona ejecuta un agente.
+- No cambian la clasificación funcional, los activadores del ADR 0034, los endpoints ni los permisos.
+
+Esta enmienda precisa dónde están los formularios que la decisión original y sus consecuencias ubicaban en M05.

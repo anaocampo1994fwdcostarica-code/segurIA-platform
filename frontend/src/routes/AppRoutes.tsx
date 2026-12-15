@@ -44,6 +44,7 @@ import PolicyBenefitsPage from "../pages/private/PolicyBenefitsPage";
 import CostEstimatePage from "../pages/private/CostEstimatePage";
 import PreAnalysisPage from "../pages/private/PreAnalysisPage";
 import AgentsPage from "../pages/private/AgentsPage";
+import AgentPage from "../pages/private/AgentPage";
 import type { UserRole } from "../types/auth";
 import { ROLE_ROUTES, type RolePath } from "./roleRoutes";
 
@@ -60,6 +61,7 @@ const ROLE_PAGES: Record<RolePath, ReactElement> = {
   "/asegurado/reembolsos": <ClaimsPage />,
   "/asegurado/finanzas": <FinancePage />,
   "/asegurado/agentes": <AgentsPage />,
+  "/asegurado/agentes/:agentId": <AgentPage />,
   "/asegurado/polizas/:policyId": <PolicyDetailPage />,
   "/asegurado/polizas/:policyId/analisis": <PolicyAnalysisPage />,
   "/asegurado/copilot": <CopilotPage />,

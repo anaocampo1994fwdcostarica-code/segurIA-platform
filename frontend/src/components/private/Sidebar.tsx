@@ -1,7 +1,7 @@
 // Menú lateral de los portales privados. En escritorio es fijo y puede contraerse; en
 // pantallas angostas es un panel modal (el foco y el bloqueo los gestiona PrivateLayout).
-import { useId, type Ref } from "react";
-import { NavLink } from "react-router-dom";
+import { useId, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import { Logo } from "../design-system";
 import type { UserRole } from "../../types/auth";
 import Icon, { type IconName } from "./Icon";
@@ -38,6 +38,74 @@ function SidebarLink({
           </span>
         )}
       </NavLink>
+    </li>
+  );
+}
+
+/** Grupo desplegable (patrón disclosure): se abre solo al entrar en su sección. */
+function SidebarDisclosure({
+  item,
+  onNavigate,
+}: {
+  item: NavItem;
+  onNavigate: () => void;
+}) {
+  const { pathname } = useLocation();
+  // SeguroChat vive fuera de la sección (/asegurado/copilot), pero es una de sus opciones.
+  const inSection =
+    pathname === item.to ||
+    pathname.startsWith(`${item.to}/`) ||
+    Boolean(item.children?.some((child) => child.to === pathname));
+  const [open, setOpen] = useState(inSection);
+  const [wasInSection, setWasInSection] = useState(inSection);
+  const listId = useId();
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  if (wasInSection !== inSection) {
+    setWasInSection(inSection);
+    setOpen(inSection);
+  }
+  // Escape pliega el grupo; solo entonces se detiene, para no cerrar también el panel móvil.
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !open) return;
+    event.stopPropagation();
+    setOpen(false);
+    buttonRef.current?.focus();
+  }
+  return (
+    <li>
+      <button
+        ref={buttonRef}
+        type="button"
+        className={`sidebar-item sidebar-item--disclosure${inSection ? " sidebar-item--section" : ""}`}
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen((value) => !value)}
+        onKeyDown={onKeyDown}
+      >
+        <Icon name={item.icon} />
+        <span className="sidebar-item__label">{item.label}</span>
+      </button>
+      <ul
+        id={listId}
+        className="sidebar-submenu"
+        aria-label={item.label}
+        hidden={!open}
+      >
+        {open &&
+          item.children?.map((child) => (
+            <li key={child.to}>
+              <NavLink
+                className="sidebar-item sidebar-item--child"
+                to={child.to}
+                end={child.end}
+                onClick={onNavigate}
+                onKeyDown={onKeyDown}
+              >
+                <span className="sidebar-item__label">{child.label}</span>
+              </NavLink>
+            </li>
+          ))}
+      </ul>
     </li>
   );
 }
@@ -143,18 +211,27 @@ export default function Sidebar({
                 {group.title}
               </p>
               <ul aria-labelledby={`${groupId}-${index}`}>
-                {group.items.map((item) => (
-                  <SidebarLink
-                    key={`${item.to}:${item.label}`}
-                    item={item}
-                    onNavigate={onNavigate}
-                    unread={
-                      item.to === "/asegurado/notificaciones"
-                        ? unread
-                        : undefined
-                    }
-                  />
-                ))}
+                {group.items.map((item) =>
+                  // Con el menú contraído el grupo es un enlace a su primera pantalla.
+                  item.children && (drawer || !collapsed) ? (
+                    <SidebarDisclosure
+                      key={`${item.to}:${item.label}`}
+                      item={item}
+                      onNavigate={onNavigate}
+                    />
+                  ) : (
+                    <SidebarLink
+                      key={`${item.to}:${item.label}`}
+                      item={item}
+                      onNavigate={onNavigate}
+                      unread={
+                        item.to === "/asegurado/notificaciones"
+                          ? unread
+                          : undefined
+                      }
+                    />
+                  ),
+                )}
               </ul>
             </div>
           ))}

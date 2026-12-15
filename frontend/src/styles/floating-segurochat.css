@@ -1,0 +1,144 @@
+/* SeguroChat flotante: apilado 12px encima del botón de accesibilidad (mismos márgenes y
+ * corte de 40rem que .a11y-button). El contenedor es absoluto y sin z-index: no ocupa celda
+ * en la rejilla del portal ni crea un contexto de apilamiento. */
+.floating-chat {
+  position: absolute;
+}
+.floating-chat__button,
+.floating-chat__window {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 56px + 12px);
+  z-index: 49;
+}
+.floating-chat__button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  color: #fff;
+  background: var(--color-navy);
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 4px 16px rgb(7 7 92 / 0.28);
+  cursor: pointer;
+}
+.floating-chat__button .ui-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+}
+.floating-chat__button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.floating-chat__window {
+  display: flex;
+  flex-direction: column;
+  width: min(27rem, calc(100vw - 32px));
+  height: min(42rem, calc(100dvh - 8.5rem));
+  overflow: hidden;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 0.75rem 3rem rgb(7 7 92 / 0.3);
+}
+.floating-chat__window[hidden] {
+  display: none;
+}
+/* El diálogo de consentimiento debe quedar por encima de todos los botones flotantes. */
+.floating-chat__window:has(.chat-consent-backdrop) {
+  z-index: 100;
+}
+.floating-chat__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  color: #fff;
+  background: var(--color-navy);
+}
+.floating-chat__header h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1rem;
+}
+.floating-chat__header button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: #fff;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.floating-chat__header button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -3px;
+}
+.floating-chat__notice {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+/* La conversación ocupa la ventana: una columna y la lista como cajón, a cualquier ancho. */
+.floating-chat .assistant-shell {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  height: auto;
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+}
+.floating-chat .assistant-side {
+  display: none;
+}
+.floating-chat .assistant-shell--open .assistant-side {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  padding-top: 3.5rem;
+  border: 0;
+}
+.floating-chat .assistant-drawer-toggle {
+  display: block;
+}
+.floating-chat .assistant-main__head {
+  grid-template-columns: minmax(0, 1fr);
+}
+.floating-chat .assistant-suggestions {
+  grid-template-columns: minmax(0, 1fr);
+}
+/* Título y descripción en dos líneas, como en la página de SeguroChat. */
+.floating-chat .assistant-suggestions button {
+  display: grid;
+  gap: 0.3rem;
+}
+.floating-chat .assistant-suggestions small {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+/* Hueco al final de la página para los dos botones apilados. */
+.private-layout:has(.floating-chat__button) .private-main {
+  padding-bottom: 10rem;
+}
+
+@media (max-width: 40rem) {
+  .floating-chat__button {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 48px + 12px);
+    width: 48px;
+    height: 48px;
+  }
+  /* La barra fija de «Mis documentos» mide unos 80px: el botón queda por encima. */
+  .private-layout:has(.dl-bar) .floating-chat__button {
+    bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88px);
+  }
+}
