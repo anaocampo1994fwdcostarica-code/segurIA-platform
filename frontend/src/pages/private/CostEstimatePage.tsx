@@ -6,6 +6,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import CostWorkspace from "../../components/cost/CostWorkspace";
+import { ScreenHeader } from "../../components/design-system";
 import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useResource } from "../../hooks/useResource";
 import * as costs from "../../services/costService";
@@ -80,11 +81,11 @@ export default function CostEstimatePage() {
 
   return (
     <main className="insurance-page phase-page cost-page">
-      <h1>Estimar costos</h1>
-      <p className="cost-lead">
-        Descubra cuánto podría cubrir su seguro antes de recibir atención
-        médica.
-      </p>
+      <ScreenHeader
+        title="Estimar costos"
+        description="Descubra cuánto podría cubrir su seguro antes de recibir atención médica."
+        icon="₡"
+      />
       {setup?.demo && <p className="cost-fine">Ejemplo con datos ficticios</p>}
       {list.error && <p role="alert">{list.error}</p>}
       {!policies && !list.error && <p role="status">Cargando sus seguros…</p>}

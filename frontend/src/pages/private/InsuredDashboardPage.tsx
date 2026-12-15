@@ -7,7 +7,7 @@ import ActivePolicies from "../../components/dashboard/ActivePolicies";
 import ClaimStatusPanel from "../../components/dashboard/ClaimStatusPanel";
 import RecentClaims from "../../components/dashboard/RecentClaims";
 import TrendPanel from "../../components/dashboard/TrendPanel";
-import { Card } from "../../components/design-system";
+import { Card, ScreenHeader } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
 import Icon, { type IconName } from "../../components/private/Icon";
 import { useResource } from "../../hooks/useResource";
@@ -28,7 +28,7 @@ export default function InsuredDashboardPage() {
   if (!dashboard)
     return (
       <div className="phase-page dashboard-page">
-        <h1>Mi resumen</h1>
+        <ScreenHeader title="Mi resumen" />
         <LoadState
           error={resource.error}
           label="Cargando su información"
@@ -39,20 +39,13 @@ export default function InsuredDashboardPage() {
 
   return (
     <div className="phase-page dashboard-page insured-dashboard">
-      <header className="dash-hero">
-        <div>
-          <h1>
-            {user?.fullName ? `¡Bienvenida, ${user.fullName}!` : "¡Bienvenida!"}
-          </h1>
-          <p>
-            Conozca el estado de sus seguros, gastos y reembolsos en un solo
-            lugar.
-          </p>
-        </div>
-        <span className="dash-hero__shield">
-          <Icon name="policy" />
-        </span>
-      </header>
+      <ScreenHeader
+        title={
+          user?.fullName ? `¡Bienvenida, ${user.fullName}!` : "¡Bienvenida!"
+        }
+        description="Conozca el estado de sus seguros, gastos y reembolsos en un solo lugar."
+        icon={<Icon name="policy" />}
+      />
       <Indicators dashboard={dashboard} />
       <div className="dash-row dash-row--charts">
         <TrendPanel finance={dashboard.finance} />

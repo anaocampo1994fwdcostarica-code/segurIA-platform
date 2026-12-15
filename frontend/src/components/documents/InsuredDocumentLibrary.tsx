@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert } from "../design-system";
+import { Alert, Notice, ScreenHeader } from "../design-system";
 import LoadState from "../intelligence/LoadState";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -374,11 +374,11 @@ export default function InsuredDocumentLibrary() {
   return (
     <div className="insurance-page dl-root">
       <header className="dl-header">
-        <h1>Mis documentos</h1>
-        <p className="dl-lead">
-          Una sus facturas e informes médicos en un solo PDF, revíselo y
-          descárguelo. Asociarlo a un reembolso es opcional.
-        </p>
+        <ScreenHeader
+          title="Mis documentos"
+          description="Una sus facturas e informes médicos en un solo PDF, revíselo y descárguelo. Asociarlo a un reembolso es opcional."
+          icon="▧"
+        />
         <p className="dl-note">
           Formatos permitidos: PDF, JPG, JPEG y PNG. Máximo {MAX_FILE_LABEL} por
           archivo.
@@ -467,7 +467,7 @@ export default function InsuredDocumentLibrary() {
           <ExpedientSteps />
         </div>
 
-        {notice && <Alert tone={notice.tone}>{notice.text}</Alert>}
+        {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
         <div className="dl-workspace">
           <div className="dl-list-column">
