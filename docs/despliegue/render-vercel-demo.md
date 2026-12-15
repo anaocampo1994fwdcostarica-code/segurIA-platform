@@ -19,6 +19,9 @@ La plantilla reproducible es [`vercel.json.example`](vercel.json.example): al co
 de Render se copia como `frontend/vercel.json` sustituyendo el marcador. No se versiona un destino
 ficticio como configuración activa.
 
+El 15/12/2026 se versionó `frontend/vercel.json` con el hostname real del servicio de Render
+(`seguria-platform.onrender.com`, que no es un secreto); si el servicio cambia de nombre, hay que actualizarlo.
+
 ## Compatibilidad confirmada
 
 Render ofrece Web Services gratuitos, pero los suspende tras 15 minutos sin tráfico y el
