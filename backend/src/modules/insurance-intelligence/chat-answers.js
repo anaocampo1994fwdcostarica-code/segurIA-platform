@@ -728,4 +728,10 @@ async function answerFromData(ctx, { version, message, previousUserMessages = []
   };
 }
 
-module.exports = { answerFromData };
+/** La pregunta no nombra un tema concreto: pide la lista completa. */
+const isGeneralQuestion = (message) => {
+  const intent = detectIntent(message);
+  return intent && !intent.service && !subjects(message).length ? intent.intent : null;
+};
+
+module.exports = { answerFromData, isGeneralQuestion };
