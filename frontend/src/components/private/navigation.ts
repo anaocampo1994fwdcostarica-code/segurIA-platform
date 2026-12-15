@@ -1,10 +1,7 @@
 // Módulos del menú lateral por rol, agrupados. Solo presentación: las rutas las definen
 // roleRoutes/AppRoutes y las protege RequireRole.
 import type { UserRole } from "../../types/auth";
-develop
 import { AGENTS_PATH, AI_BADGE_LABEL } from "../agents/catalog";
-import { AGENTS, AGENTS_PATH, CHAT_PATH, agentPath } from "../agents/catalog";
-main
 import type { IconName } from "./Icon";
 
 export interface NavItem {
@@ -73,15 +70,10 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     {
       title: "Orientación",
       items: [
-        develop
         {
           ...item(AGENTS_PATH, "Asistentes de IA", "sparkles"),
           badge: AI_BADGE_LABEL,
         },
-
-        agentsMenu,
-        item(CHAT_PATH, "SeguroChat", "copilot"),
-    main
         item("/asegurado/conocimiento", "Centro de ayuda", "knowledge"),
       ],
     },
