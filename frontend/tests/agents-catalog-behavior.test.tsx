@@ -330,6 +330,34 @@ describe("PolicyReader", () => {
 
 describe("CoverageAI y ExclusionAI", () => {
   const point = { statement: "Se cubre la hospitalización", citations: [] };
+
+  test("el resultado aparece dentro de la tarjeta ejecutada y la pantalla se desplaza a él", async () => {
+    const scrollIntoView = jest.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    jest.mocked(ai.askExclusions).mockResolvedValue({
+      status: "answered",
+      mode: "simulated",
+      result: { points: [point], notFound: [], needsConfirmation: [] },
+    } as never);
+    await renderPage();
+    await userEvent.type(
+      within(card("ExclusionAI")).getByLabelText("Pregunta sobre su póliza"),
+      "¿Qué excluye?",
+    );
+    await run("ExclusionAI");
+    expect(
+      await within(card("ExclusionAI")).findByRole("heading", {
+        name: "Resultado: ExclusionAI",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(card("CoverageAI")).queryByRole("heading", {
+        name: /^Resultado:/,
+      }),
+    ).toBeNull();
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+  });
+
   test("ExclusionAI consulta exclusiones con la pregunta y muestra lo no encontrado", async () => {
     jest.mocked(ai.askExclusions).mockResolvedValue({
       status: "answered",

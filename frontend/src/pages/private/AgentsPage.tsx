@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAction } from "../../hooks/useAction";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
@@ -205,6 +205,13 @@ export default function AgentsPage() {
   const [result, setResult] = useState<Result | null>(null);
   const [conversationId, setConversationId] = useState("");
   const action = useAction();
+  // El resultado y el error se muestran en la tarjeta del agente que se ejecutó.
+  const [activeAgent, setActiveAgent] = useState("");
+  const resultRef = useRef<HTMLDivElement>(null);
+  const shownAgent = result?.agent;
+  useEffect(() => {
+    if (shownAgent) resultRef.current?.scrollIntoView?.({ block: "nearest" });
+  }, [shownAgent]);
   const interactions = useResource(
     ai.listInteractions,
     "No pudimos cargar el estado de las ejecuciones.",
@@ -224,6 +231,7 @@ export default function AgentsPage() {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setResult(null);
+    setActiveAgent(agent);
     const done = (
       status: string,
       mode: string,
@@ -334,6 +342,146 @@ export default function AgentsPage() {
 
   const claimsList = ownClaims.data?.claims ?? [];
   const expenses = ownExpenses.data?.expenses ?? [];
+  const resultPanel = result && (
+    <div ref={resultRef} className="agent-result" aria-live="polite">
+      <h3>
+        Resultado: {catalog.find((item) => item.id === result.agent)?.name}
+      </h3>
+      <p>
+        Estado: {statusLabel(result.status)}
+        {result.createdAt
+          ? ` · Fecha: ${formatDateTime(result.createdAt)}`
+          : " · Fecha no disponible"}
+        {result.mode === "simulated"
+          ? " · Resultado simulado"
+          : result.mode === "none"
+            ? " · Cálculo sin modelo"
+            : ""}
+      </p>
+      {result.agent === "policy_reader" && (
+        <>
+          {(result.data as Analysis).summary.map((item, i) => (
+            <p key={i}>
+              {item.statement} · Páginas{" "}
+              {(item.pages ?? []).join(", ") || "No consta"}
+            </p>
+          ))}
+          {(result.data as Analysis).clauses.some(
+            (clause) => clause.quoteVerified,
+          ) ? (
+            <ul aria-label="Citas verificadas">
+              {(result.data as Analysis).clauses
+                .filter((clause) => clause.quoteVerified)
+                .map((clause) => (
+                  <li key={clause.id}>
+                    {clause.title}: {clause.quote} · Página {clause.pageNumber}
+                    {clause.sectionRef ? ` · ${clause.sectionRef}` : ""}
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p>No se encontró una cita verificable para mostrar.</p>
+          )}
+          {(result.data as Analysis).status === "succeeded" && (
+            <Link to={`/asegurado/polizas/${policyId}/analisis`}>
+              Ver análisis completo
+            </Link>
+          )}
+        </>
+      )}
+      {result.agent === "coverage_ai" || result.agent === "exclusion_ai" ? (
+        <>
+          <p>
+            {(result.data as ai.Answer).status === "insufficient_info"
+              ? "No hay información suficiente en las cláusulas confirmadas; el agente se abstuvo."
+              : ""}
+          </p>
+          <PointsList
+            points={(result.data as ai.Answer).result.points}
+            target={target}
+            label="Respuesta"
+          />
+          {(result.data as ai.Answer).result.notFound.map((item) => (
+            <p key={item}>No encontrado en el documento: {item}</p>
+          ))}
+        </>
+      ) : null}
+      {result.agent === "document_check" ||
+      result.agent === "claim_assistant" ||
+      result.agent === "financial_insights" ? (
+        <InsightResult view={result.data as InsightView<unknown>} />
+      ) : null}
+      {result.agent === "cost_advisor" && (
+        <>
+          {(
+            result.data as InsightView<{
+              calculation:
+                | import("../../services/intelligenceService").CostCalculation
+                | null;
+              missingParameters?: string[];
+              explanation: Array<{
+                statement: string;
+                citations: Parameters<typeof Citations>[0]["citations"];
+              }> | null;
+            }>
+          ).data?.calculation ? (
+            <CostBreakdown
+              calculation={
+                (
+                  result.data as InsightView<{
+                    calculation: import("../../services/intelligenceService").CostCalculation;
+                  }>
+                ).data!.calculation!
+              }
+            />
+          ) : (
+            <p role="status">
+              No se puede estimar con la información confirmada. Faltan:{" "}
+              {(
+                (
+                  result.data as InsightView<{
+                    missingParameters?: string[];
+                  }>
+                ).data?.missingParameters ?? []
+              ).join(", ") || "datos de la póliza"}
+              .
+            </p>
+          )}
+          <PointsList
+            points={
+              (
+                result.data as InsightView<{
+                  explanation: Array<{
+                    statement: string;
+                    citations: Parameters<typeof Citations>[0]["citations"];
+                  }> | null;
+                }>
+              ).data?.explanation ?? []
+            }
+            label="Explicación"
+          />
+        </>
+      )}
+      {result.agent === "seguro_chat" && (
+        <>
+          <p>{(result.data as ChatReply).text ?? ""}</p>
+          {(result.data as ChatReply).result.points.map((point, i) => (
+            <div key={i}>
+              <p>{point.statement}</p>
+              <Citations citations={point.citations} target={target} />
+            </div>
+          ))}
+          {(result.data as ChatReply).result.notFound.map((item) => (
+            <p key={item}>No encontrado en el documento: {item}</p>
+          ))}
+          {(result.data as ChatReply).clarification && (
+            <p>{(result.data as ChatReply).clarification}</p>
+          )}
+        </>
+      )}
+    </div>
+  );
+
   return (
     <main className="insurance-page phase-page">
       <p className="private-portal__eyebrow">Mis seguros</p>
@@ -491,152 +639,15 @@ export default function AgentsPage() {
                       : "Ejecutar"}
                   </Button>
                 </form>
+                {activeAgent === agent.id && action.error && (
+                  <Alert tone="error">{action.error}</Alert>
+                )}
+                {result?.agent === agent.id && resultPanel}
               </Card>
             ))}
           </div>
         )}
       </ConsentGate>
-      {action.error && <Alert tone="error">{action.error}</Alert>}
-      {result && (
-        <Card aria-live="polite">
-          <h2>
-            Resultado: {catalog.find((item) => item.id === result.agent)?.name}
-          </h2>
-          <p>
-            Estado: {statusLabel(result.status)}
-            {result.createdAt
-              ? ` · Fecha: ${formatDateTime(result.createdAt)}`
-              : " · Fecha no disponible"}
-            {result.mode === "simulated"
-              ? " · Resultado simulado"
-              : result.mode === "none"
-                ? " · Cálculo sin modelo"
-                : ""}
-          </p>
-          {result.agent === "policy_reader" && (
-            <>
-              {(result.data as Analysis).summary.map((item, i) => (
-                <p key={i}>
-                  {item.statement} · Páginas{" "}
-                  {(item.pages ?? []).join(", ") || "No consta"}
-                </p>
-              ))}
-              {(result.data as Analysis).clauses.some(
-                (clause) => clause.quoteVerified,
-              ) ? (
-                <ul aria-label="Citas verificadas">
-                  {(result.data as Analysis).clauses
-                    .filter((clause) => clause.quoteVerified)
-                    .map((clause) => (
-                      <li key={clause.id}>
-                        {clause.title}: {clause.quote} · Página{" "}
-                        {clause.pageNumber}
-                        {clause.sectionRef ? ` · ${clause.sectionRef}` : ""}
-                      </li>
-                    ))}
-                </ul>
-              ) : (
-                <p>No se encontró una cita verificable para mostrar.</p>
-              )}
-              {(result.data as Analysis).status === "succeeded" && (
-                <Link to={`/asegurado/polizas/${policyId}/analisis`}>
-                  Ver análisis completo
-                </Link>
-              )}
-            </>
-          )}
-          {result.agent === "coverage_ai" || result.agent === "exclusion_ai" ? (
-            <>
-              <p>
-                {(result.data as ai.Answer).status === "insufficient_info"
-                  ? "No hay información suficiente en las cláusulas confirmadas; el agente se abstuvo."
-                  : ""}
-              </p>
-              <PointsList
-                points={(result.data as ai.Answer).result.points}
-                target={target}
-                label="Respuesta"
-              />
-              {(result.data as ai.Answer).result.notFound.map((item) => (
-                <p key={item}>No encontrado en el documento: {item}</p>
-              ))}
-            </>
-          ) : null}
-          {result.agent === "document_check" ||
-          result.agent === "claim_assistant" ||
-          result.agent === "financial_insights" ? (
-            <InsightResult view={result.data as InsightView<unknown>} />
-          ) : null}
-          {result.agent === "cost_advisor" && (
-            <>
-              {(
-                result.data as InsightView<{
-                  calculation:
-                    | import("../../services/intelligenceService").CostCalculation
-                    | null;
-                  missingParameters?: string[];
-                  explanation: Array<{
-                    statement: string;
-                    citations: Parameters<typeof Citations>[0]["citations"];
-                  }> | null;
-                }>
-              ).data?.calculation ? (
-                <CostBreakdown
-                  calculation={
-                    (
-                      result.data as InsightView<{
-                        calculation: import("../../services/intelligenceService").CostCalculation;
-                      }>
-                    ).data!.calculation!
-                  }
-                />
-              ) : (
-                <p role="status">
-                  No se puede estimar con la información confirmada. Faltan:{" "}
-                  {(
-                    (
-                      result.data as InsightView<{
-                        missingParameters?: string[];
-                      }>
-                    ).data?.missingParameters ?? []
-                  ).join(", ") || "datos de la póliza"}
-                  .
-                </p>
-              )}
-              <PointsList
-                points={
-                  (
-                    result.data as InsightView<{
-                      explanation: Array<{
-                        statement: string;
-                        citations: Parameters<typeof Citations>[0]["citations"];
-                      }> | null;
-                    }>
-                  ).data?.explanation ?? []
-                }
-                label="Explicación"
-              />
-            </>
-          )}
-          {result.agent === "seguro_chat" && (
-            <>
-              <p>{(result.data as ChatReply).text ?? ""}</p>
-              {(result.data as ChatReply).result.points.map((point, i) => (
-                <div key={i}>
-                  <p>{point.statement}</p>
-                  <Citations citations={point.citations} target={target} />
-                </div>
-              ))}
-              {(result.data as ChatReply).result.notFound.map((item) => (
-                <p key={item}>No encontrado en el documento: {item}</p>
-              ))}
-              {(result.data as ChatReply).clarification && (
-                <p>{(result.data as ChatReply).clarification}</p>
-              )}
-            </>
-          )}
-        </Card>
-      )}
       <section aria-labelledby="runs-title">
         <h2 id="runs-title">Ejecuciones recientes</h2>
         {interactions.data?.interactions.slice(0, 8).map((run: Interaction) => (
