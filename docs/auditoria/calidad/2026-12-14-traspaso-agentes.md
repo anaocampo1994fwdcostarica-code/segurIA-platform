@@ -4,6 +4,41 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 
 **Léase primero «Cierre de la noche del 14 al 15/12».** La sección 0 y las siguientes se conservan como historial: donde digan otra cosa sobre ramas, PR, Supabase o la letra g, manda el cierre.
 
+## Cambio de plan del 15/12: el rediseño lo hace Codex
+
+**Decisión de la responsable (15/12):** el rediseño visual (Bloque 1 en adelante) lo implementa **Codex** en `feature/rediseno-portal`. Claude Code **no implementa nada del Bloque 1 ni toca esa rama**; Claude Code se dedica al despliegue con `docs/despliegue/guion-15-diciembre.md`. Cualquier cambio de código para el despliegue va en una rama `fix/*` desde `main` y llega a `main` por PR, nunca en `feature/rediseno-portal`.
+
+### Estado de `feature/rediseno-portal` (publicada, sin PR)
+
+- Sale de `origin/main` (`3ad2dc5`, con la letra g y el respaldo ya fusionados; CI de `main` en verde, corrida 160).
+- Un commit propio: `10c9e78` «feat(agentes): nombres cortos en español en el submenú con el nombre técnico debajo». Cambia solo el submenú «Agentes IA» (campo `title` del catálogo, `navigation.ts`, `Sidebar.tsx`, `private-shell.css`), añade la **enmienda 2 al ADR 0038** y actualiza dos archivos de pruebas. La suite del frontend quedó en verde (83 suites, 896 pruebas, ramas 81,1 %).
+- Se resolvió allí la contradicción entre el ADR 0038 y el documento del rediseño: nombres cortos en español con el nombre técnico debajo (12 px; SeguroChat no lo repite), SeguroChat dentro del desplegable y en el botón flotante, nunca suelto. Los **nombres largos** («Consultar coberturas y beneficios», etc.) quedan para los **títulos de página** de cada agente y del catálogo (Bloque 2).
+- Pendiente aparte (no es del rediseño): `fix/` para que el chat flotante respete `?policyId=`/`?versionId=` y para que Escape lo cierre con el foco fuera. El caso de que el chat descarte la conversación al cambiar de ruta ya quedó anotado en el ADR 0038 (enmienda 2).
+
+### Plan del arquitecto para el Bloque 1 (solo lectura; nada implementado)
+
+- **Tokens** en `frontend/src/styles/tokens.css`, todos alias `var()`/`color-mix()` de los semánticos existentes (así heredan oscuro, alto contraste y daltonismo sin tocar `accessibility*.css`): escala `--text-xs … --text-xl`, `--text-screen-title`, `--text-metric`, `--control-height-sm`, `--icon-sm/md/lg`, `--line-hairline`, `--line-control`, `--surface-page`, `--surface-selected` (= `--color-info-surface`), `--surface-header-row`, `--surface-icon`, `--row-hover`, `--shadow-none`.
+- **Hoja nueva** `frontend/src/styles/portal-ui.css`, importada en `main.tsx` después de `dashboard.css` y **antes** de `accessibility.css`. Sin sombras decorativas. En alto contraste, la selección se refuerza con borde (`outline`), no solo con color.
+- **Componentes nuevos** en `frontend/src/components/design-system/` (con pruebas en `frontend/tests/design-system-portal.test.tsx`; el proyecto usa **Jest**): `ScreenHeader` (icono, h1, descripción, acciones), `Notice`, `StatusBadge` (envuelve `Badge`), `FilterBar` (el buscador siempre con `<label>`), `DataTable` (tabla real; en móvil pasa a tarjetas por CSS con `data-label`), `PolicyHeader`, `MetricStrip`, `SidePanel`, `Tabs` (roles `tablist/tab/tabpanel`, flechas, Inicio/Fin). Exportarlos en `index.ts`. `Button` gana el prop opcional `icon`; `Icon.tsx` gana iconos genéricos (`search`, `chevron`, `heart`, `sliders`, `layers`, `info`, `plus`, `download`). `DesignSystemPage` muestra todo para validar a ojo. Pruebas de CSS en `frontend/tests/portal-ui-css.test.ts`.
+- **Encabezado de pantalla** (solo el encabezado, mismo `<h1>` y mismo texto) en `PolicyBenefitsPage`, `CostEstimatePage`, `PreAnalysisPage`, `ClaimsPage` (acción «+ Nuevo reembolso»), `InsuredDocumentLibrary` y `AgentWorkspace` (cubre CoverageAI y los demás agentes). Se limpian en el mismo cambio las reglas viejas de `h1`/lead en `policy-benefits.css`, `cost-estimate.css`, `preanalysis.css`, `claims-center.css`, `documents-library.css` (y `assistant.css` solo si define el h1 del agente). **No tocar:** `accessibility*.css`, `private-shell.css`, `dashboard.css`, backend.
+- **Pruebas afectadas:** se esperan 0 a 3 de ~100 archivos (los que buscan el texto de la descripción: `cost-estimate-page.test.tsx`, `preanalysis-page.test.tsx`). Migrar una pantalla por commit y correr su prueba tras cada una. `tests/private-css-tokens.test.ts` debe seguir verde.
+- **Orden de commits propuesto (9):** tokens y hoja base → iconos y botones → `ScreenHeader` y `Notice` → tabla, `StatusBadge`, `FilterBar` → `PolicyHeader`, `MetricStrip`, `SidePanel`, `Tabs` → catálogo en `DesignSystemPage` → encabezado en tres pantallas → encabezado en las otras tres → validación visual.
+- **Estimación:** unas 11 h de trabajo asistido (9–13 h) más 0,5–1 h de revisión con el agente `revisor`.
+- **Reglas del día de la responsable:** al terminar cada bloque, capturas a 1366×768 y 390 px junto a su referencia y su aprobación antes del commit; tras aprobar, commit y push en `feature/rediseno-portal` con la suite completa en verde; al cerrar cada bloque, estimar cuánto falta. El rediseño no hace nada de despliegue (Supabase, Render, Vercel, DeepSeek, Resend).
+
+### Decisiones aún abiertas para el rediseño
+
+1. Conservar las descripciones actuales bajo el título (recomendado en el Bloque 1) o alinearlas con las referencias.
+2. CoverageAI solo recibe el encabezado en el Bloque 1; su pantalla propia con pestañas y tabla es del Bloque 2.
+3. Texto del botón «+ Nuevo reembolso» (el documento sugiere «Registrar reembolso»; renombrarlo toca pruebas de `claims-center`).
+4. Ancho del contenido: `.private-main` limita a 84 rem y las referencias usan todo el ancho; afecta a todas las pantallas.
+5. Contradicciones del documento del rediseño con las reglas actuales: su §12 manda trabajar en `Ana` sin push, y prevalecen los ajustes de la responsable.
+6. El arquitecto solo vio 3 de las 6 referencias (`mis-beneficios`, `coverage-ai`, `mis-reembolsos`); quien implemente debe revisar `estimar-costos`, `preanalisis` y `mis-documentos` antes de afinar el CSS.
+
+### Bloque 1 «mínimo» (propuesta de la responsable)
+
+*Pendiente de transcribir: la responsable lo indicó de palabra el 15/12 y el texto no estaba en la conversación de Claude Code. Debe completarse aquí antes de entregar el traspaso a Codex.*
+
 ## Cierre de la noche del 14 al 15/12
 
 ### Ramas y pull requests
