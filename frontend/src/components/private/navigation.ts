@@ -11,7 +11,10 @@ export interface NavItem {
   /** Coincidencia exacta (inicio de cada portal). */
   end?: boolean;
   /** Subopciones: el elemento se muestra como grupo desplegable. */
-  children?: readonly Pick<NavItem, "to" | "label" | "end">[];
+  children?: readonly (Pick<NavItem, "to" | "label" | "end"> & {
+    /** Texto secundario junto a la etiqueta (p. ej. el nombre técnico del agente). */
+    hint?: string;
+  })[];
 }
 
 export interface NavGroup {
@@ -33,7 +36,12 @@ const agentsMenu: NavItem = {
   ...item(AGENTS_PATH, "Agentes IA", "copilot"),
   children: [
     { to: AGENTS_PATH, label: "Catálogo de agentes", end: true },
-    ...AGENTS.map((agent) => ({ to: agentPath(agent.id), label: agent.name })),
+    ...AGENTS.map((agent) => ({
+      to: agentPath(agent.id),
+      label: agent.title,
+      // Sin texto secundario cuando el nombre corto ya es el técnico (SeguroChat).
+      hint: agent.title === agent.name ? undefined : agent.name,
+    })),
   ],
 };
 

@@ -168,6 +168,18 @@
   padding-block: 0.2rem;
   font-size: 0.8125rem;
 }
+/* Nombre comprensible y, debajo, el nombre técnico como texto secundario (ADR 0038, enmienda 2). */
+.sidebar-item--child:has(.sidebar-item__hint) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0;
+}
+.sidebar-item__hint {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  opacity: 0.8;
+}
 /* En el panel móvil se conserva un área táctil cómoda. */
 .private-layout--drawer .sidebar-item--child {
   min-height: 2.5rem;

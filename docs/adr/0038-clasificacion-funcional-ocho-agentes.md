@@ -62,3 +62,13 @@ Estado: **Aceptada** por la responsable del proyecto.
 - No cambian la clasificación funcional, los activadores del ADR 0034, los endpoints ni los permisos.
 
 Esta enmienda precisa dónde están los formularios que la decisión original y sus consecuencias ubicaban en M05.
+
+## Enmienda 2 (2026-12-15) · Nombres en español en el submenú
+
+Estado: **Aceptada** por la responsable del proyecto. Resuelve la contradicción entre la enmienda 1 y `docs/diseno/rediseno-visual-portal-asegurado-integracion-ocho-agentes.md` (§3 y §4).
+
+- Los ocho agentes del submenú «Agentes IA» se muestran con un nombre corto en español, de modo que cada uno quepa en una línea, y debajo el nombre técnico como texto secundario de 12 px: Analizar mi póliza (PolicyReader), Coberturas (CoverageAI), Exclusiones (ExclusionAI), Estimar costos (CostAdvisor), Orientar trámites (ClaimAssistant), Revisar documentos (DocumentCheck), Mis finanzas (FinancialInsights) y SeguroChat. SeguroChat no repite su nombre técnico.
+- Sustituye lo dicho en la enmienda 1 sobre «los ocho agentes por su nombre técnico». Los identificadores, rutas, clases funcionales, endpoints y permisos no cambian; la fuente única es `frontend/src/components/agents/catalog.ts` (campo `title`, nombre corto del menú).
+- SeguroChat sigue sin ser una opción suelta del menú: está dentro del grupo «Agentes IA» y en el botón flotante.
+- Esta enmienda cubre el submenú. Los títulos de la página de cada agente y del catálogo llevarán el nombre largo comprensible (por ejemplo «Consultar coberturas y beneficios») al rediseñar el catálogo (Bloque 2 del rediseño).
+- Nota sobre el botón flotante: al cambiar de ruta se cierra y descarta la conversación abierta, por decisión de diseño; la persona puede retomarla en `/asegurado/copilot`.

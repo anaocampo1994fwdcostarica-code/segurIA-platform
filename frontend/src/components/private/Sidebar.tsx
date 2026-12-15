@@ -102,6 +102,9 @@ function SidebarDisclosure({
                 onKeyDown={onKeyDown}
               >
                 <span className="sidebar-item__label">{child.label}</span>
+                {child.hint && (
+                  <span className="sidebar-item__hint">{child.hint}</span>
+                )}
               </NavLink>
             </li>
           ))}
