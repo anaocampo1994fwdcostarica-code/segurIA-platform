@@ -23,6 +23,7 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 ### Pruebas intermitentes por tiempo
 
 - `auth-persistence` (integración): el 14/12, en una corrida local completa, su `beforeAll` superó los 5 s y fallaron sus 8 pruebas; sola pasa 8 de 8 en 1,5 s. Se suma a `auth-session` (anotada más abajo). No se cambiaron tiempos de espera.
+- `auth-session` (integración): en la segunda corrida completa, «crea sesión y refresh token» recibió `Max-Age` 604801 con máximo 604800 (redondeo de un segundo); sola pasa 15 de 15. No se cambió la prueba.
 
 
 ### Plan de correcciones aprobado (noche del 14/12)
