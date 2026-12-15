@@ -487,7 +487,7 @@ describe("CostAdvisor", () => {
       await within(panel).findByText(/Estimación orientativa/),
     ).toBeInTheDocument();
     expect(
-      within(panel).getByText(/mismo cálculo que Estimar costos, sin IA/),
+      within(panel).getByText(/mismo cálculo que Estimar costos/),
     ).toBeInTheDocument();
     expect(costs.getCostSetup).toHaveBeenCalledWith(
       expect.any(String),
@@ -500,6 +500,86 @@ describe("CostAdvisor", () => {
       expect.objectContaining({ amount: "2000000", serviceKey: "cirugia" }),
     );
     expect(insights.estimateCost).not.toHaveBeenCalled();
+  });
+
+  const calculated = record({
+    status: "calculated",
+    calculation: {
+      currency: "CRC",
+      modality: "in",
+      amount: "2000000.00",
+      recognizedAmount: "2000000.00",
+      advance: null,
+      insurerPays: "1732500.00",
+      patientPays: "267500.00",
+      lines: [],
+      share: 87,
+    },
+  }) as never;
+
+  test("con IA autorizada explica a pedido, con etiqueta de simulado y página", async () => {
+    jest.mocked(costs.calculateCost).mockResolvedValue(calculated);
+    jest.mocked(costs.explainCost).mockResolvedValue({
+      status: "answered",
+      mode: "simulated",
+      explanation: ["A su cargo quedarían ₡267 500."],
+      citations: [{ quote: "10% a cargo", pageNumber: 3, title: "Coaseguro" }],
+      disclaimer: "No es una liquidación.",
+    });
+    await renderPage();
+    await submitCost();
+    const panel = card("CostAdvisor");
+    expect(costs.explainCost).not.toHaveBeenCalled();
+    await userEvent.click(
+      await within(panel).findByRole("button", {
+        name: "Explicar en lenguaje sencillo (IA)",
+      }),
+    );
+    expect(
+      await within(panel).findByText("A su cargo quedarían ₡267 500."),
+    ).toBeInTheDocument();
+    expect(within(panel).getByText("Resultado simulado")).toBeInTheDocument();
+    expect(within(panel).getByText(/página 3/)).toBeInTheDocument();
+    expect(costs.explainCost).toHaveBeenCalledWith(
+      expect.any(String),
+      target.policyId,
+      "r1",
+    );
+  });
+
+  test("sin autorización de IA muestra solo el cálculo", async () => {
+    consent(false);
+    jest.mocked(costs.calculateCost).mockResolvedValue(calculated);
+    await renderPage();
+    await submitCost();
+    const panel = card("CostAdvisor");
+    expect(
+      await within(panel).findByText(/se muestra solo el cálculo/),
+    ).toBeInTheDocument();
+    expect(
+      within(panel).queryByRole("button", { name: /Explicar/ }),
+    ).toBeNull();
+  });
+
+  test("una explicación descartada lo dice y no cambia el cálculo", async () => {
+    jest.mocked(costs.calculateCost).mockResolvedValue(calculated);
+    jest.mocked(costs.explainCost).mockResolvedValue({
+      status: "blocked_by_validator",
+      mode: "live",
+      explanation: [],
+      citations: [],
+      disclaimer: "x",
+    });
+    await renderPage();
+    await submitCost();
+    await userEvent.click(
+      await within(card("CostAdvisor")).findByRole("button", {
+        name: /Explicar/,
+      }),
+    );
+    expect(
+      await screen.findByText(/no superó la verificación/),
+    ).toBeInTheDocument();
   });
 
   test("sin datos suficientes se abstiene y nombra en español lo que falta", async () => {

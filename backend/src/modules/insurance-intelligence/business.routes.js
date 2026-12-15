@@ -13,6 +13,7 @@ const { consumption } = require('./consumption-limit');
 const schema = require('./business.schema');
 const service = require('./business.service');
 const costs = require('./cost-estimate.service');
+const explanations = require('./cost-explanation.service');
 const preanalysis = require('./preanalysis.service');
 
 const insured = [requireAuth(), requireRole('insured'), attachAccessContext()];
@@ -102,6 +103,17 @@ policyInsightsRouter.get(
   '/:policyId/cost-calculations',
   insured,
   handle(async (ctx, req) => costs.history(ctx, policyId(req))),
+);
+
+// Explicación opcional con IA de un cálculo propio: acción explícita, con consentimiento y cuota.
+policyInsightsRouter.post(
+  '/:policyId/cost-calculations/:calculationId/explanation',
+  insured,
+  consumption,
+  handle(async (ctx, req) => {
+    schema.parse('costExplanation', req.body ?? {});
+    return explanations.explain(ctx, schema.parseId(req.params.policyId), schema.parseId(req.params.calculationId));
+  }, 201),
 );
 
 // Preanálisis de cobertura (determinista, sin modelo ni persistencia).

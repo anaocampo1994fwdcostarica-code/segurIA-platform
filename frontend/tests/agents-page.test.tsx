@@ -125,7 +125,7 @@ it("no muestra opciones de ejecución para terceros: usa solo pólizas, trámite
   ).toBeInTheDocument();
   expect(screen.queryByText(/tercero|otro titular/i)).not.toBeInTheDocument();
   expect(
-    screen.getByText(/mismo cálculo que Estimar costos, sin IA/i),
+    screen.getByText(/mismo cálculo que Estimar costos/i),
   ).toBeInTheDocument();
 });
 

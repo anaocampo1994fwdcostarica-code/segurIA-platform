@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import * as costs from "../../services/costService";
+import CostExplanation from "./CostExplanation";
 import CostWorkspace from "./CostWorkspace";
 import "../../pages/private/cost-estimate.css";
 
@@ -60,12 +61,23 @@ export default function CostAdvisorPanel({
         key={key}
         setup={loaded.setup}
         onCalculated={onCalculated}
+        renderExplanation={(calculationId) => (
+          <CostExplanation
+            key={calculationId}
+            policyId={policyId}
+            calculationId={calculationId}
+            onExplained={onCalculated}
+          />
+        )}
       />
     );
   };
   return (
     <>
-      <p>Usa los mismos datos y el mismo cálculo que Estimar costos, sin IA.</p>
+      <p>
+        Usa los mismos datos y el mismo cálculo que Estimar costos. La IA solo
+        explica el resultado si usted lo pide.
+      </p>
       {content()}
     </>
   );

@@ -47,6 +47,7 @@ const MATRIX = Object.fromEntries([
       // ADR 0034: solicitudes explícitas que encolan o ejecutan agentes.
       'POST /api/policies/:policyId/versions/:versionId/insights/refresh',
       'POST /api/policies/:policyId/cost-estimate',
+      'POST /api/policies/:policyId/cost-calculations/:calculationId/explanation',
       'POST /api/claims/:claimId/insights/refresh',
       'POST /api/finance/insights',
     ],

@@ -5527,6 +5527,60 @@
         }
       }
     },
+    "/api/policies/{policyId}/cost-calculations/{calculationId}/explanation": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "Explica con IA un cálculo propio ya hecho, sin modificar montos",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "calculationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Explicación generada o descartada por verificación"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Sin autorización de IA o rol no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "422": {
+            "description": "El cálculo no tiene fragmentos que citar"
+          },
+          "429": {
+            "description": "Demasiadas solicitudes o límite diario"
+          },
+          "503": {
+            "description": "IA no disponible"
+          }
+        }
+      }
+    },
     "/api/policies/{policyId}/cost-calculations": {
       "get": {
         "tags": ["IA"],

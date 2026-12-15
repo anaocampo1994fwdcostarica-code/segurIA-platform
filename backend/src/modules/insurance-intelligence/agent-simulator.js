@@ -131,9 +131,22 @@ function scenarioFrom({ userText, state }, parameters) {
   };
 }
 
+function explainCalculation({ calculation: c, evidence }) {
+  return {
+    explanation: [
+      `Para ${c.servicio}, con un costo de ${c.costo_del_servicio}, la estimación indica que la aseguradora pagaría ${c.pagaria_la_aseguradora}.`,
+      `A su cargo quedarían ${c.gasto_a_su_cargo}.`,
+      'La aseguradora determina el monto que corresponda al revisar su caso.',
+    ],
+    citations: evidence.slice(0, 3).map((item) => ({ ref: item.ref, quote: item.text.slice(0, 500) })),
+  };
+}
+
 function cost(input, tools) {
   const { state } = input;
   const { can, last, call } = tools;
+  // Explicación de un cálculo ya hecho: solo se redacta con sus montos (cost-explanation.service).
+  if (input.input?.explain) return call('finalizar_respuesta', explainCalculation(input.input.explain));
   if (requestsGuaranteedPayout(input.userText))
     return call('abstenerse', { motivo: 'No puedo confirmar ni garantizar un pago de la aseguradora.' });
   const form = input.input.scenario;
