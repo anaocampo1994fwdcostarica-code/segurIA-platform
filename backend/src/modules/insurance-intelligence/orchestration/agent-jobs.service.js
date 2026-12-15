@@ -30,6 +30,9 @@ const WORKER_ID = randomUUID();
 // tras un reinicio nadie los ha autorizado y quedan pendientes.
 const grants = new Set();
 const queueScope = () => ({ includeParked: provider.isAuthorized(), granted: [...grants] });
+// Desenlaces de una ejecución con modelo que no entregan una respuesta útil.
+const UNHELPFUL_RESULTS = new Set(['blocked_by_validator', 'insufficient_info']);
+
 const INLINE_EVENTS = Object.keys(EVENTS).filter((name) => EVENTS[name].inline);
 const QUEUE_EVENTS = Object.keys(EVENTS).filter((name) => !EVENTS[name].inline);
 
@@ -140,11 +143,23 @@ async function register(ctx, event, agentId, payload, { parentJobId = null } = {
       existing.status !== 'provider_error'
     ) {
       // Un resultado simulado no vale como vigente cuando el proveedor es real: se encola otro trabajo.
-      if (!(provider.mode() === 'live' && existing.mode === 'simulated')) {
+      const simulatedStale = provider.mode() === 'live' && existing.mode === 'simulated';
+      // Una solicitud EXPLÍCITA tampoco da por vigente un resultado sin respuesta útil de una ejecución
+      // con modelo (bloqueado por el validador o sin información): quien pulsa «actualizar» espera un
+      // intento nuevo. Los eventos automáticos sí lo respetan: no repiten un fallo solos ni gastan.
+      const retryUnhelpful =
+        def.mode === 'explicit' && UNHELPFUL_RESULTS.has(existing.status) && existing.mode !== 'none';
+      if (!simulatedStale && !retryUnhelpful) {
         await dropParked();
         return { outcome: 'current', reason: 'RESULT_CURRENT', plan };
       }
-      entry.idempotencyKey = inputHash({ previous: entry.idempotencyKey, mode: 'live' });
+      // La clave depende del resultado que se reintenta: dos clics seguidos comparten el trabajo nuevo
+      // (no se duplica) y, cuando termina, el siguiente refresco parte de otro resultado.
+      entry.idempotencyKey = inputHash(
+        retryUnhelpful
+          ? { previous: entry.idempotencyKey, retryOf: existing.id }
+          : { previous: entry.idempotencyKey, mode: 'live' },
+      );
     }
   }
 
