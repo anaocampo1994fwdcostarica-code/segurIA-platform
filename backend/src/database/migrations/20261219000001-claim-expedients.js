@@ -10,7 +10,7 @@ const TYPES = [
 ];
 
 module.exports = {
-  async up(queryInterface, Sequelize) {
+  async up(queryInterface) {
     await queryInterface.sequelize.transaction(async (transaction) => {
       const query = (sql, options = {}) => queryInterface.sequelize.query(sql, { ...options, transaction });
       for (const [id, code, label, sortOrder] of TYPES) {
@@ -21,32 +21,16 @@ module.exports = {
           { replacements: { id, code, label, sortOrder } },
         );
       }
-      await queryInterface.addColumn(
-        'claim_tracking_documents',
-        'document_type_item_id',
-        {
-          type: Sequelize.UUID,
-          allowNull: true,
-          references: { model: 'catalog_items', key: 'id' },
-          onDelete: 'RESTRICT',
-          onUpdate: 'RESTRICT',
-        },
-        { transaction },
-      );
-      await queryInterface.addColumn(
-        'claim_tracking_documents',
-        'position',
-        { type: Sequelize.INTEGER, allowNull: false, defaultValue: 0 },
-        { transaction },
-      );
+      // SQL sin calificar el esquema: addColumn antepone "public" y en la demo las tablas viven en
+      // "seguria" (search_path del rol). Ver tests/unit/migrations-schema.test.js.
+      await query(`ALTER TABLE claim_tracking_documents ADD COLUMN document_type_item_id UUID
+        REFERENCES catalog_items (id) ON DELETE RESTRICT ON UPDATE RESTRICT`);
+      await query('ALTER TABLE claim_tracking_documents ADD COLUMN position INTEGER NOT NULL DEFAULT 0');
       await query(
         'ALTER TABLE claim_tracking_documents ADD CONSTRAINT claim_tracking_documents_position_ck CHECK (position BETWEEN 0 AND 10000)',
       );
-      await queryInterface.addColumn(
-        'claim_tracking_documents',
-        'included_in_expedient',
-        { type: Sequelize.BOOLEAN, allowNull: false, defaultValue: true },
-        { transaction },
+      await query(
+        'ALTER TABLE claim_tracking_documents ADD COLUMN included_in_expedient BOOLEAN NOT NULL DEFAULT true',
       );
       await query(`CREATE TABLE claim_expedient_versions (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -80,9 +64,9 @@ module.exports = {
         throw new Error('No se revierte: hay expedientes generados o documentos clasificados');
       await query('DROP TABLE claim_expedient_versions');
       await query('ALTER TABLE claim_tracking_documents DROP CONSTRAINT claim_tracking_documents_position_ck');
-      await queryInterface.removeColumn('claim_tracking_documents', 'included_in_expedient', { transaction });
-      await queryInterface.removeColumn('claim_tracking_documents', 'position', { transaction });
-      await queryInterface.removeColumn('claim_tracking_documents', 'document_type_item_id', { transaction });
+      await query('ALTER TABLE claim_tracking_documents DROP COLUMN included_in_expedient');
+      await query('ALTER TABLE claim_tracking_documents DROP COLUMN position');
+      await query('ALTER TABLE claim_tracking_documents DROP COLUMN document_type_item_id');
       await query('DELETE FROM catalog_items WHERE id IN (:ids)', { replacements: { ids: TYPES.map(([id]) => id) } });
     });
   },
