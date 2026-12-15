@@ -46,7 +46,10 @@ Referencias oficiales consultadas:
 
 ## Configuración de Render
 
-Crear un **Web Service** desde el repositorio privado conectado, seleccionando la rama
+El repositorio de GitHub es **público a propósito**, para que el profesor pueda revisarlo sin
+invitación. No contiene secretos y usa solo datos sintéticos.
+
+Crear un **Web Service** desde el repositorio conectado, seleccionando la rama
 `main` y sin activar despliegues de otras ramas.
 
 Valores del panel:
