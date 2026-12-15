@@ -199,6 +199,13 @@ const renderPage = (
       <Where />
     </MemoryRouter>,
   );
+/** Abre el reembolso por dirección y entra al trámite completo desde el panel compacto. */
+async function renderFull(path: string) {
+  renderPage(path);
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Ver trámite completo" }),
+  );
+}
 const all = () => [claimFixture(), paidClaim, approvedClaim];
 
 beforeEach(() => {
@@ -224,7 +231,8 @@ beforeEach(() => {
 });
 
 describe("indicadores y lista", () => {
-  test("organiza el buscador en su fila y mantiene los cinco filtros en una cuadrícula", async () => {
+  test("organiza Estado, Periodo y el buscador en una fila y agrupa el resto en «Más filtros»", async () => {
+    const user = userEvent.setup();
     renderPage();
     const form = screen.getByRole("search", {
       name: "Buscar y filtrar reembolsos",
@@ -232,21 +240,19 @@ describe("indicadores y lista", () => {
     const search = within(form).getByRole("searchbox", { name: "Buscar" });
     expect(search).toHaveAttribute(
       "placeholder",
-      "Buscar por número de seguimiento, tipo de atención o proveedor",
+      "Buscar por servicio o número de solicitud",
     );
-    expect(form.firstElementChild).toBe(search.closest(".ds-field"));
-    const filters = form.querySelector(".claims-filters__grid");
-    expect(filters).not.toBeNull();
-    for (const label of [
-      "Estado",
-      "Tipo de atención",
-      "Aseguradora",
-      "Desde",
-      "Hasta",
-    ]) {
-      expect(
-        within(filters as HTMLElement).getByLabelText(label),
-      ).toBeInTheDocument();
+    expect(within(form).getByLabelText("Estado")).toBeInTheDocument();
+    expect(within(form).getByLabelText("Periodo")).toBeInTheDocument();
+    const more = within(form).getByRole("button", { name: /Más filtros/ });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    expect(
+      within(form).queryByRole("combobox", { name: "Aseguradora" }),
+    ).toBeNull();
+    await user.click(more);
+    expect(more).toHaveAttribute("aria-expanded", "true");
+    for (const label of ["Tipo de atención", "Aseguradora"]) {
+      expect(within(form).getByLabelText(label)).toBeVisible();
     }
   });
 
@@ -271,21 +277,18 @@ describe("indicadores y lista", () => {
     ).toBeInTheDocument();
   });
 
-  test("tarjetas con número de seguimiento, fecha, importes y estado en texto", async () => {
+  test("tabla con número de seguimiento, fecha, importes y estado en texto", async () => {
     renderPage();
-    const cards = await screen.findByRole("list", {
-      name: "Lista de reembolsos",
-    });
-    const items = within(cards).getAllByRole("listitem");
-    expect(items).toHaveLength(3);
-    const [draft, paid] = items as [HTMLElement, HTMLElement];
-    expect(within(draft).getByText(/Pendiente de asignar/)).toBeInTheDocument();
-    expect(within(draft).getByText(/Sin presentar/)).toBeInTheDocument();
+    const table = await screen.findByRole("table");
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows).toHaveLength(3);
+    const [draft, paid] = rows as [HTMLElement, HTMLElement];
+    expect(within(draft).getByText("Pendiente de asignar")).toBeInTheDocument();
     expect(within(draft).getByText("En preparación")).toBeInTheDocument();
+    expect(within(draft).getByText("10/01/2026")).toBeInTheDocument();
     expect(within(paid).getByText("Pagado")).toBeInTheDocument();
-    expect(within(paid).getByText(/RE-2026-0001/)).toBeInTheDocument();
-    expect(within(paid).getByText(/12\/01\/2026/)).toBeInTheDocument();
-    expect(within(paid).getByText("Ver detalle")).toBeInTheDocument();
+    expect(within(paid).getByText("RE-2026-0001")).toBeInTheDocument();
+    expect(within(paid).getByText("12/01/2026")).toBeInTheDocument();
   });
 
   test("sin reembolsos: ₡0,00, «0 de 0» y mensaje para crear el primero", async () => {
@@ -298,7 +301,7 @@ describe("indicadores y lista", () => {
     expect(screen.getAllByText(/₡\s?0,00/).length).toBeGreaterThan(0);
     expect(
       await screen.findByText(
-        /Pulse «\+ Nuevo reembolso» para anotar el primero/,
+        /Pulse «Registrar reembolso» para anotar el primero/,
       ),
     ).toBeInTheDocument();
   });
@@ -306,7 +309,7 @@ describe("indicadores y lista", () => {
   test("vacío por filtros: mensaje y «Limpiar filtros»", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByRole("list", { name: "Lista de reembolsos" });
+    await screen.findByRole("table");
     jest.mocked(claims.listClaims).mockResolvedValue({ claims: [] });
     await user.selectOptions(screen.getByLabelText("Estado"), "group:paid");
     expect(
@@ -320,15 +323,13 @@ describe("indicadores y lista", () => {
       .mockResolvedValue({ claims: [claimFixture()] });
     const clear = screen.getAllByRole("button", { name: "Limpiar filtros" });
     await user.click(clear[clear.length - 1] as HTMLElement);
-    expect(
-      await screen.findByRole("list", { name: "Lista de reembolsos" }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole("table")).toBeInTheDocument();
   });
 
   test("el buscador espera antes de consultar", async () => {
     const user = userEvent.setup();
     renderPage();
-    await screen.findByRole("list", { name: "Lista de reembolsos" });
+    await screen.findByRole("table");
     await user.type(
       screen.getByRole("searchbox", { name: "Buscar" }),
       "RE-2026",
@@ -354,9 +355,11 @@ describe("Nuevo reembolso", () => {
       .mockReturnValue(async () => ({ claim: created }));
     jest.mocked(claims.getClaim).mockResolvedValue({ claim: created });
     renderPage();
-    await screen.findByRole("list", { name: "Lista de reembolsos" });
+    await screen.findByRole("table");
     expect(screen.queryByRole("dialog")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "+ Nuevo reembolso" }));
+    await user.click(
+      screen.getByRole("button", { name: "Registrar reembolso" }),
+    );
     const dialog = await screen.findByRole("dialog", {
       name: "Nuevo reembolso",
     });
@@ -435,7 +438,7 @@ describe("Nuevo reembolso", () => {
     jest.mocked(claims.listOwnPolicies).mockResolvedValue({ policies: [] });
     renderPage();
     await user.click(
-      await screen.findByRole("button", { name: "+ Nuevo reembolso" }),
+      await screen.findByRole("button", { name: "Registrar reembolso" }),
     );
     const dialog = await screen.findByRole("dialog");
     expect(
@@ -481,7 +484,7 @@ describe("Nuevo reembolso", () => {
 
 describe("detalle", () => {
   test("muestra el 80 % recuperado (36 000 de 45 000) con su ayuda", async () => {
-    renderPage("/asegurado/reembolsos?reembolso=claim-paid");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-paid");
     expect(
       await screen.findByRole("heading", { level: 2, name: "Psicología" }),
     ).toBeInTheDocument();
@@ -510,7 +513,7 @@ describe("detalle", () => {
     jest.mocked(claims.getClaim).mockResolvedValue({
       claim: claimFixture({ finance: finance({ costSource: "requested" }) }),
     });
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     expect(
       await screen.findByText("Gasto personal por ahora no recuperado"),
     ).toBeInTheDocument();
@@ -547,7 +550,7 @@ describe("detalle", () => {
         ],
       }),
     });
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     const first = await screen.findByRole("tab", { name: "Resumen" });
     first.focus();
     await user.keyboard("{ArrowRight}{ArrowRight}");
@@ -559,7 +562,7 @@ describe("detalle", () => {
 
   test("Requisitos sin datos muestra el mensaje y no monta el editor documental", async () => {
     const user = userEvent.setup();
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(await screen.findByRole("tab", { name: "Requisitos" }));
     expect(
       screen.getByText(
@@ -571,7 +574,7 @@ describe("detalle", () => {
 
   test("«Preparar documentación» enlaza a Mis documentos con el identificador", async () => {
     const user = userEvent.setup();
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(await screen.findByRole("tab", { name: "Documentos" }));
     const link = screen.getByRole("link", { name: "Preparar documentación" });
     expect(link).toHaveAttribute(
@@ -592,7 +595,7 @@ describe("detalle", () => {
 
   test("la orientación con IA solo se pide con el botón; los contactos se cargan al abrir la pestaña", async () => {
     const user = userEvent.setup();
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(await screen.findByRole("tab", { name: "Orientación" }));
     expect(
       await screen.findByText(/aún no tiene contactos registrados/),
@@ -618,7 +621,7 @@ describe("acciones", () => {
     jest.mocked(claims.updateClaim).mockReturnValue(async () => ({
       claim: sent,
     }));
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(
       await screen.findByRole("button", { name: "Registrar envío" }),
     );
@@ -673,7 +676,7 @@ describe("acciones", () => {
     jest.mocked(claims.updateClaim).mockReturnValue(async () => ({
       claim: claimFixture({ status: "approved" }),
     }));
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(
       await screen.findByRole("button", { name: "Actualizar seguimiento" }),
     );
@@ -737,7 +740,7 @@ describe("acciones", () => {
         }),
       }),
     }));
-    renderPage("/asegurado/reembolsos?reembolso=claim-approved");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-approved");
     await user.click(
       await screen.findByRole("button", { name: "Registrar pago recibido" }),
     );
@@ -782,7 +785,7 @@ describe("acciones", () => {
         code: "DUPLICATE_RECEIPT",
       });
     });
-    renderPage("/asegurado/reembolsos?reembolso=claim-approved");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-approved");
     await user.click(
       await screen.findByRole("button", { name: "Registrar pago recibido" }),
     );
@@ -801,7 +804,7 @@ describe("acciones", () => {
   });
 
   test("sin monto aprobado no hay pagos y se explica la razón", async () => {
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     expect(
       await screen.findByRole("button", { name: "Registrar pago recibido" }),
     ).toBeDisabled();
@@ -814,14 +817,14 @@ describe("acciones", () => {
     jest.mocked(claims.getClaim).mockResolvedValue({
       claim: { ...approvedClaim, status: "closed" },
     });
-    renderPage("/asegurado/reembolsos?reembolso=claim-approved");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-approved");
     expect(
       await screen.findByText("Sin saldo: trámite cerrado"),
     ).toBeInTheDocument();
   });
 
   test("un reembolso pagado deshabilita pagos y cambios", async () => {
-    renderPage("/asegurado/reembolsos?reembolso=claim-paid");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-paid");
     expect(
       await screen.findByRole("button", { name: "Registrar pago recibido" }),
     ).toBeDisabled();
@@ -849,7 +852,7 @@ describe("correo de reembolso", () => {
         body: "Hola & adiós",
       }),
     );
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(
       await screen.findByRole("button", {
         name: "Preparar correo de reembolso",
@@ -898,7 +901,7 @@ describe("correo de reembolso", () => {
         body: "a".repeat(2500),
       }),
     );
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(
       await screen.findByRole("button", {
         name: "Preparar correo de reembolso",
@@ -927,7 +930,7 @@ describe("correo de reembolso", () => {
         ],
       }),
     );
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(
       await screen.findByRole("button", {
         name: "Preparar correo de reembolso",
@@ -956,7 +959,7 @@ describe("correo de reembolso", () => {
 
   test("Escape cierra el modal", async () => {
     const user = userEvent.setup();
-    renderPage("/asegurado/reembolsos?reembolso=claim-1");
+    await renderFull("/asegurado/reembolsos?reembolso=claim-1");
     await user.click(
       await screen.findByRole("button", {
         name: "Preparar correo de reembolso",

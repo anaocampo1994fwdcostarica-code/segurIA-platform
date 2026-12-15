@@ -163,8 +163,8 @@ describe("navegación M05 de Agentes IA", () => {
     );
     // ADR 0038 (2026-12-11): M05 es el catálogo de los ocho agentes y se presenta al asegurado.
     expect(labels).toContain("Agentes IA");
-    // SeguroChat solo figura dentro del grupo (enmienda 1 del ADR 0038).
-    expect(labels).not.toContain("SeguroChat");
+    // SeguroChat figura también como acceso directo en Orientación (rediseño del portal).
+    expect(labels).toContain("SeguroChat");
     expect(labels).toContain("Mis beneficios");
     expect(labels).toContain("Estimar costos");
     expect(labels).toContain("Preanálisis de cobertura");

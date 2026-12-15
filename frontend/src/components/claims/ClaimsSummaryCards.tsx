@@ -16,8 +16,8 @@ function Indicator({
   children: ReactNode;
 }) {
   return (
-    <li className="claims-kpi">
-      <span className="claims-kpi__title">{title}</span>
+    <li className="claims-strip__item">
+      <span className="claims-strip__title">{title}</span>
       {children}
       {note && <small>{note}</small>}
     </li>
@@ -30,7 +30,7 @@ function Amounts({ summary, field }: { summary: ClaimsSummary; field: Field }) {
     ? summary.byCurrency
     : [{ currency: "CRC" as const, [field]: "0.00" }];
   return (
-    <div className="claims-kpi__values">
+    <div className="claims-strip__values">
       {rows.map((row) => (
         <strong key={row.currency}>
           {formatMoney(
@@ -49,7 +49,7 @@ export default function ClaimsSummaryCards({
   summary: ClaimsSummary;
 }) {
   return (
-    <ul className="claims-kpis" aria-label="Indicadores de sus reembolsos">
+    <ul className="claims-strip" aria-label="Indicadores de sus reembolsos">
       <Indicator
         title="Total solicitado"
         note="Todos sus reembolsos registrados"
@@ -72,7 +72,7 @@ export default function ClaimsSummaryCards({
         <Amounts summary={summary} field="approvedPending" />
       </Indicator>
       <Indicator title="Reembolsos pagados" note="Pagados por completo">
-        <div className="claims-kpi__values">
+        <div className="claims-strip__values">
           <strong>
             {summary.paidCount} de {summary.totalCount}
           </strong>

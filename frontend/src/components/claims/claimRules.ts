@@ -91,8 +91,12 @@ export function trackingDisabledReason(claim: ClaimTracking): string | null {
     : "Este reembolso ya no admite cambios de seguimiento.";
 }
 
+/** Periodo de la fila de filtros: "" = todo el tiempo; los fijos calculan from/to. */
+export type ClaimPeriod = "" | "3m" | "6m" | "12m" | "custom";
+
 export interface ClaimFilterState {
   q: string;
+  period: ClaimPeriod;
   /** "", "group:pending", "group:paid" o un estado concreto. */
   state: string;
   careType: string;
@@ -102,6 +106,7 @@ export interface ClaimFilterState {
 }
 export const NO_FILTERS: ClaimFilterState = {
   q: "",
+  period: "",
   state: "",
   careType: "",
   insurer: "",
@@ -109,7 +114,7 @@ export const NO_FILTERS: ClaimFilterState = {
   to: "",
 };
 export const hasFilters = (filters: ClaimFilterState) =>
-  Object.values(filters).some(Boolean);
+  Object.entries(filters).some(([key, value]) => key !== "period" && value);
 
 export const EMPTY_SUMMARY: ClaimsSummary = {
   totalCount: 0,
