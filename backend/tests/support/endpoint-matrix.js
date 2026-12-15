@@ -47,7 +47,6 @@ const MATRIX = Object.fromEntries([
       'POST /api/ai/policies/:policyId/versions/:versionId/exclusions',
       // ADR 0034: solicitudes explícitas que encolan o ejecutan agentes.
       'POST /api/policies/:policyId/versions/:versionId/insights/refresh',
-      'POST /api/policies/:policyId/cost-estimate',
       'POST /api/policies/:policyId/cost-calculations/:calculationId/explanation',
       'POST /api/claims/:claimId/insights/refresh',
       'POST /api/finance/insights',
@@ -59,7 +58,6 @@ const MATRIX = Object.fromEntries([
     'GET /api/ai/interactions',
     // ADR 0034: lecturas de resultados de agentes; nunca llaman al modelo.
     'GET /api/policies/:policyId/versions/:versionId/insights',
-    'GET /api/policies/:policyId/cost-estimates',
     'GET /api/policies/:policyId/cost-setup',
     'POST /api/policies/:policyId/cost-conditions',
     'GET /api/policies/:policyId/preanalysis-setup',

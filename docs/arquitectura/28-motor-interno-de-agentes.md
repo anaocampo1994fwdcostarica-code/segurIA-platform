@@ -310,7 +310,7 @@ flowchart TD
 | `claim_status_changed` | `PATCH /api/claims/:id` solo si cambia el estado; `PATCH …/requirements/:rid` solo si cambia «cumplido» | DocumentCheck -> ClaimAssistant | automático | `claim` |
 | `claim_insights_refresh_requested` | `POST /api/claims/:id/insights/refresh` | DocumentCheck -> ClaimAssistant | explícito | `claim` |
 | `finance_insights_requested` | `POST /api/finance/insights` | FinancialInsights | explícito, en línea | `finance_scope` |
-| `cost_estimate_requested` | `POST /api/policies/:p/cost-estimate` | CostAdvisor | explícito, en línea | `policy` |
+| `cost_estimate_requested` | ~~`POST /api/policies/:p/cost-estimate`~~ (retirada el 2026-12-15: sin ruta HTTP; el evento y su manejador se conservan hasta una migración que los retire) | CostAdvisor | explícito, en línea | `policy` |
 | Mensaje del asistente | `POST /api/ai/conversations/:id/messages` | SeguroChat (delega como hoy) | explícito, en línea | no usa `agent_jobs` |
 
 **Eventos que NUNCA activan IA:** cualquier `GET` (navegar, recargar, abrir una pantalla, listar), inicio y cierre de sesión, concesión o revocación de consentimiento (no hay análisis retroactivo en lote: el titular solicita), edición de alias, número, fechas o datos no contractuales de la póliza, edición de notas, montos o descripción de un trámite sin cambio de estado, alta o borrado de un gasto personal (el resultado se marca `stale`; el titular decide actualizar), lectura de notificaciones, recordatorios de n8n, acciones de gestor y administrador, borrado de memoria o conversación, verificación de una cita (`pages/:n`), carga de un documento que no es de póliza ni de trámite, y cualquier evento de otro titular.
@@ -384,8 +384,8 @@ interface InsightView<T> {
 |---|---|---|---|
 | `GET /api/policies/:policyId/versions/:versionId/insights` | Mis pólizas | `{ policyVersion:{id,versionNumber}, analysis:{status,confirmed,errorCode}, coverage: InsightView, exclusions: InsightView }` | No |
 | `POST /api/policies/:policyId/versions/:versionId/insights/refresh` | Mis pólizas | `202 { coverage: InsightView, exclusions: InsightView }` (encola); exige análisis confirmado | Encola (explícito) |
-| `POST /api/policies/:policyId/cost-estimate` | Mis pólizas | `200 { estimate: InsightView<cost>, cached: boolean }`; cuerpo `{ amount: string, currency: "CRC"\|"USD", scenario?: string(≤300), versionId?: uuid }` | Sí, en línea |
-| `GET /api/policies/:policyId/cost-estimates` | Mis pólizas | `{ estimates: { id, createdAt, amount, currency, mode, calculation }[] }` (últimas 5) | No |
+| ~~`POST /api/policies/:policyId/cost-estimate`~~ **(retirada 2026-12-15)** | Mis pólizas | `200 { estimate: InsightView<cost>, cached: boolean }`; cuerpo `{ amount: string, currency: "CRC"\|"USD", scenario?: string(≤300), versionId?: uuid }` | Sí, en línea |
+| ~~`GET /api/policies/:policyId/cost-estimates`~~ **(retirada 2026-12-15)** | Mis pólizas | `{ estimates: { id, createdAt, amount, currency, mode, calculation }[] }` (últimas 5) | No |
 | `GET /api/claims/:claimId/insights` | Reembolsos | `{ documentCheck: InsightView, guidance: InsightView }` | No |
 | `POST /api/claims/:claimId/insights/refresh` | Reembolsos | `202 { documentCheck, guidance }` | Encola (explícito) |
 | `GET /api/documents/insights` | Mis documentos | `{ items: { documentId, context: {type:"policy"\|"claim", policyId?, versionId?, claimId?}, status: InsightStatus, reviewedAt: string\|null }[] }` (estado de revisión por documento, una consulta agregada) | No |
@@ -451,7 +451,7 @@ Responsabilidad diferenciada: cada agente responde a **una** pregunta de negocio
 | `GET/POST /api/ai/policies/:p/versions/:v/analysis`, `…/analysis/confirm`, `…/pages/:n` | **Se conservan** (flujo de análisis, ADR 0002/0033; el `POST` pasa a ejecutarse como `analysis_requested`) |
 | `GET /api/ai/agents` | **Se retira** (catálogo) |
 | `POST /api/ai/coverage`, `/exclusions` | **Se retiran**; sustituidos por `…/insights` |
-| `POST /api/ai/cost-advisor` | **Se reubica** en `POST /api/policies/:p/cost-estimate` |
+| `POST /api/ai/cost-advisor` | **Se reubicó** en `POST /api/policies/:p/cost-estimate`, retirada el 2026-12-15; hoy: `cost-calculations` y `…/explanation` |
 | `POST /api/ai/document-check`, `POST /api/ai/claims/:id/document-check`, `POST /api/ai/claims/:id/assistant` | **Se retiran**; sustituidos por `/api/claims/:id/insights(/refresh)` |
 | `GET /api/ai/financial-insights` | **Se reubica** en `GET/POST /api/finance/insights` |
 
@@ -594,7 +594,7 @@ Solo B toca `app.js`, `intelligence.routes.js`, las tres `*.routes.js` de domini
 | Arranque | `recover()` | `bootstrap()`: recupera huérfanos y retoma lo encolado (desde `src/index.js`) |
 | Coverage / Exclusion | al confirmar el análisis | igual: se activan con `analysis_confirmed`, nunca en `needs_review` |
 | Rutas retiradas | §9 | `GET /api/ai/agents`, `GET /api/ai/financial-insights`, `POST /api/ai/{coverage,exclusions,cost-advisor,document-check}`, `POST /api/ai/claims/:id/{assistant,document-check}` |
-| Rutas nuevas | §7 y §10 | `GET/POST …/insights(/refresh)` (póliza y trámite), `POST …/cost-estimate`, `GET …/cost-estimates`, `GET /api/documents/insights`, `GET/POST /api/finance/insights`, `GET /api/admin/ai-engine` |
+| Rutas nuevas | §7 y §10 | `GET/POST …/insights(/refresh)` (póliza y trámite), `GET /api/documents/insights`, `GET/POST /api/finance/insights`, `GET /api/admin/ai-engine` |
 | Interfaz | página «Agentes IA» eliminada | `/asegurado/agentes` redirige a «Mis pólizas» |
 | Validación | simulada | **solo simulada**; ninguna ejecución real de esta orquestación |
 
@@ -613,7 +613,7 @@ Fuente: `docs/anteproyecto/SegurIA_RF_RNF_HU_extraccion.md` (extracción local d
 | RF-29 / HU-29 | PolicyReader | Resumen y cláusulas citadas | `policy_created`, `policy_version_added` (cola) y `analysis_requested` (en línea) | `agent-handlers.test.js`, `agent-jobs-service.test.js`, `insights-routes.test.js` (proveedor simulado) |
 | RF-30 / HU-30 | CoverageAI | Cobertura documentada o incertidumbre | `analysis_confirmed`; «Actualizar» | igual |
 | RF-31 / HU-31 | ExclusionAI | Exclusiones y límites citados | `analysis_confirmed`; «Actualizar» | igual |
-| RF-32 / HU-32 | CostAdvisor | Cálculo determinista explicado por IA | `POST …/cost-estimate` (en línea); cálculo determinista | igual |
+| RF-32 / HU-32 | CostAdvisor | Cálculo determinista explicado por IA | `POST …/cost-calculations` y `…/explanation`; cálculo determinista | igual |
 | RF-33 / HU-33 | ClaimAssistant | Pasos orientativos y contactos | encadenado tras DocumentCheck. «Contactos»: al leer la orientación se adjuntan los del directorio autorizado de la aseguradora de la póliza propia, sin pasar por el modelo (ADR 0036) | `catalogs.test.js` e igual |
 | RF-34 / HU-34 | DocumentCheck | Lista de faltantes, sin aprobación | eventos de trámite y documento; lista de faltantes del código | igual |
 | RF-35 / HU-35 | FinancialInsights | Totales calculados y explicación | `POST /api/finance/insights` (en línea) | igual |

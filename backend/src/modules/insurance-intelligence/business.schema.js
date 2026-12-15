@@ -47,12 +47,6 @@ const filters = z
   .refine(({ from, to }) => !from || !to || from <= to, { message: 'Rango de fechas inválido' });
 
 const schemas = {
-  costEstimate: z.strictObject({
-    amount: money,
-    currency: z.enum(['CRC', 'USD']),
-    scenario: z.string().trim().max(300).optional(),
-    versionId: z.uuid().optional(),
-  }),
   costConditions: z.strictObject(costBase),
   costCalculation: z.strictObject({ ...costBase, amount: money }),
   preanalysis: z

@@ -114,8 +114,6 @@ const ROUTES = [
   ['post', `/api/ai/policies/${P}/versions/${V}/exclusions`, { question: 'consulta sintética' }],
   ['get', `/api/policies/${P}/versions/${V}/insights`, undefined],
   ['post', `/api/policies/${P}/versions/${V}/insights/refresh`, {}],
-  ['post', `/api/policies/${P}/cost-estimate`, { amount: '100', currency: 'CRC' }],
-  ['get', `/api/policies/${P}/cost-estimates`, undefined],
   ['get', `/api/claims/${C}/insights`, undefined],
   ['post', `/api/claims/${C}/insights/refresh`, {}],
   ['get', '/api/documents/insights', undefined],
@@ -205,7 +203,7 @@ describe('lecturas (GET): nunca encolan ni llaman al modelo', () => {
     expect(jobs.runInline).not.toHaveBeenCalled();
   });
 
-  test('insights de trámite, finanzas, estimaciones y documentos', async () => {
+  test('insights de trámite, finanzas y documentos', async () => {
     const claim = await as('owner', 'get', `/api/claims/${C}/insights`);
     expect(claim.body).toMatchObject({
       documentCheck: { kind: 'document_check' },
@@ -214,7 +212,6 @@ describe('lecturas (GET): nunca encolan ni llaman al modelo', () => {
     const finance = await as('owner', 'get', '/api/finance/insights?currency=CRC&from=2026-01-01&to=2026-12-31');
     expect(finance.body.filters).toEqual({ currency: 'CRC', from: '2026-01-01', to: '2026-12-31' });
     expect(finance.body.insights.kind).toBe('financial');
-    expect((await as('owner', 'get', `/api/policies/${P}/cost-estimates`)).body).toEqual({ estimates: [] });
     expect((await as('owner', 'get', '/api/documents/insights')).body).toEqual({ items: [], claimRequirements: [] });
     expect(jobs.emitSafely).not.toHaveBeenCalled();
     expect(jobs.runInline).not.toHaveBeenCalled();
@@ -236,14 +233,12 @@ describe('lecturas (GET): nunca encolan ni llaman al modelo', () => {
     claims.get.mockRejectedValue(notFound());
     for (const url of [
       `/api/policies/${P}/versions/${V}/insights`,
-      `/api/policies/${P}/cost-estimates`,
       `/api/claims/${C}/insights`,
       `/api/finance/insights?policyId=${P}`,
     ])
       expect((await as('owner', 'get', url)).status).toBe(404);
     for (const [url, body] of [
       [`/api/policies/${P}/versions/${V}/insights/refresh`, {}],
-      [`/api/policies/${P}/cost-estimate`, { amount: '10', currency: 'CRC' }],
       [`/api/claims/${C}/insights/refresh`, {}],
       ['/api/finance/insights', { policyId: P }],
     ])
@@ -284,11 +279,7 @@ describe('solicitudes explícitas (POST)', () => {
       expect(response.status).toBe(403);
       expect(response.body.error).toBe('AI_CONSENT_REQUIRED');
     }
-    for (const [url, body] of [
-      [`/api/policies/${P}/cost-estimate`, { amount: '10', currency: 'CRC' }],
-      ['/api/finance/insights', {}],
-    ])
-      expect((await as('owner', 'post', url, body)).body.error).toBe('AI_CONSENT_REQUIRED');
+    expect((await as('owner', 'post', '/api/finance/insights', {})).body.error).toBe('AI_CONSENT_REQUIRED');
     expect(jobs.emitSafely).not.toHaveBeenCalled();
     expect(jobs.runInline).not.toHaveBeenCalled();
     consent.assertGranted.mockResolvedValue(undefined);
@@ -304,33 +295,11 @@ describe('solicitudes explícitas (POST)', () => {
     expect(jobs.emitSafely).toHaveBeenCalledWith(expect.anything(), 'claim_insights_refresh_requested', { claimId: C });
   });
 
-  test('estimación de gasto: Zod estricto, versión vigente por defecto y ejecución en línea', async () => {
-    const url = `/api/policies/${P}/cost-estimate`;
-    for (const body of [
-      {},
-      { amount: '0', currency: 'CRC' },
-      { amount: '10.999', currency: 'CRC' },
-      { amount: '10', currency: 'EUR' },
-      { amount: '10', currency: 'CRC', scenario: 'x'.repeat(301) },
-      { amount: '10', currency: 'CRC', userId: randomUUID() },
-      { amount: '10', currency: 'CRC', versionId: 'no-uuid' },
-    ])
-      expect((await as('owner', 'post', url, body)).status).toBe(400);
+  test('la estimación genérica de gasto fue retirada: las rutas ya no existen', async () => {
+    const post = await as('owner', 'post', `/api/policies/${P}/cost-estimate`, { amount: '500000', currency: 'CRC' });
+    expect(post.status).toBe(404);
+    expect((await as('owner', 'get', `/api/policies/${P}/cost-estimates`)).status).toBe(404);
     expect(jobs.runInline).not.toHaveBeenCalled();
-
-    const ok = await as('owner', 'post', url, { amount: '500000', currency: 'CRC', scenario: 'Consulta' });
-    expect(ok.status).toBe(200);
-    expect(ok.body).toMatchObject({ estimate: { kind: 'cost' }, cached: false });
-    expect(jobs.runInline).toHaveBeenCalledWith(expect.anything(), 'cost_estimate_requested', {
-      policyId: P,
-      versionId: V,
-      estimate: { amount: '500000', currency: 'CRC', scenario: 'Consulta' },
-    });
-
-    policies.getOwnPolicyReference.mockResolvedValue({ id: P, activeVersionId: null });
-    expect((await as('owner', 'post', url, { amount: '10', currency: 'CRC' })).body.error).toBe(
-      'POLICY_VERSION_UNAVAILABLE',
-    );
   });
 
   test('análisis financiero: filtros validados y ejecución en línea', async () => {
