@@ -10,6 +10,7 @@ const { SSL_MODES, resolveCa } = require('./db-tls');
 const { checkDemoServerConfig } = require('./demo-config');
 const { checkRemotePassword } = require('./remote-password');
 const { PRICES } = require('./ai-pricing');
+const { resolveLedgerFile } = require('./ai-ledger');
 const { checkDemoAi, checkDemoStorage } = require('./demo-features');
 
 // Secretos de firma (ADR 0010): base64url SIN relleno de 32 a 96 bytes aleatorios
@@ -128,13 +129,14 @@ const envSchema = z.object({
     .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
     .default('0'),
   // Libro local de gasto de otra base (p. ej. la evaluación real en seguria_test). Se descuenta del
-  // presupuesto en cada reserva. Sin valor: activo con deepseek fuera de test; cadena vacía lo apaga.
+  // presupuesto en cada reserva. Sin valor: activo con deepseek fuera de test y apagado en APP_ENV=demo;
+  // cadena vacía u «off» lo apagan.
   AI_EXTERNAL_LEDGER_FILE: z.string().optional(),
   // ADR 0035: autorización explícita para consumir el proveedor REAL. 'off' (predeterminado): nada;
   // 'manual': solo lo que pide una persona; 'automatic': también eventos automáticos y recuperados.
   AI_REAL_EXECUTION: z.enum(['off', 'manual', 'automatic']).default('off'),
   // Libro compartido entre procesos y bases con el tope TOTAL de gasto real. Sin valor: en el perfil
-  // local con deepseek fuera de test. Cadena vacía lo apaga.
+  // local con deepseek fuera de test y apagado en APP_ENV=demo. Cadena vacía u «off» lo apagan.
   AI_SHARED_LEDGER_FILE: z.string().optional(),
   AI_TOTAL_CAP_USD: z
     .string()
@@ -342,18 +344,20 @@ if (targetProblems.length > 0) {
 }
 
 const AGENT_JOBS_ENABLED = result.data.AGENT_JOBS_ENABLED ?? !productionLike;
-const AI_EXTERNAL_LEDGER_FILE =
-  result.data.AI_EXTERNAL_LEDGER_FILE ??
-  (result.data.LLM_PROVIDER === 'deepseek' && result.data.NODE_ENV !== 'test'
-    ? path.resolve(__dirname, '../../evals/.gasto-real.json')
-    : '');
+// Libros de gasto en archivo: explícito manda; vacío u «off» los apaga; sin valor, apagados en la demo (ai-ledger.js).
+const ledgerContext = {
+  appEnv: result.data.APP_ENV,
+  nodeEnv: result.data.NODE_ENV,
+  llmProvider: result.data.LLM_PROVIDER,
+};
+const AI_EXTERNAL_LEDGER_FILE = resolveLedgerFile(result.data.AI_EXTERNAL_LEDGER_FILE, ledgerContext, () =>
+  path.resolve(__dirname, '../../evals/.gasto-real.json'),
+);
 
 // Fuera de OneDrive: la sincronización puede romper el bloqueo exclusivo del archivo.
-const AI_SHARED_LEDGER_FILE =
-  result.data.AI_SHARED_LEDGER_FILE ??
-  (result.data.LLM_PROVIDER === 'deepseek' && result.data.NODE_ENV !== 'test'
-    ? path.join(process.env.LOCALAPPDATA ?? os.homedir(), 'SegurIA', 'ai-ledger.jsonl')
-    : '');
+const AI_SHARED_LEDGER_FILE = resolveLedgerFile(result.data.AI_SHARED_LEDGER_FILE, ledgerContext, () =>
+  path.join(process.env.LOCALAPPDATA ?? os.homedir(), 'SegurIA', 'ai-ledger.jsonl'),
+);
 
 module.exports = Object.freeze({
   ...result.data,
