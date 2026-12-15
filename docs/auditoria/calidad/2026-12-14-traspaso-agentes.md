@@ -26,6 +26,11 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 - `auth-session` (integración): en la segunda corrida completa, «crea sesión y refresh token» recibió `Max-Age` 604801 con máximo 604800 (redondeo de un segundo); sola pasa 15 de 15. No se cambió la prueba.
 
 
+### Pendiente para mañana: datos de demo en Supabase
+
+Los datos de demostración preparados el 14/12 existen solo en `seguria_manual`. Hay que preparar los mismos en Supabase (póliza de Daniela confirmada y con vigencia, caso de costo que calcula y trámite con requisitos confirmados y algún faltante). No se ejecuta nada contra Supabase sin autorización.
+
+
 ### Plan de correcciones aprobado (noche del 14/12)
 
 Objetivo: que los ocho agentes funcionen según el ADR 0038. Commits y push solo en ramas `fix/*`; sin merge, sin tocar `Ana`, `develop` ni `main`, y sin ejecutar nada contra Supabase. Se consulta antes de cambiar un resultado esperado o tomar una decisión de diseño. La responsable autorizó corregir después del congelamiento de las 21:00.
