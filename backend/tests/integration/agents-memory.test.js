@@ -129,7 +129,10 @@ afterAll(async () => {
 test('PolicyReader decide qué leer y recuerda la lectura de esa versión', async () => {
   const [first] = await runsOf('titular', 'policy_reader');
   expect(first.stopReason).toBe('final');
-  expect(toolsOf(first)).toEqual(['consultar_documento', 'recuperar_analisis_anterior', 'leer_paginas']);
+  // Desde 643a38f (2026-12-10) toda lectura es por segmentos: ahí consultar_documento y
+  // recuperar_analisis_anterior no están disponibles (tests/unit/reader-tools-segments.test.js).
+  // Antes de ese cambio la secuencia era consultar_documento, recuperar_analisis_anterior, leer_paginas.
+  expect(toolsOf(first)).toEqual(['leer_paginas']);
   expect(first.isSimulated).toBe(true);
   expect(await memoriesOf('titular', 'policy_reader')).toHaveLength(2);
 });

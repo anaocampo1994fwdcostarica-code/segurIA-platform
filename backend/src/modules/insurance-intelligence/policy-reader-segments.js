@@ -10,8 +10,7 @@ const BOUNDARY_CONTEXT_CHARS = 1_500;
 function segmentPages(pages) {
   if (!Array.isArray(pages) || pages.length === 0)
     throw new AppError(422, 'DOCUMENT_WITHOUT_TEXT', 'El PDF no contiene páginas legibles para analizar');
-  if (pages.length > SEGMENT_PAGES * MAX_SEGMENTS)
-    throw tooLarge();
+  if (pages.length > SEGMENT_PAGES * MAX_SEGMENTS) throw tooLarge();
 
   const segments = [];
   let current = [];
@@ -32,8 +31,7 @@ function segmentPages(pages) {
     if (page.text.length > SEGMENT_CHARS) throw tooLarge();
     const previous = current.at(-1);
     const needsNew =
-      current.length > 0 &&
-      (uniqueCount >= SEGMENT_PAGES || characterCount + page.text.length > SEGMENT_CHARS);
+      current.length > 0 && (uniqueCount >= SEGMENT_PAGES || characterCount + page.text.length > SEGMENT_CHARS);
     if (needsNew) {
       finish();
       const contextLength = Math.min(BOUNDARY_CONTEXT_CHARS, SEGMENT_CHARS - page.text.length);

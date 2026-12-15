@@ -161,7 +161,8 @@ describe("navegación M05 de Agentes IA", () => {
     const labels = NAVIGATION.insured.flatMap((group) =>
       group.items.map((item) => item.label),
     );
-    expect(labels).not.toContain("Agentes IA");
+    // ADR 0038 (2026-12-11): M05 es el catálogo de los ocho agentes y se presenta al asegurado.
+    expect(labels).toContain("Agentes IA");
     expect(labels).toContain("SeguroChat");
     expect(labels).toContain("Mis beneficios");
     expect(labels).toContain("Estimar costos");

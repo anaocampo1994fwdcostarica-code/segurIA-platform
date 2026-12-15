@@ -431,8 +431,8 @@ async function moneyAnswer(data, intent) {
       own.length && general?.length
         ? `Para ${service.label}, se aplica primero el deducible y luego el coaseguro. ${general.map((pair) => pair.text).join('. ')}.`
         : own.length
-        ? `Para ${service.label}, su póliza indica: ${joined(parts)}.${outside ? ` Fuera de la red se reembolsa con coaseguro del ${outside} después del deducible.` : ''}`
-        : `Su póliza no fija un valor propio para ${service.label}; aplican el deducible y el coaseguro generales.`,
+          ? `Para ${service.label}, su póliza indica: ${joined(parts)}.${outside ? ` Fuera de la red se reembolsa con coaseguro del ${outside} después del deducible.` : ''}`
+          : `Su póliza no fija un valor propio para ${service.label}; aplican el deducible y el coaseguro generales.`,
       [
         ...rows.map((row) => copayPoint(data, row)),
         ...own.map((item) =>

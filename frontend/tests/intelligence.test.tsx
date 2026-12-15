@@ -1094,9 +1094,10 @@ describe("utilidades y navegación", () => {
     );
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: "Agentes IA" }),
-    ).not.toBeInTheDocument();
+    // ADR 0038: el catálogo M05 es solo del asegurado.
+    const catalog = screen.queryByRole("link", { name: "Agentes IA" });
+    if (role === "insured") expect(catalog).toBeInTheDocument();
+    else expect(catalog).not.toBeInTheDocument();
   });
 });
 

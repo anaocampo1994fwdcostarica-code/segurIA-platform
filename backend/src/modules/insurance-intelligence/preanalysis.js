@@ -253,7 +253,8 @@ function buildPreanalysis({ pages, version = {}, facts, situation, documents = [
   );
   // La respuesta a una autorización previa no es la respuesta a un reclamo.
   const responseClause = requirements.find(
-    (clause) => /(responder|resolver)[aá] en un plazo/i.test(clause.quote) && !/autorizaci|solicitud/i.test(clause.quote),
+    (clause) =>
+      /(responder|resolver)[aá] en un plazo/i.test(clause.quote) && !/autorizaci|solicitud/i.test(clause.quote),
   );
   const claimDays = deadlineClause ? Number(/dentro de los\s+(\d+)\s+d[ií]as/i.exec(deadlineClause.quote)[1]) : null;
   const responseDays = responseClause

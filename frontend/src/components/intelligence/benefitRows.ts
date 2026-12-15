@@ -56,13 +56,17 @@ function benefitCopay(name: string, copays: Clause[]): Clause | null {
         ? /medicina general/
         : null;
   return category
-    ? copays.find((clause) => category.test(plain(clause.title))) ?? null
+    ? (copays.find((clause) => category.test(plain(clause.title))) ?? null)
     : null;
 }
 
 export function benefitCells(
   { name, values }: ClauseRow,
-  general: GeneralPolicyTerms = { deductible: null, coinsurance: null, copays: [] },
+  general: GeneralPolicyTerms = {
+    deductible: null,
+    coinsurance: null,
+    copays: [],
+  },
 ): BenefitCells {
   const conditions: Column[] = [];
   const limit: Column[] = [];
@@ -92,7 +96,11 @@ export function benefitCells(
   const selectedCopay = benefitCopay(name, general.copays);
   const shareFallback = selectedCopay ?? general.coinsurance;
   const fallbackShare = () => {
-    if (hasOwnShare && selectedCopay && text.some((line) => /copago/i.test(plain(line))))
+    if (
+      hasOwnShare &&
+      selectedCopay &&
+      text.some((line) => /copago/i.test(plain(line)))
+    )
       return [generalLine(selectedCopay)!];
     if (hasOwnShare) return referred(SHARE);
     const policyShare = generalLine(shareFallback);

@@ -99,10 +99,10 @@ export default function AnalysisStatus({
 
       {attemptsExhausted && !hasResult && !working && (
         <Alert tone="warning">
-          Se alcanzó el máximo de {attemptsLimit} intentos de análisis automático
-          para este documento. Este límite no omite secciones: bloquea nuevos
-          intentos con IA. Puede consultar el resultado anterior o cargar una
-          nueva versión desde el{" "}
+          Se alcanzó el máximo de {attemptsLimit} intentos de análisis
+          automático para este documento. Este límite no omite secciones:
+          bloquea nuevos intentos con IA. Puede consultar el resultado anterior
+          o cargar una nueva versión desde el{" "}
           <Link to={`/asegurado/polizas/${policyId}`}>
             detalle de la póliza
           </Link>

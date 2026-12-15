@@ -160,9 +160,7 @@ async function resolveForDate(ctx, policyId, asOf) {
   const sources = await resolution.resolve(ctx, policyId, asOf);
   const resolved = resolveBenefits(await list(ctx, policyId), sources, asOf);
   const clauseGroups = clauses.resolveClauses(await clauses.list(ctx, policyId), sources, asOf);
-  const sourceDocuments = sources.applicable.length
-    ? await contractDocuments.list(ctx, policyId)
-    : [];
+  const sourceDocuments = sources.applicable.length ? await contractDocuments.list(ctx, policyId) : [];
   const documentNames = new Map(sourceDocuments.map((item) => [item.id, item.document?.filename ?? null]));
   const contractedIds = resolved
     .filter((entry) => entry.status === 'contracted_documented')
@@ -217,15 +215,16 @@ async function resolveForDate(ctx, policyId, asOf) {
               documentName: documentNames.get(clause.sourceContractDocumentId),
             }))
         : [],
-    citation: entry.contracted && entry.status === 'contracted_documented'
-      ? {
-          documentName: documentNames.get(entry.contracted.sourceContractDocumentId) ?? null,
-          page: entry.contracted.sourcePage,
-          quote: entry.contracted.sourceQuote,
-          effectiveFrom: entry.contracted.effectiveFrom,
-          effectiveTo: entry.contracted.effectiveTo,
-        }
-      : null,
+    citation:
+      entry.contracted && entry.status === 'contracted_documented'
+        ? {
+            documentName: documentNames.get(entry.contracted.sourceContractDocumentId) ?? null,
+            page: entry.contracted.sourcePage,
+            quote: entry.contracted.sourceQuote,
+            effectiveFrom: entry.contracted.effectiveFrom,
+            effectiveTo: entry.contracted.effectiveTo,
+          }
+        : null,
     guidance: [],
   }));
   const versionIds = [...new Set(sources.applicable.map((item) => item.legacyVersionId).filter(Boolean))];
@@ -237,15 +236,17 @@ async function resolveForDate(ctx, policyId, asOf) {
   const related = benefits.filter((item) => item.contracted && item.status === 'contracted_documented');
   for (const item of related) {
     const matchingClauses = item.conditions ?? [];
-    item.guidance = guidance.flatMap((view) => (view.data?.points ?? []).flatMap((point) => {
-      const citations = (point.citations ?? []).filter((citation) =>
-        matchingClauses.some((clause) =>
-          citation.pageNumber === clause.sourcePage &&
-          norm(citation.quote).includes(norm(clause.sourceQuote))
-        )
-      );
-      return citations.length ? [{ kind: view.kind, statement: point.statement, citations }] : [];
-    }));
+    item.guidance = guidance.flatMap((view) =>
+      (view.data?.points ?? []).flatMap((point) => {
+        const citations = (point.citations ?? []).filter((citation) =>
+          matchingClauses.some(
+            (clause) =>
+              citation.pageNumber === clause.sourcePage && norm(citation.quote).includes(norm(clause.sourceQuote)),
+          ),
+        );
+        return citations.length ? [{ kind: view.kind, statement: point.statement, citations }] : [];
+      }),
+    );
   }
   return { sources, benefits, guidance };
 }
@@ -255,7 +256,11 @@ async function usageSummary(ctx, policyId) {
   const rows = (await list(ctx, policyId)).filter((row) => row.selectionState === 'contracted');
   if (rows.length === 0) return [];
   const totals = await BenefitUsage.findAll({
-    attributes: ['benefitId', [fn('COUNT', col('id')), 'registeredCount'], [fn('SUM', col('quantity')), 'quantityUsed']],
+    attributes: [
+      'benefitId',
+      [fn('COUNT', col('id')), 'registeredCount'],
+      [fn('SUM', col('quantity')), 'quantityUsed'],
+    ],
     where: { benefitId: { [Op.in]: rows.map((row) => row.id) }, policyId, ownerUserId: ctx.userId, deletedAt: null },
     group: ['benefitId'],
     raw: true,

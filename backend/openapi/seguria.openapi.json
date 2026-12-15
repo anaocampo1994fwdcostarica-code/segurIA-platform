@@ -12,6 +12,565 @@
     }
   ],
   "paths": {
+    "/api/ai/policies/{policyId}/versions/{versionId}/analysis/refresh": {
+      "post": {
+        "summary": "Relee el PDF propio sin modelo ni cuota de IA",
+        "operationId": "refreshDeterministicAnalysis",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Análisis actualizado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/coverage": {
+      "post": {
+        "summary": "Pregunta de cobertura sobre la póliza propia",
+        "operationId": "askCoverage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 800
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta con citas"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado o sin consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          },
+          "429": {
+            "description": "Cuota o límite alcanzado"
+          },
+          "503": {
+            "description": "IA no disponible"
+          }
+        }
+      }
+    },
+    "/api/ai/policies/{policyId}/versions/{versionId}/exclusions": {
+      "post": {
+        "summary": "Pregunta sobre exclusiones de la póliza propia",
+        "operationId": "askExclusions",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["question"],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 800
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Respuesta con citas"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado o sin consentimiento de IA"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          },
+          "429": {
+            "description": "Cuota o límite alcanzado"
+          },
+          "503": {
+            "description": "IA no disponible"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/metadata": {
+      "patch": {
+        "summary": "Actualiza los datos administrativos de una póliza propia",
+        "operationId": "updatePolicyMetadata",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "policyNumber": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 100
+                  },
+                  "startDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "endDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "renewalDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "premiumAmount": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "paymentFrequency": {
+                    "type": "string",
+                    "enum": ["monthly", "quarterly", "semiannual", "annual", "single"]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Póliza actualizada"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/benefits/{benefitId}/usages": {
+      "get": {
+        "summary": "Lista los usos registrados por el titular de un beneficio",
+        "operationId": "listBenefitUsages",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Usos registrados"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      },
+      "post": {
+        "summary": "Registra un uso de un beneficio; no es un saldo oficial",
+        "operationId": "createBenefitUsage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["usedOn", "quantity", "clientKey"],
+                "properties": {
+                  "usedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "string"
+                  },
+                  "amountPaid": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  },
+                  "clientKey": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Uso registrado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
+    "/api/policies/{policyId}/benefits/{benefitId}/usages/{usageId}": {
+      "patch": {
+        "summary": "Corrige un uso registrado",
+        "operationId": "updateBenefitUsage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["usedOn", "quantity"],
+                "properties": {
+                  "usedOn": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "quantity": {
+                    "type": "string"
+                  },
+                  "amountPaid": {
+                    "type": "string",
+                    "pattern": "^\\d{1,10}(\\.\\d{1,2})?$"
+                  },
+                  "currency": {
+                    "type": "string",
+                    "enum": ["CRC", "USD"]
+                  },
+                  "provider": {
+                    "type": "string",
+                    "maxLength": 160
+                  },
+                  "notes": {
+                    "type": "string",
+                    "maxLength": 1000
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Uso actualizado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      },
+      "delete": {
+        "summary": "Elimina un uso registrado",
+        "operationId": "deleteBenefitUsage",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "benefitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "usageId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Eliminado"
+          },
+          "400": {
+            "description": "Datos no válidos"
+          },
+          "401": {
+            "description": "Sin sesión"
+          },
+          "403": {
+            "description": "Rol no asegurado"
+          },
+          "404": {
+            "description": "Recurso inexistente o ajeno"
+          }
+        }
+      }
+    },
     "/api/public/catalogs/{catalogCode}": {
       "get": {
         "tags": ["Catálogos"],
@@ -5880,64 +6439,64 @@
         }
       }
     },
-  "/api/claims/summary": {
-    "get": {
-      "summary": "Indicadores de reembolsos propios, separados por moneda",
-      "operationId": "getClaimsSummary",
-      "security": [
+    "/api/claims/summary": {
+      "get": {
+        "summary": "Indicadores de reembolsos propios, separados por moneda",
+        "operationId": "getClaimsSummary",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Totales solicitados, recibidos, abiertos y pagados por moneda"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          }
+        }
+      }
+    },
+    "/api/claims/{claimId}/email-draft": {
+      "parameters": [
         {
-          "bearerAuth": []
+          "name": "claimId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "type": "string",
+            "format": "uuid"
+          }
         }
       ],
-      "responses": {
-        "200": {
-          "description": "Totales solicitados, recibidos, abiertos y pagados por moneda"
-        },
-        "401": {
-          "description": "Autenticación requerida"
-        },
-        "403": {
-          "description": "Rol no autorizado"
+      "get": {
+        "summary": "Borrador editable del correo de reembolso (no envía nada)",
+        "operationId": "getClaimEmailDraft",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asunto, mensaje y contacto de reembolsos de la aseguradora, si existe"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Rol no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          }
         }
       }
-    }
-  },
-  "/api/claims/{claimId}/email-draft": {
-    "parameters": [
-      {
-        "name": "claimId",
-        "in": "path",
-        "required": true,
-        "schema": {
-          "type": "string",
-          "format": "uuid"
-        }
-      }
-    ],
-    "get": {
-      "summary": "Borrador editable del correo de reembolso (no envía nada)",
-      "operationId": "getClaimEmailDraft",
-      "security": [
-        {
-          "bearerAuth": []
-        }
-      ],
-      "responses": {
-        "200": {
-          "description": "Asunto, mensaje y contacto de reembolsos de la aseguradora, si existe"
-        },
-        "401": {
-          "description": "Autenticación requerida"
-        },
-        "403": {
-          "description": "Rol no autorizado"
-        },
-        "404": {
-          "description": "Recurso ajeno o inexistente"
-        }
-      }
-    }
-  },
+    },
     "/api/claims/{claimId}": {
       "parameters": [
         {
@@ -6142,7 +6701,13 @@
             "description": "Agregados deterministas; CRC y USD separados",
             "content": {
               "application/json": {
-                "schema": {"type":"object","additionalProperties":true,"properties":{"claimSpend":{"type":"array","items":{"$ref":"#/components/schemas/ClaimSpend"}}}}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "claimSpend": { "type": "array", "items": { "$ref": "#/components/schemas/ClaimSpend" } }
+                  }
+                }
               }
             }
           }
@@ -6244,14 +6809,7 @@
             "in": "query",
             "schema": {
               "type": "string",
-              "enum": [
-                "factura",
-                "informe",
-                "receta",
-                "resultado",
-                "otro",
-                "consolidado"
-              ]
+              "enum": ["factura", "informe", "receta", "resultado", "otro", "consolidado"]
             }
           },
           {
@@ -6348,9 +6906,7 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "file"
-                ],
+                "required": ["file"],
                 "properties": {
                   "file": {
                     "type": "string",
@@ -6362,13 +6918,7 @@
                   },
                   "docCategory": {
                     "type": "string",
-                    "enum": [
-                      "factura",
-                      "informe",
-                      "receta",
-                      "resultado",
-                      "otro"
-                    ]
+                    "enum": ["factura", "informe", "receta", "resultado", "otro"]
                   }
                 }
               }
@@ -6387,10 +6937,7 @@
                       "$ref": "#/components/schemas/LibraryDocument"
                     },
                     "duplicateOf": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
+                      "type": ["string", "null"],
                       "format": "uuid"
                     }
                   }
@@ -6476,10 +7023,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "generationKey",
-                  "manifest"
-                ],
+                "required": ["generationKey", "manifest"],
                 "properties": {
                   "generationKey": {
                     "type": "string",
@@ -6680,25 +7224,12 @@
                 "type": "object",
                 "properties": {
                   "displayName": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
+                    "type": ["string", "null"],
                     "maxLength": 120
                   },
                   "docCategory": {
-                    "type": [
-                      "string",
-                      "null"
-                    ],
-                    "enum": [
-                      "factura",
-                      "informe",
-                      "receta",
-                      "resultado",
-                      "otro",
-                      null
-                    ]
+                    "type": ["string", "null"],
+                    "enum": ["factura", "informe", "receta", "resultado", "otro", null]
                   }
                 }
               }
@@ -6856,9 +7387,7 @@
             "application/json": {
               "schema": {
                 "type": "object",
-                "required": [
-                  "claimId"
-                ],
+                "required": ["claimId"],
                 "properties": {
                   "claimId": {
                     "type": "string",
@@ -6949,7 +7478,42 @@
             "description": "Respuesta autorizada",
             "content": {
               "application/json": {
-                "schema": {"type":"object","additionalProperties":true,"properties":{"library":{"type":"object","required":["total"],"properties":{"total":{"type":"integer","minimum":0,"description":"Documentos de «Mis documentos» del titular (sin pólizas)."}}},"claimsOverview":{"type":"object","required":["total","byStatus"],"properties":{"total":{"type":"integer","minimum":0},"byStatus":{"type":"object","additionalProperties":{"type":"integer","minimum":1},"description":"Solo aparecen los estados con trámites."}}},"finance":{"type":"object","additionalProperties":true,"properties":{"claimSpend":{"type":"array","items":{"$ref":"#/components/schemas/ClaimSpend"}}}}}}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "library": {
+                      "type": "object",
+                      "required": ["total"],
+                      "properties": {
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "description": "Documentos de «Mis documentos» del titular (sin pólizas)."
+                        }
+                      }
+                    },
+                    "claimsOverview": {
+                      "type": "object",
+                      "required": ["total", "byStatus"],
+                      "properties": {
+                        "total": { "type": "integer", "minimum": 0 },
+                        "byStatus": {
+                          "type": "object",
+                          "additionalProperties": { "type": "integer", "minimum": 1 },
+                          "description": "Solo aparecen los estados con trámites."
+                        }
+                      }
+                    },
+                    "finance": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "properties": {
+                        "claimSpend": { "type": "array", "items": { "$ref": "#/components/schemas/ClaimSpend" } }
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -7666,7 +8230,13 @@
             "description": "Respuesta autorizada",
             "content": {
               "application/json": {
-                "schema": {"type":"object","additionalProperties":true,"properties":{"notifications":{"type":"array","items":{"$ref":"#/components/schemas/Notification"}}}}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": {
+                    "notifications": { "type": "array", "items": { "$ref": "#/components/schemas/Notification" } }
+                  }
+                }
               }
             }
           },
@@ -7833,7 +8403,11 @@
             "description": "Respuesta autorizada",
             "content": {
               "application/json": {
-                "schema": {"type":"object","additionalProperties":true,"properties":{"notification":{"$ref":"#/components/schemas/Notification"}}}
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "properties": { "notification": { "$ref": "#/components/schemas/Notification" } }
+                }
               }
             }
           },
@@ -10855,10 +11429,7 @@
         "properties": {
           "currency": {
             "type": "string",
-            "enum": [
-              "CRC",
-              "USD"
-            ]
+            "enum": ["CRC", "USD"]
           },
           "count": {
             "type": "integer",
@@ -10911,11 +11482,7 @@
           },
           "type": {
             "type": "string",
-            "enum": [
-              "policy_processed",
-              "claim_deadline",
-              "policy_renewal"
-            ]
+            "enum": ["policy_processed", "claim_deadline", "policy_renewal"]
           },
           "title": {
             "type": "string"
@@ -10924,10 +11491,7 @@
             "type": "string"
           },
           "readAt": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "format": "date-time"
           },
           "createdAt": {
@@ -10935,10 +11499,7 @@
             "format": "date-time"
           },
           "href": {
-            "type": [
-              "string",
-              "null"
-            ],
+            "type": ["string", "null"],
             "description": "Ruta interna del registro propio relacionado; null si ya no existe."
           }
         }
@@ -11152,82 +11713,70 @@
         }
       },
       "LibraryDocument": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string",
-          "format": "uuid"
-        },
-        "displayName": {
-          "type": "string"
-        },
-        "docCategory": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "filename": {
-          "type": "string"
-        },
-        "mimeType": {
-          "type": "string"
-        },
-        "sizeBytes": {
-          "type": "integer"
-        },
-        "pageCount": {
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "status": {
-          "type": "string"
-        },
-        "sha256": {
-          "type": "string"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        },
-        "isConsolidated": {
-          "type": "boolean"
-        },
-        "versionNumber": {
-          "type": [
-            "integer",
-            "null"
-          ]
-        },
-        "claims": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "format": "uuid"
-              },
-              "reference": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "careLabel": {
-                "type": "string"
-              },
-              "statusLabel": {
-                "type": "string"
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "docCategory": {
+            "type": ["string", "null"]
+          },
+          "filename": {
+            "type": "string"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "sizeBytes": {
+            "type": "integer"
+          },
+          "pageCount": {
+            "type": ["integer", "null"]
+          },
+          "status": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "isConsolidated": {
+            "type": "boolean"
+          },
+          "versionNumber": {
+            "type": ["integer", "null"]
+          },
+          "claims": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reference": {
+                  "type": ["string", "null"]
+                },
+                "careLabel": {
+                  "type": "string"
+                },
+                "statusLabel": {
+                  "type": "string"
+                }
               }
             }
           }
         }
-      }
-    },
-    "ErrorResponse": {
+      },
+      "ErrorResponse": {
         "type": "object",
         "required": ["error", "message"],
         "properties": {

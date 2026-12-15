@@ -364,16 +364,13 @@ describe('eventos de negocio: se emiten tras el servicio y nunca en caso de erro
         .set('x-test-user', who.owner)
         .field('effectiveFrom', '2026-01-01')
         .attach('file', pdf, { filename: 's.pdf', contentType: 'application/pdf' });
+    // Desde ec532ba (2026-12-10) subir una póliza o una versión NO emite policy_created ni
+    // policy_version_added (antes sí): el análisis lo pide la pantalla. ADR 0034, enmienda del 14/12.
+    const emittedEvents = () => jobs.emitSafely.mock.calls.map(([, event]) => event);
     expect((await upload('/api/policies')).status).toBe(201);
-    expect(jobs.emitSafely).toHaveBeenLastCalledWith(expect.anything(), 'policy_created', {
-      policyId: P,
-      versionId: V,
-    });
+    expect(emittedEvents()).not.toContain('policy_created');
     expect((await upload(`/api/policies/${P}/versions`)).status).toBe(201);
-    expect(jobs.emitSafely).toHaveBeenLastCalledWith(expect.anything(), 'policy_version_added', {
-      policyId: P,
-      versionId: V,
-    });
+    expect(emittedEvents()).not.toContain('policy_version_added');
     expect((await as('owner', 'post', `/api/policies/${P}/versions/${V}/confirm`, {})).status).toBe(200);
     expect(jobs.emitSafely).toHaveBeenLastCalledWith(expect.anything(), 'analysis_confirmed', {
       policyId: P,

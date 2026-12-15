@@ -125,8 +125,8 @@ function PendingBalances({ balances = [] }: { balances?: Balance[] }) {
         </p>
         <BalanceGrid balances={balances} rows={BALANCE_ROWS} />
         <p className="phase-muted">
-          No reconocido (estimado) = monto completo de los trámites rechazados
-          + solicitado − aprobado en los demás que tienen monto aprobado. SegurIA
+          No reconocido (estimado) = monto completo de los trámites rechazados +
+          solicitado − aprobado en los demás que tienen monto aprobado. SegurIA
           no registra este dato de la aseguradora.
         </p>
       </section>

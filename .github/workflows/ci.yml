@@ -43,21 +43,16 @@ jobs:
         run: npm run lint
       - name: Formato
         run: npm run format:check
-      - name: Pruebas unitarias y cobertura
-        run: npm run test:unit -- --coverage
-      - name: Publicar cobertura backend
-        if: always()
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
-        with:
-          name: cobertura-backend-unit
-          path: backend/coverage/
-          if-no-files-found: ignore
-          retention-days: 7
+      # La cobertura de backend (umbrales de jest.config.js) se mide sobre unitarias + integración
+      # en el job backend-integration; medida solo con las unitarias el código cubierto por la
+      # integración figuraba sin cobertura.
+      - name: Pruebas unitarias
+        run: npm run test:unit
 
   backend-integration:
-    name: Backend · PostgreSQL y pruebas de integración
+    name: Backend · PostgreSQL, integración y cobertura combinada
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:17
@@ -97,13 +92,18 @@ jobs:
         run: bash scripts/ci-prepare-test-db.sh
       - name: Migraciones y seeders sintéticos
         run: npm run db:test:migrate && npm run db:test:seed
-      - name: Pruebas de integración
-        run: npm run test:integration
-      - name: Publicar cobertura backend de integración
+      # Unitarias + integración en un solo proceso (--runInBand): Jest fusiona la cobertura y aplica
+      # los umbrales globales y por carpeta de jest.config.js, sin cambiarlos. El heap ampliado
+      # evita que Node agote la memoria al instrumentar ambos proyectos juntos.
+      - name: Pruebas unitarias y de integración con cobertura combinada
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: npm run test:coverage -- --detectOpenHandles
+      - name: Publicar cobertura backend combinada
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: cobertura-backend-integration
+          name: cobertura-backend-combinada
           path: backend/coverage/
           if-no-files-found: ignore
           retention-days: 7

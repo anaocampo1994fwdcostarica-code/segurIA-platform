@@ -8,7 +8,11 @@ import type { AppNotification } from "../../services/notificationService";
 export default function UnreadNotifications({
   notifications,
 }: {
-  notifications: { available: boolean; items: AppNotification[]; reason: string };
+  notifications: {
+    available: boolean;
+    items: AppNotification[];
+    reason: string;
+  };
 }) {
   return (
     <Card aria-labelledby="unread-title">

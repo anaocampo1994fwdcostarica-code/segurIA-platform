@@ -118,7 +118,15 @@ const as = (who) => {
 
 const ctxOf = (who) => buildAccessContext({ userId: users[who], sessionId: crypto.randomUUID(), role: 'insured' });
 
-async function createPolicy(who, number, { confirm = false } = {}) {
+/**
+ * Desde ec532ba (2026-12-10) el alta de póliza y la subida de versión NO emiten policy_created ni
+ * policy_version_added: el análisis lo pide la pantalla (POST .../analysis) si hay consentimiento.
+ * La cola sigue soportando esos eventos; las pruebas que ejercitan el motor los emiten aquí de forma
+ * explícita, con la misma llamada que hacía la ruta. «emit: false» deja el alta tal como es hoy.
+ */
+const emitPolicyEvent = (who, event, target) => jobs.emitSafely(ctxOf(who), event, target);
+
+async function createPolicy(who, number, { confirm = false, emit = true } = {}) {
   const created = await request(app)
     .post('/api/policies')
     .set('Authorization', `Bearer ${tokens[who]}`)
@@ -129,6 +137,7 @@ async function createPolicy(who, number, { confirm = false } = {}) {
     .attach('file', uniquePdf(createPolicyPdf()), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(created.status).toBe(201);
   const target = { policyId: created.body.policy.id, versionId: created.body.policy.versionId };
+  if (emit) await emitPolicyEvent(who, 'policy_created', target);
   if (confirm) {
     expect((await confirmByAnalysis(who, target)).status).toBe(200);
     // Activa la versión: los trámites toman sus requisitos de la versión vigente.
@@ -179,10 +188,40 @@ afterAll(async () => {
   await sequelize.close();
 });
 
+describe('alta de póliza y de versión: comportamiento actual (ec532ba, ADR 0034 enmienda del 14/12)', () => {
+  test('subir una póliza o una versión no emite eventos, no encola trabajos ni llama al modelo', async () => {
+    await createUser('alta');
+    const spy = spyProvider();
+    const target = await createPolicy('alta', 'SINT-INS-0013', { emit: false });
+    const added = await request(app)
+      .post(`/api/policies/${target.policyId}/versions`)
+      .set('Authorization', `Bearer ${tokens.alta}`)
+      .field('effectiveFrom', '2026-06-01')
+      .attach('file', uniquePdf(createPolicyPdf()), { filename: 'v2.pdf', contentType: 'application/pdf' });
+    expect(added.status).toBe(201);
+
+    expect(await jobsOf('alta')).toHaveLength(0);
+    expect(await runsOf('alta')).toHaveLength(0);
+    expect(callsOf(spy)).toBe(0);
+    const events = await sequelize.query('SELECT event FROM agent_events WHERE user_id = :userId', {
+      replacements: { userId: users.alta },
+      type: QueryTypes.SELECT,
+    });
+    expect(events).toEqual([]);
+    // Sin lectura no hay nada que confirmar: es el 409 que ocurría antes de pedir el análisis.
+    expect((await confirmByAnalysis('alta', target)).status).toBe(409);
+    // Riesgo registrado: una versión nueva no se analiza hasta que la pantalla o el titular lo piden.
+    const versionAnalysis = await as('alta').get(
+      `/api/ai/policies/${target.policyId}/versions/${added.body.version.id}/analysis`,
+    );
+    expect(versionAnalysis.body).toMatchObject({ confirmed: false, status: 'not_started' });
+  });
+});
+
 describe('flujo de póliza: incorporación, versión y análisis confirmado', () => {
   let policy;
 
-  test('póliza incorporada: PolicyReader se ejecuta como evento automático y aún no hay perfil', async () => {
+  test('evento policy_created emitido: PolicyReader se ejecuta como evento automático y aún no hay perfil', async () => {
     const spy = spyProvider();
     policy = await createPolicy('titular', 'SINT-INS-0001');
 
@@ -208,13 +247,17 @@ describe('flujo de póliza: incorporación, versión y análisis confirmado', ()
     expect(view.body.exclusions).toMatchObject({ kind: 'exclusions', status: 'not_started', data: null });
   });
 
-  test('versión añadida: una versión nueva activa su propia lectura', async () => {
+  test('evento policy_version_added emitido: una versión nueva activa su propia lectura', async () => {
     const added = await request(app)
       .post(`/api/policies/${policy.policyId}/versions`)
       .set('Authorization', `Bearer ${tokens.titular}`)
       .field('effectiveFrom', '2026-06-01')
       .attach('file', uniquePdf(createPolicyPdf()), { filename: 'v2.pdf', contentType: 'application/pdf' });
     expect(added.status).toBe(201);
+    await emitPolicyEvent('titular', 'policy_version_added', {
+      policyId: policy.policyId,
+      versionId: added.body.version.id,
+    });
     const [, second] = await jobsOf('titular', { agent: 'policy_reader' });
     expect(second).toMatchObject({
       triggerEvent: 'policy_version_added',

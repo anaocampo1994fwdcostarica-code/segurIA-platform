@@ -480,7 +480,8 @@ it("indica los costos generales de la póliza en las filas sin costo propio", ()
       clause({
         id: "deductible-general",
         clauseType: "deductible",
-        title: "Deducible anual por persona: Red Preferente: CRC 150 000; Fuera de la red: CRC 250 000",
+        title:
+          "Deducible anual por persona: Red Preferente: CRC 150 000; Fuera de la red: CRC 250 000",
         sectionRef: "2. Resumen de condiciones económicas",
         pageNumber: 1,
       }),
@@ -494,7 +495,8 @@ it("indica los costos generales de la póliza en las filas sin costo propio", ()
       clause({
         id: "copay-specialist",
         clauseType: "copay",
-        title: "Copago por consulta de especialista: Red Preferente: CRC 15 000; Fuera de la red: No aplica",
+        title:
+          "Copago por consulta de especialista: Red Preferente: CRC 15 000; Fuera de la red: No aplica",
         quote: "Copago por consulta de especialista CRC 15 000 No aplica",
         sectionRef: "2. Resumen de condiciones económicas",
         pageNumber: 1,

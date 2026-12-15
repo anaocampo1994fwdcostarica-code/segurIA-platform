@@ -78,3 +78,21 @@ Autorizada por la responsable el 2026-12-11. Sustituye la última parte del punt
 5. **Los intentos no se muestran al asegurado.** El máximo de 3 por documento se mantiene como control de costo y solo se informa al agotarse.
 6. **Una sola regla de estado** (`analysisStatus`) para la consulta y la confirmación: una lectura viva es `processing`; si no, mandan las cláusulas existentes (pendientes, vigentes) y solo sin ellas el trabajo (`failed`, `not_started`). La confirmación recibe la cláusula que el titular tenía en pantalla y responde `409 ANALYSIS_CHANGED` si el análisis cambió.
 7. **Análisis al subir o al autorizar.** Se ejecuta como consecuencia de una acción del titular (subir la póliza, o autorizar la IA con la póliza abierta sin analizar). Ninguna lectura, recarga ni navegación llama al proveedor.
+
+## Enmienda del 2026-12-14 · El Asistente responde sin modelo cuando hay datos guardados
+
+Autorizada por la responsable el 2026-12-14. Precisa el punto 2 de la enmienda del 2026-12-11 («el Asistente consulta solo cláusulas confirmadas»). El resto de este ADR no cambia.
+
+1. **Dos caminos en SeguroChat.** Si el mensaje corresponde a una intención reconocida (`chat-intents.js`: exclusiones, períodos de espera, deducible, coberturas, red, etc.) y la póliza tiene los datos exactos, el Asistente responde con las cláusulas guardadas, **sin llamar al modelo** (`mode: 'none'`, `chat-answers.js`). Si el mensaje es una pregunta abierta o de criterio («en mi caso», «me conviene», «qué pasa si»…), o no hay datos exactos, sigue por el motor de agentes y puede delegar (`mode: 'simulated'` en pruebas, `real` con proveedor).
+2. **Cláusulas pendientes en la respuesta directa.** La respuesta directa cita cláusulas guardadas, confirmadas o no. Cada punto lleva su base (`contract_confirmed` o `contract_pending`) y, si hay pendientes, el aviso «identificado en su PDF, pendiente de confirmar: confirme el análisis de su póliza». Esto matiza, solo para la respuesta directa, la regla de usar únicamente cláusulas confirmadas; Coverage, Exclusion y la estimación de gastos no cambian.
+3. **Sin afirmar lo ambiguo.** Una exclusión se afirma solo si nombra de forma específica lo preguntado; si es ambigua, la respuesta queda «pendiente de información» y no garantiza ni niega cobertura (`exclusion-match.js`).
+4. **Pruebas.** `intelligence.test.js` y el caso SC-02 de `evals/cases/seguro_chat.json` usan una pregunta abierta, para que sigan comprobando la delegación a ExclusionAI. Una comprobación aparte fija que la pregunta directa («¿Qué exclusiones hay sobre cirugías?») responde con `route: 'exclusion_ai'` y `mode: 'none'`. El resultado esperado de ambas pruebas no se cambió.
+
+## Enmienda del 2026-12-14 (2) · Subir una póliza o una versión no emite eventos
+
+Autorizada por la responsable el 2026-12-14. Corrige los puntos 1 y 12 de la decisión y el punto 7 de la enmienda del 2026-12-11 en lo que se refiere a `policy_created` y `policy_version_added`. El resto de este ADR no cambia.
+
+1. **Comportamiento vigente desde `ec532ba` (2026-12-10).** `POST /api/policies` y `POST /api/policies/:policyId/versions` **no emiten** `policy_created` ni `policy_version_added`, no escriben en `agent_events`, no encolan trabajos y no llaman al modelo. El código dejó de hacerlo de forma intencional; el ADR no se había actualizado.
+2. **Cómo se analiza.** El análisis es una acción del titular (punto 7 de la enmienda del 2026-12-11): la pantalla llama a `POST …/analysis` si la IA está autorizada. Sin lectura, confirmar el análisis responde `409`.
+3. **Lo que se conserva.** `triggers.js`, la bandeja y el reconciliador siguen soportando ambos eventos; hoy ninguna ruta de producción los emite. Las pruebas de la cola (`insights-routes`, `agent-outbox-reliability`, `ai-engine-admin`, `agent-real-consumption`) los emiten de forma explícita con la misma llamada que antes hacía la ruta, y una prueba por archivo fija que el alta no emite nada.
+4. **Riesgos.** R138 (una versión nueva no se analizaba; se corrige en la pantalla en un commit aparte) y R139 (si la llamada de análisis falla, el error se descarta y no hay reintento), en `docs/gobernanza/registro-de-riesgos.md`.

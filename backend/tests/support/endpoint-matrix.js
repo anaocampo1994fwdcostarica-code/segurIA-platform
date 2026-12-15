@@ -41,6 +41,9 @@ const MATRIX = Object.fromEntries([
     [
       'POST /api/ai/conversations/:conversationId/messages',
       'POST /api/ai/policies/:policyId/versions/:versionId/analysis',
+      // Preguntas dirigidas a CoverageAI y ExclusionAI: exigen consentimiento y consumen cuota.
+      'POST /api/ai/policies/:policyId/versions/:versionId/coverage',
+      'POST /api/ai/policies/:policyId/versions/:versionId/exclusions',
       // ADR 0034: solicitudes explícitas que encolan o ejecutan agentes.
       'POST /api/policies/:policyId/versions/:versionId/insights/refresh',
       'POST /api/policies/:policyId/cost-estimate',
@@ -73,6 +76,8 @@ const MATRIX = Object.fromEntries([
     'DELETE /api/ai/memory/:memoryId',
     'GET /api/ai/policies/:policyId/versions/:versionId/analysis',
     'POST /api/ai/policies/:policyId/versions/:versionId/analysis/confirm',
+    // «Actualizar análisis»: relee el PDF sin modelo ni cuota de IA.
+    'POST /api/ai/policies/:policyId/versions/:versionId/analysis/refresh',
     'GET /api/ai/policies/:policyId/versions/:versionId/pages/:pageNumber',
     'GET /api/ai/policies/:policyId/versions/:versionId/benefits',
     'GET /api/assistance',
@@ -117,6 +122,11 @@ const MATRIX = Object.fromEntries([
     'GET /api/policies',
     'POST /api/policies',
     'GET /api/policies/:policyId',
+    'PATCH /api/policies/:policyId/metadata',
+    'GET /api/policies/:policyId/benefits/:benefitId/usages',
+    'POST /api/policies/:policyId/benefits/:benefitId/usages',
+    'PATCH /api/policies/:policyId/benefits/:benefitId/usages/:usageId',
+    'DELETE /api/policies/:policyId/benefits/:benefitId/usages/:usageId',
     'GET /api/policies/:policyId/contract-documents',
     'GET /api/policies/:policyId/contract-clauses',
     'GET /api/policies/:policyId/contract-clauses/resolution',

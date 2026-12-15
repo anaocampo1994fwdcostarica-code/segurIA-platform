@@ -150,6 +150,14 @@ const TABLES = Object.freeze({
     'Cita verificada por página; claves compuestas con titular',
     ERASE,
   ),
+  benefit_usages: t(
+    'documents',
+    'Usos de un beneficio que el titular registra para su seguimiento; no son un saldo oficial.',
+    '`personal_private`',
+    OWNER,
+    'Clave compuesta con póliza y titular; borrado lógico y clave de idempotencia',
+    ERASE,
+  ),
   policy_contract_clauses: t(
     'documents',
     'Cláusulas contractuales manuales o propuestas por PolicyReader, con estado de revisión, documento, página y cita literal.',

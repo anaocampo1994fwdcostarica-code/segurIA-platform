@@ -27,9 +27,7 @@ import {
   listExpenses,
 } from "../src/services/financeService";
 import { listClaims } from "../src/services/claimsService";
-import {
-  getFinanceInsights,
-} from "../src/services/insightsService";
+import { getFinanceInsights } from "../src/services/insightsService";
 import {
   assignUserAccess,
   createOrganization,
@@ -363,7 +361,9 @@ test("M06 presenta fuentes, pólizas, contactos y filtros del directorio", async
     expect(assistanceMock).toHaveBeenCalledWith("synthetic-token", "medical"),
   );
   await waitFor(() =>
-    expect(providersMock).toHaveBeenCalledWith("synthetic-token"),
+    expect(providersMock).toHaveBeenCalledWith("synthetic-token", {
+      service: undefined,
+    }),
   );
 });
 

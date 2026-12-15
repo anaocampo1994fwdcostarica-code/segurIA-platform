@@ -602,9 +602,9 @@ describe('consolidación', () => {
     expect(await models.ClaimTracking.count({ where: { userId: users.solo } })).toBe(0);
     expect(sha((await download('solo', sources[1])).body)).toBe(sha(originals.pdf));
     expect((await download('other', document.id)).status).toBe(404);
-    expect(
-      await models.AuditLog.count({ where: { action: 'document.consolidated', resourceId: document.id } }),
-    ).toBe(1);
+    expect(await models.AuditLog.count({ where: { action: 'document.consolidated', resourceId: document.id } })).toBe(
+      1,
+    );
   });
 
   test('unificar de nuevo crea la versión siguiente; una ajena o inexistente da 404', async () => {

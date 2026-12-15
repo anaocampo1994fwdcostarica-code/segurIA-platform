@@ -627,18 +627,34 @@ html[data-a11y-contrast="high"] .dash-kpi {
   height: 2rem;
 }
 @container (min-width: 32rem) {
-  .dash-kpi:nth-child(odd) { border-right: 1px solid #b9c8dc; }
+  .dash-kpi:nth-child(odd) {
+    border-right: 1px solid #b9c8dc;
+  }
 }
 @container (min-width: 56rem) {
-  .dash-kpi:not(:last-child) { border-right: 1px solid #b9c8dc; }
-  .dash-row > :not(:last-child) { border-right: 1px solid #b9c8dc; }
+  .dash-kpi:not(:last-child) {
+    border-right: 1px solid #b9c8dc;
+  }
+  .dash-row > :not(:last-child) {
+    border-right: 1px solid #b9c8dc;
+  }
 }
 @container (max-width: 55.99rem) {
-  .dash-kpi { padding-block: 0.75rem; }
-  .dash-row > * { padding-inline: 0.75rem !important; }
+  .dash-kpi {
+    padding-block: 0.75rem;
+  }
+  .dash-row > * {
+    padding-inline: 0.75rem !important;
+  }
 }
 @container (max-width: 31.99rem) {
-  .dash-hero { border-radius: 0; }
-  .dash-kpi { padding-inline: 0.25rem; }
-  .dash-row > * + * { border-top: 1px solid #b9c8dc; }
+  .dash-hero {
+    border-radius: 0;
+  }
+  .dash-kpi {
+    padding-inline: 0.25rem;
+  }
+  .dash-row > * + * {
+    border-top: 1px solid #b9c8dc;
+  }
 }

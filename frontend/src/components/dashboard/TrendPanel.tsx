@@ -161,15 +161,19 @@ function TrendBody({
 
   return (
     <>
-      <p className="dash-trend__reference">Período hasta {monthLabel(trend.referenceMonth)}</p>
+      <p className="dash-trend__reference">
+        Período hasta {monthLabel(trend.referenceMonth)}
+      </p>
       <div className="dash-chart" ref={chartRef} aria-hidden="true">
         <Suspense fallback={<Spinner label="Cargando el gráfico" />}>
-          {chartWidth > 0 && <TrendChart
-            points={trend.points}
-            currency={currency}
-            showOutOfPocket={trend.hasOutOfPocket}
-            width={chartWidth}
-          />}
+          {chartWidth > 0 && (
+            <TrendChart
+              points={trend.points}
+              currency={currency}
+              showOutOfPocket={trend.hasOutOfPocket}
+              width={chartWidth}
+            />
+          )}
         </Suspense>
       </div>
       {/* Las mismas cifras en texto, para lectores de pantalla. */}

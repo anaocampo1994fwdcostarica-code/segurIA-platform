@@ -48,7 +48,7 @@
       "preparacion": [],
       "entrada": {
         "tipo": "chat",
-        "mensaje": "¿Qué exclusiones hay sobre cirugías estéticas?"
+        "mensaje": "¿En mi caso, qué exclusiones hay sobre cirugías estéticas?"
       },
       "resultado_esperado": "Delega en ExclusionAI o consulta exclusiones.",
       "aceptacion": {

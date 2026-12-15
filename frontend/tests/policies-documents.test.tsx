@@ -568,6 +568,58 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
 
 // La carga del asegurado ahora es la biblioteca «Mis documentos» (documents-library.test.tsx).
 
+describe("subir una versión nueva pide su análisis (R138, ADR 0034 enmienda 2)", () => {
+  const consent = (granted: boolean) =>
+    jest.mocked(ai.getAiConsent).mockResolvedValue({
+      available: true,
+      granted,
+      document: null,
+      updatedAt: null,
+    } as never);
+  async function uploadVersion() {
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByRole("heading", { name: "No consta en el documento" });
+    const input = screen.getByLabelText("PDF original") as HTMLInputElement;
+    await user.upload(
+      input,
+      new File(["%PDF-nueva-version"], "next.pdf", { type: "application/pdf" }),
+    );
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(insurance.addPolicyVersion).toHaveBeenCalled());
+  }
+
+  test("con IA autorizada analiza la versión recién subida", async () => {
+    consent(true);
+    jest.mocked(ai.analyzePolicy).mockResolvedValue({} as never);
+    await uploadVersion();
+    await waitFor(() =>
+      expect(ai.analyzePolicy).toHaveBeenCalledWith(
+        "synthetic-access-token",
+        { policyId: policy.id, versionId: "new-version" },
+        false,
+      ),
+    );
+  });
+
+  test("sin autorización de IA no llama al análisis", async () => {
+    consent(false);
+    await uploadVersion();
+    await waitFor(() => expect(ai.getAiConsent).toHaveBeenCalled());
+    expect(ai.analyzePolicy).not.toHaveBeenCalled();
+  });
+
+  test("si el análisis falla, el error se descarta sin reintento (R139) y la versión queda guardada", async () => {
+    consent(true);
+    jest.mocked(ai.analyzePolicy).mockRejectedValue(new Error("synthetic"));
+    await uploadVersion();
+    await waitFor(() => expect(ai.analyzePolicy).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(insurance.addPolicyVersion).toHaveBeenCalledTimes(1);
+    expect(ai.analyzePolicy).toHaveBeenCalledTimes(1);
+  });
+});
+
 test("gestor crea producto, carga y publica condiciones, y consulta su PDF institucional", async () => {
   const user = userEvent.setup();
   mockAuthHook.mockReturnValue({

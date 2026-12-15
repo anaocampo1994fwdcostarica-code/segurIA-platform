@@ -121,6 +121,8 @@ test('sin consentimiento, ninguna ruta que invoca al modelo funciona; el titular
     owner.post(`/api/claims/${claim}/insights/refresh`, {}),
     owner.post('/api/finance/insights', {}),
     owner.post(`${base}/analysis`, { reprocess: true }),
+    owner.post(`${base}/coverage`, { question: '¿Cubre hospitalización?' }),
+    owner.post(`${base}/exclusions`, { question: '¿Qué no cubre?' }),
     owner.post(`/api/ai/conversations/${conversation}/messages`, { message: '¿Cubre hospitalización?' }),
   ];
   const responses = await Promise.all(attempts);

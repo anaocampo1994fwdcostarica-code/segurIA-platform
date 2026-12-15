@@ -352,7 +352,7 @@ export function PolicyDetailPage() {
     setError(null);
     setSaved(false);
     try {
-      await authorized(
+      const added = await authorized(
         (token) =>
           insurance.addPolicyVersion(
             policyId,
@@ -365,6 +365,21 @@ export function PolicyDetailPage() {
       formElement.reset();
       setSaved(true);
       await policyResource.reload();
+      // Igual que al crear la póliza: si la IA está autorizada, la versión nueva se analiza.
+      // Si la llamada falla el error se descarta y no hay reintento (R139); el titular puede
+      // pulsar «Analizar póliza» (R138).
+      await authorized(
+        async (token) => {
+          const consent = await ai.getAiConsent(token);
+          if (consent.available && consent.granted)
+            await ai.analyzePolicy(
+              token,
+              { policyId, versionId: added.version.id },
+              false,
+            );
+        },
+        { safeToRepeat: false },
+      ).catch(() => undefined);
     } catch (e) {
       if (!(e instanceof StaleSessionError))
         setError(describeUploadError(e, "No pudimos agregar la versión."));

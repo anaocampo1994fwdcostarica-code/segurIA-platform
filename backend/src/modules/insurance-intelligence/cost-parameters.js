@@ -219,9 +219,17 @@ function participationByService(rows, services, consults) {
     const source = { page: abroad.page, quote: abroad.quote, label: abroad.name };
     const money = parseMoney(abroad.value);
     const both = { in: percent(abroad), out: percent(abroad) };
-    const perEvent = money && fact('identified', money.cents, { ...source, currency: money.currency, text: abroad.value });
+    const perEvent =
+      money && fact('identified', money.cents, { ...source, currency: money.currency, text: abroad.value });
     own.push(
-      extra(abroad, 'urgencia-internacional', 'Urgencia internacional', { in: none(), out: none() }, both, perEvent && { in: perEvent, out: perEvent }),
+      extra(
+        abroad,
+        'urgencia-internacional',
+        'Urgencia internacional',
+        { in: none(), out: none() },
+        both,
+        perEvent && { in: perEvent, out: perEvent },
+      ),
     );
   }
   return own;
@@ -355,17 +363,19 @@ function readCostParameters(pages, version = {}) {
     .map((page) => ({ page: page.pageNumber, text: flat(page.text) }))
     .map(({ page, text }) => ({
       page,
-      match: /(coaseguro[^.]{0,120}despu[eé]s de aplicar el deducible|primero se resta el saldo de deducible[^.]{0,120})/i.exec(
-        text,
-      ),
+      match:
+        /(coaseguro[^.]{0,120}despu[eé]s de aplicar el deducible|primero se resta el saldo de deducible[^.]{0,120})/i.exec(
+          text,
+        ),
     }))
     .find((item) => item.match);
   const example = pages
     .map((page) => ({
       page: page.pageNumber,
-      match: /factura de (?:₡|US\$|\$|CRC|USD)\s?[\d\u00a0\u202f .,]+[^.]{0,200}?(?:paga primero el deducible|deducible)/i.exec(
-        flat(page.text),
-      ),
+      match:
+        /factura de (?:₡|US\$|\$|CRC|USD)\s?[\d\u00a0\u202f .,]+[^.]{0,200}?(?:paga primero el deducible|deducible)/i.exec(
+          flat(page.text),
+        ),
     }))
     .find((item) => item.match);
   const validity = overview.documentData?.validity?.value ?? null;

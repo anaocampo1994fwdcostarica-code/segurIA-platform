@@ -107,7 +107,9 @@ test('extrae todas las secciones y filas sin usar las definiciones del glosario'
   );
   expect(deadlines).toHaveLength(2);
   expect(deadlines.map((item) => item.pageNumber)).toEqual([7, 7]);
-  expect(clauses.some((item) => item.clauseType === 'requirement' && /autorización previa/i.test(item.quote))).toBe(true);
+  expect(clauses.some((item) => item.clauseType === 'requirement' && /autorización previa/i.test(item.quote))).toBe(
+    true,
+  );
   for (const clause of clauses) expect(quoteMatches(pages[clause.pageNumber - 1].text, clause.quote)).toBe(true);
 });
 
@@ -145,9 +147,7 @@ test('recompone filas de tabla cortadas en celdas y renglones de PDF', () => {
     ],
     { rows: true },
   );
-  const emergency = extracted.find(
-    (item) => item.clauseType === 'copay' && /emergencia/i.test(item.title),
-  );
+  const emergency = extracted.find((item) => item.clauseType === 'copay' && /emergencia/i.test(item.title));
   expect(emergency.quote).toContain('se exonera si hay hospitalización');
   expect(emergency.quote).toContain('Coaseguro del 30 %');
 

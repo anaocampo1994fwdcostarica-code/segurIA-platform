@@ -34,11 +34,7 @@ async function createLegalDocument(documentType, slug, content) {
 }
 
 async function legalFixtures() {
-  const terms = await createLegalDocument(
-    'terms_and_conditions',
-    LEGAL_SLUGS[0],
-    'Términos sintéticos para pruebas',
-  );
+  const terms = await createLegalDocument('terms_and_conditions', LEGAL_SLUGS[0], 'Términos sintéticos para pruebas');
   const privacy = await createLegalDocument('privacy_notice', LEGAL_SLUGS[1], 'Aviso sintético para pruebas');
   return { terms, privacy };
 }
