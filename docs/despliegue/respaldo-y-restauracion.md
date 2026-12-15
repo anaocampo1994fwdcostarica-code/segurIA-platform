@@ -35,6 +35,28 @@ Get-ChildItem $destino -Recurse -File | Get-FileHash | Export-Csv "$destino\sha2
 
 Para que base y archivos sean coherentes, haga ambos pasos con el backend detenido.
 
+### Base de demostración (Supabase)
+
+Antes de cada cambio de esquema en la demo, y con autorización expresa:
+
+```powershell
+cd backend
+node scripts/protected-backup-demo.js
+```
+
+| Elemento | Detalle |
+| -------- | ------- |
+| Credenciales | Las de `backend/.env.demo.migrations` (ignorado por Git); no se imprimen |
+| Conexión | Session pooler con TLS `verify-full` y la CA de `DB_SSL_CA_FILE`; solo lectura (`pg_dump`) |
+| Contenido | Esquemas `seguria` y `seguria_meta`, formato custom. **No** incluye roles ni objetos del bucket |
+| Respaldo | `%LOCALAPPDATA%\SegurIA\backups\<fecha>-demo-protegido`, cifrado AES-256-GCM |
+| Clave | `%LOCALAPPDATA%\SegurIA\keys\<fecha>-demo.dpapi` (solo esta cuenta y equipo) |
+| Verificación | Descifra en memoria, compara con el volcado y lee su índice con `pg_restore --list` |
+
+Primer respaldo, 2026-12-14 (antes de migrar de 9 a 58): `20261215044650-demo-protegido`, 38 890 bytes,
+SHA-256 `6ffcf0f2…015e`, 10 tablas con datos, descifrado verificado. Se creó con la versión previa de
+este script (mismo método). **No se ha probado su restauración.**
+
 ## 3. Simulacro de restauración reproducible
 
 `backend/scripts/recovery-drill.js` crea con `initdb` un **clúster desechable** en
@@ -107,7 +129,7 @@ El borrado es lógico: no se sobrescribe el disco (los datos son sintéticos).
 - Respaldo manual, en el mismo equipo, sin periodicidad (RNF-06 pide respaldo diario en producción).
 - Del entorno n8n se respalda solo la clave, no su volumen de datos (cuenta y credenciales).
 - Los secretos regenerables (JWT, CSRF, integraciones) no se respaldan.
-- Supabase no se respaldó ni restauró.
+- Supabase (demo) se respaldó el 2026-12-14; su restauración no se ha probado.
 - RNF-14 exige «restauración probada antes de publicación»: habrá que repetirla en la infraestructura
   desplegada.
 
