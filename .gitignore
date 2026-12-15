@@ -87,6 +87,8 @@ backups/
 !/docs/anteproyecto/SegurIA_Anteproyecto_Multirramo_version_abreviada.pdf
 /docs/marca/
 /docs/mockups/
+# Referencias visuales del rediseño: solo locales (repositorio público)
+/docs/diseno/referencias/
 
 # --- Exportaciones de n8n con secretos ---
 # Solo se versionan workflows sanitizados en automation/n8n-workflows/*.json
