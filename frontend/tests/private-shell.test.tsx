@@ -236,6 +236,7 @@ test("al ampliar la ventana el panel abierto se descarta", async () => {
   ).toBeInTheDocument();
 });
 
+develop
 test("el menú no duplica SeguroChat cuando se visita la conversación", async () => {
   await renderShell("insured", "/asegurado/copilot");
   const navigation = within(nav());
@@ -245,4 +246,15 @@ test("el menú no duplica SeguroChat cuando se visita la conversación", async (
   expect(
     navigation.queryByRole("link", { name: /SeguroChat/ }),
   ).not.toBeInTheDocument();
+
+test("SeguroChat figura en Agentes IA y como acceso directo en Orientación; ambos marcan la pantalla actual", async () => {
+  await renderShell("insured", "/asegurado/copilot");
+  expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
+  const links = within(nav()).getAllByRole("link", { name: /SeguroChat/ });
+  expect(links).toHaveLength(2);
+  for (const link of links) {
+    expect(link).toHaveAttribute("href", "/asegurado/copilot");
+    expect(link).toHaveAttribute("aria-current", "page");
+  }
+main
 });

@@ -156,6 +156,7 @@ describe("coberturas y exclusiones en la póliza", () => {
 // La revisión documental por documento ya no se muestra en Mis documentos (nueva biblioteca);
 // la vista de Mis documentos se prueba en documents-library.test.tsx.
 
+develop
 describe("navegación M05 de Asistentes de IA", () => {
   it("ofrece un único acceso al catálogo y conserva las rutas de los agentes", () => {
     const items = NAVIGATION.insured.flatMap((group) => group.items);
@@ -167,6 +168,20 @@ describe("navegación M05 de Asistentes de IA", () => {
     const assistants = items.find((item) => item.label === "Asistentes de IA");
     expect(assistants?.to).toBe("/asegurado/agentes");
     expect(assistants?.children).toBeUndefined();
+
+describe("navegación M05 de Agentes IA", () => {
+  it("figura en el menú y en las rutas del asegurado", () => {
+    const labels = NAVIGATION.insured.flatMap((group) =>
+      group.items.map((item) => item.label),
+    );
+    // ADR 0038 (2026-12-11): M05 es el catálogo de los ocho agentes y se presenta al asegurado.
+    expect(labels).toContain("Agentes IA");
+    // SeguroChat figura también como acceso directo en Orientación (rediseño del portal).
+    expect(labels).toContain("SeguroChat");
+    expect(labels).toContain("Mis beneficios");
+    expect(labels).toContain("Estimar costos");
+    expect(labels).toContain("Preanálisis de cobertura");
+    main
     expect(ROLE_ROUTES.insured).toContain("/asegurado/agentes");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/agentes/:agentId");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/copilot");
