@@ -48,8 +48,14 @@ AI_RATE_LIMIT_PER_MINUTE=5
 AI_MAX_CONCURRENCY=2
 EMAIL_PROVIDER=resend
 EMAIL_FROM=SegurIA <onboarding@resend.dev>
+AI_SHARED_LEDGER_FILE=
+AI_EXTERNAL_LEDGER_FILE=
 ```
 
+- `AI_SHARED_LEDGER_FILE=` y `AI_EXTERNAL_LEDGER_FILE=` van **vacías a propósito** (hallazgo del 15/12): si faltan, con
+  `LLM_PROVIDER=deepseek` el backend usa por omisión un libro de gasto en un archivo local que **no existe en Render**
+  y bloquea toda consulta de IA con «Se agotó el presupuesto…» sin haber gastado nada. Vacías, ese candado se apaga y
+queda el control persistente en la base (`ai_budget`, `AI_BUDGET_USD`). Render admite valores vacíos.
 - `AI_REAL_EXECUTION=automatic` (aprobado el 14/12): con `manual` no correrían CoverageAI,
   ExclusionAI ni DocumentCheck al ocurrir su evento. También retoma trabajos pendientes tras un
   reinicio. Lo limitan el tope de 0,50 USD y 12 ejecuciones automáticas por usuario cada 24 h.
@@ -96,6 +102,63 @@ CA en una línea, al portapapeles:
 (Get-Content "$env:LOCALAPPDATA\SegurIA\certs\supabase-prod-ca-2021.crt" -Raw) -replace "`r?`n", '\n' | Set-Clipboard
 ```
 
+### Bloque .env para «Add from .env» (34 fijas + 7 del proyecto = 41 variables)
+
+Render → servicio → **Environment** → **Add from .env** → pegar. Sin secretos. Como el repositorio es
+público, el ref y el host de Supabase aparecen aquí como marcadores; los valores reales están en
+`%LOCALAPPDATA%\SegurIA\demo\render-variables.env` (fuera del repositorio): abrirlo, copiar todo y pegar.
+
+```text
+NODE_VERSION=24
+NODE_ENV=production
+APP_ENV=demo
+HOST=0.0.0.0
+DB_PORT=5432
+DB_NAME=postgres
+DB_SSL_MODE=verify-full
+DB_POOL_MAX=5
+DB_POOL_IDLE_MS=10000
+DB_POOL_ACQUIRE_MS=10000
+JWT_ISSUER=seguria-api
+JWT_AUDIENCE=seguria-web
+COOKIE_SECURE=true
+MANUAL_CAPTURE_ENABLED=false
+TRUST_PROXY=false
+RATE_LIMIT_MAX=1000
+DOCUMENT_STORAGE_DRIVER=supabase
+LLM_PROVIDER=deepseek
+LLM_MODEL=deepseek-flash
+LLM_MAX_TOKENS=6144
+AI_DEMO_ENABLED=true
+AI_REAL_EXECUTION=automatic
+AGENT_JOBS_ENABLED=true
+AI_BUDGET_USD=0.50
+AI_TOTAL_CAP_USD=0.50
+AI_MAX_ATTEMPTS=1
+AI_MAX_RUN_CALLS=10
+AI_DAILY_LIMIT=20
+AI_RATE_LIMIT_PER_MINUTE=5
+AI_MAX_CONCURRENCY=2
+EMAIL_PROVIDER=resend
+EMAIL_FROM=SegurIA <onboarding@resend.dev>
+AI_SHARED_LEDGER_FILE=
+AI_EXTERNAL_LEDGER_FILE=
+SUPABASE_PROJECT_REF=<ref de 20 letras>
+DB_HOST=<host del session pooler>
+DB_APP_USER=seguria_demo_app.<ref>
+SUPABASE_STORAGE_URL=https://<ref>.supabase.co
+SUPABASE_STORAGE_BUCKET=seguria-demo-documentos
+APP_PUBLIC_URL=https://pendiente.example.test
+CORS_ALLOWED_ORIGINS=https://pendiente.example.test
+```
+
+- Después de importar, comprobar que `EMAIL_FROM` quedó sin comillas añadidas y que son 41 variables (las dos del libro de gasto vacías).
+- `SUPABASE_STORAGE_URL` debe ser exactamente `https://<ref>.supabase.co`; si no, el servidor no arranca.
+- Las 11 secretas (tabla anterior) se añaden **una a una** a mano. **No** definir `PORT`, `DB_MIGRATOR_*`,
+  `AUTOMATION_HMAC_SECRET` ni `RESEND_WEBHOOK_SECRET` (las dos últimas apagan sus rutas por diseño).
+- La llave de DeepSeek la provee el curso y su saldo es compartido: el tope de 0,50 USD solo cuenta el gasto de
+  esta instalación (riesgo R140).
+
 ## 2. Variables de Vercel (frontend)
 
 Ajustes: rama de producción `main`, Root Directory `frontend`, Framework Vite, install `npm ci`,
@@ -132,13 +195,16 @@ El archivo tiene que llegar a `main` por PR (`fix/vercel-rewrite` → `develop` 
 
 ## 5. Antes de empezar
 
-- [x] PR 1, 2 y 3 fusionados; `main` (`822de6e`) contiene las correcciones, con CI en verde.
+- [x] PR 1, 2 y 3 fusionados; `main` (`3ad2dc5`, con la letra g y el respaldo) con CI en verde (corrida 160).
 - [x] Supabase: respaldo cifrado y 58 de 58 migraciones (14/12).
-- [ ] Ejecutar `verify-demo-supabase.sql`: todo en `t`.
-- [ ] PR de la letra g a `develop` y `main`, si debe verse en la demo.
-- [ ] Contenido sintético cargado (documentos legales y consentimiento de IA):
-      `node scripts/demo-supabase/generar-sql-contenido.js` desde `backend`, revisar y ejecutar en el SQL Editor.
-- [ ] Cuentas de DeepSeek (recarga mínima) y Resend (plan gratuito) creadas.
+- [x] `verify-demo-supabase.sql` terminó con código 0 el 15/12: consulta 1 con 22 de 22 en `t`, consulta 3
+      con 16 de 16 en `t`, una membresía «implícita del creador (PG16+)» aceptable.
+- [x] Bucket `seguria-demo-documentos`: privado, límite de 16 MB, sin políticas (se creó público por error y se
+      corrigió antes de subir cualquier archivo). El ADR 0029 sigue «Propuesto» hasta la prueba real del apartado 4.
+- [x] Secretos internos de Render generados y guardados en el Administrador de credenciales de Windows
+      (`SegurIA.Demo.*`, ver 6.2); `DB_APP_PASSWORD` importada desde `.env.demo`.
+- [x] Cuentas: Render (proyecto «SegurIA»), Resend con su API key y la llave de DeepSeek provista por el curso.
+- [ ] Contenido sintético cargado (6.3).
 - [ ] Confirmado el uso académico de los planes gratuitos.
 
 ## 6. Paso a paso
@@ -165,6 +231,86 @@ UPDATE seguria.users SET status='active', email_verified_at=now()
 No llegará el correo de verificación: solo se envía a `EMAIL_TEST_RECIPIENT`. Con
 `onboarding@resend.dev`, ese buzón debe ser el de tu propia cuenta de Resend.
 
+## 6.1 Render → New → Web Service: campos exactos
+
+1. **New +** → **Web Service** → pestaña **Public Git Repository** → pegar
+   `https://github.com/anaocampo1994fwdcostarica-code/segurIA-platform` → **Connect**.
+2. Completar (el resto, por omisión):
+
+| Campo | Valor |
+| --- | --- |
+| Name | `seguria-demo-api` (el hostname será `<name>.onrender.com`; si está tomado, Render añade un sufijo) |
+| Project / Environment | proyecto «SegurIA» / Production |
+| Language | Node |
+| Branch | `main` |
+| Region | Oregon (US West), la más cercana a Supabase (us-west-2) |
+| Root Directory | `backend` |
+| Build Command | `npm ci` |
+| Start Command | `npm start` |
+| Instance Type | Free |
+| Environment Variables | **Add from .env** (41 variables) y luego las 11 secretas, una a una |
+| Health Check Path (Advanced) | `/api/health` |
+| Auto-Deploy (Advanced) | **After CI Checks Pass** si aparece; con un repositorio añadido por URL pública puede no estar disponible: en ese caso **Off** y desplegar a mano |
+
+3. **No pulsar «Deploy Web Service»** hasta tener la autorización expresa de la responsable (el primer despliegue es
+   un cambio remoto). Una sola instancia. Sin Pre-Deploy Command, sin Docker.
+4. Tras desplegar: comprobar `https://<hostname>.onrender.com/api/health` y `/api/ready` (200).
+   Si el servidor no arranca, el registro (**Logs**) nombra la variable inválida, nunca su valor.
+
+## 6.2 Secretos internos: `render-secret.ps1`
+
+Los cinco secretos internos (`JWT_ACCESS_SECRET`, `CSRF_SECRET`, `POLICY_NUMBER_ENCRYPTION_KEY`,
+`POLICY_NUMBER_HMAC_KEY`, `DOCUMENT_ENCRYPTION_KEY`) viven en el Administrador de credenciales con el prefijo
+`SegurIA.Demo.`. El script está **fuera del repositorio**, en `%LOCALAPPDATA%\SegurIA\scripts\render-secret.ps1`,
+nunca imprime valores y no sobrescribe sin preguntar:
+
+```powershell
+$s = "$env:LOCALAPPDATA\SegurIA\scripts\render-secret.ps1"
+& $s status                          # qué hay guardado, sin valores
+& $s verify                          # formato y unicidad, sin valores
+& $s copy JWT_ACCESS_SECRET          # al portapapeles; pegar en el gestor y en Render; Enter lo borra
+& $s copy DB_APP_PASSWORD            # ídem
+```
+
+Formato exigido por `env.js`: base64url sin relleno, 32 bytes (43 caracteres), con mayúsculas y minúsculas y al
+menos 16 símbolos distintos; `DOCUMENT_ENCRYPTION_KEY` de exactamente 32 bytes y distinta de las demás.
+**Si se pierde `DOCUMENT_ENCRYPTION_KEY`, los PDF son ilegibles.** Borrar después el historial del portapapeles
+(Win+V). Las claves externas (DeepSeek, Resend y la **Secret key** de Supabase en Project Settings → API Keys)
+se copian a mano desde sus paneles a Render.
+
+## 6.3 Contenido sintético de la demostración (documentos legales y consentimiento de IA)
+
+El SQL ya está generado (sin conexión a ninguna base) en `%LOCALAPPDATA%\SegurIA\demo\contenido-demo.sql`:
+24 líneas, dentro de `BEGIN … COMMIT`, con 4 documentos legales y sus 4 versiones, 1 fuente de conocimiento y 3
+artículos ficticios; todos con `ON CONFLICT DO NOTHING` (se puede repetir sin duplicar). Para regenerarlo, desde
+`backend`: `node scripts/demo-supabase/generar-sql-contenido.js > contenido-demo.sql` y revisarlo.
+
+**Forma recomendada (psql con el rol de la aplicación, que tiene INSERT/UPDATE en esas tablas; `verify-demo-supabase.sql`
+lo comprueba).** El rol `postgres` del SQL Editor no es miembro del migrador, así que puede recibir
+«permission denied for table». Desde `backend\`, en PowerShell:
+
+```powershell
+$psql = "C:\Program Files\PostgreSQL\17\bin\psql.exe"
+$env:PGSSLMODE = "verify-full"
+$env:PGSSLROOTCERT = "$env:LOCALAPPDATA\SegurIA\certs\supabase-prod-ca-2021.crt"
+$env:PGHOST = "<host del session pooler>"
+$env:PGPORT = "5432"
+$env:PGDATABASE = "postgres"
+$env:PGUSER = "seguria_demo_app.<ref>"
+& $psql -v ON_ERROR_STOP=1 -f "$env:LOCALAPPDATA\SegurIA\demo\contenido-demo.sql"   # pide la contraseña
+$LASTEXITCODE   # debe ser 0
+```
+
+- La contraseña se pega cuando psql la pide: `& $s copy DB_APP_PASSWORD` en otra ventana (6.2).
+- Verificación (mismo rol, solo lectura):
+  `& $psql -c "SELECT (SELECT count(*) FROM seguria.legal_documents) AS docs, (SELECT count(*) FROM seguria.legal_document_versions) AS versiones, (SELECT count(*) FROM seguria.knowledge_sources) AS fuentes, (SELECT count(*) FROM seguria.knowledge_articles) AS articulos;"`
+  Esperado: 4, 4, 1 y 3.
+- Al terminar: `Remove-Item Env:PGSSLMODE, Env:PGSSLROOTCERT, Env:PGHOST, Env:PGPORT, Env:PGDATABASE, Env:PGUSER`.
+- **Alternativa:** pegar el contenido del archivo en el SQL Editor (`Get-Content -Raw <archivo> | Set-Clipboard`). Si
+  responde «permission denied», usar la forma recomendada. Es una operación remota: requiere autorización.
+- La misma advertencia aplica al `UPDATE` de activación del paso 7 de la tabla anterior: ejecutarlo igual, con psql
+  y el rol de la aplicación, si el SQL Editor no tiene permisos.
+
 ## 7. Datos de demo (desde la interfaz)
 
 1. Daniela (Daniela Mora Rojas) → «Analizar mi póliza»: subir
@@ -178,6 +324,25 @@ No llegará el correo de verificación: solo se envía a `EMAIL_TEST_RECIPIENT`.
 
 - Parar y no improvisar. Render y Vercel permiten volver al despliegue anterior.
 - IA: poner `AI_REAL_EXECUTION=off` y redesplegar detiene el gasto.
-- El libro de gasto en archivo se pierde al reiniciar Render; el presupuesto registrado en la base se conserva.
+- **Libro de gasto en archivo:** no se usa en Render (`AI_SHARED_LEDGER_FILE` y `AI_EXTERNAL_LEDGER_FILE` vacías). El presupuesto que
+  cuenta es el de la base (`ai_budget`), que sobrevive a los reinicios. Sin esas variables, el candado falla cerrado (ver abajo).
+
+### Diagnóstico de «Se agotó el presupuesto disponible para consultas con IA»
+
+Ese mensaje es el código `AI_BUDGET_EXHAUSTED` (HTTP 429) de `budget.service.js`, y **no siempre significa saldo agotado**. Tres causas:
+(a) el libro compartido en archivo no se puede leer, bloquear o escribir (falla cerrado, **antes** de tocar la base);
+(b) la reserva no cabe bajo `AI_BUDGET_USD` en `ai_budget`; (c) el libro externo existe pero es ilegible. El límite diario muestra otro
+mensaje («Alcanzó el límite diario…») y un error del proveedor, «Proveedor no disponible…».
+
+Cómo distinguirlas, en solo lectura y con el rol `seguria_demo_app` (apartado 6.3):
+
+```sql
+SELECT committed_nano FROM seguria.ai_budget;                              -- gasto comprometido
+SELECT status, count(*), sum(charged_nano) FROM seguria.ai_provider_attempts GROUP BY status;  -- intentos al proveedor
+SELECT status, error_code, count(*), max(created_at) FROM seguria.ai_interactions GROUP BY 1, 2;
+```
+
+Si `ai_budget` está en 0, no hay filas en `ai_provider_attempts` y `ai_interactions` muestra `AI_BUDGET_EXHAUSTED`, el rechazo ocurrió
+**antes** de la base y de DeepSeek: es la causa (a). Los registros de Render no muestran el motivo, porque el código lo oculta.
 - Base: corregir hacia delante; no usar `migrate:undo` sin autorización.
 - Render Free se suspende tras 15 minutos: abrir la demo unos minutos antes.
