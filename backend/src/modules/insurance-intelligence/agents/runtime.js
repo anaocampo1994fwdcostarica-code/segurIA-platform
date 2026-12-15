@@ -19,6 +19,7 @@ const {
 } = require('./limits');
 const { callSignature } = require('./call-signature');
 const { createWorkingMemory } = require('./working-memory');
+const { reviewOutput } = require('./shape');
 const { getAgent } = require('./definitions');
 const { closingNotice, systemPrompt, userMessage } = require('./instructions');
 const memoryPolicies = require('./memory-policies');
@@ -388,6 +389,14 @@ async function runAgent({
     const outcome = privateDisclosure ? { kind: 'abstention', stopReason: 'abstention' } : await loop(run);
     const stopReason = outcome.stopReason ?? STOP_BY_KIND[outcome.kind];
     // La ejecución raíz deja el consumo acumulado de todo su árbol (delegaciones y reintentos).
+    // Motivos (solo cantidades) por los que se descartaron puntos: sin textos ni citas.
+    if (outcome.kind === 'final' && Array.isArray(outcome.output?.points)) {
+      try {
+        run.steps.push({ kind: 'validation', ...reviewOutput(outcome.output, run.state.evidence.all()).counts });
+      } catch {
+        run.steps.push({ kind: 'validation', error: true });
+      }
+    }
     if (!parent) run.steps.push({ kind: 'consumption', ...run.shared.meter.snapshot() });
     await memory.recordRun(run, stopReason, run.limit);
     return { ...outcome, stopReason, run };

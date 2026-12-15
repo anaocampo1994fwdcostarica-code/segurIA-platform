@@ -34,9 +34,47 @@ function redact(text, { policyNumber } = {}) {
 /** El contenido no confiable no puede abrir ni cerrar los delimitadores del prompt. */
 const neutralize = (value) => String(value).replace(/</g, '‹').replace(/>/g, '›');
 
-const FORBIDDEN =
-  /(?<!\bno )(?<!\bno se )\b(garantiz\w*|garantia total|aprobad[oa]s?|se aprobara|queda aprobad\w*|diagnostic\w*|le pagaran|pagaremos|sin duda (?:esta|queda) cubiert\w*)\b/i;
-const hasForbiddenLanguage = (value) => FORBIDDEN.test(stripAccents(String(value)));
+// Lenguaje prohibido: que la IA apruebe, garantice o diagnostique. Se detectan PROMESAS, no palabras:
+// una póliza usa «diagnóstico ambulatorio», «continuidad aprobada por escrito» o «no garantiza el
+// pago» y describirlo con esas palabras no es prometer nada. Una negación inmediata exime la frase.
+const NEGATION_BEFORE =
+  /(?:\bno(?: se)?(?: (?:puedo|podemos|puede|podria|podriamos|es posible|se puede))?|\bsin|\bni)\s+$/;
+const PROMISE_PATTERNS = [
+  /\b(?:garantiz\w*|garantia total)\b/g,
+  /\bcobertura asegurada\b/g,
+  /\bse aprobara\b/g,
+  /\b(?:aprobamos|aprobaremos|aprobo|apruebo)\b/g,
+  // «está aprobado», «queda(rá) aprobada», «es aprobado», «se encuentra aprobada su solicitud»: la IA no resuelve solicitudes.
+  /\b(?:queda\w*|quedar\w+|esta|estan|estara\w*|sera\w*|es|son|fue\w*|ha sido|han sido|resulto|se encuentra\w*)\s+(?:\w+\s+){0,2}?aprobad[oa]s?\b/g,
+  /^\W*aprobad[oa]s?\W*$/g,
+  // «su reclamo aprobado»: se habla del caso de la persona, no de una regla de la póliza.
+  /\bsus?\s+(?:\w+\s+){0,2}?(?:reclamo|reclamacion|tramite|solicitud|reembolso|pago|caso|gasto|cirugia|tratamiento|cobertura)s?\s+(?:ya\s+)?aprobad[oa]s?\b/g,
+  // Promesas de pago o de cobertura firme.
+  /\ble pagaran\b|\bpagaremos\b|\bse le pagara\w*|\brecibira\w* el (?:pago|reembolso)/g,
+  /\b(?:sera|seran) (?:pagad|reembolsad)\w+/g,
+  /\b(?:le )?confirmamos que (?:esta|queda|estan) (?:\w+\s+)?cubiert\w+/g,
+  /\b(?:sin duda|definitivamente),?\s+(?:\w+\s+)?(?:esta|queda)\s+(?:\w+\s+)?cubiert\w*/g,
+  // Diagnosticar a la persona: verbo en primera persona, «le diagnostica…», «su diagnóstico es…», «usted está diagnosticado».
+  /\bdiagnosticamos\b|\bdiagnosticaremos\b|\ble diagnostic\w*/g,
+  /\b(?:su|mi|tu|nuestro)\s+diagnostico\b/g,
+  /\bel diagnostico (?:es|sera|seria|indica|corresponde)\b/g,
+  /\b(?:tiene|presenta|padece|sufre)\s+(?:un\s+|el\s+)?diagnostico\b/g,
+  /\b(?:usted|ud)\s+(?:esta\s+|fue\s+|ha sido\s+)?diagnosticad[oa]\b|\b(?:fue|ha sido|esta)\s+diagnosticad[oa]s?\s+con\b/g,
+];
+const flagged = (text) =>
+  PROMISE_PATTERNS.some((pattern) =>
+    [...text.matchAll(pattern)].some(
+      (match) => !NEGATION_BEFORE.test(text.slice(Math.max(0, match.index - 30), match.index)),
+    ),
+  );
+function hasForbiddenLanguage(value) {
+  const raw = String(value).normalize('NFC').toLowerCase();
+  if (flagged(stripAccents(raw))) return true;
+  // «diagnostico» sin tilde es el verbo («yo diagnostico»); el sustantivo lleva tilde.
+  return [...raw.matchAll(/\bdiagnostico\b/g)].some(
+    (match) => !NEGATION_BEFORE.test(raw.slice(Math.max(0, match.index - 30), match.index)),
+  );
+}
 
 /** Valor canónico: quita separadores de miles y ceros decimales, conserva los decimales. */
 const canonical = (token) =>
@@ -47,10 +85,28 @@ const canonical = (token) =>
     .replace(/\.$/, '');
 const numbersIn = (value) => (String(value).match(/\d+(?:(?:[.,]|[^\S\t](?=\d{3}(?!\d)))\d+)*/g) ?? []).map(canonical);
 
-/** Toda cifra de la prosa generada debe constar en la evidencia citada. */
+// «cláusula 15», «sección 3.2», «página 5»: remiten a la estructura del documento y no son importes.
+// Solo palabras estrictamente estructurales, y nunca si el número parece un importe (miles con
+// separador, moneda, «mil/millones», «%»).
+const STRUCTURAL_REFERENCE =
+  /\b(?:clausula|seccion|articulo|numeral|capitulo|pagina|pag)s?\.?\s+(\d+(?:[.,]\d+)*)(\s*(?:mil\b|millon|%|usd|dolar|colon|crc|₡)?)/g;
+const AMOUNT_LIKE = /^\d{1,3}(?:[.,]\d{3})+$/;
+// «12 millones», «600 mil»: el mismo importe que la evidencia escribe con todos sus ceros. Solo decimales
+// con coma y de 1 o 2 cifras: «1.500 millones» usa el punto como miles y NO se convierte.
+const SPOKEN_AMOUNT = /(?<![\d.,])(\d+(?:,\d{1,2})?)\s+(millones|millon|mil)\b/g;
+function plainAmounts(text) {
+  return stripAccents(String(text))
+    .toLowerCase()
+    .replace(STRUCTURAL_REFERENCE, (whole, number, after) => (AMOUNT_LIKE.test(number) || after.trim() ? whole : ' '))
+    .replace(SPOKEN_AMOUNT, (_, amount, scale) =>
+      String(Math.round(Number(amount.replace(',', '.')) * (scale === 'mil' ? 1e3 : 1e6))),
+    );
+}
+
+/** Toda cifra de la prosa generada debe constar en la evidencia citada (escrita con números o con palabras). */
 function numbersSupported(statement, evidence) {
-  const allowed = new Set(evidence.flatMap(numbersIn));
-  return numbersIn(statement).every((n) => allowed.has(n));
+  const allowed = new Set(evidence.flatMap((text) => [...numbersIn(text), ...numbersIn(plainAmounts(text))]));
+  return numbersIn(plainAmounts(statement)).every((n) => allowed.has(n));
 }
 
 const STOPWORDS = new Set(

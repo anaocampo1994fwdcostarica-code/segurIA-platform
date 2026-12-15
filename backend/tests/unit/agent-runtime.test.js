@@ -101,6 +101,33 @@ test('el modelo elige la herramienta, observa el resultado y decide finalizar', 
   expect(mockRecordRun).toHaveBeenCalledWith(result.run, 'final', undefined);
 });
 
+test('la corrida registra cuántos puntos se descartaron y por qué, sin guardar sus textos', async () => {
+  script(search(), (request) => {
+    const { resultados } = JSON.parse(request.messages.at(-1).content);
+    const citations = [{ ref: resultados[0].ref, quote: clause.text }];
+    return turn('finalizar_respuesta', {
+      outcome: 'answered',
+      points: [
+        { statement: 'Hay cobertura documentada.', citations },
+        { statement: 'Su reclamo está aprobado.', citations },
+      ],
+    });
+  });
+  const result = await run();
+  const validation = result.run.steps.find((step) => step.kind === 'validation');
+  expect(validation).toEqual({
+    kind: 'validation',
+    outcome: 'answered',
+    received: 2,
+    kept: 1,
+    citation_not_verified: 0,
+    number_unsupported: 0,
+    forbidden_language: 1,
+  });
+  expect(JSON.stringify(result.run.steps)).not.toMatch(/reclamo|cobertura documentada/);
+  expect(mockRecordRun).toHaveBeenCalledWith(result.run, 'final', undefined);
+});
+
 test('finaliza antes de tiempo sin recorrer el máximo de pasos', async () => {
   script(abstain());
   const result = await run();
