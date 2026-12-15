@@ -64,4 +64,13 @@
   --color-border-soft: #d4dce2;
   --color-border-strong: #b8c4cc;
   --overlay-rgb: 7 7 92;
+  --color-info-soft: #e9f8fb;
+  --color-success-soft: #eaf6ee;
+  --color-warning-soft: #fff7e5;
+  --color-error-soft: #fff0f0;
+  --screen-header-icon-size: 3.5rem;
+  --screen-header-title-size: clamp(1.75rem, 2.6vw, 2.25rem);
+  --screen-header-gap: var(--space-3);
+  --screen-rule: 1px solid var(--color-border-soft);
+  --status-badge-radius: 999px;
 }

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Alert, Button, Card } from "../../components/design-system";
+import {
+  Button,
+  Card,
+  Notice,
+  ScreenHeader,
+} from "../../components/design-system";
 import ClaimDetail from "../../components/claims/ClaimDetail";
 import ClaimsErrorBoundary from "../../components/claims/ClaimsErrorBoundary";
 import ClaimsFilters from "../../components/claims/ClaimsFilters";
@@ -194,24 +199,22 @@ function ClaimsPageContent() {
 
   return (
     <div className="claims-page">
-      <header className="claims-head">
-        <div>
-          <h1>Mis reembolsos</h1>
-          <p className="claims-lead">
-            Organice sus solicitudes, consulte sus pagos y lleve el control del
-            dinero recuperado de su seguro.
-          </p>
-        </div>
-        <Button type="button" onClick={() => setCreating(true)}>
-          + Nuevo reembolso
-        </Button>
-      </header>
+      <ScreenHeader
+        title="Mis reembolsos"
+        description="Organice sus solicitudes, consulte sus pagos y lleve el control del dinero recuperado de su seguro."
+        icon="▤"
+        action={
+          <Button type="button" onClick={() => setCreating(true)}>
+            + Nuevo reembolso
+          </Button>
+        }
+      />
       <p className="claims-note">
         SegurIA no tramita ni aprueba reembolsos: usted registra aquí lo que su
         aseguradora le comunica.
       </p>
       {notice && (
-        <Alert tone="success">
+        <Notice tone="success">
           {notice}{" "}
           <button
             type="button"
@@ -220,7 +223,7 @@ function ClaimsPageContent() {
           >
             Cerrar aviso
           </button>
-        </Alert>
+        </Notice>
       )}
       {summaryResource.error && !summaryResource.data ? (
         <LoadState

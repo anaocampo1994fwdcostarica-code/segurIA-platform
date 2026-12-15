@@ -8,6 +8,7 @@ import BenefitCard from "../../components/benefits/BenefitCard";
 import { NOT_IN_DOCUMENT } from "../../components/benefits/benefitView";
 import BenefitDialog from "../../components/benefits/BenefitDialog";
 import ConfirmationBadge from "../../components/insights/ConfirmationBadge";
+import { ScreenHeader } from "../../components/design-system";
 import SavedCoverage from "../../components/insights/SavedCoverage";
 import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useResource } from "../../hooks/useResource";
@@ -98,10 +99,11 @@ export default function PolicyBenefitsPage() {
 
   return (
     <main className="insurance-page phase-page benefits-page">
-      <h1>Mis beneficios</h1>
-      <p className="benefits-lead">
-        Conozca los servicios que cubre su seguro y cómo aprovecharlos.
-      </p>
+      <ScreenHeader
+        title="Mis beneficios"
+        description="Conozca los servicios que cubre su seguro y cómo aprovecharlos."
+        icon="♡"
+      />
       {selection.error && (
         <div role="alert">
           {selection.error}{" "}

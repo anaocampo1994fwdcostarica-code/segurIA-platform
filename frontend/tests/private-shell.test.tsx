@@ -107,7 +107,7 @@ test("Agentes IA se despliega con el catálogo y los ocho agentes, y Escape lo p
   await renderShell("insured");
   expect(agentsButton()).toHaveAttribute("aria-expanded", "false");
   expect(
-    within(nav()).queryByRole("link", { name: "CoverageAI" }),
+    within(nav()).queryByRole("link", { name: /CoverageAI/ }),
   ).not.toBeInTheDocument();
 
   await actor.click(agentsButton());
@@ -116,17 +116,21 @@ test("Agentes IA se despliega con el catálogo y los ocho agentes, y Escape lo p
     agentsButton().getAttribute("aria-controls")!,
   )!;
   const links = within(list).getAllByRole("link");
+  // Nombre comprensible en español y, como texto secundario, el nombre técnico (enmienda 2).
   expect(links.map((link) => link.textContent)).toEqual([
     "Catálogo de agentes",
-    "PolicyReader",
-    "CoverageAI",
-    "ExclusionAI",
-    "CostAdvisor",
-    "ClaimAssistant",
-    "DocumentCheck",
-    "FinancialInsights",
+    "Analizar mi pólizaPolicyReader",
+    "CoberturasCoverageAI",
+    "ExclusionesExclusionAI",
+    "Estimar costosCostAdvisor",
+    "Orientar trámitesClaimAssistant",
+    "Revisar documentosDocumentCheck",
+    "Mis finanzasFinancialInsights",
     "SeguroChat",
   ]);
+  expect(links[1].querySelector(".sidebar-item__hint")).toHaveTextContent(
+    "PolicyReader",
+  );
   for (const link of links.slice(1, -1))
     expect(link.getAttribute("href")).toMatch(/^\/asegurado\/agentes\/\w+$/);
 
@@ -146,7 +150,7 @@ test("en una ruta de agentes el grupo aparece abierto y marca la página", async
   expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
   expect(agentsButton()).toHaveClass("sidebar-item--section");
   expect(
-    within(nav()).getByRole("link", { name: "CoverageAI" }),
+    within(nav()).getByRole("link", { name: /CoverageAI/ }),
   ).toHaveAttribute("aria-current", "page");
   expect(
     within(nav()).getByRole("link", { name: "Catálogo de agentes" }),
@@ -301,7 +305,7 @@ test("al ampliar la ventana el panel abierto se descarta", async () => {
 test("SeguroChat solo está dentro de Agentes IA, que se abre en su pantalla", async () => {
   await renderShell("insured", "/asegurado/copilot");
   expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
-  const links = within(nav()).getAllByRole("link", { name: "SeguroChat" });
+  const links = within(nav()).getAllByRole("link", { name: /SeguroChat/ });
   expect(links).toHaveLength(1);
   expect(links[0]).toHaveAttribute("aria-current", "page");
 });
