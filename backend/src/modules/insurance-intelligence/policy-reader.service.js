@@ -15,7 +15,7 @@ const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require
 const { segmentPages } = require('./policy-reader-segments');
 const deterministic = require('./deterministic-reader');
 const { confirmationOf } = require('./confirmation');
-const { policyData, tableRows } = require('./document-facts');
+const { policyData, tableRows, writtenPolicyNumber } = require('./document-facts');
 const benefitUsage = require('../insurance-policies/benefit.service');
 const { withUsage } = require('./benefit-overview');
 const { SCHEMA: FACTS_SCHEMA, extractFacts } = require('./policy-facts');
@@ -441,6 +441,21 @@ async function refreshDeterministic(ctx, policyId, versionId) {
 }
 
 /** clauseId: una cláusula que el titular tenía en pantalla; si ya no está pendiente, cambió el análisis. */
+/**
+ * Con la lectura ya confirmada, el número del documento queda en la póliza (cifrado) para que los
+ * selectores la distingan. Es un complemento: si falla, la confirmación se mantiene.
+ */
+async function rememberPolicyNumber(ctx, version) {
+  if (version.policyNumber) return;
+  try {
+    const { pages } = await readRedactedPages(ctx, version);
+    const number = writtenPolicyNumber(pages);
+    if (number) await policies.setNumberIfMissing(ctx, version.policyId, number);
+  } catch {
+    // Sin número guardado la póliza se sigue mostrando como «Sin confirmar».
+  }
+}
+
 async function confirm(ctx, policyId, versionId, { clauseId } = {}) {
   const version = await policies.getOwnVersion(ctx, policyId, versionId);
   // El estado se lee con el documento bloqueado: un reproceso simultáneo no puede intercalarse.
@@ -476,6 +491,7 @@ async function confirm(ctx, policyId, versionId, { clauseId } = {}) {
       { transaction, detail: { confirmedAt: new Date().toISOString() } },
     );
   });
+  await rememberPolicyNumber(ctx, version);
   return getAnalysis(ctx, policyId, versionId);
 }
 
@@ -559,6 +575,7 @@ async function readPolicyPages(ctx, policyId, versionId) {
 }
 
 module.exports = {
+  EXPLAIN,
   analysisStatus,
   loadPolicyFacts,
   readPolicyPages,

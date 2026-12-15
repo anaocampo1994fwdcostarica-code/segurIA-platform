@@ -132,6 +132,8 @@ async function history(ctx, policyId) {
   const incomplete = [];
   for (const row of rows) {
     const data = decryptJson(row.resultEncrypted) ?? {};
+    // Una explicación no es un cálculo ni un intento incompleto.
+    if (data.explanationOf) continue;
     const base = { id: row.id, createdAt: row.createdAt };
     if (data.engine === ENGINE && data.calculation) {
       const { calculation: c } = data;

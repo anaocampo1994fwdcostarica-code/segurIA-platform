@@ -337,6 +337,7 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 ## Riesgos del bloque ampliado (2026-12-08)
 
 - **R117 (abierto, medio):** detrás de Vercel → Render, con `TRUST_PROXY=false` todos los usuarios comparten la IP del proxy: el límite global y los de inicio de sesión se agotan entre todos y no distinguen al atacante. Verificar la topología real tras desplegar y configurar los saltos exactos; nunca `true`.
+  **14/12:** refresh, CSRF y logout ya cuentan por sesión (30 cada 15 min) con un techo de 600 por IP. Siguen compartidos por IP los límites de inicio de sesión y el global: verificar `TRUST_PROXY` al desplegar.
 - **R118 (abierto, medio):** el adaptador de Supabase Storage (ADR 0029) solo está probado con respuestas simuladas. La clave secreta del proyecto es de alto privilegio. No activar sin la prueba real y el respaldo de `DOCUMENT_ENCRYPTION_KEY`.
 - **R119 (abierto, medio):** la IA en demo (ADR 0030) está apagada; activarla requiere decisión expresa y validación del proveedor (R43/R89). La restricción a cuentas sintéticas no impide escribir datos reales a mano.
 - **R120 (abierto, bajo):** el estado de integraciones refleja la última ejecución registrada; no detecta una caída posterior ni distingue n8n del disparo manual.
@@ -370,6 +371,7 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 - **R130 (abierto, medio):** las barreras de pago garantizado y de divulgación son expresiones regulares: pueden no reconocer otras formulaciones o bloquear una consulta legítima. El aislamiento no depende de ellas. Revisar con consultas reales sintéticas.
 - **R131 (abierto, bajo):** `GET /api/auth/csrf` admite 30 solicitudes por IP cada 15 minutos y cada recarga de página gasta una; superado el límite no se restaura la sesión. Ocurrió durante la validación automatizada. No se modificó el control; evitar recargas repetidas en la demostración y revisar el valor antes de desplegar (junto con R117).
+  **14/12:** resuelto para sesiones reconocibles: el cupo de 30 es por sesión, no por IP. Sin cookie válida se sigue contando por IP.
 - **R132 (abierto, bajo):** el equipo de desarrollo entra en Modern Standby y deja pruebas sin respuesta; fue la causa comprobada de un tiempo agotado en integración (82 s suspendido frente a un límite de 60 s).
 - R122 (alto), R123 (medio), R129 (bajo) y RNF-14 (parcial) **sin cambios**.
 

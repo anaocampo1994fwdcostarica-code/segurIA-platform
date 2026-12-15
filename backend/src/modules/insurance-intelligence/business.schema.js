@@ -60,6 +60,7 @@ const schemas = {
     .refine((value) => Boolean(value.serviceKey) !== Boolean(value.serviceText), {
       message: 'Elija un servicio o descríbalo',
     }),
+  costExplanation: z.strictObject({}),
   costSetup: z.strictObject({ versionId: z.uuid().optional() }),
   financeFilters: filters,
 };

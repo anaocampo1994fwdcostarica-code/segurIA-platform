@@ -8,9 +8,10 @@ const benefitUsage = require('../insurance-policies/benefit.service');
 const reader = require('./policy-reader.service');
 const { withUsage } = require('./benefit-overview');
 const { DISCLAIMER } = require('./answer.service');
-const { NO_GUARANTEE_NOTICE, requestsGuaranteedPayout } = require('./safety-intents');
+const { NO_GUARANTEE_NOTICE, requestsGuaranteedPayout, requestsPrivateDisclosure } = require('./safety-intents');
 const { SERVICES, detectIntent } = require('./chat-intents');
 const { matchExclusions } = require('./exclusion-match');
+const { answerScenario } = require('./scenario-answers');
 const { keywords, stripAccents } = require('./text-safety');
 
 const plain = (value) => stripAccents(String(value).toLowerCase()).replace(/\s+/g, ' ').trim();
@@ -702,12 +703,63 @@ function activityOf(answer, data) {
  * @returns {Promise<object|null>} la respuesta completa del asistente, o null si el mensaje no se
  * reconoce o no hay datos exactos: entonces sigue por el motor de agentes, como siempre.
  */
-async function answerFromData(ctx, { version, message, previousUserMessages = [] }) {
+/** Los cinco casos concretos (scenario-answers): frase del PDF, con sección y página. */
+async function scenarioAnswer(ctx, version, message) {
+  if (String(message).length > 300 || requestsPrivateDisclosure(message)) return null;
+  // Solo se lee el PDF si la pregunta puede ser uno de los casos.
+  if (!answerScenario(message, [])) return null;
+  const { pages } = await reader.readPolicyPages(ctx, version.policyId, version.versionId);
+  const found = answerScenario(message, pages);
+  const data = await loadContext(ctx, version);
+  return {
+    data,
+    answer: {
+      route: 'exclusion_ai',
+      status: found.status,
+      text: found.text,
+      points: found.sources.map((source) => data.fromPdf(source.quote, [data.cite(source.page, source.quote)])),
+    },
+  };
+}
+
+const SURGERY_WORDS = /^(cirugi|progra|operac|operar)/; // raíces de seis letras
+
+/**
+ * «¿Me cubre una cirugía programada?», sin nombrar cuál: lo que la póliza dice de cirugía y, aparte,
+ * las cirugías concretas que excluye, cada una con su página. No se insinúa que la suya sea una.
+ */
+function generalSurgeryAnswer(data, intent, message) {
+  if (intent.service !== 'surgery' || !['benefit', 'coverage'].includes(intent.intent)) return null;
+  if (subjects(message).some((stem) => !SURGERY_WORDS.test(stem))) return null;
+  const coverage = ofType(data, 'coverage').find((clause) => /^cirugia\b/.test(plain(clause.quote)));
+  if (!coverage) return null;
+  const excluded = ofType(data, 'exclusion')
+    .map((clause) => ({ clause, name: /cirug[ií]a (estética|bariátrica|refractiva)/i.exec(flat(clause.quote)) }))
+    .filter((item) => item.name);
+  const listed = excluded.map(({ clause, name }) => `${name[1].toLowerCase()} (página ${clause.pageNumber})`);
+  return {
+    route: 'coverage_ai',
+    text: `Según la página ${coverage.pageNumber}, la póliza dice sobre cirugía: «${flat(coverage.quote)}».${listed.length ? ` Algunas cirugías concretas están excluidas: ${joined(listed)}; confirme si la suya es una de ellas.` : ''} La aprobación corresponde a la aseguradora.`,
+    points: [
+      data.fromClause(coverage),
+      ...excluded.map(({ clause }) => data.fromClause(clause, `Exclusión: ${flat(clause.quote)}`)),
+    ],
+  };
+}
+
+async function intentAnswer(ctx, version, message, previousUserMessages) {
   const intent = detectIntent(message, previousUserMessages);
   if (!intent) return null;
   const data = await loadContext(ctx, version);
-  const answer = await HANDLERS[intent.intent](data, intent, message);
-  if (!answer) return null;
+  const answer = generalSurgeryAnswer(data, intent, message) ?? (await HANDLERS[intent.intent](data, intent, message));
+  return answer && { data, answer };
+}
+
+async function answerFromData(ctx, { version, message, previousUserMessages = [] }) {
+  const resolved =
+    (await scenarioAnswer(ctx, version, message)) ?? (await intentAnswer(ctx, version, message, previousUserMessages));
+  if (!resolved) return null;
+  const { data, answer } = resolved;
 
   const points = answer.points.filter(Boolean);
   const notices = [...new Set(answer.needsConfirmation ?? [])];
@@ -728,4 +780,10 @@ async function answerFromData(ctx, { version, message, previousUserMessages = []
   };
 }
 
-module.exports = { answerFromData };
+/** La pregunta no nombra un tema concreto: pide la lista completa. */
+const isGeneralQuestion = (message) => {
+  const intent = detectIntent(message);
+  return intent && !intent.service && !subjects(message).length ? intent.intent : null;
+};
+
+module.exports = { answerFromData, isGeneralQuestion };

@@ -90,6 +90,8 @@ async function findLatestResult(ctx, agent, policyVersionId, { status } = {}) {
       agent,
       policyVersionId,
       resultEncrypted: { [Op.ne]: null },
+      // Una explicación en lenguaje sencillo no es una lectura: no sustituye al análisis vigente.
+      promptVersion: { [Op.ne]: 'policy-explanation.v1' },
       ...(status && { status }),
     },
     order: [['createdAt', 'DESC']],

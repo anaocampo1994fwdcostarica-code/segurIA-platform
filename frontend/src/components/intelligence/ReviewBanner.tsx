@@ -78,8 +78,8 @@ export default function ReviewBanner({
       </p>
       {simulated && (
         <p className="ds-note">
-          Leído sin modelo de IA: puede faltar información redactada de otra
-          forma.
+          Resultado simulado: no lo leyó un modelo de IA real. Puede faltar
+          información redactada de otra forma.
         </p>
       )}
       {partial && (

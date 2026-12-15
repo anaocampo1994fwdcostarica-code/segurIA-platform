@@ -43,7 +43,7 @@ function pair(entry) {
 const mask = (value) => `••••${value.replace(/[^\p{L}\p{N}]/gu, '').slice(-4)}`;
 
 /** Solo las dos primeras páginas (allí van las condiciones particulares); manda la portada. */
-function policyData(pages, { policyNumber } = {}) {
+function frontFacts(pages) {
   const found = { insurer: null, product: null, policyNumber: null, validity: null, premium: null };
   const dates = {};
   const put = (key, value, pageNumber) => {
@@ -69,10 +69,20 @@ function policyData(pages, { policyNumber } = {}) {
       value: dates.end ? `Del ${dates.start.value} al ${dates.end.value}` : `Desde el ${dates.start.value}`,
       pageNumber: dates.start.pageNumber,
     };
+  return found;
+}
+
+/** Número escrito en la portada, o null. Sin enmascarar: solo para mostrar su final o cifrarlo. */
+const writtenNumber = (value) => value?.split(' ').find((word) => /\d/.test(word)) ?? null;
+const writtenPolicyNumber = (pages) => writtenNumber(frontFacts(pages).policyNumber?.value);
+
+/** Datos de la portada para mostrar, con el número enmascarado. */
+function policyData(pages, { policyNumber } = {}) {
+  const found = frontFacts(pages);
   if (found.policyNumber) {
     // Las páginas llegan minimizadas: si el número ya venía registrado, se usa ese.
     const written = found.policyNumber.value;
-    const known = written.includes('[PÓLIZA]') ? policyNumber : written.split(' ').find((word) => /\d/.test(word));
+    const known = written.includes('[PÓLIZA]') ? policyNumber : writtenNumber(written);
     found.policyNumber = known ? { ...found.policyNumber, value: mask(known) } : null;
   }
   return found;
@@ -87,4 +97,4 @@ function tableRows(pages) {
   return (clause) => rows.get(key(clause)) ?? null;
 }
 
-module.exports = { policyData, tableRows };
+module.exports = { policyData, tableRows, writtenPolicyNumber };

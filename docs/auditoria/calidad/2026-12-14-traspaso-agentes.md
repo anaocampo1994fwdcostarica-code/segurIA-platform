@@ -10,7 +10,102 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 
 - **PR #10 `fix/ci-verde` → `Ana`:** fusionado con merge commit (`99b5ca6`); contenido idéntico a `c9264b5`. Se fusionó antes de que terminara la CI del PR (#119); la #119 y la #120 (`Ana` tras el merge) terminaron en verde.
 - **Excepción al flujo de Git:** el 2026-12-14 la responsable autorizó `git push origin origin/main:refs/heads/develop`, un *fast-forward* sin contenido nuevo (`658e0fa` → `295092d`) para reconciliar `develop` con el merge del PR #9.
-- **Siguiente:** PR `Ana` → `develop` y, después, `develop` → `main`.
+- **PR #11 `Ana` → `develop`:** fusionado con merge commit (`0fb87f9`), contenido idéntico a `443787b`. CI #123 (PR) y #124 (`develop`) en verde.
+- **Siguiente:** PR `develop` → `main` (pospuesto al 15/12, junto con el despliegue) y sincronización de `Ana`.
+
+### Entorno local (noche del 14/12)
+
+- `seguria_manual`: aplicadas `20261222000001-provider-medical-details` y `20261225000001-document-consolidation-versions` (58 de 58). Sustituye lo dicho sobre migraciones pendientes más abajo.
+- Respaldo cifrado previo: `%LOCALAPPDATA%\SegurIA\backups\20261215012054-protegido`; clave en `%LOCALAPPDATA%\SegurIA\keys\20261215012054.dpapi`.
+- Aplicación levantada con `LLM_PROVIDER=simulated` solo para la sesión, sin editar archivos.
+- Recorrido automatizado y propuesta de rediseño: `docs/demostracion/recorrido-2026-12-14.md`.
+
+### Pruebas intermitentes por tiempo
+
+- `auth-persistence` (integración): el 14/12, en una corrida local completa, su `beforeAll` superó los 5 s y fallaron sus 8 pruebas; sola pasa 8 de 8 en 1,5 s. Se suma a `auth-session` (anotada más abajo). No se cambiaron tiempos de espera.
+- `auth-session` (integración): en la segunda corrida completa, «crea sesión y refresh token» recibió `Max-Age` 604801 con máximo 604800 (redondeo de un segundo); sola pasa 15 de 15. No se cambió la prueba.
+
+
+### Cierre de la noche del 14/12 (22:15): correcciones a) a e)
+
+**Sustituye lo que digan los apartados siguientes.** Todo está en ramas `fix/*` publicadas, con CI en verde. **Ningún merge**: `develop` sigue en `0fb87f9`, `main` en `295092d` y `Ana` en `fdc5014`.
+
+#### Los ocho agentes
+
+«Clase de IA» sigue el criterio de la revisión FWD (IA real: llama al modelo y le pasa datos del sistema; IA cosmética: la lógica es fija y el modelo solo reescribe; sin IA: no llama). Describe el código: en local la IA es **simulada** y ninguna ruta nueva se ha probado con DeepSeek.
+
+| Agente | Tipo | Clase de IA | Estado | Evidencia | Commit |
+|---|---|---|---|---|---|
+| PolicyReader | Motor interno | IA real | Lee al subir la póliza y explica a pedido la lectura guardada | Evals 8/8; `policy-explanation.test.js`; probado en local | `b345235` |
+| CoverageAI | Motor interno | IA real | Preguntas concretas al modelo; generales, lectura directa | Evals 8/8; `general-questions.test.js` | `e1ec041` |
+| ExclusionAI | Motor interno | IA real | Igual que CoverageAI; ya no se abstiene ante «¿qué exclusiones tiene?» | Evals 8/8; `general-questions.test.js` | `e1ec041` |
+| DocumentCheck | Motor interno | **IA cosmética** | El código decide lo que falta; el modelo redacta notas. Con el trámite de demo sale «Simulada» | Evals 8/8; ejecución local | — (datos de demo) |
+| FinancialInsights | Motor interno | **IA cosmética** | El código calcula; el modelo resume. La tarjeta no muestra los totales | Evals 8/8 | — |
+| CostAdvisor | Interacción directa | **IA cosmética** | Calcula como «Estimar costos» y explica a pedido con IA | Evals 8/8; `cost-explanation.test.js`; probado en local | `1d2e283`, `2ab2652`, `696631b` |
+| ClaimAssistant | Interacción directa | IA real | Usa el modelo con versión confirmada; sin ella, orientación por código | Evals 8/8; ejecución local «Simulada» | — (datos de demo) |
+| SeguroChat | Interacción directa | IA real | Datos exactos sin modelo; preguntas abiertas con modelo; TC-001, 002, 004, 009, 015 y cirugía | Evals 8/8; `scenario-answers.test.js`; probado con la póliza oficial | `177551b` |
+
+Las 64 evaluaciones simuladas pasaron el 14/12 (`npm run eval`). Ninguno queda «sin IA».
+
+#### Ramas, apiladas en este orden (la última contiene a todas las anteriores)
+
+| # | Rama | Último commit | Qué trae |
+|---|---|---|---|
+| 1 | `fix/agentes-resultado-junto-tarjeta` | `25751ba` | Resultado dentro de la tarjeta del agente |
+| 2 | `fix/costadvisor-motor-estimar-costos` | `1d2e283` | CostAdvisor con el motor de «Estimar costos» |
+| 3 | `fix/limite-sesion-por-sesion` | `39be6bb` | Cupo de refresh, CSRF y logout por sesión (R117, R131) |
+| 4 | `fix/costadvisor-explicacion-ia` | `696631b` | Explicación opcional del cálculo |
+| 5 | `fix/policyreader-explicacion-ia` | `b345235` | Explicación de la lectura; enmienda al ADR 0037 |
+| 6 | `fix/selector-numero-poliza` | `b178d97` | Número de póliza cifrado al confirmar |
+| 7 | `fix/respuestas-generales-coherentes` | `e1ec041` | Preguntas generales iguales en las tres vías |
+| 8 | `fix/seguro-chat-casos-tc` | `b5d5480` | Casos TC, cirugía y rótulo de simulado |
+
+Aparte, desde `Ana`: `fix/traspaso-nocturno-14-12` (este documento).
+
+#### Pendiente
+
+- **g)** «Agentes IA» desplegable con una página por agente, botón flotante de SeguroChat, propuesta para `/asegurado/agentes`, enmienda al ADR 0038 y capturas antes del commit. No se empezó.
+- **Antes del PR `develop` → `main`:** decidir si estas correcciones entran primero a `develop`.
+- **f)** revisión por tarjeta incompleta: CoverageAI y ExclusionAI no muestran el aviso «no aprueba ni garantiza»; FinancialInsights no muestra cifras; DocumentCheck y ClaimAssistant explican poco por qué se abstienen.
+- Del recorrido siguen abiertos: doble confirmación, versión nueva escondida en «Opciones avanzadas», saludo «Bienvenida» para cualquiera, textos de requisitos cortados, y la versión que se elige por defecto cuando hay una sin confirmar.
+- Ninguna ruta nueva probada con el proveedor real.
+
+#### Plan para mañana (15/12), en este orden
+
+La responsable dejó **g)** para mañana. Cada merge, push a `develop` o `main` y cualquier acción en Supabase requiere su autorización.
+
+1. PR `fix/seguro-chat-casos-tc` → `develop` (contiene las ocho ramas de código). Fusionar con *merge commit* solo con la CI en verde. Llevar también este traspaso (`fix/traspaso-nocturno-14-12`, que parte de `Ana` e incluye el informe del recorrido).
+2. **g)**: «Agentes IA» desplegable con una página por agente, propuesta para `/asegurado/agentes`, botón flotante de SeguroChat (solo el chat; revisar por qué se retiró en `f57275d`; ubicarlo sin tapar el de accesibilidad), enmienda al ADR 0038 y capturas de escritorio y móvil antes del commit. Estimación: 4 a 6 horas.
+3. PR `develop` → `main` y sincronización de `Ana`.
+4. Supabase: comprobar qué migraciones faltan, respaldo previo y preparar los mismos datos de demo.
+5. Despliegue según `docs/despliegue/render-vercel-demo.md`: verificar `TRUST_PROXY` y decidir sobre DeepSeek y Resend.
+6. Si alcanza, lo que queda de **f)** y del recorrido (ver «Pendiente»).
+
+#### Datos locales (`seguria_manual`) creados o cambiados
+
+- Daniela: póliza SegurVida con versión 2 confirmada (vigencia 01/01/2027) y número guardado; reembolso «Hospitalización» para DocumentCheck y ClaimAssistant; consultas y conversaciones.
+- Daniel: una póliza con dos versiones, un reembolso, documentos, un gasto, una estimación y un preanálisis (recorrido).
+
+#### Levantar la aplicación
+
+En una PowerShell, desde `backend`: `$env:LLM_PROVIDER='simulated'; npm run manual`. En otra, desde `frontend`: `npm run dev:manual`. Abrir `http://localhost:5173`.
+
+### Pendiente para mañana: datos de demo en Supabase
+
+Los datos de demostración preparados el 14/12 existen solo en `seguria_manual`. Hay que preparar los mismos en Supabase (póliza de Daniela confirmada y con vigencia, caso de costo que calcula y trámite con requisitos confirmados y algún faltante). No se ejecuta nada contra Supabase sin autorización.
+
+
+### Plan de correcciones aprobado (noche del 14/12)
+
+Objetivo: que los ocho agentes funcionen según el ADR 0038. Commits y push solo en ramas `fix/*`; sin merge, sin tocar `Ana`, `develop` ni `main`, y sin ejecutar nada contra Supabase. Se consulta antes de cambiar un resultado esperado o tomar una decisión de diseño. La responsable autorizó corregir después del congelamiento de las 21:00.
+
+a. Límite de renovación de sesión compartido por IP (hallazgo 5); propuesta antes de corregir.
+b. Resultado del agente visible junto a su tarjeta (hallazgo 1).
+c. CostAdvisor con los mismos datos confirmados que «Estimar costos» y faltantes en español.
+d. ExclusionAI frente a SeguroChat: causa raíz y propuesta.
+e. SeguroChat: cirugía programada / bariátrica y casos TC-001, 002, 004, 009 y 015.
+f. Revisión de los ocho agentes (vía real y tarjeta M05, citas, abstención, etiqueta, reglas de IA y casos en `backend/evals/cases`).
+g. Si queda tiempo: «Agentes IA» desplegable en el menú lateral y tipografía más compacta.
 
 ### Git y CI
 
