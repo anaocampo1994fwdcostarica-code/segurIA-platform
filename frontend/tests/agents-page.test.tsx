@@ -17,6 +17,7 @@ jest.mock("../src/services/intelligenceService");
 jest.mock("../src/services/insuranceService");
 jest.mock("../src/services/claimsService");
 jest.mock("../src/services/financeService");
+jest.mock("../src/services/costService");
 
 const target = { policyId: "policy-own", versionId: "version-own" };
 const policy = {
@@ -124,7 +125,7 @@ it("no muestra opciones de ejecución para terceros: usa solo pólizas, trámite
   ).toBeInTheDocument();
   expect(screen.queryByText(/tercero|otro titular/i)).not.toBeInTheDocument();
   expect(
-    screen.getByText(/deducible, copago y límite se consultan de su póliza/i),
+    screen.getByText(/mismo cálculo que Estimar costos, sin IA/i),
   ).toBeInTheDocument();
 });
 

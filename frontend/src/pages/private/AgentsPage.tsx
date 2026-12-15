@@ -14,7 +14,6 @@ import type {
 } from "../../services/intelligenceService";
 import type {
   ClaimInsights,
-  CostEstimateReply,
   FinanceInsights,
 } from "../../services/insightsService";
 import type { ClaimTracking } from "../../services/claimsService";
@@ -26,7 +25,7 @@ import Citations from "../../components/intelligence/Citations";
 import PointsList from "../../components/insights/PointsList";
 import { Alert, Button, Card } from "../../components/design-system";
 import { formatDateTime } from "../../utils/format";
-import CostBreakdown from "../../components/intelligence/CostBreakdown";
+import CostAdvisorPanel from "../../components/cost/CostAdvisorPanel";
 
 type Result = {
   agent: string;
@@ -239,13 +238,9 @@ export default function AgentsPage() {
       createdAt: string | null = null,
     ) => setResult({ agent, status, mode, data, createdAt });
     if (
-      [
-        "policy_reader",
-        "coverage_ai",
-        "exclusion_ai",
-        "cost_advisor",
-        "seguro_chat",
-      ].includes(agent) &&
+      ["policy_reader", "coverage_ai", "exclusion_ai", "seguro_chat"].includes(
+        agent,
+      ) &&
       (!policyId || !versionId)
     )
       return;
@@ -265,23 +260,6 @@ export default function AgentsPage() {
             : ai.askExclusions(token, target, question),
         "No pudimos consultar su póliza.",
         (value: ai.Answer) => done(value.status, value.mode, value),
-      );
-    } else if (agent === "cost_advisor") {
-      await action.run(
-        (token) =>
-          insights.estimateCost(token, policyId, {
-            amount: String(form.get("amount") ?? ""),
-            currency: String(form.get("currency") ?? "CRC") as "CRC" | "USD",
-            versionId,
-          }),
-        "No pudimos estimar el gasto.",
-        (value: CostEstimateReply) =>
-          done(
-            value.estimate.status,
-            value.estimate.mode ?? "none",
-            value.estimate,
-            value.estimate.generatedAt,
-          ),
       );
     } else if (agent === "claim_assistant" || agent === "document_check") {
       const claimId = String(form.get("claimId") ?? "");
@@ -411,57 +389,6 @@ export default function AgentsPage() {
       result.agent === "financial_insights" ? (
         <InsightResult view={result.data as InsightView<unknown>} />
       ) : null}
-      {result.agent === "cost_advisor" && (
-        <>
-          {(
-            result.data as InsightView<{
-              calculation:
-                | import("../../services/intelligenceService").CostCalculation
-                | null;
-              missingParameters?: string[];
-              explanation: Array<{
-                statement: string;
-                citations: Parameters<typeof Citations>[0]["citations"];
-              }> | null;
-            }>
-          ).data?.calculation ? (
-            <CostBreakdown
-              calculation={
-                (
-                  result.data as InsightView<{
-                    calculation: import("../../services/intelligenceService").CostCalculation;
-                  }>
-                ).data!.calculation!
-              }
-            />
-          ) : (
-            <p role="status">
-              No se puede estimar con la información confirmada. Faltan:{" "}
-              {(
-                (
-                  result.data as InsightView<{
-                    missingParameters?: string[];
-                  }>
-                ).data?.missingParameters ?? []
-              ).join(", ") || "datos de la póliza"}
-              .
-            </p>
-          )}
-          <PointsList
-            points={
-              (
-                result.data as InsightView<{
-                  explanation: Array<{
-                    statement: string;
-                    citations: Parameters<typeof Citations>[0]["citations"];
-                  }> | null;
-                }>
-              ).data?.explanation ?? []
-            }
-            label="Explicación"
-          />
-        </>
-      )}
       {result.agent === "seguro_chat" && (
         <>
           <p>{(result.data as ChatReply).text ?? ""}</p>
@@ -504,141 +431,126 @@ export default function AgentsPage() {
                 <p>
                   <strong>Salida:</strong> {agent.output}
                 </p>
-                <form
-                  className="insurance-form ai-form"
-                  onSubmit={(event) => void run(event, agent.id)}
-                >
-                  {agent.id === "cost_advisor" && (
-                    <>
-                      <label>
-                        Monto del gasto
-                        <input
-                          name="amount"
-                          inputMode="decimal"
-                          required
-                          pattern="[0-9]+(\.[0-9]{1,2})?"
-                        />
-                      </label>
-                      <label>
-                        Moneda
-                        <select name="currency">
-                          <option value="CRC">CRC</option>
-                          <option value="USD">USD</option>
-                        </select>
-                      </label>
-                      <p>
-                        El deducible, copago y límite se consultan de su póliza.
-                        Si falta alguno, la estimación se abstiene.
-                      </p>
-                    </>
-                  )}
-                  {agent.id === "seguro_chat" && (
-                    <>
-                      <label>
-                        Pregunta
-                        <textarea
-                          name="question"
-                          required
-                          minLength={3}
-                          maxLength={800}
-                        />
-                      </label>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        onClick={() => setConversationId("")}
-                      >
-                        Nueva pregunta independiente
-                      </Button>
-                    </>
-                  )}
-                  {(agent.id === "claim_assistant" ||
-                    agent.id === "document_check") && (
-                    <label>
-                      Trámite propio
-                      <select name="claimId" required defaultValue="">
-                        <option value="" disabled>
-                          Seleccione un trámite
-                        </option>
-                        {claimsList.map((claim: ClaimTracking) => (
-                          <option value={claim.id} key={claim.id}>
-                            {claim.title} · {claim.eventDate}
-                          </option>
-                        ))}
-                      </select>
-                      {claimsList.length === 0 && (
-                        <small>
-                          Registre un trámite en{" "}
-                          <Link to="/asegurado/reembolsos">Mis reembolsos</Link>{" "}
-                          para usar este agente.
-                        </small>
-                      )}
-                    </label>
-                  )}
-                  {agent.id === "financial_insights" && (
-                    <p>
-                      {expenses.length
-                        ? `${expenses.length} movimientos propios disponibles.`
-                        : "Aún no hay movimientos registrados."}{" "}
-                      Registre gastos en{" "}
-                      <Link to="/asegurado/finanzas">Mis finanzas</Link>.
-                    </p>
-                  )}
-                  {agent.id === "policy_reader" && (
-                    <p>
-                      {selection.policies?.find((p) => p.id === policyId)
-                        ?.policyType
-                        ? POLICY_TYPES[
-                            selection.policies.find((p) => p.id === policyId)!
-                              .policyType
-                          ]
-                        : "Seleccione una póliza propia."}{" "}
-                      · Análisis determinístico del documento.
-                    </p>
-                  )}
-                  {(agent.id === "coverage_ai" ||
-                    agent.id === "exclusion_ai") && (
-                    <>
-                      <label>
-                        Pregunta sobre su póliza
-                        <textarea
-                          name="question"
-                          required
-                          minLength={3}
-                          maxLength={800}
-                        />
-                      </label>
-                      <p>
-                        Se consultan las cláusulas confirmadas de su póliza.
-                      </p>
-                    </>
-                  )}
-                  <Button
-                    type="submit"
-                    loading={action.busy}
-                    disabled={
-                      !granted ||
-                      ((
-                        [
-                          "policy_reader",
-                          "coverage_ai",
-                          "exclusion_ai",
-                          "cost_advisor",
-                          "seguro_chat",
-                        ] as string[]
-                      ).includes(agent.id) &&
-                        !versionId) ||
-                      ((agent.id === "claim_assistant" ||
-                        agent.id === "document_check") &&
-                        !claimsList.length) ||
-                      (agent.id === "financial_insights" && !expenses.length)
-                    }
+                {agent.id === "cost_advisor" ? (
+                  <CostAdvisorPanel
+                    policyId={policyId}
+                    versionId={versionId}
+                    onCalculated={() => void interactions.reload()}
+                  />
+                ) : (
+                  <form
+                    className="insurance-form ai-form"
+                    onSubmit={(event) => void run(event, agent.id)}
                   >
-                    {agent.id === "policy_reader"
-                      ? "Leer mi póliza"
-                      : "Ejecutar"}
-                  </Button>
-                </form>
+                    {agent.id === "seguro_chat" && (
+                      <>
+                        <label>
+                          Pregunta
+                          <textarea
+                            name="question"
+                            required
+                            minLength={3}
+                            maxLength={800}
+                          />
+                        </label>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => setConversationId("")}
+                        >
+                          Nueva pregunta independiente
+                        </Button>
+                      </>
+                    )}
+                    {(agent.id === "claim_assistant" ||
+                      agent.id === "document_check") && (
+                      <label>
+                        Trámite propio
+                        <select name="claimId" required defaultValue="">
+                          <option value="" disabled>
+                            Seleccione un trámite
+                          </option>
+                          {claimsList.map((claim: ClaimTracking) => (
+                            <option value={claim.id} key={claim.id}>
+                              {claim.title} · {claim.eventDate}
+                            </option>
+                          ))}
+                        </select>
+                        {claimsList.length === 0 && (
+                          <small>
+                            Registre un trámite en{" "}
+                            <Link to="/asegurado/reembolsos">
+                              Mis reembolsos
+                            </Link>{" "}
+                            para usar este agente.
+                          </small>
+                        )}
+                      </label>
+                    )}
+                    {agent.id === "financial_insights" && (
+                      <p>
+                        {expenses.length
+                          ? `${expenses.length} movimientos propios disponibles.`
+                          : "Aún no hay movimientos registrados."}{" "}
+                        Registre gastos en{" "}
+                        <Link to="/asegurado/finanzas">Mis finanzas</Link>.
+                      </p>
+                    )}
+                    {agent.id === "policy_reader" && (
+                      <p>
+                        {selection.policies?.find((p) => p.id === policyId)
+                          ?.policyType
+                          ? POLICY_TYPES[
+                              selection.policies.find((p) => p.id === policyId)!
+                                .policyType
+                            ]
+                          : "Seleccione una póliza propia."}{" "}
+                        · Análisis determinístico del documento.
+                      </p>
+                    )}
+                    {(agent.id === "coverage_ai" ||
+                      agent.id === "exclusion_ai") && (
+                      <>
+                        <label>
+                          Pregunta sobre su póliza
+                          <textarea
+                            name="question"
+                            required
+                            minLength={3}
+                            maxLength={800}
+                          />
+                        </label>
+                        <p>
+                          Se consultan las cláusulas confirmadas de su póliza.
+                        </p>
+                      </>
+                    )}
+                    <Button
+                      type="submit"
+                      loading={action.busy}
+                      disabled={
+                        !granted ||
+                        ((
+                          [
+                            "policy_reader",
+                            "coverage_ai",
+                            "exclusion_ai",
+                            "seguro_chat",
+                          ] as string[]
+                        ).includes(agent.id) &&
+                          !versionId) ||
+                        ((agent.id === "claim_assistant" ||
+                          agent.id === "document_check") &&
+                          !claimsList.length) ||
+                        (agent.id === "financial_insights" && !expenses.length)
+                      }
+                    >
+                      {agent.id === "policy_reader"
+                        ? "Leer mi póliza"
+                        : "Ejecutar"}
+                    </Button>
+                  </form>
+                )}
                 {activeAgent === agent.id && action.error && (
                   <Alert tone="error">{action.error}</Alert>
                 )}

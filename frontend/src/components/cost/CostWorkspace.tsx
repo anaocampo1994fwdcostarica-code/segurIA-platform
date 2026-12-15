@@ -66,9 +66,11 @@ function SetupProblem({ setup }: { setup: CostSetup }) {
 export default function CostWorkspace({
   setup,
   initialServiceKey = "",
+  onCalculated,
 }: {
   setup: CostSetup;
   initialServiceKey?: string;
+  onCalculated?: () => void;
 }) {
   const { authorized } = useAuth();
   const { policyId, versionId } = setup;
@@ -199,6 +201,7 @@ export default function CostWorkspace({
       );
       setRecord(result);
       void loadHistory();
+      onCalculated?.();
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
         setError(describeApiError(cause, "No pudimos calcular la estimación."));
