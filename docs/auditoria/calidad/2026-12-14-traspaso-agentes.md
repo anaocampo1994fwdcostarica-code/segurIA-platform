@@ -26,6 +26,59 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 - `auth-session` (integración): en la segunda corrida completa, «crea sesión y refresh token» recibió `Max-Age` 604801 con máximo 604800 (redondeo de un segundo); sola pasa 15 de 15. No se cambió la prueba.
 
 
+### Cierre de la noche del 14/12 (22:15): correcciones a) a e)
+
+**Sustituye lo que digan los apartados siguientes.** Todo está en ramas `fix/*` publicadas, con CI en verde. **Ningún merge**: `develop` sigue en `0fb87f9`, `main` en `295092d` y `Ana` en `fdc5014`.
+
+#### Los ocho agentes
+
+«Clase de IA» sigue el criterio de la revisión FWD (IA real: llama al modelo y le pasa datos del sistema; IA cosmética: la lógica es fija y el modelo solo reescribe; sin IA: no llama). Describe el código: en local la IA es **simulada** y ninguna ruta nueva se ha probado con DeepSeek.
+
+| Agente | Tipo | Clase de IA | Estado | Evidencia | Commit |
+|---|---|---|---|---|---|
+| PolicyReader | Motor interno | IA real | Lee al subir la póliza y explica a pedido la lectura guardada | Evals 8/8; `policy-explanation.test.js`; probado en local | `b345235` |
+| CoverageAI | Motor interno | IA real | Preguntas concretas al modelo; generales, lectura directa | Evals 8/8; `general-questions.test.js` | `e1ec041` |
+| ExclusionAI | Motor interno | IA real | Igual que CoverageAI; ya no se abstiene ante «¿qué exclusiones tiene?» | Evals 8/8; `general-questions.test.js` | `e1ec041` |
+| DocumentCheck | Motor interno | **IA cosmética** | El código decide lo que falta; el modelo redacta notas. Con el trámite de demo sale «Simulada» | Evals 8/8; ejecución local | — (datos de demo) |
+| FinancialInsights | Motor interno | **IA cosmética** | El código calcula; el modelo resume. La tarjeta no muestra los totales | Evals 8/8 | — |
+| CostAdvisor | Interacción directa | **IA cosmética** | Calcula como «Estimar costos» y explica a pedido con IA | Evals 8/8; `cost-explanation.test.js`; probado en local | `1d2e283`, `2ab2652`, `696631b` |
+| ClaimAssistant | Interacción directa | IA real | Usa el modelo con versión confirmada; sin ella, orientación por código | Evals 8/8; ejecución local «Simulada» | — (datos de demo) |
+| SeguroChat | Interacción directa | IA real | Datos exactos sin modelo; preguntas abiertas con modelo; TC-001, 002, 004, 009, 015 y cirugía | Evals 8/8; `scenario-answers.test.js`; probado con la póliza oficial | `177551b` |
+
+Las 64 evaluaciones simuladas pasaron el 14/12 (`npm run eval`). Ninguno queda «sin IA».
+
+#### Ramas, apiladas en este orden (la última contiene a todas las anteriores)
+
+| # | Rama | Último commit | Qué trae |
+|---|---|---|---|
+| 1 | `fix/agentes-resultado-junto-tarjeta` | `25751ba` | Resultado dentro de la tarjeta del agente |
+| 2 | `fix/costadvisor-motor-estimar-costos` | `1d2e283` | CostAdvisor con el motor de «Estimar costos» |
+| 3 | `fix/limite-sesion-por-sesion` | `39be6bb` | Cupo de refresh, CSRF y logout por sesión (R117, R131) |
+| 4 | `fix/costadvisor-explicacion-ia` | `696631b` | Explicación opcional del cálculo |
+| 5 | `fix/policyreader-explicacion-ia` | `b345235` | Explicación de la lectura; enmienda al ADR 0037 |
+| 6 | `fix/selector-numero-poliza` | `b178d97` | Número de póliza cifrado al confirmar |
+| 7 | `fix/respuestas-generales-coherentes` | `e1ec041` | Preguntas generales iguales en las tres vías |
+| 8 | `fix/seguro-chat-casos-tc` | `b5d5480` | Casos TC, cirugía y rótulo de simulado |
+
+Aparte, desde `Ana`: `fix/traspaso-nocturno-14-12` (este documento).
+
+#### Pendiente
+
+- **g)** «Agentes IA» desplegable con una página por agente, botón flotante de SeguroChat, propuesta para `/asegurado/agentes`, enmienda al ADR 0038 y capturas antes del commit. No se empezó.
+- **Antes del PR `develop` → `main`:** decidir si estas correcciones entran primero a `develop`.
+- **f)** revisión por tarjeta incompleta: CoverageAI y ExclusionAI no muestran el aviso «no aprueba ni garantiza»; FinancialInsights no muestra cifras; DocumentCheck y ClaimAssistant explican poco por qué se abstienen.
+- Del recorrido siguen abiertos: doble confirmación, versión nueva escondida en «Opciones avanzadas», saludo «Bienvenida» para cualquiera, textos de requisitos cortados, y la versión que se elige por defecto cuando hay una sin confirmar.
+- Ninguna ruta nueva probada con el proveedor real.
+
+#### Datos locales (`seguria_manual`) creados o cambiados
+
+- Daniela: póliza SegurVida con versión 2 confirmada (vigencia 01/01/2027) y número guardado; reembolso «Hospitalización» para DocumentCheck y ClaimAssistant; consultas y conversaciones.
+- Daniel: una póliza con dos versiones, un reembolso, documentos, un gasto, una estimación y un preanálisis (recorrido).
+
+#### Levantar la aplicación
+
+En una PowerShell, desde `backend`: `$env:LLM_PROVIDER='simulated'; npm run manual`. En otra, desde `frontend`: `npm run dev:manual`. Abrir `http://localhost:5173`.
+
 ### Pendiente para mañana: datos de demo en Supabase
 
 Los datos de demostración preparados el 14/12 existen solo en `seguria_manual`. Hay que preparar los mismos en Supabase (póliza de Daniela confirmada y con vigencia, caso de costo que calcula y trámite con requisitos confirmados y algún faltante). No se ejecuta nada contra Supabase sin autorización.
