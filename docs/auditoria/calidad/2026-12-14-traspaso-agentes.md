@@ -26,18 +26,37 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 - **Estimación:** unas 11 h de trabajo asistido (9–13 h) más 0,5–1 h de revisión con el agente `revisor`.
 - **Reglas del día de la responsable:** al terminar cada bloque, capturas a 1366×768 y 390 px junto a su referencia y su aprobación antes del commit; tras aprobar, commit y push en `feature/rediseno-portal` con la suite completa en verde; al cerrar cada bloque, estimar cuánto falta. El rediseño no hace nada de despliegue (Supabase, Render, Vercel, DeepSeek, Resend).
 
-### Decisiones aún abiertas para el rediseño
+### Decisiones del rediseño (15/12)
 
-1. Conservar las descripciones actuales bajo el título (recomendado en el Bloque 1) o alinearlas con las referencias.
-2. CoverageAI solo recibe el encabezado en el Bloque 1; su pantalla propia con pestañas y tabla es del Bloque 2.
-3. Texto del botón «+ Nuevo reembolso» (el documento sugiere «Registrar reembolso»; renombrarlo toca pruebas de `claims-center`).
-4. Ancho del contenido: `.private-main` limita a 84 rem y las referencias usan todo el ancho; afecta a todas las pantallas.
+Resueltas por la responsable:
+
+1. **Descripciones bajo el título:** se conservan las actuales (no se alinean con las referencias).
+2. **CoverageAI:** en el Bloque 1 solo recibe el encabezado; su pantalla propia con pestañas y tabla es del Bloque 2.
+3. **Botón «+ Nuevo reembolso»:** se conserva hasta el Bloque 4 (allí se decide «Registrar reembolso»).
+4. **Ancho del contenido** (`.private-main` limita a 84 rem): se decide en el Bloque 7.
+
+Siguen vigentes:
+
 5. Contradicciones del documento del rediseño con las reglas actuales: su §12 manda trabajar en `Ana` sin push, y prevalecen los ajustes de la responsable.
 6. El arquitecto solo vio 3 de las 6 referencias (`mis-beneficios`, `coverage-ai`, `mis-reembolsos`); quien implemente debe revisar `estimar-costos`, `preanalisis` y `mis-documentos` antes de afinar el CSS.
 
-### Bloque 1 «mínimo» (propuesta de la responsable)
+### Bloque 1 «mínimo» (alcance que implementa Codex)
 
-*Pendiente de transcribir: la responsable lo indicó de palabra el 15/12 y el texto no estaba en la conversación de Claude Code. Debe completarse aquí antes de entregar el traspaso a Codex.*
+Sustituye al plan completo de 9 commits del arquitecto como alcance del Bloque 1. Solo esto:
+
+- **Tokens** en `tokens.css` (alias de los semánticos existentes, sin tocar `accessibility*.css`): fondo blanco del área principal, **sin sombras decorativas**, **líneas finas** (`--line-hairline`, `--line-control`) y **superficies celestes** (`--surface-selected`, `--surface-header-row`, `--surface-icon`, `--row-hover`), más la escala tipográfica y de iconos indicada arriba.
+- **`ScreenHeader`** aplicado a las **seis pantallas** (Mis beneficios, Estimar costos, Preanálisis, Mis reembolsos, Mis documentos y la página de agente/CoverageAI): mismo `<h1>` y mismo texto, descripciones actuales, CoverageAI solo el encabezado.
+- **`StatusBadge`** y **`Notice`**.
+- Cada componente nuevo con pruebas (Jest) y sin dependencias; ninguna carga llama al proveedor de IA.
+
+**Lo demás se construye en el bloque donde se usa** (mapa propuesto por Claude Code a partir del documento del rediseño; confirmar al llegar a cada bloque):
+
+- `Tabs`, `PolicyHeader`: Bloque 2 (PolicyReader, CoverageAI, ExclusionAI).
+- `FilterBar` y `DataTable`: Bloque 2 (beneficios y exclusiones), Bloque 4 (documentos y reembolsos) y Bloque 6 (red de atención).
+- `SidePanel`: Bloque 2 (detalle de un beneficio) y Bloque 4 (detalle de un reembolso).
+- `MetricStrip`: Bloque 3 (resultado de Estimar costos) y Bloque 5 (Mis finanzas y dashboard).
+
+Cierre del bloque: capturas a 1366×768 y 390 px junto a cada referencia y aprobación de la responsable antes del commit; después, commit y push en `feature/rediseno-portal` con la suite completa en verde, y estimación de lo que falta para los bloques siguientes.
 
 ## Cierre de la noche del 14 al 15/12
 
