@@ -48,8 +48,14 @@ AI_RATE_LIMIT_PER_MINUTE=5
 AI_MAX_CONCURRENCY=2
 EMAIL_PROVIDER=resend
 EMAIL_FROM=SegurIA <onboarding@resend.dev>
+AI_SHARED_LEDGER_FILE=
+AI_EXTERNAL_LEDGER_FILE=
 ```
 
+- `AI_SHARED_LEDGER_FILE=` y `AI_EXTERNAL_LEDGER_FILE=` van **vacías a propósito** (hallazgo del 15/12): si faltan, con
+  `LLM_PROVIDER=deepseek` el backend usa por omisión un libro de gasto en un archivo local que **no existe en Render**
+  y bloquea toda consulta de IA con «Se agotó el presupuesto…» sin haber gastado nada. Vacías, ese candado se apaga y
+queda el control persistente en la base (`ai_budget`, `AI_BUDGET_USD`). Render admite valores vacíos.
 - `AI_REAL_EXECUTION=automatic` (aprobado el 14/12): con `manual` no correrían CoverageAI,
   ExclusionAI ni DocumentCheck al ocurrir su evento. También retoma trabajos pendientes tras un
   reinicio. Lo limitan el tope de 0,50 USD y 12 ejecuciones automáticas por usuario cada 24 h.
@@ -96,7 +102,7 @@ CA en una línea, al portapapeles:
 (Get-Content "$env:LOCALAPPDATA\SegurIA\certs\supabase-prod-ca-2021.crt" -Raw) -replace "`r?`n", '\n' | Set-Clipboard
 ```
 
-### Bloque .env para «Add from .env» (32 fijas + 7 del proyecto)
+### Bloque .env para «Add from .env» (34 fijas + 7 del proyecto = 41 variables)
 
 Render → servicio → **Environment** → **Add from .env** → pegar. Sin secretos. Como el repositorio es
 público, el ref y el host de Supabase aparecen aquí como marcadores; los valores reales están en
@@ -135,6 +141,8 @@ AI_RATE_LIMIT_PER_MINUTE=5
 AI_MAX_CONCURRENCY=2
 EMAIL_PROVIDER=resend
 EMAIL_FROM=SegurIA <onboarding@resend.dev>
+AI_SHARED_LEDGER_FILE=
+AI_EXTERNAL_LEDGER_FILE=
 SUPABASE_PROJECT_REF=<ref de 20 letras>
 DB_HOST=<host del session pooler>
 DB_APP_USER=seguria_demo_app.<ref>
@@ -144,7 +152,7 @@ APP_PUBLIC_URL=https://pendiente.example.test
 CORS_ALLOWED_ORIGINS=https://pendiente.example.test
 ```
 
-- Después de importar, comprobar que `EMAIL_FROM` quedó sin comillas añadidas y que son 39 variables.
+- Después de importar, comprobar que `EMAIL_FROM` quedó sin comillas añadidas y que son 41 variables (las dos del libro de gasto vacías).
 - `SUPABASE_STORAGE_URL` debe ser exactamente `https://<ref>.supabase.co`; si no, el servidor no arranca.
 - Las 11 secretas (tabla anterior) se añaden **una a una** a mano. **No** definir `PORT`, `DB_MIGRATOR_*`,
   `AUTOMATION_HMAC_SECRET` ni `RESEND_WEBHOOK_SECRET` (las dos últimas apagan sus rutas por diseño).
@@ -240,7 +248,7 @@ No llegará el correo de verificación: solo se envía a `EMAIL_TEST_RECIPIENT`.
 | Build Command | `npm ci` |
 | Start Command | `npm start` |
 | Instance Type | Free |
-| Environment Variables | **Add from .env** (39 variables) y luego las 11 secretas, una a una |
+| Environment Variables | **Add from .env** (41 variables) y luego las 11 secretas, una a una |
 | Health Check Path (Advanced) | `/api/health` |
 | Auto-Deploy (Advanced) | **After CI Checks Pass** si aparece; con un repositorio añadido por URL pública puede no estar disponible: en ese caso **Off** y desplegar a mano |
 
@@ -316,6 +324,25 @@ $LASTEXITCODE   # debe ser 0
 
 - Parar y no improvisar. Render y Vercel permiten volver al despliegue anterior.
 - IA: poner `AI_REAL_EXECUTION=off` y redesplegar detiene el gasto.
-- El libro de gasto en archivo se pierde al reiniciar Render; el presupuesto registrado en la base se conserva.
+- **Libro de gasto en archivo:** no se usa en Render (`AI_SHARED_LEDGER_FILE` y `AI_EXTERNAL_LEDGER_FILE` vacías). El presupuesto que
+  cuenta es el de la base (`ai_budget`), que sobrevive a los reinicios. Sin esas variables, el candado falla cerrado (ver abajo).
+
+### Diagnóstico de «Se agotó el presupuesto disponible para consultas con IA»
+
+Ese mensaje es el código `AI_BUDGET_EXHAUSTED` (HTTP 429) de `budget.service.js`, y **no siempre significa saldo agotado**. Tres causas:
+(a) el libro compartido en archivo no se puede leer, bloquear o escribir (falla cerrado, **antes** de tocar la base);
+(b) la reserva no cabe bajo `AI_BUDGET_USD` en `ai_budget`; (c) el libro externo existe pero es ilegible. El límite diario muestra otro
+mensaje («Alcanzó el límite diario…») y un error del proveedor, «Proveedor no disponible…».
+
+Cómo distinguirlas, en solo lectura y con el rol `seguria_demo_app` (apartado 6.3):
+
+```sql
+SELECT committed_nano FROM seguria.ai_budget;                              -- gasto comprometido
+SELECT status, count(*), sum(charged_nano) FROM seguria.ai_provider_attempts GROUP BY status;  -- intentos al proveedor
+SELECT status, error_code, count(*), max(created_at) FROM seguria.ai_interactions GROUP BY 1, 2;
+```
+
+Si `ai_budget` está en 0, no hay filas en `ai_provider_attempts` y `ai_interactions` muestra `AI_BUDGET_EXHAUSTED`, el rechazo ocurrió
+**antes** de la base y de DeepSeek: es la causa (a). Los registros de Render no muestran el motivo, porque el código lo oculta.
 - Base: corregir hacia delante; no usar `migrate:undo` sin autorización.
 - Render Free se suspende tras 15 minutos: abrir la demo unos minutos antes.
