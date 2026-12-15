@@ -1,6 +1,4 @@
-/* SeguroChat flotante: apilado 12px encima del botón de accesibilidad (mismos márgenes y
- * corte de 40rem que .a11y-button). El contenedor es absoluto y sin z-index: no ocupa celda
- * en la rejilla del portal ni crea un contexto de apilamiento. */
+/* Botón flotante sobre accesibilidad y ventana de SeguroChat (ADR 0038). */
 .floating-chat {
   position: absolute;
 }
@@ -21,7 +19,7 @@
   background: var(--color-navy);
   border: 2px solid #fff;
   border-radius: 50%;
-  box-shadow: 0 4px 16px rgb(7 7 92 / 0.28);
+  box-shadow: 0 3px 10px rgb(7 7 92 / 0.18);
   cursor: pointer;
 }
 .floating-chat__button .ui-icon {
@@ -35,37 +33,65 @@
 .floating-chat__window {
   display: flex;
   flex-direction: column;
-  width: min(27rem, calc(100vw - 32px));
-  height: min(42rem, calc(100dvh - 8.5rem));
+  width: min(72rem, calc(100vw - 48px));
+  height: min(54rem, calc(100dvh - 7rem));
   overflow: hidden;
   color: var(--color-text);
   background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: 0 0.75rem 3rem rgb(7 7 92 / 0.3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: 1.5rem;
+  box-shadow: 0 0.5rem 1.75rem rgb(7 7 92 / 0.18);
 }
 .floating-chat__window[hidden] {
   display: none;
 }
-/* El diálogo de consentimiento debe quedar por encima de todos los botones flotantes. */
+/* El consentimiento es modal y debe quedar por encima de los controles flotantes. */
 .floating-chat__window:has(.chat-consent-backdrop) {
   z-index: 100;
 }
 .floating-chat__header {
-  display: flex;
+  display: grid;
+  flex: none;
+  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  gap: 1rem;
+  min-height: 6.5rem;
+  padding: 0.9rem 1.25rem;
   color: #fff;
   background: var(--color-navy);
 }
-.floating-chat__header h2 {
+.floating-chat__brand-icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  color: #fff;
+  background: linear-gradient(145deg, var(--ocean-500), var(--ocean-700));
+  border: 1px solid rgb(255 255 255 / 0.4);
+  border-radius: 1rem;
+}
+.floating-chat__brand-icon .ui-icon {
+  width: 2rem;
+  height: 2rem;
+}
+.floating-chat__brand h2 {
   margin: 0;
   color: #fff;
-  font-size: 1rem;
+  font-family: var(--font-heading);
+  font-size: clamp(1.25rem, 1rem + 1.25vw, 2rem);
+  line-height: 1.15;
 }
-.floating-chat__header button {
+.floating-chat__brand p {
+  margin: 0.25rem 0 0;
+  color: #fff;
+  font-size: clamp(0.875rem, 0.8rem + 0.5vw, 1.25rem);
+}
+.floating-chat__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.floating-chat__controls button {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -77,25 +103,47 @@
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.floating-chat__header button:focus-visible {
+.floating-chat__controls .ui-icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.floating-chat__controls button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+.floating-chat__controls button:focus-visible {
   outline: 3px solid #fff;
   outline-offset: -3px;
 }
 .floating-chat__notice {
-  margin: 0;
-  padding: var(--space-1) var(--space-3);
-  color: var(--color-text-muted);
-  font-size: 0.75rem;
-  border-bottom: 1px solid var(--color-border-soft);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.65rem 1rem 0;
+  padding: 0.8rem 1rem;
+  color: var(--color-heading);
+  background: #eaf7fb;
+  border-radius: var(--radius);
+  font-size: 0.95rem;
 }
-/* La conversación ocupa la ventana: una columna y la lista como cajón, a cualquier ancho. */
+.floating-chat__notice .ui-icon {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  color: var(--color-info);
+}
+
+/* La ventana solo conserva la conversación: el historial se abre como cajón. */
 .floating-chat .assistant-shell {
+  display: flex;
   flex: 1;
-  grid-template-columns: minmax(0, 1fr);
-  height: auto;
   min-height: 0;
+  height: auto;
   border: 0;
   border-radius: 0;
+  background: var(--color-surface);
+  box-shadow: none;
+  overflow: hidden;
 }
 .floating-chat .assistant-side {
   display: none;
@@ -103,33 +151,243 @@
 .floating-chat .assistant-shell--open .assistant-side {
   position: absolute;
   inset: 0;
+  z-index: 5;
   display: grid;
-  padding-top: 3.5rem;
+  padding-top: 4rem;
   border: 0;
+  background: var(--color-surface);
 }
 .floating-chat .assistant-drawer-toggle {
-  display: block;
+  display: none;
+}
+.floating-chat .assistant-main {
+  flex: 1;
+  min-height: 0;
 }
 .floating-chat .assistant-main__head {
-  grid-template-columns: minmax(0, 1fr);
-}
-.floating-chat .assistant-suggestions {
-  grid-template-columns: minmax(0, 1fr);
-}
-/* Título y descripción en dos líneas, como en la página de SeguroChat. */
-.floating-chat .assistant-suggestions button {
   display: grid;
-  gap: 0.3rem;
+  flex: none;
+  gap: 0.85rem;
+  padding: 0.8rem 1.5rem 1rem;
+  border-bottom: 1px solid var(--color-border-soft);
 }
-.floating-chat .assistant-suggestions small {
+.floating-chat__conversation-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.floating-chat__history-button,
+.floating-chat__new-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  font: inherit;
+  font-weight: 650;
+  border: 1px solid var(--ocean-300);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.floating-chat__history-button {
+  color: var(--color-accent-text);
+  background: var(--color-surface);
+}
+.floating-chat__new-button {
+  color: var(--color-action-text);
+  background: var(--color-action);
+  border-color: var(--color-action);
+}
+.floating-chat__new-button > span {
+  font-size: 1.5rem;
   font-weight: 400;
-  color: var(--color-text-muted);
+  line-height: 1;
 }
-/* Hueco al final de la página para los dos botones apilados. */
+.floating-chat__history-button .ui-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+.floating-chat__new-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.floating-chat__history-button:focus-visible,
+.floating-chat__new-button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.floating-chat__policy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.5rem;
+  max-width: 100%;
+}
+.floating-chat__policy > label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.floating-chat__policy > label:first-child .ui-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--color-accent-text);
+}
+.floating-chat__policy > select,
+.floating-chat__version select {
+  width: 100%;
+  min-height: 2.8rem;
+  padding: 0.45rem 2.5rem 0.45rem 0.8rem;
+  color: var(--color-text);
+  font: inherit;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.floating-chat__version {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.floating-chat__policy select:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.floating-chat .assistant-chat {
+  flex: 1;
+  min-height: 0;
+}
+.floating-chat .assistant-scroll {
+  padding: 1rem 1.75rem;
+  background: var(--color-surface);
+}
+.floating-chat .assistant-welcome--floating {
+  display: grid;
+  justify-items: stretch;
+  gap: 1.2rem;
+  width: min(100%, 68rem);
+  margin: 1.25rem auto;
+  text-align: start;
+}
+.floating-chat__welcome {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+  padding: 0.5rem 0 1.25rem;
+}
+.floating-chat__welcome-icon {
+  display: grid;
+  place-items: center;
+  width: 6rem;
+  height: 6rem;
+  justify-self: center;
+  color: var(--color-accent-text);
+}
+.floating-chat__welcome-icon .ui-icon {
+  width: 4.75rem;
+  height: 4.75rem;
+  stroke-width: 1.5;
+}
+.floating-chat .assistant-welcome--floating h2 {
+  margin: 0 0 0.4rem;
+  font-family: var(--font-heading);
+  font-size: clamp(1.65rem, 1.1rem + 1.5vw, 2.5rem);
+  line-height: 1.15;
+}
+.floating-chat .assistant-welcome--floating p {
+  max-width: 52rem;
+  color: var(--color-text);
+  font-size: clamp(1rem, 0.9rem + 0.5vw, 1.35rem);
+  line-height: 1.55;
+}
+.floating-chat .assistant-welcome--floating h3 {
+  margin: 0.25rem 0 0;
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: clamp(1.1rem, 1rem + 0.5vw, 1.45rem);
+}
+.floating-chat .assistant-welcome--floating .assistant-suggestions {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem;
+  width: 100%;
+  margin: 0;
+}
+.floating-chat .assistant-welcome--floating .assistant-suggestions button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.75rem;
+  min-height: 3.35rem;
+  padding: 0.6rem 1rem;
+  color: var(--color-heading);
+  font-weight: 500;
+  background: #e9f8fc;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+.floating-chat
+  .assistant-welcome--floating
+  .assistant-suggestions
+  button:hover:not(:disabled) {
+  background: var(--ocean-100);
+  border-color: var(--ocean-300);
+}
+.floating-chat .assistant-welcome--floating .assistant-suggestions .ui-icon {
+  flex: none;
+  width: 1.45rem;
+  height: 1.45rem;
+  color: var(--color-accent-text);
+}
+.floating-chat .assistant-footer {
+  flex: none;
+  padding: 0.85rem 1.5rem 1rem;
+}
+.floating-chat .assistant-composer__row {
+  padding-left: 1.2rem;
+  background: var(--color-surface);
+  border-radius: 999px;
+}
+.floating-chat .assistant-composer__input {
+  min-height: 2.5rem;
+  padding-block: 0.7rem;
+}
+.floating-chat .assistant-composer__send {
+  width: 3rem;
+  height: 3rem;
+}
+.floating-chat .assistant-composer__send svg {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+.floating-chat #ai-message-hint {
+  padding-inline: 0.5rem;
+  font-size: 0.82rem;
+}
+.floating-chat .assistant-drawer-toggle:focus-visible,
+.floating-chat .assistant-choice:focus-visible,
+.floating-chat .assistant-scroll:focus-visible,
+.floating-chat .assistant-composer__send:focus-visible,
+.floating-chat
+  .assistant-welcome--floating
+  .assistant-suggestions
+  button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* El botón conserva su hueco encima de accesibilidad y de la barra de documentos. */
 .private-layout:has(.floating-chat__button) .private-main {
   padding-bottom: 10rem;
 }
-
 @media (max-width: 40rem) {
   .floating-chat__button {
     right: max(16px, env(safe-area-inset-right));
@@ -137,8 +395,86 @@
     width: 48px;
     height: 48px;
   }
-  /* La barra fija de «Mis documentos» mide unos 80px: el botón queda por encima. */
   .private-layout:has(.dl-bar) .floating-chat__button {
     bottom: calc(max(16px, env(safe-area-inset-bottom)) + 88px);
+  }
+}
+@media (max-width: 40rem) {
+  .floating-chat__window {
+    width: calc(100vw - 24px);
+    height: min(54rem, calc(100dvh - 6rem));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px);
+    border-radius: 1rem;
+  }
+  .floating-chat__header {
+    grid-template-columns: 2.75rem minmax(0, 1fr) auto;
+    gap: 0.65rem;
+    min-height: 5rem;
+    padding: 0.65rem 0.75rem;
+  }
+  .floating-chat__brand-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 0.75rem;
+  }
+  .floating-chat__brand-icon .ui-icon {
+    width: 1.55rem;
+    height: 1.55rem;
+  }
+  .floating-chat__controls {
+    gap: 0;
+  }
+  .floating-chat__controls button {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
+  .floating-chat__notice {
+    margin-inline: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    font-size: 0.8rem;
+  }
+  .floating-chat .assistant-main__head {
+    padding: 0.65rem 0.8rem 0.75rem;
+  }
+  .floating-chat__conversation-actions {
+    gap: 0.5rem;
+  }
+  .floating-chat__history-button,
+  .floating-chat__new-button {
+    min-height: 2.55rem;
+    gap: 0.35rem;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.82rem;
+  }
+  .floating-chat .assistant-scroll {
+    padding: 0.7rem 0.8rem;
+  }
+  .floating-chat__welcome {
+    grid-template-columns: 3.5rem minmax(0, 1fr);
+    gap: 0.65rem;
+    padding-bottom: 0.5rem;
+  }
+  .floating-chat__welcome-icon {
+    width: 3rem;
+    height: 3rem;
+  }
+  .floating-chat__welcome-icon .ui-icon {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .floating-chat .assistant-welcome--floating .assistant-suggestions {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.45rem;
+  }
+  .floating-chat .assistant-welcome--floating .assistant-suggestions button {
+    min-height: 2.8rem;
+    padding: 0.5rem 0.8rem;
+  }
+  .floating-chat .assistant-footer {
+    padding: 0.65rem 0.8rem 0.75rem;
+  }
+  .floating-chat #ai-message-hint {
+    font-size: 0.72rem;
   }
 }

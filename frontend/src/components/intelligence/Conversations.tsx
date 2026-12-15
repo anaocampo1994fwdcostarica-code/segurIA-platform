@@ -11,6 +11,7 @@ import ChatPanel from "./ChatPanel";
 import LoadState from "./LoadState";
 import { POLICY_TYPES } from "./labels";
 import { formatDate, formatDateTime } from "../../utils/format";
+import Icon from "../private/Icon";
 
 export default function Conversations({
   selection,
@@ -19,6 +20,7 @@ export default function Conversations({
   onNeedConsent,
   consentCancelCount = 0,
   benefitContext,
+  floating = false,
 }: {
   selection: PolicySelection;
   canRun: boolean;
@@ -26,6 +28,7 @@ export default function Conversations({
   onNeedConsent?: () => void;
   consentCancelCount?: number;
   benefitContext?: string;
+  floating?: boolean;
 }) {
   const list = useResource(
     ai.listConversations,
@@ -61,7 +64,17 @@ export default function Conversations({
     setSelected(id);
     setRemoving(null);
     setDrawer(false);
+    const conversation = conversations?.find((item) => item.id === id);
+    if (conversation) {
+      selection.selectPolicy(conversation.policyId);
+      selection.selectVersion(conversation.versionId);
+    }
   };
+
+  const versionLabel = (version: (typeof selection.versions)[number]) =>
+    `${version.document.filename} · ${
+      version.status === "active" ? "Confirmada" : version.status
+    } · ${formatDate(version.document.createdAt)}`;
 
   // La conversación se crea con el primer mensaje: no quedan conversaciones vacías.
   const start = (text: string) =>
@@ -105,14 +118,16 @@ export default function Conversations({
         className="assistant-side"
         aria-labelledby="conversations-title"
       >
-        <Button
-          type="button"
-          className="assistant-new"
-          disabled={!conversations}
-          onClick={() => open(null)}
-        >
-          Nueva conversación
-        </Button>
+        {!floating && (
+          <Button
+            type="button"
+            className="assistant-new"
+            disabled={!conversations}
+            onClick={() => open(null)}
+          >
+            Nueva conversación
+          </Button>
+        )}
         <h2 id="conversations-title">Mis conversaciones</h2>
         {!conversations ? (
           <LoadState
@@ -174,33 +189,133 @@ export default function Conversations({
       </aside>
       <section className="assistant-main" aria-labelledby="chat-title">
         <header className="assistant-main__head">
-          <button
-            type="button"
-            className="assistant-drawer-toggle"
-            aria-expanded={drawer}
-            aria-controls="assistant-side"
-            onClick={() => setDrawer((value) => !value)}
-          >
-            Mis conversaciones
-          </button>
-          <h2 id="chat-title">
+          {floating && (
+            <div className="floating-chat__conversation-actions">
+              <button
+                type="button"
+                className="floating-chat__history-button"
+                aria-expanded={drawer}
+                aria-controls="assistant-side"
+                onClick={() => setDrawer((value) => !value)}
+              >
+                <Icon name="copilot" />
+                Mis conversaciones
+              </button>
+              <button
+                type="button"
+                className="floating-chat__new-button"
+                disabled={!conversations}
+                onClick={() => open(null)}
+              >
+                <span aria-hidden="true">+</span>
+                Nueva conversación
+              </button>
+            </div>
+          )}
+          {!floating && (
+            <button
+              type="button"
+              className="assistant-drawer-toggle"
+              aria-expanded={drawer}
+              aria-controls="assistant-side"
+              onClick={() => setDrawer((value) => !value)}
+            >
+              Mis conversaciones
+            </button>
+          )}
+          <h2 id="chat-title" className={floating ? "assistant-sr" : undefined}>
             {current ? policyName(current) : "Nueva conversación"}
           </h2>
-          {!current && selection.policies?.length === 0 && (
-            <p className="assistant-muted">
-              Aún no tiene pólizas registradas.{" "}
-              <Link to="/asegurado/polizas">Registre una póliza</Link> para
-              consultarla.
-            </p>
-          )}
-          {!current && selection.error && (
+          {floating && (selection.error || !selection.policies) && (
             <LoadState
               error={selection.error}
               label="Cargando sus pólizas"
               onRetry={selection.reload}
             />
           )}
-          {!current && needsPolicyChoice && (
+          {floating && !selection.error && selection.policies?.length === 0 && (
+            <p className="assistant-muted">
+              Aún no tiene pólizas registradas.{" "}
+              <Link to="/asegurado/polizas">Registre una póliza</Link> para
+              consultarla.
+            </p>
+          )}
+          {floating && (selection.policies?.length ?? 0) > 0 && (
+            <div className="floating-chat__policy">
+              <label htmlFor="floating-chat-policy">
+                <Icon name="document" />
+                <span>Póliza</span>
+              </label>
+              <select
+                id="floating-chat-policy"
+                value={
+                  current?.policyId ??
+                  (selection.explicitPolicy || selection.policies?.length === 1
+                    ? selection.policyId
+                    : "")
+                }
+                disabled={Boolean(current)}
+                onChange={(event) => selection.selectPolicy(event.target.value)}
+              >
+                {(selection.policies?.length ?? 0) > 1 && !current && (
+                  <option value="">Seleccione una póliza</option>
+                )}
+                {selection.policies?.map((policy) => {
+                  const version = policy.currentVersion;
+                  const label = version
+                    ? `${version.document.filename} · ${
+                        version.status === "active"
+                          ? "Confirmada"
+                          : version.status
+                      } · ${formatDate(version.document.createdAt)}`
+                    : `${POLICY_TYPES[policy.policyType]} · Sin documento disponible`;
+                  return (
+                    <option key={policy.id} value={policy.id}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
+              {!current &&
+                selection.explicitPolicy &&
+                selection.versions.length > 1 && (
+                  <label
+                    className="floating-chat__version"
+                    htmlFor="floating-chat-version"
+                  >
+                    Documento
+                    <select
+                      id="floating-chat-version"
+                      value={selection.versionId}
+                      onChange={(event) =>
+                        selection.selectVersion(event.target.value)
+                      }
+                    >
+                      {selection.versions.map((version) => (
+                        <option key={version.id} value={version.id}>
+                          {versionLabel(version)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+            </div>
+          )}
+          {!floating && !current && selection.policies?.length === 0 && (
+            <p className="assistant-muted">
+              Aún no tiene pólizas registradas.{" "}
+              <Link to="/asegurado/polizas">Registre una póliza</Link> para
+              consultarla.
+            </p>
+          )}
+          {!floating && !current && selection.error && (
+            <LoadState
+              error={selection.error}
+              label="Cargando sus pólizas"
+              onRetry={selection.reload}
+            />
+          )}
+          {!floating && !current && needsPolicyChoice && (
             <label className="assistant-policy-choice">
               Póliza para esta consulta
               <select
@@ -230,13 +345,14 @@ export default function Conversations({
               </select>
             </label>
           )}
-          {!current && onlyPolicy && (
+          {!floating && !current && onlyPolicy && (
             <p className="assistant-muted">
               Consultarás {POLICY_TYPES[onlyPolicy.policyType]}{" "}
               {onlyPolicy.policyNumberMasked}.
             </p>
           )}
-          {!current &&
+          {!floating &&
+            !current &&
             selection.explicitPolicy &&
             selection.versions.length > 1 && (
               <label className="assistant-policy-choice">
@@ -276,6 +392,7 @@ export default function Conversations({
               ? `Quiero consultar sobre el beneficio seleccionado en Mis beneficios. Referencia: ${benefitContext}.`
               : undefined
           }
+          floating={floating}
         />
       </section>
     </div>

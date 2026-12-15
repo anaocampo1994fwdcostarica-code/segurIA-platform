@@ -11,6 +11,7 @@ export default function Composer({
   disabled,
   busy,
   error,
+  floating = false,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -19,6 +20,7 @@ export default function Composer({
   busy: boolean;
   /** Mensaje de validación asociado al campo. */
   error?: string | null;
+  floating?: boolean;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
   // La altura sigue al contenido hasta un máximo; después el campo desplaza.
@@ -56,7 +58,11 @@ export default function Composer({
           className="assistant-composer__input"
           rows={1}
           maxLength={MESSAGE_MAX}
-          placeholder="Escriba su consulta sobre su seguro"
+          placeholder={
+            floating
+              ? "Escriba su consulta sobre su seguro..."
+              : "Escriba su consulta sobre su seguro"
+          }
           aria-describedby="ai-message-hint"
           aria-invalid={error ? true : undefined}
           value={value}
@@ -83,7 +89,13 @@ export default function Composer({
               aria-hidden="true"
               focusable="false"
             >
-              <path d="M5 12h14M13 6l6 6-6 6" />
+              <path
+                d={
+                  floating
+                    ? "M22 2 11 13M22 2 15 22l-4-9-9-4z"
+                    : "M5 12h14M13 6l6 6-6 6"
+                }
+              />
             </svg>
           )}
         </button>

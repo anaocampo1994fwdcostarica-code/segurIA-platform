@@ -18,6 +18,7 @@ function ChatContent() {
       {({ granted, canRequest, requestConsent, cancelCount }) => (
         <Conversations
           selection={selection}
+          floating
           canRun={granted}
           canRequestConsent={canRequest}
           onNeedConsent={requestConsent}
@@ -41,6 +42,7 @@ export default function FloatingSeguroChat({
   // «closed» conserva la conversación montada y oculta; «idle» no monta nada.
   const [view, setView] = useState<"idle" | "open" | "closed">("idle");
   const [lastPath, setLastPath] = useState(pathname);
+  const focusPath = useRef(pathname);
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const previous = useRef(view);
@@ -53,15 +55,16 @@ export default function FloatingSeguroChat({
   if (drawer && view !== "idle") setView("idle");
 
   useEffect(() => {
+    const routeChanged = focusPath.current !== pathname;
+    focusPath.current = pathname;
     const before = previous.current;
     previous.current = view;
     if (before === view) return;
     if (view === "open") closeRef.current?.focus();
-    else if (view === "closed") openRef.current?.focus();
-    // La ventana se desmontó con el foco dentro: pasa al contenido.
-    else if (before === "open" && document.activeElement === document.body)
+    else if (routeChanged || !openRef.current)
       document.getElementById("contenido")?.focus();
-  }, [view]);
+    else openRef.current.focus();
+  }, [pathname, view]);
 
   if (pathname === CHAT_PATH) return null;
 
@@ -95,19 +98,39 @@ export default function FloatingSeguroChat({
               onKeyDown={onKeyDown}
             >
               <header className="floating-chat__header">
-                <h2 id="floating-chat-title">SeguroChat</h2>
-                <button
-                  ref={closeRef}
-                  type="button"
-                  aria-label="Cerrar SeguroChat"
-                  onClick={() => setView("closed")}
-                >
-                  <Icon name="close" />
-                </button>
+                <span className="floating-chat__brand-icon" aria-hidden="true">
+                  <Icon name="copilot" />
+                </span>
+                <div className="floating-chat__brand">
+                  <h2 id="floating-chat-title">SeguroChat</h2>
+                  <p>Tu asistente inteligente en seguros</p>
+                </div>
+                <div className="floating-chat__controls">
+                  <button
+                    type="button"
+                    aria-label="Minimizar SeguroChat"
+                    title="Minimizar SeguroChat"
+                    onClick={() => setView("closed")}
+                  >
+                    <Icon name="minimize" />
+                  </button>
+                  <button
+                    ref={closeRef}
+                    type="button"
+                    aria-label="Cerrar SeguroChat"
+                    title="Cerrar SeguroChat"
+                    onClick={() => setView("closed")}
+                  >
+                    <Icon name="close" />
+                  </button>
+                </div>
               </header>
               <p className="floating-chat__notice">
-                Se basa en sus documentos. La aseguradora decide coberturas y
-                pagos.
+                <Icon name="info" />
+                <span>
+                  Se basa en sus documentos. La aseguradora decide coberturas y
+                  pagos.
+                </span>
               </p>
               <ChatContent />
             </section>
