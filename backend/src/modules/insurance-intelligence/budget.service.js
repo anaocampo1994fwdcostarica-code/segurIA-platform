@@ -8,8 +8,21 @@ const AppError = require('../../shared/errors/AppError');
 const { costNano, estimateNano, usdToNano } = require('../../config/ai-pricing');
 const sharedLedger = require('./shared-ledger');
 
-const exhausted = () =>
-  new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto de IA configurado. No se consultó al proveedor');
+// A la persona siempre le llega el mismo error; el motivo real va al registro del servidor, sin rutas
+// ni valores, para distinguir un tope agotado de un libro de gasto que falla cerrado.
+function exhausted(reason) {
+  // eslint-disable-next-line no-console -- motivo sin rutas, valores ni datos del titular
+  if (reason) console.warn(`Presupuesto de IA rechazado: ${reason}`);
+  return new AppError(
+    429,
+    'AI_BUDGET_EXHAUSTED',
+    'Se agotó el presupuesto de IA configurado. No se consultó al proveedor',
+  );
+}
+
+/** Motivo apto para el registro: los problemas del libro ya son mensajes sin rutas; el resto, solo el código. */
+const ledgerReason = (error) =>
+  error?.code === 'LEDGER_UNAVAILABLE' ? error.message : `error ${error?.code ?? error?.name ?? 'desconocido'}`;
 
 /**
  * Gasto de OTRAS bases conocido por el libro local de la evaluación real (nano-USD). Sin archivo
@@ -23,7 +36,7 @@ function externalSpentNano() {
     if (!Number.isFinite(usd) || usd < 0) throw new Error('libro inválido');
     return BigInt(Math.round(usd * 1e9));
   } catch {
-    throw exhausted();
+    throw exhausted('el libro de gasto externo (AI_EXTERNAL_LEDGER_FILE) no es legible');
   }
 }
 
@@ -45,10 +58,10 @@ async function reserveShared(id, amountNano) {
   try {
     const capNano = usdToNano(env.AI_TOTAL_CAP_USD);
     fits = await sharedLedger.reserve(file, { id, amountNano, capNano, database: env.DB_NAME });
-  } catch {
-    throw exhausted();
+  } catch (error) {
+    throw exhausted(`libro de gasto compartido (AI_SHARED_LEDGER_FILE): ${ledgerReason(error)}`);
   }
-  if (!fits) throw exhausted();
+  if (!fits) throw exhausted('se alcanzó el tope total del libro de gasto compartido (AI_TOTAL_CAP_USD)');
   return id;
 }
 
@@ -69,7 +82,7 @@ async function reserve({ operationId, attempt, agent, model, thinking, amountNan
       { amount, limit },
       transaction,
     );
-    if (updated.length === 0) throw exhausted();
+    if (updated.length === 0) throw exhausted('la reserva no cabe bajo AI_BUDGET_USD en la tabla ai_budget');
     const [row] = await select(
       `INSERT INTO ai_provider_attempts (operation_id, attempt, agent, model, thinking, reserved_nano, charged_nano)
        VALUES (:operationId, :attempt, :agent, :model, :thinking, CAST(:amount AS bigint), CAST(:amount AS bigint))
