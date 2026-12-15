@@ -12,7 +12,9 @@ function createSecurityMiddleware() {
       // 403 explícito (no 500): un origen ajeno es un error del cliente, no del servidor.
       return callback(new AppError(403, 'ORIGIN_NOT_ALLOWED', 'Origen de la solicitud no permitido'));
     },
-    methods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
+    // Verbos que usan las rutas (router.put/patch/delete); sin ellos un navegador rechazaría el
+    // preflight de un cliente de otro origen. Un origen ajeno sigue recibiendo 403.
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Accept'],
     credentials: false,
     optionsSuccessStatus: 204,

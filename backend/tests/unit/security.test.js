@@ -44,6 +44,54 @@ describe('fundamentos de seguridad HTTP', () => {
     expect(response.body.error).toBe('ORIGIN_NOT_ALLOWED');
   });
 
+  test.each(['PUT', 'PATCH', 'DELETE'])(
+    'el preflight de %s desde un origen permitido anuncia el método',
+    async (method) => {
+      const response = await request(buildSecurityApp())
+        .options('/probe')
+        .set('Origin', 'http://localhost:5173')
+        .set('Access-Control-Request-Method', method);
+      expect(response.status).toBe(204);
+      expect(response.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+      expect(response.headers['access-control-allow-methods'].split(',')).toContain(method);
+    },
+  );
+
+  test('el preflight desde un origen ajeno no autoriza ningún método', async () => {
+    const app = buildSecurityApp();
+    app.use(require('../../src/middlewares/error-handler'));
+    const response = await request(app)
+      .options('/probe')
+      .set('Origin', 'https://evil.example')
+      .set('Access-Control-Request-Method', 'DELETE');
+    expect(response.status).toBe(403);
+    expect(response.headers['access-control-allow-origin']).toBeUndefined();
+    expect(response.headers['access-control-allow-methods']).toBeUndefined();
+  });
+
+  test('CORS permite todos los verbos que declaran las rutas de la API', async () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const used = new Set();
+    const walk = (dir) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) walk(full);
+        else if (entry.name.endsWith('.routes.js'))
+          for (const match of fs.readFileSync(full, 'utf8').matchAll(/router\.(get|post|put|patch|delete)\(/g))
+            used.add(match[1].toUpperCase());
+      }
+    };
+    walk(path.join(__dirname, '../../src'));
+    const response = await request(buildSecurityApp())
+      .options('/probe')
+      .set('Origin', 'http://localhost:5173')
+      .set('Access-Control-Request-Method', 'GET');
+    const allowed = response.headers['access-control-allow-methods'].split(',');
+    expect([...used].filter((verb) => !allowed.includes(verb))).toEqual([]);
+    expect(used.has('PATCH')).toBe(true);
+  });
+
   test('rate limit responde 429 al superar el límite configurado', async () => {
     const app = buildSecurityApp();
     for (let index = 0; index < 100; index += 1) await request(app).get('/probe');
