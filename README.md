@@ -13,7 +13,7 @@ El alcance funcional de la primera versión y la proyección B2C/B2B2C se resume
 
 **Nada de la aplicación está desplegado.** Todo lo marcado como implementado funciona en local y está
 cubierto por pruebas automatizadas. El único recurso remoto es un proyecto Supabase de demostración
-con las 9 primeras de las 32 migraciones y sin datos.
+con las 58 migraciones aplicadas y verificadas (15/12/2026), sin datos de usuarios; el contenido sintético inicial se carga a mano.
 
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
@@ -79,9 +79,23 @@ npm ci
 npm run dev            # http://localhost:5173
 ```
 
-Los secretos se generan y guardan solo en los archivos locales ignorados por Git. Variables,
-cifrado de pólizas, IA y correo: [backend/README.md](backend/README.md) y las plantillas
-`*.example`. Documentación interactiva de la API: `http://127.0.0.1:3000/api/docs`.
+Los secretos se generan y guardan solo en los archivos locales ignorados por Git.
+Documentación interactiva de la API: `http://127.0.0.1:3000/api/docs`.
+
+**Orden de ejecución (modo local):** primero PostgreSQL (con `setup-local.sql`), luego el backend
+(`npm run dev`, puerto 3000) y después el frontend (`npm run dev`, puerto 5173). Vite reenvía `/api`
+al backend, por lo que el frontend no necesita configuración. Para una compilación local del
+frontend: `npm run build` y `npm run preview`.
+
+### Variables de entorno
+
+Las plantillas están en `backend/.env*.example` y `frontend/.env*.example`; el archivo real se crea
+copiando la plantilla y no se sube a Git. Obligatorias para arrancar el backend (`backend/.env`):
+`DB_HOST`, `DB_NAME`, `DB_APP_USER`, `DB_APP_PASSWORD`, `JWT_ACCESS_SECRET` y `CSRF_SECRET`; en
+`backend/.env.migrations`: `DB_MIGRATOR_USER` y `DB_MIGRATOR_PASSWORD`. Todo lo demás tiene un valor
+por defecto seguro (IA y correo deshabilitados). El frontend solo admite `VITE_API_URL` (opcional).
+La lista completa, con qué hace cada variable y dónde se configura, está en
+[docs/configuracion/variables-de-entorno.md](docs/configuracion/variables-de-entorno.md).
 
 ## Integraciones
 
@@ -90,21 +104,28 @@ cifrado de pólizas, IA y correo: [backend/README.md](backend/README.md) y las p
 | DeepSeek | Ocho agentes con *tool calling*, citas validadas y presupuesto (`docs/arquitectura/23-motor-de-agentes.md`) | `LLM_PROVIDER=disabled` |
 | Resend | Correo transaccional en texto | `EMAIL_PROVIDER=disabled` |
 | n8n | Procesamiento, recordatorios y vencimientos | Workflows sin publicar |
-| Supabase | PostgreSQL de demostración | Preparado; migraciones pendientes |
+| Supabase | PostgreSQL de demostración | Migraciones aplicadas (58 de 58); contenido sintético pendiente de carga |
 
 ## Pruebas
 
 ```powershell
-# Una sola vez: base de pruebas aislada y sus archivos .env.test*
-psql -U postgres -h 127.0.0.1 -f src/database/setup/setup-test.sql
-
 cd backend
+# Una sola vez: base de pruebas aislada. Luego copiar .env.test.example a .env.test y
+# .env.test.migrations.example a .env.test.migrations, y completarlos localmente.
+psql -U postgres -h 127.0.0.1 -f src/database/setup/setup-test.sql
+npm run db:test:migrate; npm run db:test:seed   # esquema y datos sintéticos de seguria_test
+
 npm run lint; npm run format:check
-npm run test:coverage          # unitarias e integración contra seguria_test
+npm run test:unit              # solo unitarias
+npm run test:integration       # integración contra seguria_test
+npm test                       # todas, en serie
+npm run test:coverage          # todas, con cobertura (carpeta coverage/)
 
 cd ../frontend
 npm run lint; npm run format:check; npm run typecheck
-npm run test:coverage; npm run build
+npm test                       # pruebas (Jest + Testing Library)
+npm run test:coverage          # con cobertura
+npm run build
 ```
 
 Las pruebas usan proveedores simulados y exigen la identidad de `seguria_test`. Umbrales mínimos de
@@ -122,6 +143,7 @@ efímero.
 - [Lista de despliegue del 15–16 de diciembre](docs/despliegue/lista-despliegue-15-16-diciembre.md).
 - [Respaldo y restauración](docs/despliegue/respaldo-y-restauracion.md) y
   [Supabase demo](docs/despliegue/supabase-demo.md).
+- [Variables de entorno](docs/configuracion/variables-de-entorno.md).
 - [Flujo de trabajo con Git](docs/gobernanza/flujo-git.md).
 - [Documentos legales](docs/legal/README.md) (borradores sin validación jurídica).
 
@@ -130,7 +152,6 @@ efímero.
 - Sin despliegue ni HTTPS; sin batería E2E versionada, respaldo diario (RNF-06) ni auditoría de
   accesibilidad AA (RNF-07). El rendimiento (RNF-05) solo se ha medido en local
   (`backend/scripts/performance-check.js`).
-  diario (RNF-06) ni auditoría de accesibilidad AA (RNF-07).
 - Tratamiento de datos reales no autorizado: requiere validación jurídica, técnica, contractual y
   operativa verificable.
 - Limitadores de peticiones en memoria (una sola instancia).
