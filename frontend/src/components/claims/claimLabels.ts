@@ -1,4 +1,5 @@
 import type { CareType, ClaimStatus } from "../../services/claimsService";
+import type { IconName } from "../private/Icon";
 
 export const CLAIM_STATUS_LABELS: Record<ClaimStatus, string> = {
   draft: "En preparación",
@@ -44,6 +45,18 @@ export const CARE_TYPE_LABELS: Record<CareType, string> = {
   diagnostics: "Estudios diagnósticos",
   hospitalization: "Hospitalización",
   other: "Otros",
+};
+/** Ícono lineal por tipo de atención (decorativo: el nombre siempre va en texto). */
+export const CARE_TYPE_ICONS: Record<CareType, IconName> = {
+  psychology: "care-psychology",
+  physiotherapy: "care-physiotherapy",
+  general: "care-general",
+  specialist: "care-specialist",
+  medication: "care-medication",
+  laboratory: "care-laboratory",
+  diagnostics: "care-diagnostics",
+  hospitalization: "care-hospitalization",
+  other: "care-other",
 };
 export const CARE_TYPES = Object.keys(CARE_TYPE_LABELS) as CareType[];
 

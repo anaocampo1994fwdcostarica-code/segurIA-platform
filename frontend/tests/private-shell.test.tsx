@@ -302,10 +302,13 @@ test("al ampliar la ventana el panel abierto se descarta", async () => {
   ).toBeInTheDocument();
 });
 
-test("SeguroChat solo está dentro de Agentes IA, que se abre en su pantalla", async () => {
+test("SeguroChat figura en Agentes IA y como acceso directo en Orientación; ambos marcan la pantalla actual", async () => {
   await renderShell("insured", "/asegurado/copilot");
   expect(agentsButton()).toHaveAttribute("aria-expanded", "true");
   const links = within(nav()).getAllByRole("link", { name: /SeguroChat/ });
-  expect(links).toHaveLength(1);
-  expect(links[0]).toHaveAttribute("aria-current", "page");
+  expect(links).toHaveLength(2);
+  for (const link of links) {
+    expect(link).toHaveAttribute("href", "/asegurado/copilot");
+    expect(link).toHaveAttribute("aria-current", "page");
+  }
 });
