@@ -20,6 +20,11 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 - Aplicación levantada con `LLM_PROVIDER=simulated` solo para la sesión, sin editar archivos.
 - Recorrido automatizado y propuesta de rediseño: `docs/demostracion/recorrido-2026-12-14.md`.
 
+### Pruebas intermitentes por tiempo
+
+- `auth-persistence` (integración): el 14/12, en una corrida local completa, su `beforeAll` superó los 5 s y fallaron sus 8 pruebas; sola pasa 8 de 8 en 1,5 s. Se suma a `auth-session` (anotada más abajo). No se cambiaron tiempos de espera.
+
+
 ### Plan de correcciones aprobado (noche del 14/12)
 
 Objetivo: que los ocho agentes funcionen según el ADR 0038. Commits y push solo en ramas `fix/*`; sin merge, sin tocar `Ana`, `develop` ni `main`, y sin ejecutar nada contra Supabase. Se consulta antes de cambiar un resultado esperado o tomar una decisión de diseño. La responsable autorizó corregir después del congelamiento de las 21:00.
