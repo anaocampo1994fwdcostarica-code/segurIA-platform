@@ -23,6 +23,27 @@ const providerFields = z
     name: displayName(160),
     dataOrigin: z.enum(['institutional', 'synthetic']),
     category: nonBlank(40),
+    policyType: policyType.nullable().optional(),
+    details: z
+      .object({
+        provinceCode: z.string().max(1).nullable().optional(),
+        cantonCode: z.string().max(3).nullable().optional(),
+        districtCode: z.string().max(5).nullable().optional(),
+        address: nullableText(300),
+        hours: nullableText(300),
+        website: sourceUrl.optional(),
+        paymentMode: z.enum(['direct', 'reimbursement', 'both', 'unknown']).optional(),
+        appointmentRequired: z.boolean().nullable().optional(),
+        preauthorization: nullableText(300),
+        requirements: nullableText(1000),
+        plans: z.array(nonBlank(120)).max(20).optional(),
+        recognizedRate: z
+          .object({ amount: z.number().positive(), currency: z.enum(['CRC', 'USD']), effectiveUntil: z.iso.date() })
+          .nullable()
+          .optional(),
+      })
+      .strict()
+      .optional(),
     specialty: nullableText(100),
     services: z.array(nonBlank(120)).max(30),
     location: nullableText(300),

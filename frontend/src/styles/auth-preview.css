@@ -94,13 +94,13 @@
 }
 .auth-card h1 {
   margin: 0;
-  color: var(--ocean-900);
+  color: var(--color-heading);
   font-size: 1.5rem;
   line-height: 1.15;
 }
 .auth-card h2 {
   margin: 0;
-  color: var(--ocean-900);
+  color: var(--color-heading);
   font-size: 1.125rem;
 }
 .auth-card__heading {
@@ -173,7 +173,7 @@
 }
 .auth-eyebrow {
   margin: 0;
-  color: var(--ocean-700);
+  color: var(--color-accent-text);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -220,7 +220,7 @@
   bottom: 0.125rem;
   padding: var(--space-1) var(--space-2);
   border: 0;
-  color: var(--ocean-700);
+  color: var(--color-accent-text);
   background: transparent;
   cursor: pointer;
   font-size: 0.8125rem;
@@ -259,7 +259,7 @@
 }
 .auth-consent-group legend {
   padding: 0 var(--space-1);
-  color: var(--ocean-900);
+  color: var(--color-heading);
   font-family: var(--font-heading);
   font-weight: 700;
 }
@@ -282,7 +282,7 @@
 .auth-link {
   padding: 0;
   border: 0;
-  color: var(--ocean-700);
+  color: var(--color-accent-text);
   background: transparent;
   cursor: pointer;
   font-weight: 700;
@@ -307,8 +307,8 @@
   width: 1.75rem;
   height: 1.75rem;
   place-items: center;
-  color: var(--ocean-700);
-  background: var(--ocean-100);
+  color: var(--color-accent-text);
+  background: var(--color-info-surface);
   border-radius: 0.5rem;
 }
 .auth-document-icon svg {
@@ -333,8 +333,8 @@
 .auth-synthetic-note {
   padding: 0.625rem 0.75rem;
   border-left: 4px solid var(--ocean-500);
-  color: var(--ocean-900);
-  background: var(--ocean-100);
+  color: var(--color-heading);
+  background: var(--color-info-surface);
   font-size: 0.75rem;
   font-weight: 800;
 }
@@ -365,7 +365,7 @@
 }
 .auth-dialog__header h2 {
   margin: 0;
-  color: var(--ocean-900);
+  color: var(--color-heading);
   font-size: 1.125rem;
 }
 .auth-dialog__close {
@@ -373,7 +373,7 @@
   height: 2.5rem;
   border: 1px solid var(--color-border);
   border-radius: 50%;
-  color: var(--ocean-900);
+  color: var(--color-heading);
   background: var(--color-surface);
   cursor: pointer;
   font-size: 1.5rem;
@@ -416,8 +416,8 @@
   background: var(--ocean-900);
 }
 .auth-status-icon--mail-success {
-  color: var(--ocean-700);
-  background: var(--ocean-100);
+  color: var(--color-accent-text);
+  background: var(--color-info-surface);
 }
 .auth-card--register-success .auth-status-icon {
   width: 3.5rem;
@@ -430,8 +430,8 @@
   width: 100%;
   padding: 0.625rem 0.75rem;
   border-radius: var(--radius-sm);
-  color: var(--ocean-900);
-  background: var(--ocean-100);
+  color: var(--color-heading);
+  background: var(--color-info-surface);
   font-size: 0.8125rem;
   text-align: left;
 }
@@ -495,7 +495,7 @@
   text-align: center;
 }
 .auth-account-note span {
-  color: var(--ocean-700);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 .auth-security-note {
@@ -506,7 +506,7 @@
   font-size: 0.75rem;
 }
 .auth-security-note span {
-  color: var(--ocean-700);
+  color: var(--color-accent-text);
 }
 .auth-shield-icon {
   display: inline-flex;
@@ -596,7 +596,7 @@
   gap: 0.125rem;
   padding: 0.625rem 0.75rem;
   border-radius: var(--radius-sm);
-  background: var(--ocean-100);
+  background: var(--color-info-surface);
 }
 .auth-account__list dt {
   color: var(--color-text-muted);
@@ -604,7 +604,63 @@
 }
 .auth-account__list dd {
   margin: 0;
-  color: var(--ocean-900);
+  color: var(--color-heading);
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/* Mi cuenta dentro del portal: más ancha que las tarjetas de acceso. */
+.account-page .auth-card.auth-account {
+  width: min(100%, 44rem);
+  margin-inline: 0 auto;
+}
+.account-page .auth-card__heading {
+  text-align: left;
+}
+@media (min-width: 48rem) {
+  .account-page .auth-account__list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.auth-account__security:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+
+/* El botón flotante de accesibilidad no tapa acciones al final de la pantalla. */
+@media (max-width: 42rem) {
+  .auth-preview.auth-functional {
+    padding-bottom: 5.5rem;
+  }
+}
+/* Los diálogos quedan por encima del botón flotante. */
+.auth-preview .auth-dialog-backdrop {
+  z-index: 52;
+}
+
+/* Mi cuenta: seguridad y privacidad */
+.auth-account__security {
+  display: grid;
+  gap: 0.5rem;
+  padding-top: 0.875rem;
+  border-top: 1px solid var(--color-border-soft);
+}
+.auth-account__security h2,
+.auth-account__security p {
+  margin: 0;
+}
+.auth-account__security h2 {
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+}
+.auth-account__security p {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.auth-account__security .ds-button {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  text-decoration: none;
 }

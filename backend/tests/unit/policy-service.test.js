@@ -23,6 +23,13 @@ jest.mock('../../src/database/models', () => {
       create: jest.fn(),
       update: jest.fn(),
     },
+    PolicyContractDocument: {
+      associations: { document: { name: 'document' } },
+      findAll: jest.fn(),
+      findOne: jest.fn(),
+      create: jest.fn(),
+      update: jest.fn(),
+    },
     ProductTermsVersion: {
       associations: { document: documentAssociation, product: productAssociation },
       findAll: jest.fn(),
@@ -40,13 +47,21 @@ jest.mock('../../src/modules/document-management/document.service', () => ({
   readInstitutionalDocument: jest.fn(),
   removePreparedFile: jest.fn(),
 }));
+jest.mock('../../src/modules/insurance-intelligence/agent-outbox.service', () => ({ recordEvent: jest.fn() }));
 jest.mock('../../src/modules/organizations/organization.service', () => ({
   getActiveOrganization: jest.fn(),
   getOrganization: jest.fn(),
 }));
 
 const { UniqueConstraintError } = require('sequelize');
-const { InsuranceProduct, Policy, PolicyVersion, ProductTermsVersion } = require('../../src/database/models');
+const AppError = require('../../src/shared/errors/AppError');
+const {
+  InsuranceProduct,
+  Policy,
+  PolicyVersion,
+  PolicyContractDocument,
+  ProductTermsVersion,
+} = require('../../src/database/models');
 const documents = require('../../src/modules/document-management/document.service');
 const organizations = require('../../src/modules/organizations/organization.service');
 const service = require('../../src/modules/insurance-policies/policy.service');
@@ -106,6 +121,9 @@ beforeEach(() => {
   PolicyVersion.findOne.mockResolvedValue({ id: versionId, policyId, document: { id: document.id } });
   PolicyVersion.create.mockResolvedValue({ id: versionId, versionNumber: 1, status: 'pending_review' });
   PolicyVersion.update.mockResolvedValue([1]);
+  PolicyContractDocument.findAll.mockResolvedValue([]);
+  PolicyContractDocument.create.mockResolvedValue({ id: 'contract-document-synthetic' });
+  PolicyContractDocument.update.mockResolvedValue([1]);
   InsuranceProduct.findAll.mockResolvedValue([]);
   InsuranceProduct.findOne.mockResolvedValue({ id: productId });
   InsuranceProduct.create.mockImplementation(async (data) => ({ id: productId, ...data }));
@@ -197,6 +215,33 @@ describe('policy service', () => {
       }),
       expect.any(Object),
     );
+    await expect(
+      service.create(ctx(), { policyType: 'medical' }, { buffer: Buffer.from('pdf') }),
+    ).resolves.toMatchObject({ id: policyId, versionId, status: 'pending_review' });
+    expect(Policy.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ policyNumberEncrypted: null, policyNumberHash: null }),
+      expect.any(Object),
+    );
+    expect(PolicyVersion.create).toHaveBeenLastCalledWith(
+      expect.objectContaining({ effectiveFrom: null }),
+      expect.any(Object),
+    );
+  });
+
+  test('returns the existing owned policy and version for a duplicate PDF', async () => {
+    documents.createPolicyDocument.mockRejectedValueOnce(
+      new AppError(409, 'DUPLICATE_POLICY_DOCUMENT', 'Duplicado', {
+        documentId: document.id,
+      }),
+    );
+    PolicyVersion.findOne.mockResolvedValueOnce({ id: versionId, policyId });
+    await expect(
+      service.create(ctx(), { policyType: 'medical' }, { buffer: Buffer.from('pdf') }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'DUPLICATE_POLICY_DOCUMENT',
+      detalles: { policyId, versionId },
+    });
   });
 
   test('validates insurer organization/product and removes the staged PDF after transaction failure', async () => {

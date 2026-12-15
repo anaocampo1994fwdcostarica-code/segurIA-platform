@@ -13,9 +13,20 @@ jest.mock('../../src/database/models', () => ({
   AutomationRun: { create: jest.fn(), findOne: jest.fn(), update: jest.fn(), destroy: jest.fn() },
   sequelize: { transaction: jest.fn() },
 }));
-jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ listUpcomingDeadlines: jest.fn() }));
-jest.mock('../../src/modules/insurance-policies/policy.service', () => ({ listUpcomingRenewals: jest.fn() }));
-jest.mock('../../src/modules/document-management/document.service', () => ({ listFinishedReadingJobs: jest.fn() }));
+jest.mock('../../src/modules/claims-tracking/claims.service', () => ({
+  listUpcomingDeadlines: jest.fn(),
+  listReminderCandidates: jest.fn(),
+  listOwnExistingIds: jest.fn(),
+}));
+jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
+  listUpcomingRenewals: jest.fn(),
+  listOwnExistingIds: jest.fn(),
+  listOwnVersionsByDocument: jest.fn(),
+}));
+jest.mock('../../src/modules/document-management/document.service', () => ({
+  listFinishedReadingJobs: jest.fn(),
+  listOwnReadingJobDocuments: jest.fn(),
+}));
 jest.mock('../../src/modules/identity-access/notification-recipient.service', () => ({ getRecipient: jest.fn() }));
 
 const express = require('express');
@@ -40,6 +51,7 @@ const pending = { id: 'n-1', userId: 'user-a', attempts: 0 };
 beforeEach(() => {
   jest.clearAllMocks();
   models.sequelize.transaction.mockImplementation((work) => work({}));
+  claims.listReminderCandidates.mockResolvedValue([]);
   claims.listUpcomingDeadlines.mockResolvedValue([{ id: 'c-1', userId: 'user-a', date: '2026-12-09' }]);
   policies.listUpcomingRenewals.mockResolvedValue([{ id: 'p-1', userId: 'user-a', date: '2026-12-20' }]);
   documents.listFinishedReadingJobs.mockResolvedValue([{ id: 'j-1', userId: 'user-a', finishedAt: NOW }]);
@@ -91,6 +103,47 @@ test('sin cuenta elegible no se crea nada', async () => {
   recipients.getRecipient.mockResolvedValue(null);
   await expect(service.dispatchClaimDeadlines(NOW)).resolves.toMatchObject({ created: 0, duplicates: 0 });
   expect(Notification.create).not.toHaveBeenCalled();
+});
+
+test('los recordatorios de lo registrado son internos, sin correo y con clave propia', async () => {
+  claims.listUpcomingDeadlines.mockResolvedValue([]);
+  claims.listReminderCandidates.mockResolvedValue([
+    { id: 'c-1', userId: 'user-a', kind: 'documents', status: 'draft', since: 0 },
+    { id: 'c-2', userId: 'user-a', kind: 'information', status: 'information_required', since: 7 },
+    { id: 'c-3', userId: 'user-a', kind: 'payment', status: 'partially_paid', since: 0 },
+  ]);
+  await expect(service.dispatchClaimDeadlines(NOW)).resolves.toMatchObject({ selected: 3, created: 3 });
+  expect(keys()).toEqual(['claim-docs:c-1:in_app', 'claim-info:c-2:7:in_app', 'claim-pay:c-3:partially_paid:in_app']);
+  for (const [values] of Notification.create.mock.calls) {
+    expect(values).toMatchObject({ type: 'claim_deadline', channel: 'in_app' });
+    expect(values.body).toMatch(/^Recordatorio personal:/);
+  }
+});
+
+test('cada aviso enlaza solo un registro propio existente y las filas antiguas se leen neutras', async () => {
+  const [mine, gone] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+  const row = (type, dedupeKey) => ({ id: dedupeKey, type, dedupeKey, title: 'Renovación próxima', body: 'Antes' });
+  Notification.findAll.mockResolvedValueOnce([
+    row('claim_deadline', `claim-pay:${mine}:approved:in_app`),
+    row('claim_deadline', `claim:${gone}:2026-12-09:in_app`),
+    row('policy_renewal', `renewal:${mine}:2026-12-20:in_app`),
+    row('policy_processed', `processing:${mine}:1:in_app`),
+  ]);
+  claims.listOwnExistingIds.mockResolvedValue([mine]);
+  policies.listOwnExistingIds.mockResolvedValue([mine]);
+  documents.listOwnReadingJobDocuments.mockResolvedValue([{ id: mine, documentId: 'd-1' }]);
+  policies.listOwnVersionsByDocument.mockResolvedValue([{ documentId: 'd-1', policyId: 'p-1', versionId: 'v-1' }]);
+  const list = await service.list(ctx);
+  expect(list.map((item) => item.href)).toEqual([
+    `/asegurado/reembolsos?reembolso=${mine}`,
+    null,
+    `/asegurado/polizas/${mine}`,
+    '/asegurado/polizas/p-1/analisis?versionId=v-1',
+  ]);
+  expect(claims.listOwnExistingIds).toHaveBeenCalledWith(ctx, [mine, gone]);
+  expect(list[1].title).toBe('Fecha de seguimiento próxima');
+  expect(list[2]).toMatchObject({ title: 'Fecha de vencimiento registrada próxima' });
+  expect(`${list[2].title} ${list[2].body}`).not.toMatch(/renov/i);
 });
 
 describe('correo', () => {
@@ -169,7 +222,7 @@ describe('correo', () => {
 
 describe('titular', () => {
   test('lista, marca y configura solo con su identificador', async () => {
-    const row = { id: 'n-1', readAt: null, update: jest.fn() };
+    const row = { id: 'n-1', dedupeKey: 'evento:in_app', readAt: null, update: jest.fn() };
     Notification.findAll.mockResolvedValue([row]);
     Notification.findOne.mockResolvedValue(row);
     NotificationPreference.findAll.mockResolvedValue([{ type: 'claim_deadline', emailEnabled: true }]);

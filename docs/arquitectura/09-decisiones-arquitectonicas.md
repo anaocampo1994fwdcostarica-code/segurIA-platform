@@ -29,6 +29,7 @@
 | [0019](../adr/0019-entorno-validacion-manual.md) | Entorno aislado de validación manual | Aceptado; implementado para una instancia local | 2026-12-03 | Tarea 1.4.5 |
 
 | [0021](../adr/0021-almacenamiento-y-politicas-m02-m09.md) | Implementación inicial de pólizas y documentos (M02/M09) | Aceptado con límites | 2026-12-07 | Fase 2 |
+| [0038](../adr/0038-clasificacion-funcional-ocho-agentes.md) | Clasificación funcional de los ocho agentes | Aceptado; complementa ADR 0034 | 2026-12-11 | Fase 3 / M05 |
 
 ## Desviaciones respecto a los documentos de FWD
 

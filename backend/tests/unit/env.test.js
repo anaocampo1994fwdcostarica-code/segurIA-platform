@@ -125,12 +125,41 @@ describe('config/env', () => {
     expect(env.MANUAL_CAPTURE_ENABLED).toBe(true);
   });
 
+  test.each(['http://localhost:5173', 'http://localhost:5174'])(
+    'captura manual admite el frontend loopback habitual: %s',
+    (publicUrl) => {
+      const env = loadEnv(
+        {
+          NODE_ENV: 'development',
+          APP_ENV: 'manual',
+          HOST: '127.0.0.1',
+          PORT: '3001',
+          DB_NAME: 'seguria_manual',
+          DB_APP_USER: 'seguria_manual_app',
+          EMAIL_PROVIDER: 'disabled',
+          APP_PUBLIC_URL: publicUrl,
+          MANUAL_CAPTURE_ENABLED: 'true',
+          MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43),
+          MANUAL_CAPTURE_RECIPIENTS: 'valeria.solis@example.test',
+        },
+        [],
+        true,
+      );
+      expect(env.APP_PUBLIC_URL).toBe(publicUrl);
+    },
+  );
+
   test.each([
     ['without wrapper', { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43) }, false],
     ['with invalid key', { MANUAL_CAPTURE_OPERATOR_KEY: 'invalid' }, true],
     [
       'with real recipient',
       { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43), MANUAL_CAPTURE_RECIPIENTS: 'real@correo.com' },
+      true,
+    ],
+    [
+      'with a non-loopback frontend',
+      { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43), APP_PUBLIC_URL: 'http://frontend.example.test:5173' },
       true,
     ],
     ['with excessive TTL', { MANUAL_CAPTURE_OPERATOR_KEY: 'A'.repeat(43), MANUAL_CAPTURE_TTL_MS: '99999999' }, true],

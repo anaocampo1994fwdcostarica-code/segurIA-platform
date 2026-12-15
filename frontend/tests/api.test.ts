@@ -1,4 +1,5 @@
-import { apiRequest, ApiError } from "../src/services/api";
+import { apiRequest, apiUpload, ApiError } from "../src/services/api";
+import { describeUploadError } from "../src/services/apiErrors";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -158,6 +159,62 @@ describe("apiRequest: sesión", () => {
     await expect(apiRequest("/api/x")).rejects.toMatchObject({
       status: 503,
       retryAfterSeconds: null,
+    });
+  });
+});
+
+describe("describeUploadError", () => {
+  const http = (status: number, code?: string) =>
+    new ApiError("http", "texto crudo del servidor", { status, code });
+  test.each([
+    [http(503, "DOCUMENT_STORAGE_UNAVAILABLE"), /almacenamiento privado/],
+    [http(413, "FILE_TOO_LARGE"), /15 MB/],
+    [http(400, "INVALID_PDF_UPLOAD"), /PDF válido/],
+    [http(400, "INVALID_PDF_SIGNATURE"), /no parece ser un PDF/],
+    [http(400, "INVALID_PDF_CONTENT"), /contenido del PDF/],
+    [new ApiError("network", "x"), /Revise su conexión/],
+    [new ApiError("timeout", "x"), /más de 2 minutos/],
+    [http(409, "DUPLICATE_POLICY_DOCUMENT"), /ya está asociado/],
+    [http(400, "PDF_LIMIT_EXCEEDED"), /límites de lectura/],
+    [http(400, "INVALID_POLICY"), /no es su PDF/],
+    [http(401, "UNAUTHORIZED"), /sesión venció/],
+    [http(503), /no está disponible temporalmente/],
+    [http(500), /problema al procesar/],
+  ])("traduce el error %#", (error, text) => {
+    const message = describeUploadError(error, "fallback");
+    expect(message).toMatch(text);
+    expect(message).not.toMatch(/texto crudo/);
+  });
+});
+
+test("el texto de reserva queda solo para errores desconocidos", () => {
+  expect(
+    describeUploadError(
+      new ApiError("http", "x", { status: 418, code: "DESCONOCIDO" }),
+      "fallback",
+    ),
+  ).toBe("fallback");
+  expect(describeUploadError(new Error("x"), "fallback")).toBe("fallback");
+});
+
+describe("apiUpload", () => {
+  test("conserva código y estado del error del backend", async () => {
+    (globalThis.fetch as jest.Mock).mockResolvedValueOnce(
+      response(503, { error: "DOCUMENT_STORAGE_UNAVAILABLE", message: "x" }),
+    );
+    await expect(
+      apiUpload("/api/documents", new FormData(), "t"),
+    ).rejects.toMatchObject({
+      status: 503,
+      code: "DOCUMENT_STORAGE_UNAVAILABLE",
+    });
+  });
+  test("distingue red caída de tiempo límite", async () => {
+    (globalThis.fetch as jest.Mock).mockRejectedValueOnce(new Error("down"));
+    await expect(
+      apiUpload("/api/documents", new FormData(), "t"),
+    ).rejects.toMatchObject({
+      kind: "network",
     });
   });
 });

@@ -8,7 +8,7 @@ export default function AiError({ message }: { message: string | null }) {
     <Alert tone="error">
       {message}
       {message === AI_ERROR_MESSAGES.AI_CONSENT_REQUIRED &&
-        " Puede autorizarlo en la sección Agentes IA."}
+        " Puede autorizarlo en el Centro de Privacidad."}
     </Alert>
   );
 }

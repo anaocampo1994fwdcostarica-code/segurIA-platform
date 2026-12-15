@@ -1,10 +1,5 @@
 import { apiRequest } from "./api";
 import type { ClaimFilters } from "./claimsService";
-import {
-  AI_TIMEOUT_MS,
-  type ReplyMode,
-  type ReplyStatus,
-} from "./intelligenceService";
 const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 const query = (filters: object) => {
   const params = new URLSearchParams();
@@ -49,16 +44,40 @@ export interface FinanceSummary {
     categories: Record<string, string>;
   }>;
   methodology: string;
-}
-export interface FinancialInsights {
-  status: ReplyStatus;
-  mode: ReplyMode;
-  metrics: FinanceSummary;
-  summary: string;
-  observations: Array<{ statement: string; source: "currencies" | "monthly" }>;
-  disclaimer: string;
-  errorCode?: string;
-  notice?: string;
+  /**
+   * Saldo por moneda, solo de trámites presentados; los demás van en `notPresented`.
+   * Ausente con un backend sin actualizar.
+   */
+  balances?: Array<{
+    currency: "CRC" | "USD";
+    requested: string;
+    received: string;
+    unrecognized: string;
+    pendingBalance: string;
+    notPresented?: string;
+  }>;
+  /** Gasto de «Mis reembolsos» por mes de atención. Ausente con un backend sin actualizar. */
+  claimSpendMonthly?: Array<{
+    month: string;
+    currency: "CRC" | "USD";
+    count: number;
+    providerPaid: string;
+    requestedOnly: string;
+    withoutProviderAmount: number;
+    outOfPocket: string | null;
+  }>;
+  /** Totales de «Mis reembolsos» por moneda. Los campos opcionales pueden faltar. */
+  claimSpend?: Array<{
+    currency: "CRC" | "USD";
+    providerPaid?: string;
+    requestedOnly?: string;
+    medicalSpend?: string;
+    received?: string;
+    approvedPending?: string;
+    approvedTotal?: string;
+    approvedWithoutAmount?: number;
+    withoutProviderAmount?: number;
+  }>;
 }
 export const listExpenses = (token: string, filters: ClaimFilters = {}) =>
   apiRequest<{ expenses: Expense[] }>(
@@ -77,11 +96,3 @@ export const getFinanceSummary = (token: string, filters: ClaimFilters = {}) =>
     `/api/finance/summary${query(filters)}`,
     { headers: auth(token) },
   );
-export const getFinancialInsights = (
-  token: string,
-  filters: ClaimFilters & { expenseType?: string } = {},
-) =>
-  apiRequest<FinancialInsights>(`/api/ai/financial-insights${query(filters)}`, {
-    headers: auth(token),
-    timeoutMs: AI_TIMEOUT_MS,
-  });

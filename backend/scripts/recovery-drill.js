@@ -4,7 +4,10 @@
 //
 // Uso (desde backend/):
 //   node scripts/recovery-drill.js --dump <ruta.dump> [--storage <carpeta de PDF>] [--key-env-file <archivo>]
+//   node scripts/recovery-drill.js --package <respaldo cifrado> --keys <archivo.dpapi> [--app-check]
 //
+// Con --package se recuperan las claves (DPAPI), se descifra en el área temporal y se limpia al final.
+// --app-check arranca además la aplicación sobre la copia restaurada (cuentas sintéticas).
 // --key-env-file es opcional y lo decide quien custodia la clave: comprueba que los campos cifrados
 // restaurados se pueden descifrar. Nunca imprime valores, claves ni contenido.
 const fs = require('node:fs');
@@ -25,6 +28,8 @@ const {
   sourceFromListing,
   succeeded,
 } = require('./recovery-guards');
+const { readPackage, unprotectKeys } = require('./recovery-package');
+const { appCheck } = require('./recovery-app-check');
 
 const backendDir = path.resolve(__dirname, '..');
 
@@ -45,7 +50,7 @@ function freePort() {
   });
 }
 
-async function drill({ dump, storage, keyEnvFile, pgBin }) {
+async function drill({ dump, storage, keyEnvFile, pgBin, keys, withApp }) {
   const { Client } = require('pg');
   const bin = (name) => path.join(pgBin, process.platform === 'win32' ? `${name}.exe` : name);
   const base = recoveryBase();
@@ -272,7 +277,22 @@ async function drill({ dump, storage, keyEnvFile, pgBin }) {
           ),
         )
       : 'no evaluados (sin --storage)';
-    report.cifrado = await checkEncrypted(db, keyEnvFile);
+    report.cifrado = await checkEncrypted(db, keyEnvFile, keys?.POLICY_NUMBER_ENCRYPTION_KEY);
+
+    // 8. La aplicación sobre la copia restaurada.
+    if (withApp) {
+      report.aplicacion = await timed('arrancar_y_probar_la_aplicacion', async () =>
+        appCheck({
+          db,
+          dbPort: port,
+          appUser: source.app,
+          appPassword: passwords[source.app],
+          port: await freePort(),
+          storageDir: path.join(runDir, 'storage'),
+          keys,
+        }),
+      );
+    }
   } finally {
     for (const client of clients) await client.end().catch(() => {});
     if (started || fs.existsSync(path.join(dataDir, 'postmaster.pid'))) {
@@ -288,25 +308,76 @@ async function drill({ dump, storage, keyEnvFile, pgBin }) {
   return report;
 }
 
+/** Recupera las claves, descifra el paquete en una carpeta temporal marcada y siempre la borra. */
+async function drillPackage({ packageDir, keysFile, pgBin, withApp }) {
+  const base = recoveryBase();
+  const staging = path.join(base, `paquete-${crypto.randomBytes(6).toString('hex')}`);
+  const start = Date.now();
+  fs.mkdirSync(base, { recursive: true });
+  const leftovers = fs.readdirSync(base).filter((name) => name.startsWith('paquete-'));
+  if (leftovers.length) console.error(`Quedan carpetas descifradas anteriores en ${base}: ${leftovers.join(', ')}`);
+  // Ctrl+C o el cierre de la consola no deben saltarse el borrado de lo descifrado.
+  const signals = ['SIGINT', 'SIGBREAK', 'SIGHUP', 'SIGTERM'];
+  const ignore = () => {};
+  for (const signal of signals) process.on(signal, ignore);
+  fs.mkdirSync(staging, { recursive: true });
+  fs.writeFileSync(path.join(staging, MARKER_FILE), path.basename(staging));
+  try {
+    const keys = unprotectKeys(keysFile);
+    const manifest = readPackage(packageDir, Buffer.from(keys.dataKey, 'base64url'), staging);
+    const opened = (Date.now() - start) / 1000;
+    const report = await drill({
+      dump: path.join(staging, 'seguria_manual.dump'),
+      storage: path.join(staging, 'storage'),
+      pgBin,
+      keys,
+      withApp,
+    });
+    report.respaldo = path.basename(packageDir);
+    report.paquete = {
+      entradas: manifest.length,
+      sumasCorrectas: true,
+      claveN8nRecuperada: Boolean(keys.n8nEncryptionKey),
+    };
+    report.segundos = { recuperar_claves_y_descifrar: opened, ...report.segundos, total: (Date.now() - start) / 1000 };
+    return report;
+  } finally {
+    removeRunDirectory(base, staging);
+    for (const signal of signals) process.off(signal, ignore);
+  }
+}
+
 if (require.main === module) {
   const { values } = parseArgs({
     options: {
       dump: { type: 'string' },
       storage: { type: 'string' },
       'key-env-file': { type: 'string' },
+      package: { type: 'string' },
+      keys: { type: 'string' },
+      'app-check': { type: 'boolean', default: false },
       'pg-bin': { type: 'string', default: 'C:\\Program Files\\PostgreSQL\\17\\bin' },
     },
   });
-  if (!values.dump) {
-    console.error('Uso: node scripts/recovery-drill.js --dump <ruta.dump> [--storage <carpeta>]');
+  const fromPackage = Boolean(values.package && values.keys);
+  if ((!values.dump && !fromPackage) || (values['app-check'] && !fromPackage)) {
+    console.error('Uso: recovery-drill.js --dump <ruta.dump> | --package <dir> --keys <archivo> [--app-check]');
     process.exit(1);
   }
-  drill({
-    dump: path.resolve(values.dump),
-    storage: values.storage && path.resolve(values.storage),
-    keyEnvFile: values['key-env-file'],
-    pgBin: values['pg-bin'],
-  })
+  const run = fromPackage
+    ? drillPackage({
+        packageDir: path.resolve(values.package),
+        keysFile: path.resolve(values.keys),
+        pgBin: values['pg-bin'],
+        withApp: values['app-check'],
+      })
+    : drill({
+        dump: path.resolve(values.dump),
+        storage: values.storage && path.resolve(values.storage),
+        keyEnvFile: values['key-env-file'],
+        pgBin: values['pg-bin'],
+      });
+  run
     .then((report) => {
       console.log(
         JSON.stringify({ ...report, resultado: succeeded(report) ? 'APROBADO' : 'CON DIFERENCIAS' }, null, 1),

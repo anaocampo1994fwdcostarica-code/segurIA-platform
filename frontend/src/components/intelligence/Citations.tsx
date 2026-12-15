@@ -1,6 +1,6 @@
 import type { Citation, Target } from "../../services/intelligenceService";
 import PageVerifier from "./PageVerifier";
-import { formatDate } from "./labels";
+import { formatDateTime } from "../../utils/format";
 
 export default function Citations({
   citations,
@@ -27,7 +27,7 @@ export default function Citations({
               : ""}
             {citation.sectionRef ? ` · ${citation.sectionRef}` : ""}
             {citation.verifiedAt
-              ? ` · Verificado: ${formatDate(citation.verifiedAt)}`
+              ? ` · Verificado: ${formatDateTime(citation.verifiedAt)}`
               : ""}
           </p>
           {target &&

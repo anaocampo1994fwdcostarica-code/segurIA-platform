@@ -11,6 +11,8 @@ const { MemoryStore, ipKeyGenerator, rateLimit } = require('express-rate-limit')
 const requireAuth = require('../../middlewares/require-auth');
 const requireTrustedOrigin = require('../../middlewares/require-trusted-origin');
 const controller = require('./auth.controller');
+const cookies = require('./auth-cookies');
+const auth = require('./auth.service');
 
 const WINDOW_MS = 15 * 60 * 1000;
 const stores = [];
@@ -36,7 +38,12 @@ const accountKeySecret = crypto.randomBytes(32);
 const accountKey = (req) =>
   crypto.createHmac('sha256', accountKeySecret).update(String(req.body.email).trim().toLowerCase()).digest('hex');
 
-const loginIpLimiter = limiter({ limit: 10, code: 'LOGIN_RATE_LIMITED' });
+// Inicio de sesión, tres barreras por ventana de 15 minutos (iguales en todos los entornos):
+//   1. 30 solicitudes por IP, correctas o no: tope total de abuso y de coste de bcrypt.
+//   2. 10 intentos FALLIDOS por IP: fuerza bruta y rociado de contraseñas.
+//   3. 5 intentos FALLIDOS por cuenta, venga de la IP que venga.
+const loginIpTotalLimiter = limiter({ limit: 30, code: 'LOGIN_RATE_LIMITED' });
+const loginIpFailureLimiter = limiter({ limit: 10, code: 'LOGIN_RATE_LIMITED', skipSuccessfulRequests: true });
 // 5 intentos FALLIDOS por cuenta: los inicios de sesión correctos no cuentan.
 const loginAccountLimiter = limiter({
   limit: 5,
@@ -46,16 +53,33 @@ const loginAccountLimiter = limiter({
   skipSuccessfulRequests: true,
 });
 
+// Refresh, CSRF y logout (R117, R131): detrás de un proxy todas las personas comparten IP, así que el
+// cupo es de la sesión de la cookie (estable aunque el token rote). Sin sesión reconocible se cuenta
+// por IP, y un techo por IP acota el abuso y las consultas a la base.
+async function sessionKey(req) {
+  const found = await auth.findCookieSession(cookies.readRefreshToken(req));
+  return found ? `session:${found.session.id}` : `ip:${ipKeyGenerator(req.ip)}`;
+}
+const sessionIpCeiling = limiter({ limit: 600, code: 'SESSION_IP_RATE_LIMITED' });
+const sessionLimiters = (code) => [sessionIpCeiling, limiter({ limit: 30, code, keyGenerator: sessionKey })];
+
 const sameOriginOptional = requireTrustedOrigin({ requireOrigin: false });
 const sameOriginRequired = requireTrustedOrigin({ requireOrigin: true });
 
 const router = express.Router();
 router.use(cookieParser());
 
-router.post('/login', sameOriginOptional, loginIpLimiter, loginAccountLimiter, controller.login);
-router.post('/refresh', sameOriginRequired, limiter({ limit: 30, code: 'REFRESH_RATE_LIMITED' }), controller.refresh);
-router.post('/logout', sameOriginRequired, limiter({ limit: 30, code: 'LOGOUT_RATE_LIMITED' }), controller.logout);
-router.get('/csrf', limiter({ limit: 30, code: 'CSRF_RATE_LIMITED' }), controller.csrf);
+router.post(
+  '/login',
+  sameOriginOptional,
+  loginIpTotalLimiter,
+  loginIpFailureLimiter,
+  loginAccountLimiter,
+  controller.login,
+);
+router.post('/refresh', sameOriginRequired, sessionLimiters('REFRESH_RATE_LIMITED'), controller.refresh);
+router.post('/logout', sameOriginRequired, sessionLimiters('LOGOUT_RATE_LIMITED'), controller.logout);
+router.get('/csrf', sessionLimiters('CSRF_RATE_LIMITED'), controller.csrf);
 router.get('/me', requireAuth(), controller.me);
 // RF-17: cualquier rol, solo sobre su propia cuenta. Cinco intentos fallidos por usuario.
 router.post(

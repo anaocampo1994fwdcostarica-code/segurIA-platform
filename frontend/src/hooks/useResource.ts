@@ -27,22 +27,25 @@ export function useResource<T>(
   });
   const sequence = useRef(0);
 
-  const reload = useCallback(async () => {
-    if (!operation) return;
+  /** Devuelve los datos recibidos, o `null` si falló o la respuesta ya no es vigente. */
+  const reload = useCallback(async (): Promise<T | null> => {
+    if (!operation) return null;
     const current = (sequence.current += 1);
     setState((previous) => ({ ...previous, error: null }));
     try {
       const data = await authorized(operation);
-      if (current === sequence.current)
-        setState({ owner: operation, data, error: null });
+      if (current !== sequence.current) return null;
+      setState({ owner: operation, data, error: null });
+      return data;
     } catch (error) {
       if (current !== sequence.current || error instanceof StaleSessionError)
-        return;
+        return null;
       setState((previous) => ({
         owner: operation,
         data: previous.owner === operation ? previous.data : null,
         error: describeAiError(error, fallback),
       }));
+      return null;
     }
   }, [authorized, operation, fallback]);
 

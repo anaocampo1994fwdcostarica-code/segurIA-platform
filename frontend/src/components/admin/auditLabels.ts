@@ -22,6 +22,9 @@ export const actionLabels: Record<AuditAction, string> = {
   "account.deletion.failed": "Baja de cuenta fallida",
   "account.deletion.completed": "Baja de cuenta completada",
   "account.deletion.notice": "Aviso de baja de cuenta",
+  "catalog.item_created": "Elemento de catálogo creado",
+  "catalog.item_updated": "Elemento de catálogo modificado",
+  "document.consolidated": "Documento consolidado",
 };
 
 export const outcomeLabels: Record<

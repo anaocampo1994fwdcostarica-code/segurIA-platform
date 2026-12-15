@@ -8,6 +8,7 @@ const { sequelize, AuthSession, RefreshToken, User } = require('../../src/databa
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
+const { releaseTestAdmins } = require('../support/test-admin');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 
 // bcrypt con factor 12 (~250 ms por comparación): algunos casos superan los 5 s por defecto.
@@ -19,6 +20,7 @@ const PASSWORD = 'frase sintética de acceso 2026';
 let passwordHash;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, transaction });
     const ids = users.map((row) => row.id);
@@ -172,7 +174,18 @@ describe('POST /api/auth/login', () => {
     expect(await AuthSession.count()).toBe(0);
   });
 
-  test('limita 5 intentos fallidos por cuenta y 10 solicitudes por IP', async () => {
+  test('los inicios correctos no gastan el cupo de fallos, pero sí el total de 30 por IP', async () => {
+    await createUser('demo-total');
+    for (let i = 0; i < 30; i += 1) expect((await login(`demo-total${DOMAIN}`)).status).toBe(200);
+    const limited = await login(`demo-total${DOMAIN}`);
+    expect(limited.status).toBe(429);
+    expect(limited.body.error).toBe('LOGIN_RATE_LIMITED');
+    // La ventana expira sola: reiniciar los contadores equivale a ese vencimiento.
+    await resetAuthRateLimits();
+    expect((await login(`demo-total${DOMAIN}`)).status).toBe(200);
+  });
+
+  test('limita 5 intentos fallidos por cuenta y 10 fallidos por IP', async () => {
     await createUser('limite');
     for (let i = 0; i < 5; i += 1) expect((await login(`limite${DOMAIN}`, 'frase sintética errónea')).status).toBe(401);
     const limited = await login(`limite${DOMAIN}`);

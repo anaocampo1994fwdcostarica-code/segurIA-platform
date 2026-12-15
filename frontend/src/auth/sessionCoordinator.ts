@@ -464,6 +464,11 @@ export function createSessionCoordinator(deps: CoordinatorDeps) {
     toUnauthenticated(null);
   }
 
+  /** Refleja en la sesión visible un nombre ya confirmado por el servidor (RF-15). */
+  function updateUserName(fullName: string) {
+    if (state.user) set({ user: { ...state.user, fullName } });
+  }
+
   if (channel) {
     channel.onmessage = (event) => {
       const data = event.data as Partial<ChannelMessage> | null;
@@ -500,6 +505,7 @@ export function createSessionCoordinator(deps: CoordinatorDeps) {
     fetchIdentity,
     deleteAccount,
     clearLocalState,
+    updateUserName,
     dispose() {
       if (channel) {
         channel.onmessage = null;

@@ -63,7 +63,7 @@ describe("sistema de diseño", () => {
     expect(screen.getByRole("region", { name: "Tarjeta" })).toBeInTheDocument();
     expect(screen.getByLabelText("Nombre")).toHaveAttribute(
       "aria-describedby",
-      "nombre-error",
+      `${screen.getByLabelText("Nombre").id}-error`,
     );
     await user.click(screen.getByRole("button", { name: "Cerrar" }));
   });
@@ -78,11 +78,11 @@ describe("sistema de diseño", () => {
     );
     expect(screen.getByLabelText("Correo")).toHaveAttribute(
       "aria-describedby",
-      "correo-hint",
+      `${screen.getByLabelText("Correo").id}-hint`,
     );
     expect(screen.getByText("No comparta credenciales.")).toHaveAttribute(
       "id",
-      "correo-hint",
+      `${screen.getByLabelText("Correo").id}-hint`,
     );
   });
 });

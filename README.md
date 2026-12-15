@@ -4,6 +4,8 @@ Plataforma web Full Stack de autoservicio para que personas aseguradas en Costa 
 seguimiento a sus seguros (médico, automóvil, vida, viaje y hogar), con apoyo de IA. Proyecto final
 Full Stack de FWD Costa Rica, 2026. Responsable: Ana María Ocampo Esquivel.
 
+El alcance funcional de la primera versión y la proyección B2C/B2B2C se resumen en [el marco estratégico](docs/estrategia/alcance-funcional-v1.md). El PDF original del anteproyecto permanece como base académica.
+
 > **Solo datos sintéticos.** SegurIA no emite ni vende pólizas, no aprueba ni paga reclamos, no
 > diagnostica y no tiene integración con aseguradoras.
 
@@ -11,20 +13,22 @@ Full Stack de FWD Costa Rica, 2026. Responsable: Ana María Ocampo Esquivel.
 
 **Nada de la aplicación está desplegado.** Todo lo marcado como implementado funciona en local y está
 cubierto por pruebas automatizadas. El único recurso remoto es un proyecto Supabase de demostración
-con las 9 primeras de las 28 migraciones y sin datos.
+con las 9 primeras de las 32 migraciones y sin datos.
 
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
 | M01 Panel · M02 Pólizas · M09 Documentos | Sí | Almacenamiento duradero remoto; sin OCR (fuera de alcance) |
-| M03–M05 Inteligencia, Copilot y 8 agentes | Sí, con proveedor simulado y validado con DeepSeek en local | Validación jurídica; evaluación sistemática de agentes |
+| M03–M05 Inteligencia, Asistente y 8 agentes | Parcial en conjunto: motor compartido y catálogo M05 implementados; recorridos dirigidos validados con simulador. M05 ofrece acceso guiado a los ocho agentes; quedan brechas de integración de PolicyReader y validación del proveedor real. (`docs/arquitectura/24-evaluacion-de-agentes.md`) | Estabilización de recorridos; validación real del motor; validación jurídica |
 | M06 Asistencia · M10 Knowledge · M11 Proveedores | Sí | Contactos sintéticos |
 | M07 Reembolsos · M08 Finanzas | Sí (control personal) | — |
-| M12 Notificaciones | Bandeja y preferencias | Correo real desactivado; webhook de Resend inactivo |
-| M13 Seguridad y privacidad | Registro, sesión, recuperación, consentimiento, baja | Conservación sin validación jurídica; perfil parcial (RF-15) |
-| M14 Business · M15 Administración | Sí: catálogo, estadísticas, accesos, privacidad, auditoría | Estado de integraciones solo configurado (RF-26) |
+| M12 Notificaciones | Bandeja, preferencias y estado de entrega por aviso | Correo real desactivado; webhook de Resend inactivo («entregado» solo con eventos sintéticos) |
+| M13 Seguridad y privacidad | Registro, sesión, recuperación, consentimiento, baja y perfil propio de los tres roles | Conservación sin validación jurídica |
+| M14 Business · M15 Administración | Sí: catálogo, estadísticas, accesos, privacidad, auditoría y estado de integraciones por evidencia | — |
 | M16 Integraciones y automatizaciones | Tres workflows n8n ejecutados en local | Sin publicar |
 | Despliegue (HTTPS) | No | Programado después del segundo avance |
-| Respaldo y restauración (RNF-14) | Restauración de PostgreSQL probada | Recuperación integral sin probar |
+| Respaldo y restauración (RNF-14) | Recuperación integral local desde respaldo cifrado | Sin copia externa, sin periodicidad y sin probar desplegado |
+
+La clasificación funcional y el alcance de las activaciones de M05 están en [ADR 0038](docs/adr/0038-clasificacion-funcional-ocho-agentes.md) y [el catálogo funcional](docs/agentes/catalogo-funcional-ocho-agentes.md). Los flujos de negocio siguen activando los motores internos según corresponda.
 
 Seguimiento detallado: [brechas](docs/auditoria/evaluaciones/2026-12-07-seguimiento-brechas.md),
 [riesgos](docs/gobernanza/registro-de-riesgos.md) y
@@ -83,7 +87,7 @@ cifrado de pólizas, IA y correo: [backend/README.md](backend/README.md) y las p
 
 | Integración | Uso | Estado por defecto |
 | ----------- | --- | ------------------ |
-| DeepSeek | Ocho agentes, con citas validadas y presupuesto | `LLM_PROVIDER=disabled` |
+| DeepSeek | Ocho agentes con *tool calling*, citas validadas y presupuesto (`docs/arquitectura/23-motor-de-agentes.md`) | `LLM_PROVIDER=disabled` |
 | Resend | Correo transaccional en texto | `EMAIL_PROVIDER=disabled` |
 | n8n | Procesamiento, recordatorios y vencimientos | Workflows sin publicar |
 | Supabase | PostgreSQL de demostración | Preparado; migraciones pendientes |
@@ -113,7 +117,9 @@ efímero.
   [qué se excluyó y por qué](docs/gobernanza/anteproyecto-version-abreviada.md).
 - [Arquitectura](docs/arquitectura/08-arquitectura.md), [decisiones](docs/adr/) y
   [modelo de datos](docs/arquitectura/22-modelo-de-datos.md).
-- [Guion de demostración](docs/demostracion/guion-segundo-avance.md).
+- [Guion de demostración](docs/demostracion/guion-segundo-avance.md) y
+  [guía de defensa técnica](docs/demostracion/defensa-tecnica.md).
+- [Lista de despliegue del 15–16 de diciembre](docs/despliegue/lista-despliegue-15-16-diciembre.md).
 - [Respaldo y restauración](docs/despliegue/respaldo-y-restauracion.md) y
   [Supabase demo](docs/despliegue/supabase-demo.md).
 - [Flujo de trabajo con Git](docs/gobernanza/flujo-git.md).
@@ -121,7 +127,9 @@ efímero.
 
 ## Limitaciones conocidas
 
-- Sin despliegue, HTTPS, pruebas de extremo a extremo, medición de rendimiento (RNF-05), respaldo
+- Sin despliegue ni HTTPS; sin batería E2E versionada, respaldo diario (RNF-06) ni auditoría de
+  accesibilidad AA (RNF-07). El rendimiento (RNF-05) solo se ha medido en local
+  (`backend/scripts/performance-check.js`).
   diario (RNF-06) ni auditoría de accesibilidad AA (RNF-07).
 - Tratamiento de datos reales no autorizado: requiere validación jurídica, técnica, contractual y
   operativa verificable.
@@ -213,7 +221,7 @@ sin autorización.
 Gestiona sus pólizas, documentos, consultas, asistencia,
 reembolsos e indemnizaciones personales.
 
-### Gestor de aseguradora
+### Administrador de aseguradora
 
 Administra información institucional, productos,
 procedimientos, proveedores, contactos y estadísticas

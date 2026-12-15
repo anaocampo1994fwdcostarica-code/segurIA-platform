@@ -116,8 +116,8 @@ test("filtra con fechas ISO, pagina y vuelve a la primera página", async () => 
   await user.selectOptions(screen.getByLabelText("Acción"), "auth.login");
   await user.selectOptions(screen.getByLabelText("Resultado"), "failure");
   await user.type(screen.getByLabelText("Identificador del actor"), " u-9 ");
-  await user.type(screen.getByLabelText("Desde (Costa Rica)"), "2026-12-01");
-  await user.type(screen.getByLabelText("Hasta (Costa Rica)"), "2026-12-02");
+  await user.type(screen.getByLabelText("Desde (Costa Rica)"), "01122026");
+  await user.type(screen.getByLabelText("Hasta (Costa Rica)"), "02122026");
   await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
   expect(await screen.findByText("Página 1 de 3")).toBeInTheDocument();
   expect(listMock).toHaveBeenLastCalledWith("synthetic-token", {
@@ -145,8 +145,8 @@ test("rechaza un rango invertido y distingue los vacíos", async () => {
   expect(
     await screen.findByText("Todavía no hay eventos de auditoría."),
   ).toBeInTheDocument();
-  await user.type(screen.getByLabelText("Desde (Costa Rica)"), "2026-12-05");
-  await user.type(screen.getByLabelText("Hasta (Costa Rica)"), "2026-12-01");
+  await user.type(screen.getByLabelText("Desde (Costa Rica)"), "05122026");
+  await user.type(screen.getByLabelText("Hasta (Costa Rica)"), "01122026");
   await user.click(screen.getByRole("button", { name: "Aplicar filtros" }));
   expect(screen.getByRole("alert")).toHaveTextContent("no puede ser posterior");
   expect(listMock).toHaveBeenCalledTimes(1);

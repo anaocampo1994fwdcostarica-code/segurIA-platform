@@ -88,7 +88,7 @@ test("muestra carga, fecha de Costa Rica, resultado técnico y resumen de correo
   expect(item.getByText("Exitosa")).toBeInTheDocument();
   // 03:30 UTC del 7 de diciembre es 21:30 del 6 en Costa Rica.
   const time = heading.closest("li")!.querySelector("time")!;
-  expect(time).toHaveTextContent(/6 dic.*9:30/);
+  expect(time).toHaveTextContent(/06\/12\/2026 9:30/);
   expect(item.getByText("4.2 s")).toBeInTheDocument();
   expect(item.getByText("corr-sintetica-1")).toBeInTheDocument();
   expect(

@@ -177,7 +177,10 @@ export type AuditAction =
   | "account.deletion.reauth_denied"
   | "account.deletion.failed"
   | "account.deletion.completed"
-  | "account.deletion.notice";
+  | "account.deletion.notice"
+  | "catalog.item_created"
+  | "catalog.item_updated"
+  | "document.consolidated";
 export interface AuditLogEntry {
   id: string;
   occurredAt: string;
@@ -212,3 +215,113 @@ export const listAuditLogs = (
   apiRequest<AuditLogPage>(`/api/admin/audit-logs${queryString(filters)}`, {
     headers: auth(token),
   });
+
+export type IntegrationService = "deepseek" | "resend" | "n8n";
+export type IntegrationMode = "disabled" | "simulated" | "live";
+export type IntegrationOutcome = "success" | "failure" | "blocked";
+export type IntegrationState =
+  | "disabled"
+  | "simulated"
+  | "operational"
+  | "error"
+  | "no_evidence"
+  | "unknown";
+export interface IntegrationStatus {
+  service: IntegrationService;
+  configured: boolean;
+  mode: IntegrationMode;
+  credentialPresent: boolean;
+  deliveryWebhookEnabled?: boolean;
+  state: IntegrationState;
+  lastSuccessAt: string | null;
+  lastIssue: {
+    at: string;
+    outcome: "failure" | "blocked";
+    errorCode: string;
+    operation: string;
+    mode: IntegrationMode;
+  } | null;
+  last30Days: Record<IntegrationOutcome, number> | null;
+}
+export interface IntegrationEvent {
+  id: string;
+  service: IntegrationService;
+  operation: string;
+  mode: IntegrationMode;
+  outcome: IntegrationOutcome;
+  errorCode: string | null;
+  correlationId: string;
+  createdAt: string;
+}
+export interface IntegrationEventPage {
+  items: IntegrationEvent[];
+  page: number;
+  pageSize: number;
+  total: number;
+}
+export interface IntegrationEventFilters {
+  service?: IntegrationService | "";
+  outcome?: IntegrationOutcome | "";
+}
+export const listIntegrations = (token: string) =>
+  apiRequest<{ integrations: IntegrationStatus[] }>("/api/admin/integrations", {
+    headers: auth(token),
+  });
+export const listIntegrationEvents = (
+  token: string,
+  filters: IntegrationEventFilters & { page?: number; pageSize?: number } = {},
+) =>
+  apiRequest<IntegrationEventPage>(
+    `/api/admin/integrations/events${queryString(filters)}`,
+    { headers: auth(token) },
+  );
+
+export type AiEngineWindow = 1 | 7 | 30;
+export interface AiEngineAgent {
+  agent: string;
+  label: string;
+  kind: "model" | "hybrid";
+  runs: number;
+  succeeded: number;
+  failed: number;
+  successRate: number | null;
+  origin: { live: number; simulated: number };
+  durationMs: { p50: number | null; p95: number | null };
+  tokens: { input: number; output: number };
+  costUsd: string;
+  stopReasons: Record<string, number>;
+  errorCodes: Array<{ code: string; count: number }>;
+  tools: Array<{ tool: string; calls: number; failed: number }>;
+  jobs: {
+    byStatus: Record<string, number>;
+    skipReasons: Record<string, number>;
+    byTrigger: Record<string, number>;
+  };
+}
+export interface AiEngineOverview {
+  windowDays: AiEngineWindow;
+  provider: {
+    configured: "deepseek" | "simulated" | "disabled";
+    mode: "live" | "simulated" | "disabled";
+    realExecution?: "off" | "manual" | "automatic";
+  };
+  budget: {
+    limitUsd: string;
+    committedUsd: string;
+    remainingUsd: string;
+    autoReservePct: number;
+  };
+  queue: {
+    queued: number;
+    running: number;
+    orphanedRecovered: number;
+    oldestQueuedAgeSec: number | null;
+  };
+  agents: AiEngineAgent[];
+  privacy: string;
+}
+export const getAiEngineOverview = (token: string, days: AiEngineWindow) =>
+  apiRequest<AiEngineOverview>(
+    `/api/admin/ai-engine?days=${encodeURIComponent(String(days))}`,
+    { headers: auth(token) },
+  );

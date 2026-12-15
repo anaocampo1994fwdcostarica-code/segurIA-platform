@@ -100,4 +100,27 @@ describe('validación y almacenamiento de documentos', () => {
     });
     await fs.rm(storageRoot, { force: true });
   });
+
+  test('verifyStorage comprueba la escritura local con la identidad del proceso y falla al arrancar si no puede', async () => {
+    await expect(storage.verifyStorage()).resolves.toBeUndefined();
+    expect(await fs.readdir(storageRoot)).toEqual([]);
+    await fs.rm(storageRoot, { recursive: true, force: true });
+    await fs.writeFile(storageRoot, 'synthetic obstruction');
+    await expect(storage.verifyStorage()).rejects.toThrow(/no es escribible para este proceso/);
+    await fs.rm(storageRoot, { force: true });
+  });
+
+  test('un fallo de escritura se registra solo con el código del sistema, sin rutas', async () => {
+    const spy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    await fs.rm(storageRoot, { recursive: true, force: true });
+    await fs.writeFile(storageRoot, 'synthetic obstruction');
+    await expect(storage.put({ buffer: Buffer.from('%PDF-1.7') })).rejects.toMatchObject({
+      code: 'DOCUMENT_STORAGE_UNAVAILABLE',
+    });
+    const logged = spy.mock.calls.flat().join(' ');
+    expect(logged).toMatch(/escritura local/);
+    expect(logged).not.toContain(storageRoot);
+    spy.mockRestore();
+    await fs.rm(storageRoot, { force: true });
+  });
 });

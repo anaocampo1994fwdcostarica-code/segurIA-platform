@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 
 export interface PublicNavItem {
   label: string;
@@ -7,6 +7,8 @@ export interface PublicNavItem {
 
 interface PublicNavigationProps {
   items: PublicNavItem[];
+  /** Accesos según la sesión (ver PublicAccess). */
+  access: ReactNode;
   open: boolean;
   onToggle: () => void;
   onSelect: () => void;
@@ -15,6 +17,7 @@ interface PublicNavigationProps {
 
 function PublicNavigation({
   items,
+  access,
   open,
   onToggle,
   onSelect,
@@ -43,22 +46,7 @@ function PublicNavigation({
             {item.label}
           </a>
         ))}
-        <span className="home-navigation__auth" aria-label="Acceso de usuarios">
-          <a
-            className="home-navigation__login"
-            href="/iniciar-sesion"
-            onClick={onSelect}
-          >
-            Inicio de sesión
-          </a>
-          <a
-            className="home-navigation__register"
-            href="/registro"
-            onClick={onSelect}
-          >
-            Registrarse
-          </a>
-        </span>
+        {access}
       </nav>
     </>
   );

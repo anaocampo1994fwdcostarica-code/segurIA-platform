@@ -1,23 +1,27 @@
-// Ejecución común de agentes (arquitectura §10.3): cuota, proveedor, Zod y trazabilidad.
-// Se registra metadato técnico; el contenido va cifrado y los prompts nunca se guardan.
+// Barreras previas, historial y citas de los agentes (arquitectura §10.3). Se registra metadato
+// técnico; el contenido va cifrado y los prompts nunca se guardan.
 const { Op } = require('sequelize');
 const { sequelize, AiInteraction, AiCitation } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { assertAvailable, decryptJson, encryptJson } = require('../../shared/crypto/field-crypto');
 const consent = require('../identity-access/ai-consent.service');
+const clauses = require('../insurance-policies/clause.service');
 const provider = require('./deepseek.service');
 const quota = require('./quota.service');
-const { PROMPTS, buildPrompt } = require('./prompts');
-const { OUTPUT_SCHEMAS } = require('./agent-schemas');
 
-/** Barreras previas a leer o enviar datos: rol, proveedor, cifrado, consentimiento y cuota. */
+/**
+ * Barreras previas a leer o enviar datos: rol, proveedor, cifrado, consentimiento y cuota.
+ * Devuelve la generación de memoria vigente al iniciar, capturada ANTES de leer nada.
+ */
 async function assertCanRun(ctx) {
   ownerScope(ctx);
   if (provider.mode() === 'disabled') throw new AppError(503, 'AI_UNAVAILABLE', 'El servicio de IA no está disponible');
   assertAvailable();
+  const generation = await consent.memoryGeneration(ctx);
   await consent.assertGranted(ctx);
   await quota.assertAvailable(ctx);
+  return generation;
 }
 
 async function record(ctx, entry, transaction) {
@@ -33,6 +37,8 @@ async function record(ctx, entry, transaction) {
           aiInteractionId: row.id,
           extractedClauseId: citation.type === 'clause' ? citation.id : null,
           knowledgeArticleId: citation.type === 'knowledge' ? citation.id : null,
+          sourceType: citation.type,
+          sourceId: citation.id,
           quotedFragment: citation.quote.slice(0, 500),
         },
         { transaction: t },
@@ -45,64 +51,49 @@ async function record(ctx, entry, transaction) {
 
 // Rechazos propios previos a la llamada: quedan en el historial sin atribuirse al modelo.
 const NOT_CALLED = new Set(['AI_BUDGET_EXHAUSTED', 'AI_BUSY']);
+const readingMode = (row) =>
+  row.promptVersion?.startsWith('deterministic-reader.') || row.promptVersion === 'sin-llamada'
+    ? 'none'
+    : row.isSimulated
+      ? 'simulated'
+      : 'live';
 
-/**
- * Llama al proveedor y valida el contrato. Registra los fallos y devuelve los metadatos
- * (`trace`) para que el agente registre el resultado ya validado.
- */
-async function invoke(ctx, agent, { sections, simulationInput, policyId = null, policyVersionId = null }) {
-  const trace = {
-    agent,
-    policyId,
-    policyVersionId,
-    promptVersion: PROMPTS[agent].version,
-    isSimulated: provider.mode() === 'simulated',
-  };
-  const started = Date.now();
-  try {
-    const reply = await provider.completeJson({
-      agent,
-      ...buildPrompt(agent, sections),
-      schema: OUTPUT_SCHEMAS[agent],
-      simulationInput,
-      // El cupo se consume de forma atómica solo cuando de verdad se va a llamar.
-      beforeCall: () => quota.consume(ctx),
+/** Un fallo queda en el historial sin atribuir al modelo lo que no llegó a salir. */
+async function recordFailure(ctx, trace, error, latencyMs) {
+  if (!(error instanceof AppError)) return;
+  // Si el agente ya había llamado al modelo, el rechazo posterior no es «sin llamada».
+  if (NOT_CALLED.has(error.code) && !error.agentRun?.state.decisions)
+    await record(ctx, {
+      ...trace,
+      promptVersion: 'sin-llamada',
+      isSimulated: false,
+      status: 'provider_error',
+      errorCode: error.code,
     });
-    Object.assign(trace, {
-      isSimulated: reply.mode === 'simulated',
-      model: reply.model,
-      inputTokens: reply.usage.input,
-      outputTokens: reply.usage.output,
-      latencyMs: Date.now() - started,
+  else if (error.status >= 500 || NOT_CALLED.has(error.code))
+    await record(ctx, {
+      isSimulated: provider.mode() === 'simulated',
+      ...trace,
+      ...(error.usage && { model: error.model, inputTokens: error.usage.input, outputTokens: error.usage.output }),
+      latencyMs,
+      status: 'provider_error',
+      errorCode: error.code,
     });
-    // Segunda barrera: nada sin contrato válido llega al agente.
-    const parsed = OUTPUT_SCHEMAS[agent].safeParse(reply.data);
-    if (!parsed.success) throw new AppError(502, 'AI_INVALID_RESPONSE', 'La respuesta de la IA no fue válida');
-    return { output: parsed.data, trace };
-  } catch (error) {
-    if (error instanceof AppError && NOT_CALLED.has(error.code))
-      await record(ctx, {
-        ...trace,
-        promptVersion: 'sin-llamada',
-        isSimulated: false,
-        status: 'provider_error',
-        errorCode: error.code,
-      });
-    else if (error instanceof AppError && error.status >= 500)
-      await record(ctx, {
-        ...trace,
-        ...(error.usage && { model: error.model, inputTokens: error.usage.input, outputTokens: error.usage.output }),
-        latencyMs: Date.now() - started,
-        status: 'provider_error',
-        errorCode: error.code,
-      });
-    throw error;
-  }
 }
 
-async function findLatestResult(ctx, agent, policyVersionId) {
+async function findLatestResult(ctx, agent, policyVersionId, { status } = {}) {
+  // Sin versión, el filtro `IS NULL` traería análisis contractuales de otras pólizas del titular.
+  if (!policyVersionId) return null;
   const row = await AiInteraction.findOne({
-    where: { ...ownerScope(ctx), agent, policyVersionId, resultEncrypted: { [Op.ne]: null } },
+    where: {
+      ...ownerScope(ctx),
+      agent,
+      policyVersionId,
+      resultEncrypted: { [Op.ne]: null },
+      // Una explicación en lenguaje sencillo no es una lectura: no sustituye al análisis vigente.
+      promptVersion: { [Op.ne]: 'policy-explanation.v1' },
+      ...(status && { status }),
+    },
     order: [['createdAt', 'DESC']],
   });
   return row ? { row, result: decryptJson(row.resultEncrypted) } : null;
@@ -119,7 +110,7 @@ async function list(ctx) {
     id: row.id,
     agent: row.agent,
     status: row.status,
-    mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    mode: readingMode(row),
     model: row.model ?? null,
     promptVersion: row.promptVersion,
     createdAt: row.createdAt,
@@ -135,11 +126,17 @@ async function exportOwn(ctx) {
         order: [['createdAt', 'ASC']],
       })
     : [];
+  // Citas históricas: la cláusula citada puede haber sido sustituida por un reanálisis (ADR 0033).
+  const described = await clauses.describeOwn(
+    ctx,
+    citations.map((citation) => citation.extractedClauseId),
+  );
   const byInteraction = new Map();
   for (const citation of citations) {
     const items = byInteraction.get(citation.aiInteractionId) ?? [];
     items.push({
       extractedClauseId: citation.extractedClauseId,
+      clause: described.get(citation.extractedClauseId) ?? null,
       knowledgeArticleId: citation.knowledgeArticleId,
       quote: citation.quotedFragment,
     });
@@ -152,14 +149,14 @@ async function exportOwn(ctx) {
     policyVersionId: row.policyVersionId,
     promptVersion: row.promptVersion,
     status: row.status,
-    mode: row.promptVersion === 'sin-llamada' ? 'none' : row.isSimulated ? 'simulated' : 'live',
+    mode: readingMode(row),
     result: row.resultEncrypted ? decryptJson(row.resultEncrypted) : null,
     citations: byInteraction.get(row.id) ?? [],
     createdAt: row.createdAt,
   }));
 }
 
-module.exports = { assertCanRun, exportOwn, findLatestResult, invoke, list, record };
+module.exports = { assertCanRun, exportOwn, findLatestResult, list, record, recordFailure };
 
 /** RF-17: borra resultados de IA, citas (cascada) y cupo del titular. */
 async function eraseOwn(userId, transaction) {

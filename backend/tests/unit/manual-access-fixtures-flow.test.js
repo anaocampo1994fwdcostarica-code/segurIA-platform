@@ -29,8 +29,8 @@ const roles = ['insured', 'insured', 'insurer_manager', 'insurer_manager', 'plat
 const complete = {
   users: EMAILS.map((email, i) => ({ email, role: roles[i], status: 'active', verified: true })),
   organizations: [
-    { legal_id: 'SYNTH-MANUAL-ORG-01', name: 'Aseguradora Ficticia Norte', is_active: true },
-    { legal_id: 'SYNTH-MANUAL-ORG-02', name: 'Aseguradora Ficticia Sur', is_active: true },
+    { legal_id: 'SYNTH-MANUAL-ORG-01', name: 'Aseguradora Altura', is_active: true },
+    { legal_id: 'SYNTH-MANUAL-ORG-02', name: 'Aseguradora Brisanova', is_active: true },
   ],
   memberships: [
     { email: EMAILS[2], legal_id: 'SYNTH-MANUAL-ORG-01' },

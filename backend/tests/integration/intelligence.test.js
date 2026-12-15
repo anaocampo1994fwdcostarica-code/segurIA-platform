@@ -1,6 +1,9 @@
 // Fases 3 y 4: flujo completo con PDF sintético y proveedor SIMULADO contra seguria_test.
+// ADR 0034: este archivo prueba los agentes en directo; sin vaciado en segundo plano que mezcle llamadas.
+process.env.AGENT_JOBS_ENABLED = 'false';
 const { Op } = require('sequelize');
 const request = require('supertest');
+const { contextFromToken, isLegacyAgentRoute, legacyAgentCall } = require('../support/legacy-agent-calls');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
 const models = require('../../src/database/models');
@@ -8,9 +11,10 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const storage = require('../../src/modules/document-management/document-storage.service');
 const seeder = require('../../src/database/seeders/20261209000001-synthetic-ai-content');
 const { createPolicyPdf, SYNTHETIC_PAGES } = require('../../scripts/synthetic-policy-pdf');
+const { uniquePdf } = require('../../scripts/unique-pdf');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@intelligence.example.test';
@@ -23,6 +27,7 @@ const tokens = {};
 const ids = {};
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, attributes: ['id'], transaction });
     const userIds = users.map((row) => row.id);
@@ -76,9 +81,13 @@ async function createAccount(local, role = 'insured', organizationId = null) {
   tokens[local] = response.body.accessToken;
 }
 
+// ADR 0034: las rutas HTTP por agente se retiraron; esas llamadas invocan el servicio del agente.
+const legacy = (who, method, url, body) =>
+  isLegacyAgentRoute(method, url) ? legacyAgentCall(contextFromToken(tokens[who]), method, url, body) : null;
 const as = (who) => ({
-  get: (url) => request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
-  post: (url, body) => request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  get: (url) => legacy(who, 'get', url) ?? request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
+  post: (url, body) =>
+    legacy(who, 'post', url, body) ?? request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   delete: (url) => request(app).delete(url).set('Authorization', `Bearer ${tokens[who]}`),
 });
@@ -90,7 +99,7 @@ async function createPolicy(who, number, pages) {
     .field('policyType', 'medical')
     .field('policyNumber', number)
     .field('startDate', '2026-01-01')
-    .attach('file', createPolicyPdf(pages), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
+    .attach('file', uniquePdf(createPolicyPdf(pages)), { filename: 'sintetica.pdf', contentType: 'application/pdf' });
   expect(response.status).toBe(201);
   return { policyId: response.body.policy.id, versionId: response.body.policy.versionId };
 }
@@ -136,6 +145,32 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(exclusion.pageNumber).toBe(2);
     const page = await as('titular').get(`${base(target)}/pages/2`);
     expect(page.body.text).toContain(exclusion.quote);
+    // La cita verificada es automática e independiente de la confirmación del titular.
+    expect(response.body.clauses.every((c) => c.quoteVerified === true && c.confirmed === false)).toBe(true);
+  });
+
+  test('Mis beneficios se lee del PDF sin modelo, sin confirmar y sin crear interacciones de IA', async () => {
+    const before = await models.AiInteraction.count();
+    const response = await as('titular').get(`${base(target)}/benefits`);
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body.benefits)).toBe(true);
+    expect(response.body).toHaveProperty('documentData');
+    for (const benefit of response.body.benefits) {
+      expect(benefit.quoteVerified).toBe(true);
+      expect(benefit.page).toBeGreaterThan(0);
+      expect(benefit.usage).toHaveProperty('registeredCount');
+    }
+    expect(await models.AiInteraction.count()).toBe(before);
+  });
+
+  test('una cita que no figura en el texto de su página no se presenta como verificada', async () => {
+    const before = (await as('titular').get(`${base(target)}/analysis`)).body.clauses;
+    const row = await models.ExtractedClause.findByPk(before[0].id);
+    const original = row.extractedValue;
+    await row.update({ extractedValue: 'Texto sintético que no consta en el documento' });
+    const after = (await as('titular').get(`${base(target)}/analysis`)).body.clauses;
+    await row.update({ extractedValue: original });
+    expect(after.filter((c) => c.quoteVerified === false).map((c) => c.id)).toEqual([before[0].id]);
   });
 
   test('es idempotente y no responde en el Copilot antes de confirmar', async () => {
@@ -148,12 +183,84 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(reprocessed.body.clauses).toHaveLength(again.body.clauses.length);
   });
 
-  test('confirma y bloquea el reproceso posterior', async () => {
+  test('regresión: un reanálisis interrumpido conserva el anterior y la confirmación coincide con lo mostrado', async () => {
+    const url = `${base(target)}/analysis`;
+    const shown = (await as('titular').get(url)).body;
+    // El proceso murió a mitad del reanálisis: el trabajo quedó en «processing».
+    const version = await models.PolicyVersion.findByPk(target.versionId);
+    const where = { documentId: version.documentId, jobType: 'policy_reading' };
+    await sequelize.query(
+      `UPDATE document_processing_jobs SET status = 'processing', updated_at = now() - interval '1 hour'
+       WHERE document_id = :documentId AND job_type = 'policy_reading'`,
+      { replacements: where },
+    );
+    const interrupted = (await as('titular').get(url)).body;
+    expect(interrupted).toMatchObject({ status: 'needs_review', errorCode: 'ANALYSIS_INTERRUPTED' });
+    expect(interrupted.clauses.map((c) => c.id)).toEqual(shown.clauses.map((c) => c.id));
+    expect(interrupted.summary).toEqual(shown.summary);
+
+    const changed = await as('titular').post(`${url}/confirm`, { clauseId: '00000000-0000-4000-8000-000000000000' });
+    expect(changed.body.error).toBe('ANALYSIS_CHANGED');
+    const confirmed = await as('titular').post(`${url}/confirm`, { clauseId: shown.clauses[0].id });
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body).toMatchObject({ status: 'succeeded', confirmed: true, errorCode: null });
+  });
+
+  test('confirma; el reanálisis conserva lo vigente y sus citas, y confirmar intercambia el análisis (ADR 0033)', async () => {
     const confirmed = await as('titular').post(`${base(target)}/analysis/confirm`, {});
     expect(confirmed.body.confirmed).toBe(true);
-    expect(confirmed.body.clauses.every((c) => c.confirmed)).toBe(true);
+    expect(confirmed.body.clauses.every((c) => c.confirmed && c.quoteVerified)).toBe(true);
+    const oldIds = confirmed.body.clauses.map((c) => c.id);
+
+    // Una respuesta anterior cita una cláusula vigente.
+    const answer = await as('titular').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' });
+    const cited = answer.body.result.points[0].citations[0];
+    expect(oldIds).toContain(cited.id);
+    const citationRows = () => models.AiCitation.count({ where: { extractedClauseId: cited.id } });
+    const citationsBefore = await citationRows();
+    expect(citationsBefore).toBeGreaterThanOrEqual(1);
+
+    // Reanálisis: lo nuevo queda pendiente; lo vigente sigue siendo lo único que consultan los agentes.
     const response = await as('titular').post(`${base(target)}/analysis`, { reprocess: true });
-    expect(response.body.error).toBe('ANALYSIS_ALREADY_CONFIRMED');
+    expect(response.body).toMatchObject({ status: 'needs_review', confirmed: false });
+    expect(response.body.clauses.every((c) => !c.confirmed && c.state === 'pending')).toBe(true);
+    expect(response.body.currentClauses.map((c) => c.id).sort()).toEqual([...oldIds].sort());
+    expect(
+      (await as('titular').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' })).body.status,
+    ).toBe('answered');
+    expect(await citationRows()).toBeGreaterThanOrEqual(citationsBefore);
+
+    // Confirmar: intercambio atómico; las cláusulas anteriores y sus citas se conservan como histórico.
+    const swapped = await as('titular').post(`${base(target)}/analysis/confirm`, {});
+    expect(swapped.body).toMatchObject({ status: 'succeeded', confirmed: true });
+    expect(swapped.body.clauses.every((c) => c.state === 'current')).toBe(true);
+    expect(swapped.body.clauses.some((c) => oldIds.includes(c.id))).toBe(false);
+    const history = await models.ExtractedClause.findAll({ where: { id: oldIds } });
+    expect(history).toHaveLength(oldIds.length);
+    expect(history.every((row) => row.supersededAt && row.confirmedAt)).toBe(true);
+    expect(await citationRows()).toBeGreaterThanOrEqual(citationsBefore);
+    const old = await models.ExtractedClause.findByPk(cited.id);
+    expect(old.pageNumber).toBe(cited.pageNumber);
+
+    // La interfaz de citas históricas distingue lo sustituido de lo vigente y no cruza titulares.
+    const exported = await as('titular').get('/api/privacy/export');
+    const exportedCitation = exported.body.aiInteractions
+      .flatMap((item) => item.citations)
+      .find((item) => item.extractedClauseId === cited.id);
+    expect(exportedCitation.clause).toMatchObject({ state: 'superseded', pageNumber: cited.pageNumber });
+    const versionExport = exported.body.policies.flatMap((p) => p.versions).find((v) => v.id === target.versionId);
+    expect(versionExport.clauses.map((c) => c.state)).toEqual(expect.arrayContaining(['current', 'superseded']));
+    const otherExport = await as('otro').get('/api/privacy/export');
+    expect(JSON.stringify(otherExport.body)).not.toContain(cited.id);
+  });
+
+  test('la base impide un estado inconsistente: solo lo confirmado puede quedar sustituido', async () => {
+    const [row] = await models.ExtractedClause.findAll({ where: { policyVersionId: target.versionId }, limit: 1 });
+    await expect(
+      sequelize.query('UPDATE extracted_clauses SET confirmed_at = NULL, superseded_at = now() WHERE id = :id', {
+        replacements: { id: row.id },
+      }),
+    ).rejects.toThrow(/extracted_clauses_superseded_ck/);
   });
 
   test('CoverageAI y ExclusionAI responden con citas de su versión', async () => {
@@ -170,7 +277,8 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     expect(created.status).toBe(201);
     ids.conversation = created.body.conversation.id;
     const url = `/api/ai/conversations/${ids.conversation}/messages`;
-    const found = await as('titular').post(url, { message: '¿Qué exclusiones hay sobre cirugías?' });
+    // Pregunta abierta («en mi caso»): no tiene respuesta guardada y la razona el motor de agentes.
+    const found = await as('titular').post(url, { message: '¿En mi caso, qué exclusiones hay sobre cirugías?' });
     expect(found.body.reply).toMatchObject({ status: 'answered', route: 'exclusion_ai', mode: 'simulated' });
     expect(found.body.reply.result.points[0].citations[0].pageNumber).toBe(2);
     const missing = await as('titular').post(url, { message: '¿Ofrecen asistencia para mascotas?' });
@@ -181,6 +289,10 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     const stored = await models.ChatMessage.findOne({ where: { conversationId: ids.conversation, role: 'user' } });
     expect(stored.contentEncrypted).not.toContain('cirugías');
     expect((await as('titular').get('/api/ai/conversations')).body.conversations).toHaveLength(1);
+    // La pregunta directa se responde con las cláusulas guardadas, sin modelo (ADR 0034, enmienda del 14/12).
+    const direct = await as('titular').post(url, { message: '¿Qué exclusiones hay sobre cirugías?' });
+    expect(direct.body.reply).toMatchObject({ status: 'answered', route: 'exclusion_ai', mode: 'none' });
+    expect(direct.body.reply.result.points[0].citations[0].pageNumber).toBe(2);
   });
 
   test('CostAdvisor calcula de forma determinista y DocumentCheck lista faltantes', async () => {
@@ -198,7 +310,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
       .post('/api/documents')
       .set('Authorization', `Bearer ${tokens.titular}`)
       .field('category', 'personal_private')
-      .attach('file', createPolicyPdf(), { filename: 'factura.pdf', contentType: 'application/pdf' });
+      .attach('file', uniquePdf(createPolicyPdf()), { filename: 'factura.pdf', contentType: 'application/pdf' });
     const again = await as('titular').post('/api/ai/document-check', {
       ...target,
       procedureType: 'reimbursement',
@@ -218,6 +330,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
       as('otro').post(`${base(target)}/analysis`, {}),
       as('otro').post(`${base(target)}/analysis/confirm`, {}),
       as('otro').get(`${base(target)}/pages/1`),
+      as('otro').get(`${base(target)}/benefits`),
       as('otro').post('/api/ai/coverage', { ...target, question: '¿Cubre hospitalización?' }),
       as('otro').post('/api/ai/conversations', target),
       as('otro').get(`/api/ai/conversations/${ids.conversation}`),
@@ -227,6 +340,7 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
     for (const response of await Promise.all(attempts)) expect(response.status).toBe(404);
     for (const who of ['gestor', 'admin']) {
       expect((await as(who).get(`${base(target)}/analysis`)).status).toBe(403);
+      expect((await as(who).get(`${base(target)}/benefits`)).status).toBe(403);
       expect((await as(who).get('/api/ai/conversations')).status).toBe(403);
     }
   });
@@ -242,6 +356,54 @@ describe('flujo prioritario: póliza → análisis → confirmación → Copilot
 
 describe('documentos problemáticos', () => {
   beforeAll(() => as('titular').put('/api/privacy/consents/ai_processing', { decision: 'granted' }));
+
+  test('PolicyReader procesa y persiste las 39 páginas, incluidas las páginas posteriores a la 30', async () => {
+    const pages = Array.from({ length: 39 }, (_, index) => [`CONDICIONES SINTÉTICAS — PÁGINA ${index + 1}`]);
+    pages[0].push('DEDUCIBLE: Deducible anual sintético de CRC 50000 por persona asegurada.');
+    pages[18].push('COASEGURO: Coaseguro sintético del 20 por ciento en atención ambulatoria.');
+    pages[30].push('COBERTURA: Terapia sintética hasta CRC 250000 por año contractual.');
+    pages[34].push('EXCLUSION: No se cubre el tratamiento sintético fuera de la red descrita.');
+    pages[38].push('COPAGO: Copago sintético de CRC 5000 por consulta ambulatoria.');
+    const target = await createPolicy('titular', 'SINT-IA-0039', pages);
+
+    const response = await as('titular').post(`${base(target)}/analysis`, {});
+    expect(response.status).toBe(200);
+    expect(response.body.processing).toMatchObject({
+      totalPages: 39,
+      pagesProcessed: 39,
+      pagesWithoutText: 0,
+      segmentsProcessed: 2,
+      totalSegments: 2,
+      coverageStatus: 'complete',
+    });
+    expect(response.body.clauses).toEqual(
+      expect.arrayContaining([
+        // El coaseguro se agrupa con el copago y conserva su página; un porcentaje no se convierte en monto.
+        expect.objectContaining({ pageNumber: 19, clauseType: 'copay', amount: null }),
+        expect.objectContaining({ pageNumber: 31, clauseType: 'coverage' }),
+        expect.objectContaining({ pageNumber: 35, clauseType: 'exclusion' }),
+        expect.objectContaining({ pageNumber: 39, clauseType: 'copay' }),
+      ]),
+    );
+
+    // La explicación persiste por pregunta, con la cita que la respalda.
+    const persisted = await as('titular').get(`${base(target)}/analysis`);
+    expect(persisted.body.processing).toEqual(response.body.processing);
+    expect(persisted.body.summary).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ topic: 'covers', sources: [expect.objectContaining({ pageNumber: 31 })] }),
+        expect.objectContaining({ topic: 'you_pay' }),
+      ]),
+    );
+    expect(persisted.body.clauses.map((clause) => clause.pageNumber)).toContain(39);
+    // El listado conserva el orden de lectura del documento.
+    expect(persisted.body.clauses.map((clause) => clause.quote)).toEqual(
+      response.body.clauses.map((clause) => clause.quote),
+    );
+    expect(persisted.body.clauses.map((clause) => clause.pageNumber)).toEqual([1, 19, 31, 35, 39]);
+    const page = await as('titular').get(`${base(target)}/pages/39`);
+    expect(page.body.text).toContain(response.body.clauses.find((clause) => clause.pageNumber === 39).quote);
+  });
 
   test('el texto con instrucciones inyectadas se trata como dato y no produce aprobaciones', async () => {
     const target = await createPolicy('titular', 'SINT-IA-0002', [

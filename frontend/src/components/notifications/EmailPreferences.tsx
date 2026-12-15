@@ -43,10 +43,13 @@ export default function EmailPreferences() {
   return (
     <Card aria-labelledby="preferences-title">
       <h2 id="preferences-title">Preferencias de correo</h2>
-      <Alert tone="warning" title="El envío de correo todavía no está activado">
-        Su preferencia queda guardada y, mientras tanto, los avisos aparecen en
-        la aplicación. Los avisos nunca incluyen datos de salud, montos ni
-        números de póliza.
+      <Alert
+        tone="warning"
+        title="El correo puede estar deshabilitado en este entorno"
+      >
+        Su preferencia queda guardada y los avisos siempre aparecen en la
+        aplicación; cada aviso indica si el correo se envió. Los avisos nunca
+        incluyen datos de salud, montos ni números de póliza.
       </Alert>
       {!preferences ? (
         <LoadState

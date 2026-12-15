@@ -1,26 +1,22 @@
-// M03 SegurIA Intelligence: análisis de una versión de póliza, revisión de las cláusulas
-// citadas, confirmación obligatoria y consultas de cobertura y exclusiones.
+// M03 SegurIA Intelligence: informe de una versión de póliza con sus citas, confirmación
+// opcional del titular y consultas de cobertura y exclusiones.
+import { useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Alert } from "../../components/design-system";
 import AnalysisView from "../../components/intelligence/AnalysisView";
 import ConsentGate from "../../components/intelligence/ConsentGate";
 import LoadState from "../../components/intelligence/LoadState";
-import ModeNotice from "../../components/intelligence/ModeNotice";
 import VersionSelect from "../../components/intelligence/VersionSelect";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
-import { useResource } from "../../hooks/useResource";
-import { getAgents } from "../../services/intelligenceService";
 
 export default function PolicyAnalysisPage() {
   const { policyId = "" } = useParams();
   const [params] = useSearchParams();
   const selection = usePolicySelection(policyId, params.get("versionId") ?? "");
-  const agents = useResource(
-    getAgents,
-    "No pudimos consultar el estado de la IA.",
-  );
-  const mode = agents.data?.mode;
   const { policies, error, versionId } = selection;
+  // Versión para la que el titular acaba de autorizar la IA: solo ese clic inicia el análisis.
+  const [requested, setRequested] = useState<string | null>(null);
+  if (requested !== null && requested !== versionId) setRequested(null);
 
   function content() {
     // La póliza de la URL debe ser propia: nunca se analiza otra en su lugar.
@@ -39,13 +35,18 @@ export default function PolicyAnalysisPage() {
     return (
       <>
         <VersionSelect selection={selection} />
-        <ConsentGate>
+        <ConsentGate
+          onDecision={(decision) =>
+            setRequested(decision === "granted" ? versionId : null)
+          }
+        >
           {(granted) => (
             <AnalysisView
               key={versionId}
               target={{ policyId, versionId }}
-              mode={mode}
-              canRun={granted && mode !== "disabled"}
+              canRun={granted}
+              startRequested={requested === versionId}
+              onStartHandled={() => setRequested(null)}
             />
           )}
         </ConsentGate>
@@ -57,19 +58,9 @@ export default function PolicyAnalysisPage() {
     <div className="insurance-page ai-page">
       <Link to={`/asegurado/polizas/${policyId}`}>← Detalle de la póliza</Link>
       <header>
-        <p className="private-portal__eyebrow">SegurIA Intelligence</p>
+        <p className="private-portal__eyebrow">Su espacio de asegurado</p>
         <h1>Análisis de su póliza</h1>
       </header>
-      <ModeNotice
-        mode={mode}
-        model={agents.data?.model}
-        budgetAvailable={agents.data?.budgetAvailable}
-      />
-      {agents.error && (
-        <Alert tone="warning">
-          No pudimos confirmar el proveedor ni el modo de IA activos.
-        </Alert>
-      )}
       {content()}
     </div>
   );

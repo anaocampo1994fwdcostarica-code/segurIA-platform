@@ -12,7 +12,10 @@ jest.mock('../../src/database/models', () => ({
   NotificationPreference: { findOne: jest.fn() },
   sequelize: { transaction: jest.fn() },
 }));
-jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ listUpcomingDeadlines: jest.fn() }));
+jest.mock('../../src/modules/claims-tracking/claims.service', () => ({
+  listUpcomingDeadlines: jest.fn(),
+  listReminderCandidates: jest.fn(),
+}));
 jest.mock('../../src/modules/insurance-policies/policy.service', () => ({ listUpcomingRenewals: jest.fn() }));
 jest.mock('../../src/modules/document-management/document.service', () => ({ listFinishedReadingJobs: jest.fn() }));
 jest.mock('../../src/modules/identity-access/notification-recipient.service', () => ({ getRecipient: jest.fn() }));
@@ -121,6 +124,7 @@ describe('estados de entrega', () => {
   beforeEach(() => {
     env.EMAIL_PROVIDER = 'resend';
     claims.listUpcomingDeadlines.mockResolvedValue([]);
+    claims.listReminderCandidates.mockResolvedValue([]);
     documents.listFinishedReadingJobs.mockResolvedValue([]);
     recipients.getRecipient.mockResolvedValue({ email: 'titular@example.test' });
     NotificationPreference.findOne.mockResolvedValue({ emailEnabled: true });

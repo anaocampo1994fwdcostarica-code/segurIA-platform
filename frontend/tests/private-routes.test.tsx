@@ -1,6 +1,6 @@
 // Tarea 1.6: protección de rutas por rol, redirección por rol, portales y cierre de sesión.
 // La sesión se restaura con el coordinador real y una API simulada (datos sintéticos).
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -8,13 +8,8 @@ import RequireAuth from "../src/auth/RequireAuth";
 import RequireRole, { RoleHomeRedirect } from "../src/auth/RequireRole";
 import { roleHome } from "../src/auth/roleHome";
 import PrivateLayout from "../src/components/private/PrivateLayout";
-import {
-  AdminHomePage,
-  InsuredHomePage,
-  InsurerHomePage,
-} from "../src/pages/private/PortalHomePages";
 import type { UserRole } from "../src/types/auth";
-import { build, httpError, identity, session } from "./helpers/auth";
+import { build, httpError, session } from "./helpers/auth";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -42,13 +37,19 @@ function renderAs(role: UserRole | null, entry: string) {
             <Route path="/inicio" element={<RoleHomeRedirect />} />
             <Route element={<PrivateLayout />}>
               <Route element={<RequireRole roles={["insured"]} />}>
-                <Route path="/asegurado" element={<InsuredHomePage />} />
+                <Route path="/asegurado" element={<h1>Mi resumen</h1>} />
               </Route>
               <Route element={<RequireRole roles={["insurer_manager"]} />}>
-                <Route path="/aseguradora" element={<InsurerHomePage />} />
+                <Route
+                  path="/aseguradora"
+                  element={<h1>Portal de aseguradora</h1>}
+                />
               </Route>
               <Route element={<RequireRole roles={["platform_admin"]} />}>
-                <Route path="/admin" element={<AdminHomePage />} />
+                <Route
+                  path="/admin"
+                  element={<h1>Administración de la plataforma</h1>}
+                />
               </Route>
             </Route>
           </Route>
@@ -60,7 +61,7 @@ function renderAs(role: UserRole | null, entry: string) {
 }
 
 const PORTAL_TITLES: Record<UserRole, string> = {
-  insured: "Su espacio de asegurado",
+  insured: "Mi resumen",
   insurer_manager: "Portal de aseguradora",
   platform_admin: "Administración de la plataforma",
 };
@@ -121,43 +122,31 @@ describe("acceso no autorizado", () => {
 });
 
 describe("portales", () => {
-  it("el gestor ve su aseguradora leída de /me", async () => {
-    const built = renderAs("insurer_manager", "/aseguradora");
-    built.api.getMe.mockResolvedValue({
-      user: {
-        ...identity,
-        role: "insurer_manager",
-        organization: {
-          id: "o-1",
-          name: "Aseguradora Sintética",
-          isActive: true,
-        },
-      },
-    });
-    expect(
-      await screen.findByText("Aseguradora Sintética"),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        /No tiene acceso a pólizas, documentos ni datos privados/,
-      ),
-    ).toBeInTheDocument();
-  });
-
-  it("gestor sin aseguradora activa: aviso; error de red: reintento", async () => {
-    const built = renderAs("insurer_manager", "/aseguradora");
-    built.api.getMe.mockRejectedValueOnce(
-      httpError(503, "SERVICE_UNAVAILABLE"),
-    );
-    const retry = await screen.findByRole("button", { name: "Reintentar" });
-    built.api.getMe.mockResolvedValue({
-      user: { ...identity, role: "insurer_manager", organization: null },
-    });
-    await userEvent.setup().click(retry);
-    expect(
-      await screen.findByText(/no está asociada a una aseguradora activa/),
-    ).toBeInTheDocument();
-  });
+  it.each<[UserRole, string, string, string]>([
+    ["insured", "SegurIA", "Portal del asegurado", "Asegurado"],
+    [
+      "insurer_manager",
+      "SegurIA Business",
+      "Portal de la aseguradora",
+      "Administrador de aseguradora",
+    ],
+    [
+      "platform_admin",
+      "SegurIA Administración",
+      "Portal interno del proveedor tecnológico",
+      "Administrador de plataforma",
+    ],
+  ])(
+    "%s ve la identidad y la denominación de su portal",
+    async (role, name, descriptor, label) => {
+      renderAs(role, "/inicio");
+      const banner = await screen.findByRole("banner");
+      expect(within(banner).getByText(name)).toBeInTheDocument();
+      expect(within(banner).getByText(descriptor)).toBeInTheDocument();
+      expect(within(banner).getByText(label)).toBeInTheDocument();
+      expect(document.title).toBe(name);
+    },
+  );
 
   it("la navegación muestra rol y permite cerrar sesión", async () => {
     const built = renderAs("platform_admin", "/admin");
@@ -165,9 +154,7 @@ describe("portales", () => {
     const nav = screen.getByRole("navigation", { name: "Navegación privada" });
     expect(nav).toHaveTextContent("Inicio");
     expect(nav).toHaveTextContent("Mi cuenta");
-    expect(
-      screen.getByText("Administrador de la plataforma"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Administrador de plataforma")).toBeInTheDocument();
     await userEvent
       .setup()
       .click(screen.getByRole("button", { name: "Cerrar sesión" }));

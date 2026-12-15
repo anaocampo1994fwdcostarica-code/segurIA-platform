@@ -1,25 +1,17 @@
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import {
-  Alert,
-  Button,
-  Card,
-  FormField,
-  Spinner,
-} from "../../components/design-system";
-import AiError from "../../components/intelligence/AiError";
-import FinancialInsightsResult from "../../components/intelligence/FinancialInsightsResult";
-import { useAction } from "../../hooks/useAction";
+import ExpenseCategories from "../../components/dashboard/ExpenseCategories";
+import { useCallback, useState, type FormEvent } from "react";
+import { Alert, Button, Card, FormField } from "../../components/design-system";
+import { APPROVED_PENDING_FORMULA } from "../../components/claims/claimLabels";
+import FinanceInsights from "../../components/insights/FinanceInsights";
+import LoadState from "../../components/intelligence/LoadState";
+import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { describeApiError } from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
 import * as finance from "../../services/financeService";
+import { useResource } from "../../hooks/useResource";
+import { formatDate, formatMoney, localIsoDate } from "../../utils/format";
 
 const labels: Record<finance.Expense["expenseType"], string> = {
   premium: "Prima pagada",
@@ -35,11 +27,125 @@ const monthName = (value: string) =>
     timeZone: "UTC",
   }).format(new Date(`${value}-01T00:00:00Z`));
 
+/** Solo se envían los filtros con valor. */
+function toQuery(filters: {
+  from: string;
+  to: string;
+  currency: string;
+  expenseType: string;
+}) {
+  return {
+    ...(filters.from && { from: filters.from }),
+    ...(filters.to && { to: filters.to }),
+    ...(filters.currency && { currency: filters.currency as "CRC" | "USD" }),
+    ...(filters.expenseType && {
+      expenseType: filters.expenseType as finance.Expense["expenseType"],
+    }),
+  };
+}
+
+type Balance = NonNullable<finance.FinanceSummary["balances"]>[number];
+const BALANCE_ROWS = [
+  ["requested", "Solicitado"],
+  ["received", "Recibido"],
+  ["unrecognized", "No reconocido (estimado)"],
+  ["pendingBalance", "Saldo pendiente"],
+] as const;
+const NOT_PRESENTED_ROWS = [["notPresented", "Monto solicitado"]] as const;
+
+/** Una tarjeta por moneda: CRC y USD nunca se suman entre sí. */
+function BalanceGrid({
+  balances,
+  rows,
+}: {
+  balances: Balance[];
+  rows: ReadonlyArray<readonly [Exclude<keyof Balance, "currency">, string]>;
+}) {
+  return (
+    <div className="phase-currency-grid">
+      {balances.map((balance) => (
+        <section className="phase-currency" key={balance.currency}>
+          <h4>{balance.currency}</h4>
+          <dl>
+            {rows.map(([key, label]) => (
+              <div key={key}>
+                <dt>{label}</dt>
+                <dd>{formatMoney(balance[key]!, balance.currency)}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+/** Cifra aparte: ya aprobada por la aseguradora y todavía no recibida. */
+function ApprovedPending({
+  spend = [],
+}: {
+  spend?: finance.FinanceSummary["claimSpend"];
+}) {
+  const rows = spend.filter((row) => row.approvedPending !== undefined);
+  if (rows.length === 0) return null;
+  return (
+    <section>
+      <h3>Aprobado pendiente de pago</h3>
+      <p className="phase-muted">{APPROVED_PENDING_FORMULA}</p>
+      <div className="phase-currency-grid">
+        {rows.map((row) => (
+          <section className="phase-currency" key={row.currency}>
+            <h4>{row.currency}</h4>
+            <dl>
+              <div>
+                <dt>Aprobado por recibir</dt>
+                <dd>{formatMoney(row.approvedPending!, row.currency)}</dd>
+              </div>
+            </dl>
+          </section>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function PendingBalances({ balances = [] }: { balances?: Balance[] }) {
+  if (balances.length === 0) return null;
+  const notPresented = balances.filter(
+    (balance) => balance.notPresented !== undefined,
+  );
+  return (
+    <>
+      <section>
+        <h3>Saldo pendiente</h3>
+        <p className="phase-muted">
+          Saldo pendiente = solicitado − recibido − no reconocido (estimado),
+          calculado trámite por trámite, sin negativos y solo en trámites
+          presentados. Los trámites cerrados no dejan saldo.
+        </p>
+        <BalanceGrid balances={balances} rows={BALANCE_ROWS} />
+        <p className="phase-muted">
+          No reconocido (estimado) = monto completo de los trámites rechazados +
+          solicitado − aprobado en los demás que tienen monto aprobado. SegurIA
+          no registra este dato de la aseguradora.
+        </p>
+      </section>
+      {notPresented.length > 0 && (
+        <section>
+          <h3>Pendiente de presentar</h3>
+          <p className="phase-muted">
+            Pendiente de presentar = monto solicitado de trámites en preparación
+            o listos para enviar.
+          </p>
+          <BalanceGrid balances={notPresented} rows={NOT_PRESENTED_ROWS} />
+        </section>
+      )}
+    </>
+  );
+}
+
 export default function FinancePage() {
   const { authorized } = useAuth();
-  const [summary, setSummary] = useState<finance.FinanceSummary | null>(null);
-  const [movements, setMovements] = useState<finance.Expense[] | null>(null);
-  const [policies, setPolicies] = useState<insurance.PolicySummary[]>([]);
   const [filters, setFilters] = useState({
     from: "",
     to: "",
@@ -47,68 +153,35 @@ export default function FinancePage() {
     expenseType: "",
   });
   const [error, setError] = useState<string | null>(null);
-  const [insight, setInsight] = useState<finance.FinancialInsights | null>(
-    null,
-  );
-  const insightAction = useAction();
-  // Una explicación anterior no corresponde a filtros nuevos.
-  const changeFilters = (next: typeof filters) => {
-    setFilters(next);
-    setInsight(null);
-  };
+  const changeFilters = setFilters;
   const [busy, setBusy] = useState(false);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const result = await authorized(async (token) => {
-        const query = {
-          ...(filters.from && { from: filters.from }),
-          ...(filters.to && { to: filters.to }),
-          ...(filters.currency && {
-            currency: filters.currency as "CRC" | "USD",
-          }),
-          ...(filters.expenseType && {
-            expenseType: filters.expenseType as finance.Expense["expenseType"],
-          }),
-        };
-        const [totals, expenseResult, policyResult] = await Promise.all([
-          finance.getFinanceSummary(token, query),
-          finance.listExpenses(token, query),
-          insurance.listPolicies(token),
-        ]);
-        return { totals, expenseResult, policyResult };
-      });
-      if (mounted.current) {
-        setSummary(result.totals.summary);
-        setMovements(result.expenseResult.expenses);
-        setPolicies(result.policyResult.policies);
-      }
-    } catch (cause) {
-      if (mounted.current && !(cause instanceof StaleSessionError)) {
-        setError(describeApiError(cause, "No pudimos cargar sus finanzas."));
-        setSummary(
-          (current) =>
-            current ?? {
-              from: null,
-              to: null,
-              policyId: null,
-              currencies: [],
-              monthly: [],
-              methodology: "",
-            },
-        );
-        setMovements((current) => current ?? []);
-      }
-    }
-  }, [authorized, filters]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
+  const loadSummary = useCallback(
+    (token: string) => finance.getFinanceSummary(token, toQuery(filters)),
+    [filters],
+  );
+  const loadExpenses = useCallback(
+    (token: string) => finance.listExpenses(token, toQuery(filters)),
+    [filters],
+  );
+  const loadPolicies = useCallback(
+    (token: string) => insurance.listPolicies(token),
+    [],
+  );
+  const summaryResource = useResource(
+    loadSummary,
+    "No pudimos cargar sus finanzas.",
+  );
+  const expensesResource = useResource(
+    loadExpenses,
+    "No pudimos cargar sus movimientos.",
+  );
+  const policiesResource = useResource(
+    loadPolicies,
+    "No pudimos cargar sus pólizas.",
+  );
+  const summary = summaryResource.data?.summary;
+  const movements = expensesResource.data?.expenses;
+  const policies = policiesResource.data?.policies ?? [];
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,7 +206,7 @@ export default function FinancePage() {
         { safeToRepeat: false },
       );
       form.reset();
-      await load();
+      await Promise.all([summaryResource.reload(), expensesResource.reload()]);
     } catch (cause) {
       if (!(cause instanceof StaleSessionError))
         setError(describeApiError(cause, "No pudimos guardar el movimiento."));
@@ -141,27 +214,10 @@ export default function FinancePage() {
       setBusy(false);
     }
   }
-  function explain() {
-    setInsight(null);
-    void insightAction.run(
-      (token) =>
-        finance.getFinancialInsights(token, {
-          ...(filters.from && { from: filters.from }),
-          ...(filters.to && { to: filters.to }),
-          ...(filters.currency && {
-            currency: filters.currency as "CRC" | "USD",
-          }),
-          ...(filters.expenseType && { expenseType: filters.expenseType }),
-        }),
-      "FinancialInsights no está disponible.",
-      setInsight,
-    );
-  }
-
   return (
     <div className="insurance-page phase-page">
       <p className="private-portal__eyebrow">Su espacio de asegurado</p>
-      <h1>SegurIA Finance</h1>
+      <h1>Finanzas</h1>
       <p>
         Registre pagos de primas y otros gastos. Los reembolsos se contabilizan
         desde los abonos de cada seguimiento y no se vuelven a sumar como gasto.
@@ -169,7 +225,7 @@ export default function FinancePage() {
       </p>
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
-        <h2>Registrar movimiento pagado</h2>
+        <h2>Registrar un gasto</h2>
         <form className="phase-form" onSubmit={(event) => void submit(event)}>
           <label>
             Tipo
@@ -187,19 +243,30 @@ export default function FinancePage() {
               <option value="">Sin asociación</option>
               {policies.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.policyType} · {p.policyNumberMasked}
+                  {policyTypeLabel(p.policyType)} · {p.policyNumberMasked}
                 </option>
               ))}
             </select>
           </label>
+          {policiesResource.error && (
+            <div className="phase-form__wide">
+              <LoadState
+                error={policiesResource.error}
+                label="Cargando sus pólizas"
+                onRetry={() => void policiesResource.reload()}
+              />
+            </div>
+          )}
           <FormField
             label="Descripción"
+            placeholder="Ej. Prima mensual del seguro médico"
             name="description"
             required
             maxLength={240}
           />
           <FormField
             label="Monto pagado"
+            placeholder="Ej. 45000"
             name="amount"
             type="number"
             min="0.01"
@@ -209,8 +276,8 @@ export default function FinancePage() {
           <label>
             Moneda
             <select name="currency" required>
-              <option value="CRC">CRC</option>
-              <option value="USD">USD</option>
+              <option value="CRC">Colones costarricenses (CRC)</option>
+              <option value="USD">Dólares estadounidenses (USD)</option>
             </select>
           </label>
           <FormField
@@ -218,7 +285,7 @@ export default function FinancePage() {
             name="incurredOn"
             type="date"
             required
-            defaultValue={new Date().toISOString().slice(0, 10)}
+            defaultValue={localIsoDate()}
           />
           <div className="phase-form__wide">
             <Button type="submit" loading={busy}>
@@ -230,15 +297,6 @@ export default function FinancePage() {
       <Card>
         <div className="phase-heading-row">
           <h2>Resumen financiero</h2>
-          <Button
-            type="button"
-            variant="secondary"
-            onClick={explain}
-            disabled={busy}
-            loading={insightAction.busy}
-          >
-            Consultar FinancialInsights
-          </Button>
         </div>
         <div className="phase-filters">
           <FormField
@@ -285,9 +343,14 @@ export default function FinancePage() {
             </select>
           </label>
         </div>
-        {!summary ? (
-          <Spinner label="Calculando resumen financiero" />
-        ) : summary.currencies.length === 0 ? (
+        {(summaryResource.error || !summary) && (
+          <LoadState
+            error={summaryResource.error}
+            label="Calculando resumen financiero"
+            onRetry={() => void summaryResource.reload()}
+          />
+        )}
+        {!summary ? null : summary.currencies.length === 0 ? (
           <p>No hay movimientos en el período seleccionado.</p>
         ) : (
           <div className="phase-currency-grid">
@@ -297,37 +360,42 @@ export default function FinancePage() {
                 <dl>
                   <div>
                     <dt>Gastos registrados</dt>
-                    <dd>{item.expenses}</dd>
+                    <dd>{formatMoney(item.expenses, item.currency)}</dd>
                   </div>
                   <div>
                     <dt>Primas pagadas</dt>
-                    <dd>{item.premiums}</dd>
+                    <dd>{formatMoney(item.premiums, item.currency)}</dd>
                   </div>
                   <div>
                     <dt>Deducibles</dt>
-                    <dd>{item.deductible}</dd>
+                    <dd>{formatMoney(item.deductible, item.currency)}</dd>
                   </div>
                   <div>
                     <dt>Copagos</dt>
-                    <dd>{item.copay}</dd>
+                    <dd>{formatMoney(item.copay, item.currency)}</dd>
                   </div>
                   <div>
                     <dt>Gasto directo</dt>
-                    <dd>{item.outOfPocket}</dd>
+                    <dd>{formatMoney(item.outOfPocket, item.currency)}</dd>
                   </div>
                   <div>
                     <dt>Otros gastos</dt>
-                    <dd>{item.other}</dd>
+                    <dd>{formatMoney(item.other, item.currency)}</dd>
                   </div>
                   <div>
                     <dt>Reembolsos recibidos</dt>
-                    <dd>{item.reimbursementsReceived}</dd>
+                    <dd>
+                      {formatMoney(item.reimbursementsReceived, item.currency)}
+                    </dd>
                   </div>
                 </dl>
               </section>
             ))}
           </div>
         )}
+        <ApprovedPending spend={summary?.claimSpend} />
+        <PendingBalances balances={summary?.balances} />
+        {summary && <ExpenseCategories summary={summary} />}
         {summary?.monthly.length ? (
           <section>
             <h3>Movimientos por mes y moneda</h3>
@@ -341,23 +409,18 @@ export default function FinancePage() {
                 );
                 const maxExpense = Math.max(
                   0,
-                  ...sameCurrency.map((row) => Number(row.expenses)),
-                );
-                const maxRefund = Math.max(
-                  0,
-                  ...sameCurrency.map((row) =>
+                  ...sameCurrency.flatMap((row) => [
+                    Number(row.expenses),
                     Number(row.reimbursementsReceived),
-                  ),
+                  ]),
                 );
+                const maxRefund = maxExpense;
                 const expenseWidth = maxExpense
-                  ? Math.max(3, (Number(month.expenses) / maxExpense) * 100)
-                  : 3;
+                  ? (Number(month.expenses) / maxExpense) * 100
+                  : 0;
                 const refundWidth = maxRefund
-                  ? Math.max(
-                      3,
-                      (Number(month.reimbursementsReceived) / maxRefund) * 100,
-                    )
-                  : 3;
+                  ? (Number(month.reimbursementsReceived) / maxRefund) * 100
+                  : 0;
                 return (
                   <div
                     className="phase-chart__row"
@@ -369,37 +432,60 @@ export default function FinancePage() {
                     <span
                       className="phase-chart__bar"
                       role="img"
-                      aria-label={`Gastos ${month.expenses} ${month.currency}`}
+                      aria-label={`Gastos ${formatMoney(month.expenses, month.currency)}`}
                       style={{ width: `${expenseWidth}%` }}
                     />{" "}
-                    <span>Gastos {month.expenses}</span>
+                    <span>
+                      Gastos {formatMoney(month.expenses, month.currency)}
+                    </span>
                     <span
                       className="phase-chart__bar phase-chart__bar--refund"
                       role="img"
-                      aria-label={`Recibido ${month.reimbursementsReceived} ${month.currency}`}
+                      aria-label={`Recibido ${formatMoney(month.reimbursementsReceived, month.currency)}`}
                       style={{ width: `${refundWidth}%` }}
                     />
-                    <span>Recibido {month.reimbursementsReceived}</span>
+                    <span>
+                      Recibido{" "}
+                      {formatMoney(
+                        month.reimbursementsReceived,
+                        month.currency,
+                      )}
+                    </span>
                   </div>
                 );
               })}
             </div>
           </section>
         ) : null}
-        <p className="phase-muted">{summary?.methodology}</p>
-        {insightAction.busy && (
-          <p role="status">Consultando FinancialInsights…</p>
-        )}
-        <AiError message={insightAction.error} />
-        <div aria-live="polite">
-          {insight && <FinancialInsightsResult reply={insight} />}
-        </div>
+        <p className="phase-muted">
+          Los gastos proceden de sus registros y los reembolsos de los abonos
+          recibidos; cada moneda se calcula por separado.
+        </p>
+        <h2>Observaciones sobre sus finanzas</h2>
+        <p>
+          Explican la distribución de sus gastos y reembolsos del período
+          seleccionado. Las cifras las calcula SegurIA con sus registros.
+        </p>
+        <FinanceInsights
+          filters={{
+            ...(filters.from && { from: filters.from }),
+            ...(filters.to && { to: filters.to }),
+            ...(filters.currency && {
+              currency: filters.currency as "CRC" | "USD",
+            }),
+          }}
+        />
       </Card>
       <Card>
         <h2>Historial de gastos pagados</h2>
-        {movements === null ? (
-          <Spinner label="Cargando movimientos" />
-        ) : movements.length === 0 ? (
+        {(expensesResource.error || !movements) && (
+          <LoadState
+            error={expensesResource.error}
+            label="Cargando movimientos"
+            onRetry={() => void expensesResource.reload()}
+          />
+        )}
+        {!movements ? null : movements.length === 0 ? (
           <p>No hay gastos pagados registrados.</p>
         ) : (
           <div className="phase-table-wrap">
@@ -416,11 +502,11 @@ export default function FinancePage() {
               <tbody>
                 {movements.map((item) => (
                   <tr key={item.id}>
-                    <td>{item.incurredOn}</td>
+                    <td>{formatDate(item.incurredOn)}</td>
                     <td>{labels[item.expenseType]}</td>
                     <td>{item.description}</td>
                     <td>{item.currency}</td>
-                    <td>{item.amount}</td>
+                    <td>{formatMoney(item.amount, item.currency)}</td>
                   </tr>
                 ))}
               </tbody>

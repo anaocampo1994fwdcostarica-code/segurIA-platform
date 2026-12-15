@@ -7,6 +7,7 @@ import {
   FormField,
   Logo,
 } from "../../components/design-system";
+import PublicLink from "../../components/public/PublicLink";
 import { ApiError } from "../../services/api";
 import { resendVerification, verifyEmail } from "../../services/authService";
 import { isVerificationToken } from "../../types/auth";
@@ -112,10 +113,10 @@ function ResendForm({ onSuccess }: { onSuccess: () => void }) {
           {submitting ? "Procesando…" : "Solicitar reenvío"}
         </Button>
       </form>
-      <a className="auth-link auth-home-link" href="/">
+      <PublicLink className="auth-link auth-home-link" to="/">
         <ArrowIcon />
         Volver al inicio
-      </a>
+      </PublicLink>
     </Card>
   );
 }
@@ -186,7 +187,7 @@ export default function EmailVerificationPage() {
               Si corresponde, recibirá un nuevo enlace de verificación. Revise
               su bandeja de entrada y la carpeta de correo no deseado.
             </p>
-            <Button type="button" onClick={() => window.location.assign("/")}>
+            <Button type="button" onClick={() => navigate("/")}>
               Volver al inicio
             </Button>
           </Card>
@@ -248,10 +249,10 @@ export default function EmailVerificationPage() {
             <Button type="button" onClick={() => setState("resend")}>
               Solicitar un nuevo enlace
             </Button>
-            <a className="auth-link auth-home-link" href="/">
+            <PublicLink className="auth-link auth-home-link" to="/">
               <ArrowIcon />
               Volver al inicio
-            </a>
+            </PublicLink>
           </Card>
         </section>
       </main>

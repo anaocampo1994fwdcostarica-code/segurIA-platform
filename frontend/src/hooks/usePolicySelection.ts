@@ -38,6 +38,7 @@ export function usePolicySelection(
     versions,
     policyId,
     versionId: version?.id ?? "",
+    explicitPolicy: Boolean(chosenPolicy),
     error: list.error ?? detail.error,
     reload: () => void (list.error ? list.reload() : detail.reload()),
     selectPolicy(id: string) {

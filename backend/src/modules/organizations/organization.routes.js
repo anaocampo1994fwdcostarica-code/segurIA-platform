@@ -57,6 +57,10 @@ adminRouter.get(
   handle(async (req, res) => res.json({ status: await platformService.getSystemOverview(req.accessContext) })),
 );
 adminRouter.get(
+  '/ai-engine',
+  handle(async (req, res) => res.json(await platformService.getAiEngine(req.accessContext, req.query.days))),
+);
+adminRouter.get(
   '/organizations',
   handle(async (req, res) => res.json({ organizations: await service.listOrganizations() })),
 );

@@ -59,3 +59,13 @@ Pruebas con el rol real de la aplicación en `tests/integration/user-roles.test.
 recuperación de cualquier cuenta, así que con SQL arbitrario aún podría **suplantar** a un
 administrador existente, o inutilizarlo (suspenderlo o borrarlo). Cerrarlo exigiría separar la
 autenticación administrativa de la aplicación.
+
+## Enmienda 2026-12-08: R110 (migración `20261213000002`)
+
+El rol de la aplicación ya no puede borrar una cuenta `platform_admin` ni cambiar su estado fuera de
+`pending_email_verification → active → pending_deletion → deleted`, y la base impone la fecha de
+`audit_logs`. Sin `SECURITY DEFINER`; el dueño de las tablas conserva la operación.
+
+**Residual (R110 reducido, no cerrado):** con SQL arbitrario aún se puede cambiar su contraseña,
+crear sesiones o tokens de recuperación y encadenar la baja, porque esos mismos flujos son legítimos
+para la aplicación. Cerrarlo requeriría separar identidades de base por operación (rediseño).

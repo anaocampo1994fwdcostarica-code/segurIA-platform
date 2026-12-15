@@ -1,6 +1,9 @@
 // Fases 5 y 6: seguimiento, movimientos y agentes con datos sintéticos contra seguria_test.
+// ADR 0034: este archivo prueba los agentes en directo; sin vaciado en segundo plano que mezcle llamadas.
+process.env.AGENT_JOBS_ENABLED = 'false';
 const { Op } = require('sequelize');
 const request = require('supertest');
+const { contextFromToken, isLegacyAgentRoute, legacyAgentCall } = require('../support/legacy-agent-calls');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
 const models = require('../../src/database/models');
@@ -10,7 +13,7 @@ const aiSeeder = require('../../src/database/seeders/20261209000001-synthetic-ai
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 const { createSyntheticPdf } = require('../support/synthetic-pdf');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@claims-finance.example.test';
@@ -22,6 +25,7 @@ let tokens;
 let organization;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(models.sequelize, async (transaction) => {
     const people = await models.User.findAll({
       where: { email: { [Op.endsWith]: DOMAIN } },
@@ -106,10 +110,15 @@ async function tokenFor(local) {
   return response.body.accessToken;
 }
 
+// ADR 0034: las rutas HTTP por agente se retiraron; esas llamadas invocan el servicio del agente.
+const legacy = (who, method, url, body) =>
+  isLegacyAgentRoute(method, url) ? legacyAgentCall(contextFromToken(tokens[who]), method, url, body) : null;
 const as = (who) => ({
-  get: (url) => request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
-  post: (url, body) => request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  get: (url) => legacy(who, 'get', url) ?? request(app).get(url).set('Authorization', `Bearer ${tokens[who]}`),
+  post: (url, body) =>
+    legacy(who, 'post', url, body) ?? request(app).post(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
   patch: (url, body) => request(app).patch(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
+  delete: (url) => request(app).delete(url).set('Authorization', `Bearer ${tokens[who]}`),
   put: (url, body) => request(app).put(url).set('Authorization', `Bearer ${tokens[who]}`).send(body),
 });
 
@@ -204,10 +213,22 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
   expect(checked.body.provided).toHaveLength(1);
   expect((await as('other').post(`/api/claims/${claimId}/documents`, { documentId })).status).toBe(404);
   // Regresión: el titular adjunta su documento y repetirlo no lo duplica.
-  const attach = () => as('insured').post(`/api/claims/${claimId}/documents`, { documentId });
+  const documentType = await models.CatalogItem.findOne({
+    where: { catalogCode: 'document_type', code: 'other', isActive: true },
+  });
+  expect(documentType).toBeTruthy();
+  const attach = () =>
+    as('insured').post(`/api/claims/${claimId}/documents`, { documentId, documentTypeItemId: documentType.id });
   expect((await attach()).status).toBeLessThan(300);
   expect((await attach()).status).toBeLessThan(300);
   expect(await models.ClaimTrackingDocument.count({ where: { claimTrackingId: claimId } })).toBe(1);
+  expect(await models.ClaimTrackingDocument.findOne({ where: { claimTrackingId: claimId, documentId } })).toMatchObject(
+    {
+      documentTypeItemId: documentType.id,
+      position: 0,
+      includedInExpedient: true,
+    },
+  );
   expect(
     (
       await as('insured').patch(`/api/claims/${claimId}/requirements/${claimResponse.body.claim.requirements[0].id}`, {
@@ -317,11 +338,9 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
     mode: 'simulated',
     metrics: { currencies: [expect.objectContaining({ reimbursementsReceived: '120.00' })] },
   });
-  expect(
-    (await as('insured').get('/api/ai/agents')).body.agents
-      .filter((a) => ['claim_assistant', 'financial_insights'].includes(a.id))
-      .every((a) => a.available),
-  ).toBe(true);
+  // ADR 0034: el catálogo de agentes se retiró; los resultados se leen en las rutas de negocio.
+  expect((await as('insured').get('/api/ai/agents')).status).toBe(404);
+  expect((await as('insured').get(`/api/claims/${claimId}/insights`)).status).toBe(200);
 
   const exported = await as('insured').get('/api/privacy/export');
   expect(exported.body).toMatchObject({
@@ -338,4 +357,9 @@ test('flujo póliza → seguimiento → requisitos → abonos → resumen por mo
   expect(exported.body.conversations).toHaveLength(1);
   expect(JSON.stringify(exported.body)).not.toContain('passwordHash');
   expect(JSON.stringify(exported.body)).not.toContain(PASSWORD);
+  expect((await as('other').delete(`/api/claims/${claimId}/expedient/documents/${documentId}`)).status).toBe(404);
+  const unlinked = await as('insured').delete(`/api/claims/${claimId}/expedient/documents/${documentId}`);
+  expect(unlinked.status).toBe(200);
+  expect(await models.ClaimTrackingDocument.count({ where: { claimTrackingId: claimId, documentId } })).toBe(0);
+  expect(await models.Document.findByPk(documentId)).not.toBeNull();
 });

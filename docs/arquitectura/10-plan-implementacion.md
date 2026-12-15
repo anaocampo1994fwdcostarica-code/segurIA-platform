@@ -53,7 +53,7 @@ Criterios de aceptación de la fase 0:
 | 1      | 27–29 nov         | Fase 0 + identity-access + organizations + pruebas de aislamiento                                                                | Login con 3 roles; un gestor no ve datos de otra organización ni datos privados |
 | 2      | 30 nov–3 dic      | document-management + insurance-policies + PolicyReader + WF1 + notificaciones por correo + Dashboard inicial                    | Subir póliza sintética → extraer → revisar y confirmar → correo                 |
 | 3      | 4–6 dic           | knowledge + CoverageAI / ExclusionAI / SeguroChat · claims-tracking + ClaimAssistant + DocumentCheck + WF2                       | Preguntas con citas verificables; seguimiento de un reembolso                   |
-| 4      | 7–9 dic           | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | 16 módulos funcionales y desplegados con HTTPS                                  |
+| 4      | 7–9 dic           | insurance-finance + CostAdvisor / FinancialInsights + WF3 · assistance · Business · administración · endurecimiento · despliegue | Hito previsto: alcance funcional integrado y preparado para despliegue. No es evidencia de despliegue; el estado local y los pendientes se registran abajo. |
 
 Este cronograma es exigente. Si el tiempo no alcanza, se informa con honestidad el estado de cada módulo (implementado, parcial o pendiente) en lugar de presentar pantallas sin funcionalidad.
 
@@ -61,7 +61,7 @@ Este cronograma es exigente. Si el tiempo no alcanza, se informa con honestidad 
 
 | Obligatorio                                                                                                                                          | Mejora opcional                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| 16 módulos, 3 roles, 5 tipos de seguro, 8 agentes, 3 workflows, DeepSeek, Resend                                                                     | Supabase Storage en producción (alternativa en evaluación) |
+| 12 módulos base del anteproyecto, organización de implementación M01–M16, 3 roles, 5 ramos, 8 agentes, 3 workflows, DeepSeek, Resend                  | Supabase Storage en producción (alternativa en evaluación) |
 | Entorno de staging (doc FWD 07)                                                                                                                      | —                                                          |
 | Aislamiento institucional y privacidad documental; Ley 8968                                                                                          | Streaming de respuestas en SeguroChat                      |
 | Checklists de los docs FWD 01–07 (capas, Zod, AppError, JWT y refresh, helmet, CORS, rate limit, migraciones, Jest, ESLint, CI, health check, HTTPS) | Docker Compose, Husky                                      |
@@ -143,8 +143,8 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 | M02 Mis seguros y pólizas        | Parcial: pólizas propias, números cifrados, versiones PDF inmutables, catálogo y condiciones institucionales. Sin IA ni notificaciones.                                                                                          |
 | M09 Gestión documental           | Parcial: PDF privado, clasificación, hash, metadatos, extracción limitada y descargas autorizadas. OCR y almacenamiento remoto duradero pendientes.                                                                              |
 | M03 SegurIA Intelligence         | Parcial: análisis, cláusulas citadas, confirmación y consultas; modelo real sin ejercitar.                                                                                                                                       |
-| M04 SegurIA Copilot              | Parcial: conversación con citas y abstención; modelo real sin ejercitar.                                                                                                                                                         |
-| M05 Agentes IA                   | Parcial: ocho agentes catalogados; ClaimAssistant y FinancialInsights operan en modo simulado, sin proveedor real.                                                                                                               |
+| M04 SegurIA Asistente             | Parcial: conversación con citas y abstención; modelo real sin ejercitar.                                                                                                                                                         |
+| M05 Agentes IA                   | Parcial: catálogo de ocho agentes y formularios guiados implementados; ejecución y trazabilidad disponibles en los flujos existentes. Pendientes: estabilizar la integración de eventos de PolicyReader con los análisis y verificar el recorrido completo del asegurado; validación con proveedor real no realizada. Evidencia: `frontend/src/pages/private/AgentsPage.tsx`, `backend/src/modules/insurance-intelligence/orchestration/triggers.js`, informe de Fase 3. |
 | M10 SegurIA Knowledge            | Parcial: fuentes, versiones, visibilidad y gestión básica; sin procedimientos institucionales desde documentos.                                                                                                                  |
 | M07 Reembolsos                   | Implementado con seguimiento personal, requisitos, adjuntos privados, historial, estados y abonos. Recordatorios pendientes.                                                                                                     |
 | M08 SegurIA Finance              | Implementado con gastos, resumen determinista por CRC/USD y abonos desde una fuente única. IA real pendiente.                                                                                                                    |
@@ -152,6 +152,37 @@ La experiencia pública incorpora hero fotográfico panorámico, carrusel de las
 | M06 SegurIA Asistencia           | Implementado: orientación por póliza, Knowledge, 911 y estados vacíos; no diagnostica ni promete cobertura.                                                                                                                      |
 | M11 Red de proveedores/contactos | Implementado: fuente, fecha, vigencia, visibilidad y separación institucional/sintética; alcance del gestor restringido a su organización. La confirmación de fuente es institucional, no verificación independiente de SegurIA. |
 | M14 SegurIA Business             | Implementado: resumen de productos, proveedores y Knowledge; estadísticas de pólizas suprimidas bajo cinco titulares. No expone registros personales.                                                                            |
+
+### Estado del trabajo de los ocho agentes y ventana propuesta (2026-12-11)
+
+Versión breve para el plan maestro; el desglose de estado, evidencia y fechas está en `docs/cronograma/2026-12-11-estado-y-ventana-fase3.md`.
+
+Los estados siguientes describen evidencia local del repositorio, no una aceptación del profesor, una publicación ni una validación con proveedor real. **Hecho** significa que existe el flujo y evidencia dirigida; **Parcial** significa que existe una capacidad pero tiene una brecha de integración, estabilidad o validación; **Pendiente** significa que no hay evidencia de finalización.
+
+| Trabajo | Estado | Evidencia / brecha |
+|---|---|---|
+| ADR de clasificación funcional y propuesta de redacción RF/HU | Hecho en esta entrega documental | `docs/adr/0038-clasificacion-funcional-ocho-agentes.md` y `docs/agentes/anteproyecto-propuesta-rf-hu-m05.md`; pendiente de revisión del profesor. |
+| Catálogo M05 con ocho tarjetas, datos de entrada/salida y formularios por agente | Hecho | `frontend/src/pages/private/AgentsPage.tsx:42-95, 349-503`; pruebas dirigidas y suites en `docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md:8-24`. |
+| Conexión de los agentes a sus flujos y servicios existentes | Parcial | `orchestration/triggers.js:5-22`, `business.routes.js:35-89` y `orchestration/handlers/`; no se duplica lógica. Las pruebas amplias de `business-routes` e `insights-routes` consignan fallos relacionados con eventos/resultados de póliza (`docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md:25-28`). |
+| PolicyReader: análisis invocado y ciclo de estado visible extremo a extremo | Parcial | Servicio y manejador presentes (`contract-policy-reader.service.js`, `policy-reader.handler.js:10-37`); la suite de integración registrada presenta fallos en los escenarios dependientes de eventos (`docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md:25-28`). Falta estabilizar y demostrar el ciclo en navegador. |
+| CoverageAI, ExclusionAI, CostAdvisor, ClaimAssistant, DocumentCheck, FinancialInsights y SeguroChat: flujos dirigidos y protecciones | Hecho para los recorridos dirigidos probados; integración general sigue Parcial | Código en `orchestration/handlers/`, `business.routes.js`, `intelligence.routes.js`; informe de calidad Fase 3 registra pruebas dirigidas aprobadas y fallos de suites amplias. |
+| Pruebas de acceso, rechazo no autorizado, trazabilidad y abstención | Hecho en suites dirigidas | Informe `docs/auditoria/calidad/2026-12-11-fase-3-modulo-m05-agentes-ia.md`. Las fallas amplias se mantienen separadas; no se presentan como verdes. |
+| Validación funcional del modelo/proveedor real y gasto por recorrido | Pendiente | La evidencia actual de Fase 3 usa simulador; no se atribuye validación real a la versión actual. Requiere autorización y revisión de presupuesto por separado. |
+| Revisión académica de clasificación y texto RF/HU propuesto | Pendiente | Requiere comentario/aprobación del profesor; el PDF original no se modifica con esta entrega. |
+| Demostración integral del catálogo en navegador sobre datos de demo | Pendiente | Requiere verificar los ocho recorridos con sesión y datos propios de prueba en el entorno manual después de estabilizar PolicyReader. |
+
+#### Ventana de trabajo propuesta: 11–16 de diciembre de 2026
+
+Esta es una propuesta de planificación local y **no una fecha oficial de entrega**: el cronograma externo vigente no está disponible en el repositorio para comprobarlo.
+
+| Fechas propuestas | Trabajo | Resultado esperado |
+|---|---|---|
+| 11 dic | Alinear ADR, propuesta RF/HU, catálogo y cronograma con el commit vigente | Documentación coherente; revisión académica aún pendiente. |
+| 12–13 dic | Corregir/estabilizar el registro y consumo de eventos de análisis de póliza; repetir suite de integración pertinente | PolicyReader con estados de extremo a extremo y regresiones verificadas. |
+| 14 dic | Recorrido de navegador de los ocho agentes con datos sintéticos, permisos y resultados/citas | Evidencia de demostración y lista de fallos reproducibles. |
+| 15–16 dic | Cierre de brechas, repetir lint/pruebas/build relevantes y preparar demostración; revisar texto RF/HU con profesor si hay respuesta | Decisión documentada sobre pendientes; no implica despliegue ni prueba real del proveedor. |
+
+La ventana queda sujeta a disponibilidad del entorno, respuesta académica y decisión independiente sobre proveedor real; no se habilita proveedor ni se cambia configuración de IA por este cronograma.
 | M15 Administración del sistema   | Implementado: vistas agregadas de usuarios, organizaciones, privacidad, estado de servicios y consumo no sensible; auditoría consultable y n8n siguen pendientes.                                                                |
 
 # Condiciones de privacidad para la implementación
@@ -177,7 +208,7 @@ fechas sin evidencia oficial del cronograma de FWD.
 | 1    | Identidad, páginas públicas, acceso y aislamiento         | 1.1–1.8: diseño, inicio, registro, sesión, roles, organizaciones, privacidad y aislamiento                                    | Cierre técnico 1.8 verificado; pendientes externos documentados                                                                                |
 | 2    | Pólizas y gestión documental                              | 2.1–2.7: seguros, documentos, PDF, clasificación, metadatos, acceso y almacenamiento                                          | Parcial: M02 y M09 en alcance base; IA, workflows y notificaciones pendientes                                                                  |
 | 3    | IA documental y automatización                            | 3.1–3.8: proveedor aprobado, PolicyReader, extracción, validación, trazabilidad, costos, n8n y Resend                         | Cierre técnico local (2026-12-07) con datos sintéticos; pendientes externos documentados                                                       |
-| 4    | Inteligencia de seguros y Knowledge                       | 4.1–4.8: Intelligence, Copilot, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación                            | Implementada en desarrollo con modo simulado; evaluación con el modelo real pendiente                                                          |
+| 4    | Inteligencia de seguros y Knowledge                       | 4.1–4.8: Intelligence, Asistente, CoverageAI, ExclusionAI, SeguroChat, Knowledge, citas y evaluación                            | Implementada en desarrollo con modo simulado; evaluación con el modelo real pendiente                                                          |
 | 5    | Reembolsos e indemnizaciones                              | 5.1–5.6: seguimiento personal, requisitos, documentos privados, montos y abonos; ClaimAssistant/DocumentCheck simulados       | Implementada en backend y frontend con pruebas dirigidas; recordatorios/n8n pendientes                                                         |
 | 6    | Finanzas                                                  | 6.1–6.7: gastos, primas pagadas, deducibles, copagos, reembolsos recibidos y agregados por moneda; FinancialInsights simulado | Implementada en backend y frontend con aritmética decimal exacta; proveedor IA real pendiente                                                  |
 | 7    | Asistencia y proveedores                                  | 7.1–7.6: asistencia, red, contactos, fuentes, emergencias y guías                                                             | Implementada; pruebas dirigidas y aislamiento por organización. Fuentes confirmadas por gestores, sin verificación independiente.              |
@@ -314,7 +345,7 @@ organización, Centro de Privacidad inicial, pruebas y documentación.
 | M01 Dashboard inteligente            | Experiencia asegurado |      1 |             8 | Asegurado                       | acceso, seguros, datos agregados | UI, autorización, integración     |
 | M02 Mis seguros y pólizas            | Pólizas               |      2 |             8 | Asegurado, gestor según alcance | documentos, aislamiento          | acceso, PDF, integración          |
 | M03 SegurIA Intelligence             | IA seguros            |      4 |             8 | Asegurado                       | Knowledge, citas, proveedor      | evaluación, seguridad             |
-| M04 SegurIA Copilot                  | Asistencia contextual |      4 |             8 | Asegurado                       | IA, fuentes                      | comportamiento, prompt injection  |
+| M04 SegurIA Asistente                 | Asistencia contextual |      4 |             8 | Asegurado                       | IA, fuentes                      | comportamiento, prompt injection  |
 | M05 Agentes IA                       | Orquestación          |      3 |             9 | Asegurado, sistema              | contratos, trazabilidad          | evaluación, límites               |
 | M06 SegurIA Asistencia               | Orientación           |      7 |             8 | Asegurado                       | fuentes verificadas              | contenido, seguridad              |
 | M07 Reembolsos e indemnizaciones     | Trámites personales   |      5 |             8 | Asegurado                       | documentos, seguimiento          | aislamiento, flujo                |

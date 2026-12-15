@@ -10,6 +10,7 @@ const { hashOpaqueToken } = require('../../src/modules/identity-access/opaque-to
 const passwordReset = require('../../src/modules/identity-access/password-reset.service');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
+const { releaseTestAdmins } = require('../support/test-admin');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 
 jest.setTimeout(30_000);
@@ -21,6 +22,7 @@ const NEW_PASSWORD = 'nueva frase sintética de prueba';
 let oldHash;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, transaction });
     const ids = users.map((row) => row.id);

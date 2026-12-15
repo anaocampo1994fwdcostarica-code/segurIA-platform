@@ -20,6 +20,10 @@ module.exports = (sequelize) => {
       amountReceived: { type: DataTypes.DECIMAL(12, 2), allowNull: false, defaultValue: '0.00' },
       currency: { type: DataTypes.STRING(3), allowNull: false },
       externalReference: { type: DataTypes.STRING(120), allowNull: true },
+      careType: { type: DataTypes.STRING(20), allowNull: true },
+      providerName: { type: DataTypes.STRING(160), allowNull: true },
+      amountPaidProvider: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+      submittedOn: { type: DataTypes.DATEONLY, allowNull: true },
     },
     { sequelize, modelName: 'ClaimTracking', tableName: 'claim_trackings', underscored: true },
   );

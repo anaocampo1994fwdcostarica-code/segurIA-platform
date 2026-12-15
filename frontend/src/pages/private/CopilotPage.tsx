@@ -1,13 +1,10 @@
-// M04 SegurIA Copilot: conversaciones sobre una versión de póliza propia, con citas.
+// M04 SegurIA Asistente: conversaciones sobre una versión de póliza propia, con citas.
+// (El nombre del archivo, la ruta y los endpoints conservan «copilot» por compatibilidad.)
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert } from "../../components/design-system";
-import ConsentGate from "../../components/intelligence/ConsentGate";
+import ChatConsentGate from "../../components/intelligence/ChatConsentGate";
 import Conversations from "../../components/intelligence/Conversations";
-import ModeNotice from "../../components/intelligence/ModeNotice";
-import PolicyPicker from "../../components/intelligence/PolicyPicker";
+import AssistantAvatar from "../../components/intelligence/AssistantAvatar";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
-import { useResource } from "../../hooks/useResource";
-import { getAgents } from "../../services/intelligenceService";
 
 export default function CopilotPage() {
   const [params] = useSearchParams();
@@ -15,48 +12,37 @@ export default function CopilotPage() {
     params.get("policyId") ?? "",
     params.get("versionId") ?? "",
   );
-  const agents = useResource(
-    getAgents,
-    "No pudimos consultar el estado de la IA.",
-  );
-  const mode = agents.data?.mode;
   return (
-    <div className="insurance-page ai-page">
-      <header>
-        <p className="private-portal__eyebrow">SegurIA Copilot</p>
-        <h1>Pregunte sobre su póliza</h1>
-        <p>
-          Las respuestas se basan en las cláusulas que usted confirmó y en
-          conocimiento verificado.
-        </p>
-      </header>
-      <ModeNotice
-        mode={mode}
-        model={agents.data?.model}
-        budgetAvailable={agents.data?.budgetAvailable}
-      />
-      {agents.error && (
-        <Alert tone="warning">
-          No pudimos confirmar el proveedor ni el modo de IA activos.
-        </Alert>
-      )}
-      <PolicyPicker selection={selection} />
-      {selection.policyId && (
-        <p className="ds-note">
-          La póliza y versión elegidas se usan al crear una conversación nueva.{" "}
-          <Link to={`/asegurado/polizas/${selection.policyId}/analisis`}>
-            Revisar su análisis
-          </Link>
-        </p>
-      )}
-      <ConsentGate>
-        {(granted) => (
-          <Conversations
-            selection={selection}
-            canRun={granted && mode !== "disabled"}
-          />
+    <div className="insurance-page ai-page assistant-page segurochat-page">
+      <ChatConsentGate>
+        {({ granted, canRequest, requestConsent, cancelCount }) => (
+          <>
+            <header className="assistant-header">
+              <AssistantAvatar large />
+              <div>
+                <h1>SeguroChat</h1>
+                <p>Tu guía inteligente en seguros</p>
+              </div>
+              {granted && (
+                <Link
+                  className="assistant-consent-status"
+                  to="/asegurado/privacidad#inteligencia-artificial"
+                >
+                  Procesamiento con IA autorizado
+                </Link>
+              )}
+            </header>
+            <Conversations
+              selection={selection}
+              canRun={granted}
+              canRequestConsent={canRequest}
+              onNeedConsent={requestConsent}
+              consentCancelCount={cancelCount}
+              benefitContext={params.get("benefitId") ?? undefined}
+            />
+          </>
         )}
-      </ConsentGate>
+      </ChatConsentGate>
     </div>
   );
 }

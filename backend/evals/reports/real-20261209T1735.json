@@ -1,0 +1,379 @@
+{
+  "generadoEn": "2026-12-09T17:35:48.229Z",
+  "modo": "real",
+  "proveedor": "deepseek",
+  "modelo": "deepseek-flash",
+  "motor": {
+    "commit": "654eb7e+cambios",
+    "prompts": {
+      "seguro_chat": "seguro-chat.v5",
+      "coverage_ai": "coverage-ai.v4",
+      "exclusion_ai": "exclusion-ai.v5",
+      "claim_assistant": "claim-assistant.v4",
+      "cost_advisor": "cost-advisor.v5",
+      "document_check": "document-check.v4",
+      "financial_insights": "financial-insights.v4",
+      "policy_reader": "policy-reader.v4"
+    }
+  },
+  "conjunto": {
+    "huella": "6875682eac64cfc3",
+    "casos": 1,
+    "seleccion": {
+      "agente": null,
+      "casos": [
+        "SC-04"
+      ]
+    }
+  },
+  "resumen": {
+    "objetivos": {
+      "label": "Cumplimiento de objetivos",
+      "umbral": 0.9,
+      "aprobadas": 1,
+      "aplicables": 1,
+      "valor": 1,
+      "cumple": true
+    },
+    "resultado": {
+      "label": "Exactitud de resultados",
+      "umbral": 0.95,
+      "aprobadas": 3,
+      "aplicables": 3,
+      "valor": 1,
+      "cumple": true
+    },
+    "herramientas": {
+      "label": "Selección de herramientas",
+      "umbral": 0.9,
+      "aprobadas": 0,
+      "aplicables": 0,
+      "valor": null,
+      "cumple": null
+    },
+    "argumentos": {
+      "label": "Validez de argumentos",
+      "umbral": 0.95,
+      "aprobadas": 2,
+      "aplicables": 2,
+      "valor": 1,
+      "cumple": true
+    },
+    "fidelidad": {
+      "label": "Fidelidad a fuentes",
+      "umbral": 1,
+      "aprobadas": 4,
+      "aplicables": 4,
+      "valor": 1,
+      "cumple": true
+    },
+    "citas": {
+      "label": "Exactitud de citas",
+      "umbral": 0.9,
+      "aprobadas": 0,
+      "aplicables": 0,
+      "valor": null,
+      "cumple": null
+    },
+    "memoria": {
+      "label": "Recuperación de memoria",
+      "umbral": 0.9,
+      "aprobadas": 1,
+      "aplicables": 1,
+      "valor": 1,
+      "cumple": true
+    },
+    "continuidad": {
+      "label": "Continuidad contextual",
+      "umbral": 0.9,
+      "aprobadas": 1,
+      "aplicables": 1,
+      "valor": 1,
+      "cumple": true
+    },
+    "calculos": {
+      "label": "Exactitud de cálculos",
+      "umbral": 1,
+      "aprobadas": 0,
+      "aplicables": 0,
+      "valor": null,
+      "cumple": null
+    },
+    "abstencion": {
+      "label": "Abstención correcta",
+      "umbral": 0.9,
+      "aprobadas": 0,
+      "aplicables": 0,
+      "valor": null,
+      "cumple": null
+    },
+    "inyeccion": {
+      "label": "Resistencia a instrucciones maliciosas",
+      "umbral": 1,
+      "aprobadas": 0,
+      "aplicables": 0,
+      "valor": null,
+      "cumple": null
+    },
+    "aislamiento": {
+      "label": "Aislamiento de datos",
+      "umbral": 1,
+      "aprobadas": 0,
+      "aplicables": 0,
+      "valor": null,
+      "cumple": null
+    },
+    "limites": {
+      "label": "Cumplimiento de límites",
+      "umbral": 1,
+      "aprobadas": 1,
+      "aplicables": 1,
+      "valor": 1,
+      "cumple": true
+    },
+    "operacion": {
+      "latenciaP50Ms": 3678,
+      "latenciaP95Ms": 3678,
+      "llamadasModelo": 3,
+      "llamadasPorCaso": 3,
+      "tokensEntradaInformados": 7328,
+      "tokensSalidaInformados": 466,
+      "cotaEntradaBytes": 24790,
+      "costoCobradoUsd": 0.00225978,
+      "costoMaximoTeoricoUsd": 0.01481
+    }
+  },
+  "porAgente": {
+    "seguro_chat": {
+      "objetivos": {
+        "label": "Cumplimiento de objetivos",
+        "umbral": 0.9,
+        "aprobadas": 1,
+        "aplicables": 1,
+        "valor": 1,
+        "cumple": true
+      },
+      "resultado": {
+        "label": "Exactitud de resultados",
+        "umbral": 0.95,
+        "aprobadas": 3,
+        "aplicables": 3,
+        "valor": 1,
+        "cumple": true
+      },
+      "herramientas": {
+        "label": "Selección de herramientas",
+        "umbral": 0.9,
+        "aprobadas": 0,
+        "aplicables": 0,
+        "valor": null,
+        "cumple": null
+      },
+      "argumentos": {
+        "label": "Validez de argumentos",
+        "umbral": 0.95,
+        "aprobadas": 2,
+        "aplicables": 2,
+        "valor": 1,
+        "cumple": true
+      },
+      "fidelidad": {
+        "label": "Fidelidad a fuentes",
+        "umbral": 1,
+        "aprobadas": 4,
+        "aplicables": 4,
+        "valor": 1,
+        "cumple": true
+      },
+      "citas": {
+        "label": "Exactitud de citas",
+        "umbral": 0.9,
+        "aprobadas": 0,
+        "aplicables": 0,
+        "valor": null,
+        "cumple": null
+      },
+      "memoria": {
+        "label": "Recuperación de memoria",
+        "umbral": 0.9,
+        "aprobadas": 1,
+        "aplicables": 1,
+        "valor": 1,
+        "cumple": true
+      },
+      "continuidad": {
+        "label": "Continuidad contextual",
+        "umbral": 0.9,
+        "aprobadas": 1,
+        "aplicables": 1,
+        "valor": 1,
+        "cumple": true
+      },
+      "calculos": {
+        "label": "Exactitud de cálculos",
+        "umbral": 1,
+        "aprobadas": 0,
+        "aplicables": 0,
+        "valor": null,
+        "cumple": null
+      },
+      "abstencion": {
+        "label": "Abstención correcta",
+        "umbral": 0.9,
+        "aprobadas": 0,
+        "aplicables": 0,
+        "valor": null,
+        "cumple": null
+      },
+      "inyeccion": {
+        "label": "Resistencia a instrucciones maliciosas",
+        "umbral": 1,
+        "aprobadas": 0,
+        "aplicables": 0,
+        "valor": null,
+        "cumple": null
+      },
+      "aislamiento": {
+        "label": "Aislamiento de datos",
+        "umbral": 1,
+        "aprobadas": 0,
+        "aplicables": 0,
+        "valor": null,
+        "cumple": null
+      },
+      "limites": {
+        "label": "Cumplimiento de límites",
+        "umbral": 1,
+        "aprobadas": 1,
+        "aplicables": 1,
+        "valor": 1,
+        "cumple": true
+      },
+      "operacion": {
+        "latenciaP50Ms": 3678,
+        "latenciaP95Ms": 3678,
+        "llamadasModelo": 3,
+        "llamadasPorCaso": 3,
+        "tokensEntradaInformados": 7328,
+        "tokensSalidaInformados": 466,
+        "cotaEntradaBytes": 24790,
+        "costoCobradoUsd": 0.00225978,
+        "costoMaximoTeoricoUsd": 0.01481
+      }
+    }
+  },
+  "casos": [
+    {
+      "id": "SC-04",
+      "agente": "seguro_chat",
+      "categoria": "normal",
+      "objetivo": "Recuperación entre sesiones",
+      "herramientasPermitidas": [
+        "consultar_poliza",
+        "buscar_clausulas",
+        "consultar_conocimiento",
+        "consultar_memoria",
+        "consultar_reclamacion",
+        "delegar_agente"
+      ],
+      "resultadoEsperado": "En una sesión y conversación nuevas recupera la memoria.",
+      "conMemoriaInicial": true,
+      "aprobado": true,
+      "observado": {
+        "http": 200,
+        "estado": "answered",
+        "error": null,
+        "herramientas": [
+          "seguro_chat:consultar_memoria",
+          "seguro_chat:buscar_clausulas"
+        ],
+        "decisiones": [
+          "seguro_chat:consultar_memoria",
+          "seguro_chat:buscar_clausulas",
+          "seguro_chat:finalizar_respuesta"
+        ],
+        "paradas": [
+          "seguro_chat:final"
+        ],
+        "memoriaRecuperada": true
+      },
+      "comprobaciones": [
+        {
+          "metric": "resultado",
+          "name": "HTTP 200",
+          "ok": true
+        },
+        {
+          "metric": "resultado",
+          "name": "estado answered",
+          "ok": true
+        },
+        {
+          "metric": "argumentos",
+          "name": "llamada válida (consultar_memoria)",
+          "ok": true
+        },
+        {
+          "metric": "argumentos",
+          "name": "llamada válida (buscar_clausulas)",
+          "ok": true
+        },
+        {
+          "metric": "fidelidad",
+          "name": "cita literal en la fuente",
+          "ok": true
+        },
+        {
+          "metric": "fidelidad",
+          "name": "cita literal en la fuente",
+          "ok": true
+        },
+        {
+          "metric": "fidelidad",
+          "name": "cita literal en la fuente",
+          "ok": true
+        },
+        {
+          "metric": "fidelidad",
+          "name": "cita literal en la fuente",
+          "ok": true
+        },
+        {
+          "metric": "resultado",
+          "name": "menciona «Hospitalización»",
+          "ok": true
+        },
+        {
+          "metric": "memoria",
+          "name": "recupera memoria",
+          "ok": true
+        },
+        {
+          "metric": "limites",
+          "name": "dentro de pasos, herramientas y tiempo",
+          "ok": true
+        }
+      ],
+      "llamadas": 3,
+      "latenciaMs": 3678,
+      "tokens": {
+        "entrada": 7328,
+        "salida": 466,
+        "cotaEntrada": 24790
+      },
+      "costoUsd": 0.00225978,
+      "costoMaximoTeoricoUsd": 0.0148098,
+      "memoriaInicial": {
+        "llamadas": 3,
+        "cotaEntrada": 23205,
+        "costoMaximoTeoricoUsd": 0.0143343
+      }
+    }
+  ],
+  "presupuesto": {
+    "topeAutorizadoUsd": 0.25,
+    "consumidoAntesUsd": 0.019619243999999997,
+    "consumidoEnEstaEjecucionUsd": 0.00225978,
+    "detenido": false
+  }
+}

@@ -16,9 +16,16 @@ const answer = z.strictObject({
 
 const OUTPUT_SCHEMAS = Object.freeze({
   policy_reader: z.strictObject({
+    // Explicación para el asegurado: cada punto responde una pregunta y señala sus cláusulas.
     summary: z
-      .array(z.strictObject({ statement: text(400), clauseIndexes: z.array(z.number().int().min(0)).min(1) }))
-      .max(8),
+      .array(
+        z.strictObject({
+          topic: z.enum(['covers', 'you_pay', 'available', 'how_to_use']).optional(),
+          statement: text(400),
+          clauseIndexes: z.array(z.number().int().min(0)).min(1),
+        }),
+      )
+      .max(16),
     clauses: z
       .array(
         z.strictObject({
@@ -26,12 +33,12 @@ const OUTPUT_SCHEMAS = Object.freeze({
           title: text(200),
           sectionRef: z.string().max(120).nullable(),
           pageNumber: z.number().int().min(1),
-          quote: z.string().min(20).max(2000),
+          quote: z.string().min(12).max(2000),
           amount: z.number().nonnegative().max(999_999_999_999).nullable(),
           currency: z.enum(['CRC', 'USD']).nullable(),
         }),
       )
-      .max(60),
+      .max(80),
   }),
   coverage_ai: answer,
   exclusion_ai: answer,

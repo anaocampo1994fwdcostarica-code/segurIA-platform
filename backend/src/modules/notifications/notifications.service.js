@@ -1,6 +1,7 @@
 const env = require('../../config/env');
 const { capturePasswordReset, captureVerification } = require('./manual-capture.service');
 const { withEmailEmissionLock } = require('./manual-emission-lock');
+const integrations = require('../platform-administration/integration-log.service');
 // ADR 0025: los correos son SOLO TEXTO. Con HTML, Resend reescribió el enlace (token incluido)
 // y añadió un píxel de apertura; con texto plano no se observó ninguna de las dos cosas.
 function verificationMessage({ token }) {
@@ -36,12 +37,31 @@ const NOTIFICATION_TYPES = Object.freeze({
     body: 'Una lectura de póliza terminó. Ingrese a SegurIA para revisar el resultado.',
   },
   claim_deadline: {
-    title: 'Plazo próximo en un trámite',
-    body: 'Tiene un plazo próximo en uno de sus trámites. Ingrese a SegurIA para revisarlo.',
+    title: 'Fecha de seguimiento próxima',
+    body: 'Recordatorio personal: se acerca la fecha de seguimiento que usted registró en un trámite. Ingrese a SegurIA para revisarla.',
   },
   policy_renewal: {
-    title: 'Renovación próxima',
-    body: 'Una de sus pólizas se aproxima a su renovación o vencimiento. Ingrese a SegurIA para revisarlo.',
+    title: 'Fecha de vencimiento registrada próxima',
+    body: 'Una de sus pólizas tiene una fecha de vencimiento registrada próxima. Ingrese a SegurIA para revisarla.',
+  },
+});
+// Recordatorios solo dentro de la aplicación (tipo claim_deadline, sin correo): describen lo que el
+// propio titular registró; nunca se presentan como mensajes de la aseguradora.
+const CLAIM_REMINDERS = Object.freeze({
+  documents: {
+    key: 'claim-docs',
+    title: 'Documentación pendiente en un trámite',
+    body: 'Recordatorio personal: un trámite en preparación tiene requisitos que usted no ha marcado como reunidos. Ingrese a SegurIA para revisarlos.',
+  },
+  information: {
+    key: 'claim-info',
+    title: 'Información adicional registrada en un trámite',
+    body: 'Recordatorio personal: usted registró que un trámite requiere información adicional. Ingrese a SegurIA para revisarlo.',
+  },
+  payment: {
+    key: 'claim-pay',
+    title: 'Pago por confirmar en un trámite',
+    body: 'Recordatorio personal: según lo que usted registró, un trámite aprobado tiene un saldo sin pago registrado. Ingrese a SegurIA para revisarlo.',
   },
 });
 function notificationMessage(type) {
@@ -57,7 +77,30 @@ function canEmail(to) {
   if (env.EMAIL_PROVIDER === 'simulated') return true;
   return env.EMAIL_PROVIDER === 'resend' && !!normalize(to) && normalize(to) === normalize(env.EMAIL_TEST_RECIPIENT);
 }
-async function sendTransactionalEmail({ to, type, notificationId }) {
+const emailMode = () => (env.EMAIL_PROVIDER === 'resend' ? 'live' : env.EMAIL_PROVIDER);
+function outcomeOf(result) {
+  if (result.disabled) return { outcome: 'blocked', errorCode: 'provider_disabled' };
+  if (result.blocked) return { outcome: 'blocked', errorCode: result.reason ?? 'recipient_not_allowed' };
+  // «success» significa aceptado por el proveedor (o simulado), nunca entregado.
+  return { outcome: 'success' };
+}
+/** RF-26: evidencia de cada correo, sin destinatario, enlace, token ni contenido. */
+async function tracked(operation, send) {
+  const log = (values) => integrations.record({ service: 'resend', operation, mode: emailMode(), ...values });
+  let result;
+  try {
+    result = await send();
+  } catch (error) {
+    await log({ outcome: 'failure', errorCode: error.deliveryCode ?? 'provider_error' });
+    throw error;
+  }
+  await log(outcomeOf(result));
+  return result;
+}
+const sendTransactionalEmail = (input) => tracked('notification', () => transactionalEmail(input));
+const sendPasswordResetEmail = (input) => tracked('password_reset', () => passwordResetEmail(input));
+const sendVerificationEmail = (input) => tracked('verification', () => verificationEmail(input));
+async function transactionalEmail({ to, type, notificationId }) {
   if (env.EMAIL_PROVIDER === 'disabled') return { accepted: false, disabled: true };
   if (env.EMAIL_PROVIDER === 'simulated') return { accepted: true, simulated: true };
   return deliver({
@@ -68,7 +111,7 @@ async function sendTransactionalEmail({ to, type, notificationId }) {
     tags: [{ name: 'notification_id', value: notificationId }],
   });
 }
-async function sendPasswordResetEmail({ to, token, expiresAt, issuedAt, userId }) {
+async function passwordResetEmail({ to, token, expiresAt, issuedAt, userId }) {
   if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated') {
     const capture = capturePasswordReset({ to, token, expiresAt, issuedAt });
     return {
@@ -84,7 +127,7 @@ async function sendPasswordResetEmail({ to, token, expiresAt, issuedAt, userId }
     idempotencyKey: `reset/${userId}/${cryptoHash(token)}`,
   });
 }
-async function sendVerificationEmail({ to, token, expiresAt, userId }) {
+async function verificationEmail({ to, token, expiresAt, userId }) {
   const message = verificationMessage({ token, expiresAt });
   if (env.EMAIL_PROVIDER === 'disabled' || env.EMAIL_PROVIDER === 'simulated') {
     const capture = captureVerification({ to, token, expiresAt });
@@ -102,14 +145,18 @@ async function sendVerificationEmail({ to, token, expiresAt, userId }) {
  * memoria (no se crea fila en notifications). Nunca lanza: la baja ya se completó.
  */
 async function sendAccountDeletionNotice({ to, deletionId }) {
-  if (env.EMAIL_PROVIDER === 'disabled') return 'disabled';
-  if (env.EMAIL_PROVIDER === 'simulated') return 'simulated';
   const message = {
     subject: 'Su cuenta fue eliminada | SegurIA',
     text: 'SegurIA\n\nSu solicitud de eliminación de cuenta se completó. Si usted no la solicitó, comuníquese con la administración de la plataforma.\n\nEquipo SegurIA',
   };
   try {
-    const result = await deliver({ to, message, idempotencyKey: `account-deletion/${deletionId}` });
+    const result = await tracked('account_deletion', async () => {
+      if (env.EMAIL_PROVIDER === 'disabled') return { accepted: false, disabled: true };
+      if (env.EMAIL_PROVIDER === 'simulated') return { accepted: true, simulated: true };
+      return deliver({ to, message, idempotencyKey: `account-deletion/${deletionId}` });
+    });
+    if (result.disabled) return 'disabled';
+    if (result.simulated) return 'simulated';
     return result.accepted ? 'sent' : 'not_sent';
   } catch {
     return 'not_sent';
@@ -161,6 +208,7 @@ async function deliver({ to, message, idempotencyKey, tags }) {
 }
 const cryptoHash = (value) => require('node:crypto').createHash('sha256').update(value).digest('hex');
 module.exports = {
+  CLAIM_REMINDERS,
   NOTIFICATION_TYPES,
   canEmail,
   notificationMessage,

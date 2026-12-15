@@ -9,6 +9,8 @@ module.exports = (sequelize) => {
       dataOrigin: { type: DataTypes.STRING(16), allowNull: false },
       name: { type: DataTypes.STRING(160), allowNull: false },
       category: { type: DataTypes.STRING(40), allowNull: false },
+      policyType: { type: DataTypes.STRING(16), allowNull: true },
+      details: { type: DataTypes.JSONB, allowNull: false, defaultValue: {} },
       specialty: { type: DataTypes.STRING(100), allowNull: true },
       services: { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
       location: { type: DataTypes.STRING(300), allowNull: true },

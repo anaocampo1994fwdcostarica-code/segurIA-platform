@@ -1,0 +1,158 @@
+/* Selector de PDF reutilizable. Solo tokens: hereda tema oscuro y alto contraste. */
+.pdf-picker {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.pdf-picker__label {
+  font-weight: 650;
+}
+.pdf-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pdf-picker__zone,
+.pdf-picker__selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.pdf-picker__zone {
+  min-height: 6rem;
+  border: 2px dashed var(--color-accent-text);
+  cursor: pointer;
+}
+.pdf-picker__zone:hover,
+.pdf-picker__zone--drag {
+  background: var(--color-info-surface);
+}
+.pdf-picker__zone:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.pdf-picker__selected {
+  border: 1px solid var(--color-border);
+}
+.pdf-picker__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-info-surface);
+  color: var(--color-heading);
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.pdf-picker__copy {
+  display: grid;
+  flex: 1 1 10rem;
+  gap: 0.2rem;
+  min-width: 0;
+}
+.pdf-picker__copy > span {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.pdf-picker__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdf-picker__button,
+.pdf-picker__action {
+  min-height: var(--control-height);
+  padding: 0.55rem 0.9rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.pdf-picker__button {
+  display: inline-grid;
+  place-items: center;
+  border-color: var(--color-accent-text);
+  color: var(--color-accent-text);
+}
+.pdf-picker__action {
+  cursor: pointer;
+}
+.pdf-picker__action:hover {
+  border-color: var(--color-accent-text);
+}
+.pdf-picker__action:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.pdf-picker__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.pdf-picker__help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.pdf-picker__error {
+  margin: 0;
+  color: var(--color-error);
+}
+.pdf-picker__status {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+.pdf-picker__status:empty {
+  display: none;
+}
+/* Botón de envío proporcionado: no se estira a todo el ancho de la rejilla. */
+.pdf-submit {
+  justify-self: start;
+  min-width: 12rem;
+}
+@media (max-width: 30rem) {
+  .pdf-picker__actions,
+  .pdf-picker__button,
+  .pdf-submit {
+    width: 100%;
+  }
+  .pdf-picker__action {
+    flex: 1;
+  }
+}
+
+/* Formularios con selector de PDF: una columna, zona amplia y botón de envío debajo. */
+.insurance-form:has(.pdf-picker) {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  max-width: 44rem;
+}
+.pdf-picker__zone {
+  min-height: 9rem;
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+  gap: var(--space-2);
+}
+.pdf-picker__zone .pdf-picker__copy {
+  flex: none;
+  justify-items: center;
+}
+.pdf-picker__selected {
+  min-height: 5rem;
+}

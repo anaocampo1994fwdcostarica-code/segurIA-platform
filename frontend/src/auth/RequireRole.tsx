@@ -2,25 +2,31 @@
 // sesión. Solo decide la navegación: el backend vuelve a autorizar cada petición.
 import { Link, Navigate, Outlet } from "react-router-dom";
 import { Card } from "../components/design-system";
-import { AuthBrand, AuthShell } from "../components/auth/AuthParts";
+import { AuthBrand } from "../components/auth/AuthParts";
 import type { UserRole } from "../types/auth";
 import { roleHome } from "./roleHome";
 import { useAuth } from "./useAuth";
 
 export function ForbiddenPage({ home }: { home: string }) {
+  // Siempre se muestra dentro del portal privado, que ya tiene su <main>: aquí no se anida otro.
   return (
-    <AuthShell>
-      <Card className="auth-card auth-card--centered auth-card--consolidated">
-        <AuthBrand />
-        <h1>Acceso no autorizado</h1>
-        <p className="auth-lead" role="alert">
-          Su cuenta no tiene permisos para ver esta sección.
-        </p>
-        <Link className="ds-button ds-button--primary ds-button--md" to={home}>
-          Ir a mi inicio
-        </Link>
-      </Card>
-    </AuthShell>
+    <div className="auth-preview auth-functional">
+      <section className="auth-preview__content">
+        <Card className="auth-card auth-card--centered auth-card--consolidated">
+          <AuthBrand />
+          <h1>Acceso no autorizado</h1>
+          <p className="auth-lead" role="alert">
+            Su cuenta no tiene permisos para ver esta sección.
+          </p>
+          <Link
+            className="ds-button ds-button--primary ds-button--md"
+            to={home}
+          >
+            Ir a mi inicio
+          </Link>
+        </Card>
+      </section>
+    </div>
   );
 }
 

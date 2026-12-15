@@ -4,7 +4,7 @@ const { Op } = require('sequelize');
 const { sequelize, Organization, OrganizationMembership, User, UserRole } = require('../../src/database/models');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@roles.example.test';
@@ -29,6 +29,7 @@ const assign = (userId, roleCode, transaction) => UserRole.update({ roleCode }, 
 const roleCopy = async (id) => (await User.findByPk(id)).role;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, transaction });
     await deleteAuthArtifacts(
@@ -121,10 +122,30 @@ test('la aplicación no degrada, borra la asignación ni recrea un administrador
   await expect(assign(admin.id, 'insured')).rejects.toMatchObject(DENIED);
   await expect(UserRole.destroy({ where: { userId: admin.id } })).rejects.toMatchObject(DENIED);
   expect(await assigned(admin.id)).toEqual(['platform_admin']);
-  // Borrar la cuenta sigue siendo posible (limpieza en cascada), pero no volver a crearla.
-  const { email } = admin;
-  await admin.destroy();
-  await expect(User.create(account(email, 'platform_admin'))).rejects.toMatchObject(DENIED);
+  // R110: tampoco puede borrar la cuenta ni recrearla con el mismo rol.
+  await expect(admin.destroy()).rejects.toMatchObject(DENIED);
+  await expect(sql('DELETE FROM users WHERE id = :id', { id: admin.id })).rejects.toMatchObject(DENIED);
+  await expect(User.create(account(`otro-${admin.email}`, 'platform_admin'))).rejects.toMatchObject(DENIED);
+  expect(await assigned(admin.id)).toEqual(['platform_admin']);
+});
+
+test('R110: el estado de un administrador solo sigue su ciclo legítimo', async () => {
+  const admin = await createUser('platform_admin');
+  const setStatus = (status) => User.update({ status }, { where: { id: admin.id } });
+  for (const status of ['suspended', 'locked', 'deleted', 'pending_email_verification']) {
+    await expect(setStatus(status)).rejects.toMatchObject(DENIED);
+  }
+  // Los cambios que no tocan el estado (nombre, recuperación de contraseña) siguen disponibles.
+  await User.update({ fullName: 'Administración Sintética' }, { where: { id: admin.id } });
+  await setStatus('pending_deletion');
+  await expect(setStatus('active')).rejects.toMatchObject(DENIED);
+  await setStatus('deleted');
+});
+
+test('R110: la aplicación no puede antedatar la auditoría', async () => {
+  const [[row]] = await sequelize.query(`INSERT INTO audit_logs (occurred_at, action, outcome, correlation_id)
+    VALUES ('2000-01-01', 'auth.login', 'success', gen_random_uuid()) RETURNING occurred_at`);
+  expect(Date.now() - new Date(row.occurred_at).getTime()).toBeLessThan(60_000);
 });
 
 test('la aplicación no hereda el rol permutando ids ni reactiva un administrador eliminado', async () => {
@@ -141,6 +162,7 @@ test('la aplicación no hereda el rol permutando ids ni reactiva un administrado
       { admin: admin.id, id: user.id },
     ),
   ).rejects.toMatchObject(DENIED);
+  await admin.update({ status: 'pending_deletion' });
   await admin.update({ status: 'deleted' });
   await expect(User.update({ status: 'active' }, { where: { id: admin.id } })).rejects.toMatchObject(DENIED);
   await expect(User.update({ passwordHash: 'otro' }, { where: { id: admin.id } })).rejects.toMatchObject(DENIED);
@@ -185,8 +207,9 @@ test('solo un gestor puede tener organización, y el cambio válido actualiza la
 test('las funciones de los disparadores fijan su search_path con pg_temp al final', async () => {
   const [rows] = await sequelize.query(`SELECT proname, array_to_string(proconfig, ';') AS config FROM pg_proc
     WHERE proname IN ('users_seed_role','user_roles_sync_copy','users_role_guard','user_roles_guard',
-      'assert_membership_role','users_identity_guard','reject_closed_account')`);
-  expect(rows).toHaveLength(7);
+      'assert_membership_role','users_identity_guard','reject_closed_account','users_admin_guard',
+      'audit_logs_stamp')`);
+  expect(rows).toHaveLength(9);
   for (const row of rows) expect(row.config).toMatch(/^search_path=public, pg_temp$/);
 });
 

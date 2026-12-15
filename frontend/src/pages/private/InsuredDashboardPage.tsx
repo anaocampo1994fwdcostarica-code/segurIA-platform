@@ -1,170 +1,208 @@
-import { useCallback } from "react";
+import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card } from "../../components/design-system";
+import { useOptionalAuth } from "../../auth/useAuth";
+import { claimGroupPath } from "../../components/claims/claimGroups";
+import { APPROVED_PENDING_FORMULA } from "../../components/claims/claimLabels";
+import ActivePolicies from "../../components/dashboard/ActivePolicies";
+import ClaimStatusPanel from "../../components/dashboard/ClaimStatusPanel";
+import RecentClaims from "../../components/dashboard/RecentClaims";
+import TrendPanel from "../../components/dashboard/TrendPanel";
+import { Card } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
-import UnreadNotifications from "../../components/notifications/UnreadNotifications";
+import Icon, { type IconName } from "../../components/private/Icon";
 import { useResource } from "../../hooks/useResource";
-import { getInsuredDashboard } from "../../services/dashboardService";
-
-const money = (value: string, currency: string) => {
-  const [integer = "0", fraction = "00"] = value.split(".");
-  const grouped = new Intl.NumberFormat("es-CR").format(BigInt(integer));
-  return `${currency} ${grouped}.${fraction.padEnd(2, "0")}`;
-};
-const policyNames: Record<string, string> = {
-  medical: "Médico",
-  auto: "Automóvil",
-  life: "Vida",
-  travel: "Viaje",
-  home: "Hogar",
-};
+import {
+  getInsuredDashboard,
+  type InsuredDashboard,
+} from "../../services/dashboardService";
+import { formatMoney } from "../../utils/format";
 
 export default function InsuredDashboardPage() {
-  const load = useCallback((token: string) => getInsuredDashboard(token), []);
-  const resource = useResource(load, "No pudimos cargar su resumen.");
+  const user = useOptionalAuth()?.user;
+  const resource = useResource(
+    getInsuredDashboard,
+    "No pudimos cargar su resumen.",
+  );
   const dashboard = resource.data?.dashboard;
+
   if (!dashboard)
     return (
-      <main className="phase-page">
+      <div className="phase-page dashboard-page">
         <h1>Mi resumen</h1>
         <LoadState
           error={resource.error}
           label="Cargando su información"
           onRetry={() => void resource.reload()}
         />
-      </main>
+      </div>
     );
+
   return (
-    <main className="phase-page dashboard-page">
-      <header className="phase-heading-row">
+    <div className="phase-page dashboard-page insured-dashboard">
+      <header className="dash-hero">
         <div>
-          <p className="phase-muted">Información personal</p>
-          <h1>Mi resumen</h1>
+          <h1>
+            {user?.fullName ? `¡Bienvenida, ${user.fullName}!` : "¡Bienvenida!"}
+          </h1>
           <p>
-            Un vistazo a sus pólizas y seguimientos. Los datos vienen de sus
-            módulos autorizados.
+            Conozca el estado de sus seguros, gastos y reembolsos en un solo
+            lugar.
           </p>
         </div>
-        <span className="dashboard-updated">
-          Actualizado {new Date(dashboard.generatedAt).toLocaleString("es-CR")}
+        <span className="dash-hero__shield">
+          <Icon name="policy" />
         </span>
       </header>
-      {resource.error && <Alert tone="error">{resource.error}</Alert>}
-      <section
-        className="dashboard-metrics"
-        aria-label="Indicadores personales"
-      >
-        <Card>
-          <span>Pólizas activas</span>
-          <strong>{dashboard.policies.active}</strong>
-          <small>de {dashboard.policies.total} registradas</small>
-        </Card>
-        <Card>
-          <span>Documentos</span>
-          <strong>{dashboard.documents.total}</strong>
-          <small>en su espacio privado</small>
-        </Card>
-        <Card>
-          <span>Reembolsos e indemnizaciones</span>
-          <strong>{dashboard.claims.total}</strong>
-          <small>seguimientos personales</small>
-        </Card>
-        <Card>
-          <span>Por revisar</span>
-          <strong>{dashboard.policies.pendingAnalysis}</strong>
-          <small>análisis de pólizas</small>
-        </Card>
-      </section>
-      <UnreadNotifications notifications={dashboard.notifications} />
-      <div className="dashboard-columns">
-        <Card>
-          <h2>Próximos vencimientos</h2>
-          {dashboard.policies.upcomingRenewals.length ? (
-            <ul className="dashboard-list">
-              {dashboard.policies.upcomingRenewals.map((item) => (
-                <li key={item.id}>
-                  <strong>
-                    {policyNames[item.policyType] ?? item.policyType}
-                  </strong>
-                  <span>
-                    {item.insurerName ?? "Aseguradora no indicada"} ·{" "}
-                    {item.renewalDate}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="phase-muted">
-              No hay vencimientos próximos registrados.
-            </p>
-          )}
-        </Card>
-        <Card>
-          <h2>Seguimientos próximos</h2>
-          {dashboard.claims.upcomingDeadlines.length ? (
-            <ul className="dashboard-list">
-              {dashboard.claims.upcomingDeadlines.map((item) => (
-                <li key={item.id}>
-                  <strong>{item.title}</strong>
-                  <span>
-                    {item.status} · {item.nextDeadline}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="phase-muted">
-              No hay fechas límite próximas registradas.
-            </p>
-          )}
+      <Indicators dashboard={dashboard} />
+      <div className="dash-row dash-row--charts">
+        <TrendPanel finance={dashboard.finance} />
+        <ClaimStatusPanel overview={dashboard.claimsOverview} />
+      </div>
+      <div className="dash-row dash-row--lists">
+        <ActivePolicies policies={dashboard.policies.activeList} />
+        <RecentClaims claims={dashboard.claims?.recent} />
+        <Card className="dash-chat" aria-labelledby="dash-chat-title">
+          <Icon name="copilot" />
+          <h2 id="dash-chat-title">SeguroChat</h2>
+          <p>¿Tiene dudas sobre sus seguros?</p>
+          <Link to="/asegurado/copilot">
+            Consultar ahora <Icon name="arrow" />
+          </Link>
         </Card>
       </div>
-      <Card>
-        <div className="phase-heading-row">
-          <div>
-            <h2>Resumen financiero</h2>
-            <p className="phase-muted">
-              Cifras calculadas por Finance; CRC y USD se conservan separados.
-            </p>
-          </div>
-          <Link to="/asegurado/finanzas">Ver detalle</Link>
-        </div>
-        {dashboard.finance.currencies.length ? (
-          <div className="dashboard-metrics">
-            {dashboard.finance.currencies.map((currency) => (
-              <section className="dashboard-currency" key={currency.currency}>
-                <h3>{currency.currency}</h3>
-                <p>
-                  Gastos registrados{" "}
-                  <strong>{money(currency.expenses, currency.currency)}</strong>
-                </p>
-                <p>
-                  Reembolsos recibidos{" "}
-                  <strong>
-                    {money(currency.reimbursementsReceived, currency.currency)}
-                  </strong>
-                </p>
-              </section>
-            ))}
-          </div>
-        ) : (
-          <p className="phase-muted">Aún no hay movimientos para resumir.</p>
-        )}
-      </Card>
-      <Card>
-        <h2>Accesos rápidos</h2>
-        <nav className="dashboard-links" aria-label="Módulos disponibles">
-          {dashboard.quickLinks.map((item) => (
-            <Link key={item.href} to={item.href}>
-              {item.label}
-              <span aria-hidden="true"> →</span>
-            </Link>
-          ))}
-        </nav>
-      </Card>
-      <p className="phase-muted">
-        El panel no hace consultas automáticas a inteligencia artificial.
-      </p>
-    </main>
+    </div>
+  );
+}
+
+interface Money {
+  currency: "CRC" | "USD";
+  value: string;
+}
+
+/**
+ * Un importe por moneda. `undefined` = dato desconocido («No disponible»);
+ * sin filas = cero conocido.
+ */
+function Amounts({ rows }: { rows: Money[] | undefined }) {
+  if (!rows)
+    return <p className="dash-kpi__value dash-kpi__unknown">No disponible</p>;
+  const shown = rows.length ? rows : [{ currency: "CRC", value: "0.00" }];
+  return (
+    <p className="dash-kpi__value">
+      {shown.map((row) => (
+        <span key={row.currency}>{formatMoney(row.value, row.currency)}</span>
+      ))}
+    </p>
+  );
+}
+
+function Indicator({
+  icon,
+  label,
+  to,
+  linkLabel,
+  note,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  to: string;
+  linkLabel: string;
+  note?: string | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <li className="dash-kpi">
+      <span className="icon-badge">
+        <Icon name={icon} />
+      </span>
+      <div>
+        <h2>{label}</h2>
+        {children}
+        {note && <p className="dash-note">{note}</p>}
+        <Link className="dash-link" to={to}>
+          {linkLabel} <Icon name="arrow" />
+        </Link>
+      </div>
+    </li>
+  );
+}
+
+function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
+  const spend = dashboard.finance?.claimSpend;
+  const personal = dashboard.finance?.currencies;
+  const amounts = (key: "providerPaid" | "approvedPending") =>
+    spend?.every((row) => row[key] !== undefined)
+      ? spend.map((row) => ({ currency: row.currency, value: row[key]! }))
+      : undefined;
+  const received =
+    spend &&
+    personal?.filter(
+      (row) =>
+        /[1-9]/.test(row.reimbursementsReceived) ||
+        spend.some((claim) => claim.currency === row.currency),
+    );
+  const count = (key: "withoutProviderAmount" | "approvedWithoutAmount") =>
+    spend?.reduce((total, row) => total + (row[key] ?? 0), 0) ?? 0;
+  const withoutProvider = count("withoutProviderAmount");
+  const withoutAmount = count("approvedWithoutAmount");
+  const documents = dashboard.library?.total;
+
+  return (
+    <ul className="dash-kpis" aria-label="Indicadores principales">
+      <Indicator
+        icon="policy"
+        label="Pólizas activas"
+        to="/asegurado/polizas"
+        linkLabel="Ver mis pólizas"
+        note={
+          documents === undefined
+            ? undefined
+            : `${documents} ${documents === 1 ? "documento guardado" : "documentos guardados"}`
+        }
+      >
+        <p className="dash-kpi__value">{dashboard.policies.active}</p>
+      </Indicator>
+      <Indicator
+        icon="folder"
+        label="Gastos médicos registrados"
+        to="/asegurado/finanzas"
+        linkLabel="Ver mis finanzas"
+        note={
+          withoutProvider > 0
+            ? `En ${withoutProvider} trámite(s) se usa lo solicitado: falta lo pagado.`
+            : undefined
+        }
+      >
+        <Amounts rows={amounts("providerPaid")} />
+      </Indicator>
+      <Indicator
+        icon="check"
+        label="Reembolsos recibidos"
+        to="/asegurado/reembolsos"
+        linkLabel="Ver mis reembolsos"
+      >
+        <Amounts
+          rows={received?.map((row) => ({
+            currency: row.currency,
+            value: row.reimbursementsReceived,
+          }))}
+        />
+      </Indicator>
+      <Indicator
+        icon="clock"
+        label="Aprobado pendiente de pago"
+        to={claimGroupPath("aprobados-pendientes")}
+        linkLabel="Consultar pendientes"
+        note={
+          withoutAmount > 0
+            ? `${withoutAmount} aprobado(s) sin monto anotado.`
+            : undefined
+        }
+      >
+        <Amounts rows={amounts("approvedPending")} />
+        <p className="dash-note">{APPROVED_PENDING_FORMULA}</p>
+      </Indicator>
+    </ul>
   );
 }

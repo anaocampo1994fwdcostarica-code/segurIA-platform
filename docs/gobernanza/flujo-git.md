@@ -10,12 +10,18 @@ Adoptado el 2026-12-08 según el enunciado FWD (§12) y el anteproyecto: `main`,
 | `main` | Versión estable y presentable | Solo PR desde `develop`, revisado y con CI en verde |
 | `develop` | Integración | PR desde `feature/*` o `fix/*` con CI en verde |
 | `feature/*`, `fix/*` | Un cambio real cada una | Commits Conventional Commits en español |
-| `Ana` | Rama histórica de trabajo; se conserva | Integración no destructiva desde `develop` |
+| `Ana` | Rama de trabajo para cambios agrupados | Commits propios; *fast-forward* desde `develop` tras integrar |
 
 El historial anterior al 2026-12-08 se desarrolló en `Ana` y llegó a `main` en dos PR. No se
 reescribe ni se fabrica actividad retroactiva.
 
-## Ciclo
+## Flujo simplificado (desde el 2026-12-08)
+
+Los cambios se agrupan por avance y se integran `Ana` → `develop` → `main` mediante pull requests.
+`feature/*` y `fix/*` se usan cuando un cambio conviene revisarlo por separado. No se fragmenta cada
+avance ni se crean commits documentales sueltos.
+
+## Ciclo de una rama `feature/*` o `fix/*`
 
 ```powershell
 git fetch origin
@@ -44,6 +50,14 @@ git push origin Ana
 ```
 
 Si `--ff-only` falla, detenerse: revisar la divergencia antes de decidir.
+
+## Excepciones autorizadas
+
+| Fecha | Excepción | Motivo |
+|---|---|---|
+| 2026-12-14 | Push directo a `develop`: *fast-forward* sin contenido nuevo (`658e0fa` → `295092d`), autorizado por la responsable | Reconciliar `develop` con el merge del PR #9 en `main` |
+
+La excepción no autoriza otros push directos.
 
 ## Prohibido
 

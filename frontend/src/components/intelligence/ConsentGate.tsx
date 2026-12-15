@@ -7,12 +7,15 @@ import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
 import { ConsentRecheckContext } from "./consentContext";
 import LoadState from "./LoadState";
-import { formatDate } from "./labels";
+import { formatDateTime } from "../../utils/format";
 
 export default function ConsentGate({
   children,
+  onDecision,
 }: {
   children: (granted: boolean) => ReactNode;
+  /** Se llama después de autorizar o revocar con éxito. */
+  onDecision?: (decision: "granted" | "revoked") => void;
 }) {
   const consent = useResource(
     ai.getAiConsent,
@@ -30,6 +33,7 @@ export default function ConsentGate({
       (result) => {
         setAccepted(false);
         consent.setData(result);
+        onDecision?.(decision);
       },
     );
 
@@ -96,7 +100,7 @@ export default function ConsentGate({
         <summary>Procesamiento con IA autorizado (ver o revocar)</summary>
         <p className="ds-note">
           Versión {data.document?.version}
-          {data.decidedAt ? ` · ${formatDate(data.decidedAt)}` : ""}
+          {data.decidedAt ? ` · ${formatDateTime(data.decidedAt)}` : ""}
         </p>
         {text}
         <Button

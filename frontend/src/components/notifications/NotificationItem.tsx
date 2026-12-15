@@ -1,10 +1,12 @@
 import type { AppNotification } from "../../services/notificationService";
 import { Badge, Button } from "../design-system";
+import NotificationTitle from "./NotificationTitle";
 import {
-  formatDateTime,
+  describeEmailDelivery,
   notificationTitleId,
   typeLabel,
 } from "./notificationLabels";
+import { formatDateTime } from "../../utils/format";
 
 /** El estado leída/sin leer se comunica con texto, borde y peso, no solo con color. */
 export default function NotificationItem({
@@ -12,13 +14,15 @@ export default function NotificationItem({
   pending,
   busy,
   onMarkRead,
+  onOpen,
 }: {
   notification: AppNotification;
   pending: boolean;
   busy: boolean;
   onMarkRead: (notification: AppNotification) => void;
+  onOpen: (notification: AppNotification) => void;
 }) {
-  const { id, type, title, body, readAt, createdAt } = notification;
+  const { id, type, body, readAt, createdAt, emailDelivery } = notification;
   const titleId = notificationTitleId(id);
   const dateId = `notification-${id}-date`;
   return (
@@ -33,12 +37,28 @@ export default function NotificationItem({
       </div>
       {/* Recibe el foco al marcar como leída, porque el botón desaparece. */}
       <h3 id={titleId} tabIndex={-1}>
-        {title}
+        <NotificationTitle
+          notification={notification}
+          onOpen={() => onOpen(notification)}
+        />
       </h3>
       <p>{body}</p>
       <small className="phase-muted" id={dateId}>
         <time dateTime={createdAt}>{formatDateTime(createdAt)}</time>
       </small>
+      {emailDelivery && (
+        <small className="phase-muted">
+          Correo: {describeEmailDelivery(emailDelivery)}
+          {emailDelivery.updatedAt && (
+            <>
+              {" · "}
+              <time dateTime={emailDelivery.updatedAt}>
+                {formatDateTime(emailDelivery.updatedAt)}
+              </time>
+            </>
+          )}
+        </small>
+      )}
       {!readAt && (
         // aria-disabled (y no disabled) para no perder el foco mientras se guarda.
         <Button

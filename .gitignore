@@ -70,6 +70,7 @@ uploads/
 # Ningún PDF se versiona salvo las pólizas SINTÉTICAS de prueba.
 *.pdf
 !backend/src/database/seeders/fixtures/**/*.pdf
+!/docs/demo/Poliza_SegurVida_Medico_Integral_Empresarial_v1.0_2026-12-12.pdf
 
 # --- Copias de seguridad de bases de datos ---
 *.sql.gz
@@ -93,3 +94,11 @@ automation/n8n-workflows/**/*credentials*.json
 automation/n8n-workflows/**/*.secret.json
 automation/n8n-workflows/raw/
 .n8n/
+
+# --- Evaluación de agentes: gasto local e informes puntuales ---
+backend/evals/.gasto-real.json
+backend/evals/.gasto-real.json.lock
+backend/evals/reports/simulado-*.json
+
+# Capturas y perfiles de navegador de las verificaciones manuales
+frontend/.chat-evidence/

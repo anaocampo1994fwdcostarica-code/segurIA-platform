@@ -27,8 +27,18 @@ const SYNTHETIC_ENV = {
 // proveedor heredados pueden generar llamadas reales o costos.
 delete process.env.DEEPSEEK_API_KEY;
 delete process.env.LLM_PROVIDER;
+delete process.env.AI_REAL_EXECUTION;
+delete process.env.AI_SHARED_LEDGER_FILE;
 
 for (const name of Object.keys(process.env)) {
   if (name.startsWith('DB_')) delete process.env[name];
 }
 Object.assign(process.env, SYNTHETIC_ENV);
+
+// RF-26: ninguna prueba unitaria escribe evidencia de integraciones en PostgreSQL. La suite propia
+// del servicio usa jest.requireActual.
+jest.mock('../../src/modules/platform-administration/integration-log.service', () => ({
+  ...jest.requireActual('../../src/modules/platform-administration/integration-log.service'),
+  record: async () => {},
+}));
+require('./block-provider');
