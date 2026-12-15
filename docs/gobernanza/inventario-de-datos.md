@@ -106,3 +106,9 @@ o finanzas a gestores o administradores. No se incorporan datos reales.
 - `notifications` (canal correo): identificador del proveedor, estado de entrega, código técnico y fecha. Se eliminan con la cuenta; la exportación del titular incluye el estado.
 - Hacia Resend, si se activa: además del destinatario y el texto genérico, una etiqueta con el identificador aleatorio del aviso. El proveedor devolvería eventos firmados; no se guarda su contenido.
 - n8n: almacena su credencial cifrada y un historial de ejecuciones con conteos, purgado a las 72 horas.
+
+## Actualización del despliegue de demostración (2026-12-15)
+
+- La llave de API de DeepSeek no pertenece a la responsable del proyecto: la provee el curso (profesor) para uso académico y su saldo es compartido. DeepSeek sigue siendo el único proveedor de IA.
+- Hacia DeepSeek solo salen documentos y consultas **sintéticos**, con consentimiento específico. La llave se guarda solo como variable secreta en el panel de Render, nunca en el repositorio ni en `platform_settings`.
+- El gasto de SegurIA se limita a 0,50 USD por configuración; no puede observar el consumo de otras personas con la misma llave (riesgo R140 en `docs/gobernanza/registro-de-riesgos.md`).
