@@ -420,18 +420,16 @@ describe("CostAdvisor", () => {
   });
 
   test("sin datos suficientes se abstiene y nombra lo que falta", async () => {
-    jest
-      .mocked(insights.estimateCost)
-      .mockResolvedValue(
-        estimate(
-          {
-            calculation: null,
-            missingParameters: ["deducible", "copago"],
-            explanation: null,
-          },
-          "waiting_user",
-        ),
-      );
+    jest.mocked(insights.estimateCost).mockResolvedValue(
+      estimate(
+        {
+          calculation: null,
+          missingParameters: ["deducible", "copago"],
+          explanation: null,
+        },
+        "waiting_user",
+      ),
+    );
     await renderPage();
     await submitCost();
     expect(
@@ -714,14 +712,12 @@ describe("ejecuciones recientes", () => {
   });
 
   test("al terminar, el resultado toma el estado y la fecha registrados en la ejecución", async () => {
-    jest
-      .mocked(ai.askCoverage)
-      .mockResolvedValue({
-        status: "answered",
-        mode: "none",
-        result: { points: [], notFound: [], needsConfirmation: [] },
-        disclaimer: "x",
-      } as never);
+    jest.mocked(ai.askCoverage).mockResolvedValue({
+      status: "answered",
+      mode: "none",
+      result: { points: [], notFound: [], needsConfirmation: [] },
+      disclaimer: "x",
+    } as never);
     jest
       .mocked(ai.listInteractions)
       .mockResolvedValueOnce({ interactions: [] })
