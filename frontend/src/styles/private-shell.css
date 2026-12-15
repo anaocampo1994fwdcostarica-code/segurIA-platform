@@ -260,11 +260,28 @@
   pointer-events: none;
   transform: translateY(-50%);
 }
+.private-layout--collapsed .sidebar-item__badge {
+  display: none;
+}
 .private-layout--collapsed
   .sidebar-item:is(:hover, :focus-visible):not([data-tip-dismissed])
   .sidebar-item__label {
   opacity: 1;
   pointer-events: auto;
+}
+.sidebar-item__badge {
+  flex: 0 0 auto;
+  padding: 0.12rem 0.4rem;
+  border-radius: 999px;
+  color: #fff;
+  background: #7250c9;
+  font-size: 0.68rem;
+  font-weight: 750;
+  line-height: 1.4;
+}
+.sidebar-item[aria-current="page"] .sidebar-item__badge {
+  color: #fff;
+  background: #6742bd;
 }
 
 /* ---------- Panel desplegable (móvil, tableta y texto ampliado) ---------- */

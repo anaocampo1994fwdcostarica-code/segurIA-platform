@@ -40,13 +40,25 @@ export default function RecentRuns({
       ) : runs.length === 0 ? (
         <p>Aún no hay ejecuciones registradas.</p>
       ) : (
-        runs.map((run) => (
-          <p key={run.id}>
-            {findAgent(run.agent)?.name ?? "Agente"} ·{" "}
-            {RUN_STATUS[run.status] ?? "No se pudo completar"} ·{" "}
-            {RUN_MODE[run.mode] ?? "Real"} · {formatDateTime(run.createdAt)}
-          </p>
-        ))
+        runs.map((run) => {
+          const agent = findAgent(run.agent);
+          return (
+            <p className="agent-run" key={run.id}>
+              <span>
+                {agent?.title ?? "Agente"}
+                {agent && (
+                  <small className="agent-technical-name">
+                    Agente: {agent.name}
+                  </small>
+                )}
+              </span>
+              <span>
+                {RUN_STATUS[run.status] ?? "No se pudo completar"} ·{" "}
+                {RUN_MODE[run.mode] ?? "Real"} · {formatDateTime(run.createdAt)}
+              </span>
+            </p>
+          );
+        })
       )}
     </section>
   );

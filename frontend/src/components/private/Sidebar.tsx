@@ -29,6 +29,11 @@ function SidebarLink({
       >
         <Icon name={item.icon} />
         <span className="sidebar-item__label">{item.label}</span>
+        {item.badge && (
+          <span className="sidebar-item__badge" aria-label={item.badge}>
+            {item.badge}
+          </span>
+        )}
         {typeof unread === "number" && unread > 0 && (
           <span
             className="notification-bell__count"

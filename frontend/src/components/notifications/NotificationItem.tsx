@@ -7,6 +7,7 @@ import {
   typeLabel,
 } from "./notificationLabels";
 import { formatDateTime } from "../../utils/format";
+import { findAgent, NOTIFICATION_AGENT } from "../agents/catalog";
 
 /** El estado leída/sin leer se comunica con texto, borde y peso, no solo con color. */
 export default function NotificationItem({
@@ -25,6 +26,7 @@ export default function NotificationItem({
   const { id, type, body, readAt, createdAt, emailDelivery } = notification;
   const titleId = notificationTitleId(id);
   const dateId = `notification-${id}-date`;
+  const agent = findAgent(NOTIFICATION_AGENT[type]);
   return (
     <li
       className={`notification-item${readAt ? "" : " notification-item--unread"}`}
@@ -42,6 +44,12 @@ export default function NotificationItem({
           onOpen={() => onOpen(notification)}
         />
       </h3>
+      {agent && (
+        <div className="notification-agent-name">
+          <span>{agent.title}</span>
+          <small>Agente: {agent.name}</small>
+        </div>
+      )}
       <p>{body}</p>
       <small className="phase-muted" id={dateId}>
         <time dateTime={createdAt}>{formatDateTime(createdAt)}</time>

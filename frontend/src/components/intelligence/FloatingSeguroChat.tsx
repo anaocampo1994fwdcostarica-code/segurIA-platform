@@ -1,15 +1,20 @@
 // Botón flotante de SeguroChat (ADR 0038, enmienda 1): solo la conversación, con el mismo
 // consentimiento que la página. Nada se consulta hasta que la persona lo abre.
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
-import { CHAT_PATH } from "../agents/catalog";
+import {
+  CHAT_PATH,
+  OPEN_FLOATING_CHAT_EVENT,
+  findAgent,
+} from "../agents/catalog";
 import Icon from "../private/Icon";
 import ChatConsentGate from "./ChatConsentGate";
 import Conversations from "./Conversations";
 import "../../styles/floating-segurochat.css";
 
 const LABEL = "Abrir SeguroChat";
+const chatAgent = findAgent("seguro_chat")!;
 
 function ChatContent() {
   const selection = usePolicySelection();
@@ -39,6 +44,7 @@ export default function FloatingSeguroChat({
   inert: boolean;
 }) {
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   // «closed» conserva la conversación montada y oculta; «idle» no monta nada.
   const [view, setView] = useState<"idle" | "open" | "closed">("idle");
   const [lastPath, setLastPath] = useState(pathname);
@@ -46,6 +52,15 @@ export default function FloatingSeguroChat({
   const closeRef = useRef<HTMLButtonElement>(null);
   const openRef = useRef<HTMLButtonElement>(null);
   const previous = useRef(view);
+
+  useEffect(() => {
+    const openChat = () => {
+      if (drawer) navigate(CHAT_PATH);
+      else setView("open");
+    };
+    window.addEventListener(OPEN_FLOATING_CHAT_EVENT, openChat);
+    return () => window.removeEventListener(OPEN_FLOATING_CHAT_EVENT, openChat);
+  }, [drawer, navigate]);
 
   // Al cambiar de pantalla, o al pasar a modo móvil, la ventana se descarta.
   if (lastPath !== pathname) {
@@ -102,7 +117,10 @@ export default function FloatingSeguroChat({
                   <Icon name="copilot" />
                 </span>
                 <div className="floating-chat__brand">
-                  <h2 id="floating-chat-title">SeguroChat</h2>
+                  <h2 id="floating-chat-title">{chatAgent.title}</h2>
+                  <small className="agent-technical-name">
+                    Agente: {chatAgent.name}
+                  </small>
                   <p>Tu asistente inteligente en seguros</p>
                 </div>
                 <div className="floating-chat__controls">
@@ -136,17 +154,22 @@ export default function FloatingSeguroChat({
             </section>
           )}
           {view !== "open" && (
-            <button
-              ref={openRef}
-              type="button"
-              className="floating-chat__button"
-              aria-label={LABEL}
-              aria-haspopup="dialog"
-              title={LABEL}
-              onClick={() => setView("open")}
-            >
-              <Icon name="copilot" />
-            </button>
+            <div className="floating-chat__trigger">
+              <span className="floating-chat__trigger-label">
+                SeguroChat · ¿Necesita ayuda?
+              </span>
+              <button
+                ref={openRef}
+                type="button"
+                className="floating-chat__button"
+                aria-label={LABEL}
+                aria-haspopup="dialog"
+                title={LABEL}
+                onClick={() => setView("open")}
+              >
+                <Icon name="copilot" />
+              </button>
+            </div>
           )}
         </>
       )}

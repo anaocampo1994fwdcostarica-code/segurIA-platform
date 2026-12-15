@@ -20,6 +20,7 @@ import * as insights from "../src/services/insightsService";
 import * as claims from "../src/services/claimsService";
 import * as finance from "../src/services/financeService";
 import * as costs from "../src/services/costService";
+import { findAgent } from "../src/components/agents/catalog";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -104,7 +105,7 @@ async function renderAt(path: string) {
 }
 async function renderAgent(name: string) {
   await renderAt(`/asegurado/agentes/${IDS[name]}`);
-  await screen.findByRole("region", { name });
+  await screen.findByRole("region", { name: findAgent(IDS[name])?.title });
 }
 /** Llamadas que crean o ejecutan algo con IA: ninguna carga debe usarlas. */
 const aiCalls = () => [
@@ -117,7 +118,8 @@ const aiCalls = () => [
   insights.refreshClaimInsights,
   insights.requestFinanceInsights,
 ];
-const card = (name: string) => screen.getByRole("region", { name });
+const card = (name: string) =>
+  screen.getByRole("region", { name: findAgent(IDS[name])?.title });
 const run = async (name: string, button = "Ejecutar") => {
   await waitFor(() =>
     expect(
@@ -202,7 +204,12 @@ describe("montar una página de agente", () => {
     async (name) => {
       await renderAgent(name);
       await screen.findByText("Aún no hay ejecuciones registradas.");
-      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(name);
+      expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+        findAgent(IDS[name])?.title ?? "",
+      );
+      expect(
+        screen.getByText(`Agente: ${findAgent(IDS[name])?.name}`),
+      ).toBeInTheDocument();
       expect(screen.queryByRole("main")).toBeNull();
       for (const call of aiCalls()) expect(call).not.toHaveBeenCalled();
       expect(costs.calculateCost).not.toHaveBeenCalled();
@@ -223,7 +230,7 @@ describe("montar una página de agente", () => {
         name === "FinancialInsights" ? 1 : 0,
       );
       expect(
-        screen.getByRole("link", { name: "Catálogo de agentes" }),
+        screen.getByRole("link", { name: "Asistentes de IA" }),
       ).toHaveAttribute("href", "/asegurado/agentes");
     },
   );
@@ -238,7 +245,10 @@ describe("montar una página de agente", () => {
   test("un agente desconocido redirige al catálogo", async () => {
     await renderAt("/asegurado/agentes/no-existe");
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Agentes IA" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Asistentes de IA",
+      }),
     ).toBeInTheDocument();
   });
 });
@@ -550,7 +560,7 @@ describe("CoverageAI y ExclusionAI", () => {
     await run("ExclusionAI");
     expect(
       await within(card("ExclusionAI")).findByRole("heading", {
-        name: "Resultado: ExclusionAI",
+        name: "Resultado: Exclusiones de mi seguro",
       }),
     ).toBeInTheDocument();
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
@@ -945,17 +955,11 @@ describe("ejecuciones recientes", () => {
       await screen.findByRole("region", { name: "Ejecuciones recientes" }),
     );
     expect(
-      await runs.findByText(/CoverageAI · Respondida · Simulada/),
+      await runs.findByText(/Consultar coberturas y beneficios/),
     ).toBeInTheDocument();
-    expect(
-      runs.getByText(/ExclusionAI · Información insuficiente · Sin modelo/),
-    ).toBeInTheDocument();
-    expect(
-      runs.getByText(/SeguroChat · Respuesta descartada · Real/),
-    ).toBeInTheDocument();
-    expect(
-      runs.getByText(/Agente · No se pudo completar · Real/),
-    ).toBeInTheDocument();
+    expect(runs.getByText(/Exclusiones de mi seguro/)).toBeInTheDocument();
+    expect(runs.getByText(/Asistente de seguros/)).toBeInTheDocument();
+    expect(runs.getByText(/No se pudo completar/)).toBeInTheDocument();
   });
 
   test("al terminar, el resultado toma el estado y la fecha registrados en la ejecución", async () => {

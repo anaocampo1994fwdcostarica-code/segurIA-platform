@@ -9,6 +9,7 @@ import RequireAuth from "../src/auth/RequireAuth";
 import RequireRole from "../src/auth/RequireRole";
 import { AuthContext } from "../src/auth/useAuth";
 import UnreadNotifications from "../src/components/notifications/UnreadNotifications";
+import NotificationItem from "../src/components/notifications/NotificationItem";
 import PrivateLayout from "../src/components/private/PrivateLayout";
 import NotificationsPage from "../src/pages/private/NotificationsPage";
 import {
@@ -114,6 +115,22 @@ describe("notificationService", () => {
 });
 
 describe("bandeja", () => {
+  it("muestra el nombre funcional y técnico en el aviso de lectura de póliza", () => {
+    render(
+      <MemoryRouter>
+        <NotificationItem
+          notification={{ ...unread, type: "policy_processed" }}
+          pending={false}
+          busy={false}
+          onMarkRead={jest.fn()}
+          onOpen={jest.fn()}
+        />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Analizar mi póliza")).toBeInTheDocument();
+    expect(screen.getByText("Agente: PolicyReader")).toBeInTheDocument();
+  });
+
   it("distingue con texto las leídas y marca una como leída con anuncio y foco", async () => {
     const pending = deferred<Response>();
     mockApi({ "POST /api/notifications/n-1/read": () => pending.promise });
