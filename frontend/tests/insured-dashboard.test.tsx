@@ -152,6 +152,18 @@ const panel = (name: string) =>
 
 beforeEach(() => dashboardMock.mockReset());
 
+test("«Ver mis pólizas» y «Ver todas» llevan a la lista de pólizas, no solo al formulario de análisis", async () => {
+  dashboardMock.mockResolvedValue(sample());
+  renderDashboard();
+  expect(
+    await screen.findByRole("link", { name: /Ver mis pólizas/ }),
+  ).toHaveAttribute("href", "/asegurado/polizas#mis-polizas");
+  expect(screen.getByRole("link", { name: /Ver todas/ })).toHaveAttribute(
+    "href",
+    "/asegurado/polizas#mis-polizas",
+  );
+});
+
 test("muestra bienvenida, indicadores y enlaces con una sola consulta", async () => {
   dashboardMock.mockResolvedValue(sample());
   renderDashboard();

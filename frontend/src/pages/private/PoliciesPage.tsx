@@ -5,7 +5,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -37,9 +37,19 @@ const TYPES: Record<insurance.PolicyType, string> = {
 };
 
 const loadPolicies = (token: string) => insurance.listPolicies(token);
+/** Ancla de la lista de pólizas: el inicio enlaza a «/asegurado/polizas#mis-polizas». */
+const POLICY_LIST_ID = "mis-polizas";
 export function PoliciesPage() {
   const { authorized } = useAuth();
   const navigate = useNavigate();
+  // Quien llega desde «Ver mis pólizas» espera ver la lista, no solo el formulario de carga.
+  const showList = useLocation().hash === `#${POLICY_LIST_ID}`;
+  useEffect(() => {
+    if (showList)
+      document
+        .getElementById(POLICY_LIST_ID)
+        ?.scrollIntoView?.({ block: "start" });
+  }, [showList]);
   const policiesResource = useResource(
     loadPolicies,
     "No pudimos cargar sus pólizas.",
@@ -210,7 +220,7 @@ export function PoliciesPage() {
           condiciones; procedimientos para utilizar el seguro.
         </p>
       </Card>
-      <details>
+      <details id={POLICY_LIST_ID} open={showList}>
         <summary>Consultar análisis anteriores</summary>
         <section aria-labelledby="policy-list-title">
           <h2 id="policy-list-title">Análisis anteriores</h2>
