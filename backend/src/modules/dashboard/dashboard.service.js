@@ -4,17 +4,20 @@ const library = require('../document-management/document-library.service');
 const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
 const { ownerScope } = require('../../shared/access/access-context');
+const { addPersonalMedical } = require('./medical-spend');
 
 async function getInsuredDashboard(ctx, now = new Date()) {
   ownerScope(ctx);
-  const [ownPolicies, ownDocuments, ownClaims, financialSummary, libraryTotal, claimsOverview] = await Promise.all([
-    policies.list(ctx),
-    documents.list(ctx),
-    claims.list(ctx),
-    finance.summary(ctx),
-    library.count(ctx),
-    claims.countByStatus(ctx),
-  ]);
+  const [ownPolicies, ownDocuments, ownClaims, financialSummary, libraryTotal, claimsOverview, personalMedical] =
+    await Promise.all([
+      policies.list(ctx),
+      documents.list(ctx),
+      claims.list(ctx),
+      finance.summary(ctx),
+      library.count(ctx),
+      claims.countByStatus(ctx),
+      finance.dashboardMedicalExpenses(ctx),
+    ]);
   const today = now.toISOString().slice(0, 10);
   const horizon = new Date(now);
   horizon.setUTCDate(horizon.getUTCDate() + 30);
@@ -124,7 +127,8 @@ async function getInsuredDashboard(ctx, now = new Date()) {
           currency,
         })),
     },
-    finance: financialSummary,
+    // Gasto médico de los trámites más el que la persona anota en «Mis finanzas» (medical-spend.js).
+    finance: addPersonalMedical(financialSummary, personalMedical),
     quickLinks: [
       { label: 'Mis pólizas', href: '/asegurado/polizas' },
       { label: 'Mis beneficios', href: '/asegurado/beneficios' },
