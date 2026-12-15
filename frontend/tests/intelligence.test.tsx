@@ -313,7 +313,8 @@ describe("M03 análisis de póliza", () => {
     );
     expect(notice).toHaveTextContent("no se puede deshacer");
     expect(notice).toHaveTextContent("pedirá confirmar otra vez");
-    expect(notice).toHaveTextContent("Leído sin modelo de IA");
+    expect(notice).toHaveTextContent("Resultado simulado");
+    expect(notice).not.toHaveTextContent("sin modelo de IA");
     expect(within(notice).getAllByRole("button")).toHaveLength(1);
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.getAllByText(quote).length).toBeGreaterThan(0);
