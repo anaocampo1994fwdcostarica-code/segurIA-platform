@@ -9,6 +9,7 @@ import * as insurance from "../src/services/insuranceService";
 import * as ai from "../src/services/intelligenceService";
 import type { UserRole } from "../src/types/auth";
 import { build, makeApi, session, user } from "./helpers/auth";
+import { OPEN_FLOATING_CHAT_EVENT } from "../src/components/agents/catalog";
 
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
@@ -62,7 +63,8 @@ const consent = (granted: boolean) =>
 const trigger = () => screen.getByRole("button", { name: "Abrir SeguroChat" });
 const noTrigger = () =>
   expect(screen.queryByRole("button", { name: "Abrir SeguroChat" })).toBeNull();
-const dialog = () => screen.queryByRole("dialog", { name: "SeguroChat" });
+const dialog = () =>
+  screen.queryByRole("dialog", { name: "Asistente de seguros" });
 async function openChat(actor: ReturnType<typeof userEvent.setup>) {
   await actor.click(trigger());
   await screen.findByText("Todavía no tiene conversaciones.");
@@ -115,6 +117,16 @@ it("no consulta nada hasta que se abre, y abrirlo no llama a la IA", async () =>
   noTrigger();
   expect(ai.createConversation).not.toHaveBeenCalled();
   expect(ai.sendMessage).not.toHaveBeenCalled();
+});
+
+it("abre el chat cuando el catálogo solicita mostrar el flotante", async () => {
+  await renderShell();
+  act(() => {
+    window.dispatchEvent(new Event(OPEN_FLOATING_CHAT_EVENT));
+  });
+  expect(
+    await screen.findByRole("dialog", { name: "Asistente de seguros" }),
+  ).toBeInTheDocument();
 });
 
 it("cerrar o Escape lo oculta, devuelve el foco y conserva lo cargado", async () => {

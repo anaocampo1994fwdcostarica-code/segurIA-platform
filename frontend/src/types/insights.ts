@@ -101,22 +101,6 @@ export interface FinanceInsightFilters {
   policyId?: string;
 }
 
-export interface CostEstimateInput {
-  amount: string;
-  currency: "CRC" | "USD";
-  scenario?: string;
-  versionId?: string;
-}
-
-export interface CostEstimateHistoryItem {
-  id: string;
-  createdAt: string;
-  amount: string | null;
-  currency: string | null;
-  mode: "live" | "simulated" | "none";
-  calculation: CostCalculation | null;
-}
-
 export interface DocumentInsightItem {
   documentId: string;
   context: {

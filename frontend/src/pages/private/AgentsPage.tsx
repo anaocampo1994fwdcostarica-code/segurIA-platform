@@ -1,13 +1,18 @@
-// M05 (ADR 0038): catálogo de orientación de los ocho agentes. No tiene formularios: cada
-// agente se usa en su página, y abrir o recargar este catálogo solo lee las ejecuciones.
+// M05 (ADR 0038): catálogo de orientación; abrirlo solo lee ejecuciones recientes.
 import { Link } from "react-router-dom";
 import RecentRuns from "../../components/agents/RecentRuns";
 import {
   AGENTS,
-  AGENT_GROUPS,
+  AI_BADGE_LABEL,
+  OPEN_FLOATING_CHAT_EVENT,
   agentPath,
 } from "../../components/agents/catalog";
-import { Card } from "../../components/design-system";
+import {
+  Card,
+  ScreenHeader,
+  StatusBadge,
+} from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import { useResource } from "../../hooks/useResource";
 import * as ai from "../../services/intelligenceService";
 
@@ -16,54 +21,52 @@ export default function AgentsPage() {
     ai.listInteractions,
     "No pudimos cargar el estado de las ejecuciones.",
   );
+
+  function openChat() {
+    window.dispatchEvent(new CustomEvent(OPEN_FLOATING_CHAT_EVENT));
+  }
+
   return (
-    <div className="insurance-page phase-page">
-      <p className="private-portal__eyebrow">Mis seguros</p>
-      <h1>Agentes IA</h1>
-      <p>
-        Herramientas para consultar su póliza, trámites y gastos. Las respuestas
-        se basan en sus datos y documentos.
-      </p>
-      {AGENT_GROUPS.map((group) => (
-        <section
-          key={group.class}
-          className="agent-group"
-          aria-labelledby={`agents-${group.class}`}
-        >
-          <h2 id={`agents-${group.class}`}>{group.title}</h2>
-          <p>{group.description}</p>
-          <div className="agent-grid">
-            {AGENTS.filter((agent) => agent.class === group.class).map(
-              (agent) => (
-                <Card
-                  key={agent.id}
-                  className="agent-card"
-                  aria-labelledby={`agent-${agent.id}`}
-                >
-                  <h3 id={`agent-${agent.id}`}>{agent.name}</h3>
-                  <p>{agent.use}</p>
-                  <p>
-                    <strong>Entrada:</strong> {agent.input}
-                  </p>
-                  <p>
-                    <strong>Salida:</strong> {agent.output}
-                  </p>
-                  <p>
-                    <strong>Cuándo actúa:</strong> {agent.when}
-                  </p>
-                  <div className="agent-card__links">
-                    <Link to={agentPath(agent.id)}>Abrir {agent.name}</Link>
-                    {agent.flow && (
-                      <Link to={agent.flow.to}>Ir a {agent.flow.label}</Link>
-                    )}
-                  </div>
-                </Card>
-              ),
+    <main className="insurance-page phase-page assistants-page">
+      <ScreenHeader
+        title="Asistentes de IA"
+        description="Herramientas con inteligencia artificial que le ayudan a comprender, planificar y gestionar su seguro."
+        icon={<Icon name="sparkles" />}
+        action={<StatusBadge tone="info">{AI_BADGE_LABEL}</StatusBadge>}
+      />
+      <Card className="assistant-directory" aria-label="Asistentes disponibles">
+        {AGENTS.map((agent) => (
+          <article className="assistant-row" key={agent.id}>
+            <span className="assistant-row__icon" aria-hidden="true">
+              <Icon name={agent.icon} />
+            </span>
+            <div className="assistant-row__copy">
+              <h2>{agent.title}</h2>
+              <p>{agent.description}</p>
+              <small>Agente: {agent.name}</small>
+            </div>
+            {agent.id === "seguro_chat" ? (
+              <button
+                className="assistant-row__use"
+                type="button"
+                aria-label={`Usar ${agent.title}`}
+                onClick={openChat}
+              >
+                Usar <Icon name="chevronRight" />
+              </button>
+            ) : (
+              <Link
+                className="assistant-row__use"
+                to={agentPath(agent.id)}
+                aria-label={`Usar ${agent.title}`}
+              >
+                Usar <Icon name="chevronRight" />
+              </Link>
             )}
-          </div>
-        </section>
-      ))}
+          </article>
+        ))}
+      </Card>
       <RecentRuns resource={interactions} />
-    </div>
+    </main>
   );
 }

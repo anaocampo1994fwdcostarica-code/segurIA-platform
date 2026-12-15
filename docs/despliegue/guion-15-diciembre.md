@@ -317,6 +317,10 @@ $LASTEXITCODE   # debe ser 0
    `docs/demo/Poliza_SegurVida_Medico_Integral_Empresarial_v1.0_2026-12-12.pdf`.
 2. Revisar y confirmar los datos, incluidos número de póliza y vigencia; dejarlos como en el entorno local
    (versión confirmada con vigencia 01/01/2027).
+   Para probar atenciones en fechas actuales (sin la advertencia «fuera de vigencia»), usar la variante
+   `docs/demo/Poliza_SegurVida_Medico_Integral_Empresarial_v1.0_2026-12-12_vigencia-2026-07-01.pdf`: mismo contenido,
+   montos y cláusulas; vigencia 01/07/2026–30/06/2027 (se genera con `backend/scripts/shift-demo-policy-validity.js`).
+   Subirla como **versión nueva** vuelve a ejecutar PolicyReader y, tras confirmar, CoverageAI y ExclusionAI (ADR 0034).
 3. «Mis reembolsos» → crear el trámite **«Hospitalización»** con sus requisitos y dejar al menos uno faltante.
 4. Comprobar un caso de «Estimar costos» y una pregunta a SeguroChat.
 

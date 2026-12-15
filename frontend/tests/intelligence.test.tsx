@@ -10,7 +10,6 @@ import PrivateLayout from "../src/components/private/PrivateLayout";
 import { findQuoteRange } from "../src/components/intelligence/quoteRange";
 import * as ai from "../src/services/intelligenceService";
 import * as insurance from "../src/services/insuranceService";
-import * as insights from "../src/services/insightsService";
 import { describeAiError } from "../src/services/aiErrors";
 import { ApiError } from "../src/services/api";
 import type { ReactNode } from "react";
@@ -184,7 +183,6 @@ beforeEach(() => {
   jest
     .mocked(insurance.listDocuments)
     .mockResolvedValue({ documents: [document_] });
-  jest.mocked(insights.listCostEstimates).mockResolvedValue({ estimates: [] });
   jest.mocked(ai.getAiConsent).mockResolvedValue(consent(true));
   jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
   jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });
@@ -1096,7 +1094,7 @@ describe("utilidades y navegación", () => {
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     // ADR 0038: el catálogo M05 es solo del asegurado.
-    const catalog = screen.queryByRole("button", { name: "Agentes IA" });
+    const catalog = screen.queryByRole("link", { name: /Asistentes de IA/ });
     const chat = screen.queryByRole("button", { name: "Abrir SeguroChat" });
     if (role === "insured") {
       expect(catalog).toBeInTheDocument();
@@ -1143,7 +1141,7 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("heading", { level: 1, name: "SeguroChat" }),
+    screen.getByRole("heading", { level: 1, name: "Asistente de seguros" }),
   ).toBeInTheDocument();
   expect(
     screen.getByText("Tu guía inteligente en seguros"),

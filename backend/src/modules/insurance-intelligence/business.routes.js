@@ -52,22 +52,6 @@ policyInsightsRouter.post(
   consumption,
   handle(async (ctx, req) => service.requestPolicyRefresh(ctx, ...policyIds(req)), 202),
 );
-policyInsightsRouter.post(
-  '/:policyId/cost-estimate',
-  insured,
-  consumption,
-  handle(async (ctx, req) =>
-    service.estimateCost(ctx, schema.parseId(req.params.policyId), schema.parse('costEstimate', req.body)),
-  ),
-);
-policyInsightsRouter.get(
-  '/:policyId/cost-estimates',
-  insured,
-  handle(async (ctx, req) => ({
-    estimates: await service.listCostEstimates(ctx, schema.parseId(req.params.policyId)),
-  })),
-);
-
 // Estimar costos (determinista, sin modelo): lectura local del PDF; límite propio por usuario.
 const costReads = rateLimit({
   windowMs: 60_000,

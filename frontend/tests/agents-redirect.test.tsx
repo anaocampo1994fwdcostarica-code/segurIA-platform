@@ -38,21 +38,21 @@ function renderAs(
 it("muestra el catálogo de agentes al asegurado y el menú lo enlaza", async () => {
   renderAs("insured");
   expect(
-    await screen.findByRole("heading", { name: "Agentes IA" }),
+    await screen.findByRole("heading", { name: "Asistentes de IA" }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("heading", { name: "PolicyReader" }),
+    screen.getByRole("heading", { name: "Analizar mi póliza" }),
   ).toBeInTheDocument();
   const nav = within(
     screen.getByRole("navigation", { name: "Navegación privada" }),
   );
-  expect(nav.getByRole("button", { name: "Agentes IA" })).toHaveAttribute(
-    "aria-expanded",
-    "true",
+  expect(nav.getByRole("link", { name: /Asistentes de IA/ })).toHaveAttribute(
+    "href",
+    "/asegurado/agentes",
   );
   expect(
-    nav.getByRole("link", { name: "Catálogo de agentes" }),
-  ).toHaveAttribute("aria-current", "page");
+    nav.queryByRole("button", { name: /Agentes IA/ }),
+  ).not.toBeInTheDocument();
 });
 
 it("no abre la ruta a otros roles", async () => {
@@ -61,17 +61,21 @@ it("no abre la ruta a otros roles", async () => {
     await screen.findByText(/Administración|no tiene acceso|Restringido/i),
   ).toBeInTheDocument();
   expect(
-    screen.queryByRole("heading", { name: "Agentes IA" }),
+    screen.queryByRole("heading", { name: "Asistentes de IA" }),
   ).not.toBeInTheDocument();
 });
 
 it("abre la página propia de un agente desde su ruta", async () => {
   renderAs("insured", "/asegurado/agentes/coverage_ai");
   expect(
-    await screen.findByRole("heading", { level: 1, name: "CoverageAI" }),
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "Consultar coberturas y beneficios",
+    }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: /CoverageAI/ })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  expect(
+    within(
+      screen.getByRole("navigation", { name: "Navegación privada" }),
+    ).getByRole("link", { name: /Asistentes de IA/ }),
+  ).toHaveAttribute("aria-current", "page");
 });

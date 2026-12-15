@@ -18,7 +18,15 @@ const mockEnv = {
   AI_BUDGET_USD: '1',
 };
 const mockFake = { current: null };
-const mockState = { modelCalls: [], version: 1, planFails: false, executeError: null, noCall: false, skip: null };
+const mockState = {
+  modelCalls: [],
+  version: 1,
+  planFails: false,
+  executeError: null,
+  noCall: false,
+  skip: null,
+  resultStatus: null,
+};
 const mockHandlers = {};
 const mockConsent = { granted: true };
 const mockProvider = { mode: 'simulated', authorized: true };
@@ -104,7 +112,7 @@ function makeHandler(agent, { kind = null, subjectType = 'policy_version', inlin
       return {
         interactionId: `interaccion-${mockState.modelCalls.length}`,
         runId: null,
-        status: 'answered',
+        status: mockState.resultStatus ?? 'answered',
         mode: plan.noCall ? 'none' : 'simulated',
       };
     },
@@ -123,6 +131,7 @@ beforeEach(() => {
     executeError: null,
     noCall: false,
     skip: null,
+    resultStatus: null,
   });
   Object.assign(mockEnv, { AGENT_JOBS_ENABLED: true, AGENT_JOBS_INLINE: true, AGENT_AUTO_DAILY_LIMIT: 12 });
   Object.assign(mockConsent, { granted: true });
@@ -178,6 +187,68 @@ describe('idempotencia', () => {
     expect(jobRows()).toHaveLength(2);
     expect(jobRows().every((row) => row.status === 'skipped' && row.skip_reason === 'NOT_CONFIRMED')).toBe(true);
     expect(mockState.modelCalls).toHaveLength(0);
+  });
+});
+
+const refresh = (c = ctx()) =>
+  jobs.emitSafely(c, 'insights_refresh_requested', { policyId: mockPolicy, versionId: mockVersion });
+
+describe('refresco de resultados sin respuesta útil', () => {
+  test.each(['blocked_by_validator', 'insufficient_info'])(
+    'una solicitud explícita vuelve a ejecutar tras un resultado %s',
+    async (status) => {
+      mockState.resultStatus = status;
+      await refresh();
+      expect(mockState.modelCalls).toHaveLength(2);
+
+      mockState.resultStatus = 'answered';
+      expect(await refresh()).toMatchObject({ queued: 2 });
+      expect(mockState.modelCalls).toHaveLength(4);
+      const current = mockFake.current.db.results.filter((r) => !r.superseded_at);
+      expect(current.map((r) => r.status)).toEqual(['answered', 'answered']);
+
+      // Con una respuesta útil ya no se repite: el refresco vuelve a ser caché y no gasta.
+      expect(await refresh()).toEqual({ queued: 0, skipped: ['RESULT_CURRENT', 'RESULT_CURRENT'] });
+      expect(mockState.modelCalls).toHaveLength(4);
+    },
+  );
+
+  test('un evento automático no repite solo un resultado sin respuesta útil', async () => {
+    mockState.resultStatus = 'blocked_by_validator';
+    await confirm();
+    expect(mockState.modelCalls).toHaveLength(2);
+    expect(await confirm()).toEqual({ queued: 0, skipped: ['RESULT_CURRENT', 'RESULT_CURRENT'] });
+    expect(mockState.modelCalls).toHaveLength(2);
+  });
+
+  test('un resultado sin llamada al modelo se mantiene vigente: repetirlo no cambiaría nada', async () => {
+    mockState.noCall = true;
+    mockState.resultStatus = 'insufficient_info';
+    await refresh();
+    expect(await refresh()).toEqual({ queued: 0, skipped: ['RESULT_CURRENT', 'RESULT_CURRENT'] });
+    expect(mockState.modelCalls).toHaveLength(0);
+  });
+
+  test('una respuesta útil sigue siendo vigente para el refresco explícito', async () => {
+    await refresh();
+    expect(await refresh()).toEqual({ queued: 0, skipped: ['RESULT_CURRENT', 'RESULT_CURRENT'] });
+    expect(mockState.modelCalls).toHaveLength(2);
+  });
+
+  test('dos refrescos seguidos con el trabajo nuevo aún en cola no lo duplican', async () => {
+    mockEnv.AGENT_JOBS_INLINE = false;
+    mockState.resultStatus = 'insufficient_info';
+    await refresh();
+    await jobs.drain({ max: 5 });
+    expect(mockState.modelCalls).toHaveLength(2);
+    const before = jobRows().length;
+
+    await refresh();
+    await refresh();
+    expect(jobRows()).toHaveLength(before + 2); // un trabajo nuevo por agente, no cuatro
+    mockState.resultStatus = 'answered';
+    await jobs.drain({ max: 5 });
+    expect(mockState.modelCalls).toHaveLength(4);
   });
 });
 

@@ -1,5 +1,6 @@
 // Fuente única de los ocho agentes (ADR 0038): identificadores, textos, clase funcional y
-// rutas. La usan el catálogo, la página de cada agente y el menú lateral.
+// rutas. La usan el catálogo, las páginas de agentes, resultados, avisos y navegación.
+import type { IconName } from "../private/Icon";
 
 export type AgentId =
   | "policy_reader"
@@ -15,12 +16,13 @@ export type AgentClass = "internal" | "hybrid" | "conversational";
 
 export interface AgentInfo {
   id: AgentId;
-  /** Nombre técnico del agente (texto secundario en el menú). */
+  /** Nombre técnico del motor: siempre aparece debajo del nombre funcional. */
   name: string;
-  /** Nombre corto en español para el menú lateral (ADR 0038, enmienda 2). */
+  /** Nombre funcional visible al asegurado. */
   title: string;
+  description: string;
+  icon: IconName;
   class: AgentClass;
-  use: string;
   input: string;
   output: string;
   /** Qué proceso lo activa (catálogo cerrado de eventos, ADR 0034). */
@@ -34,8 +36,9 @@ export const AGENTS: readonly AgentInfo[] = [
     id: "policy_reader",
     name: "PolicyReader",
     title: "Analizar mi póliza",
+    description: "Resume y explica las condiciones de su contrato.",
+    icon: "document",
     class: "internal",
-    use: "Resume los datos y condiciones que aparecen en su póliza.",
     input: "Póliza y versión propias",
     output: "Resumen con datos y citas por página",
     when: "Al registrar una póliza o una versión nueva, y cuando usted pide la lectura.",
@@ -44,9 +47,11 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "coverage_ai",
     name: "CoverageAI",
-    title: "Coberturas",
+    title: "Consultar coberturas y beneficios",
+    description:
+      "Identifica los servicios que cubre su seguro, límites y condiciones.",
+    icon: "policy",
     class: "internal",
-    use: "Consulta coberturas y límites de su póliza.",
     input: "Póliza y versión propias",
     output: "Respuesta con citas o abstención",
     when: "Cuando usted confirma el resumen de su póliza o hace una consulta.",
@@ -55,9 +60,11 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "exclusion_ai",
     name: "ExclusionAI",
-    title: "Exclusiones",
+    title: "Exclusiones de mi seguro",
+    description:
+      "Muestra los servicios no cubiertos, restricciones y periodos de espera.",
+    icon: "privacy",
     class: "internal",
-    use: "Consulta exclusiones y períodos de espera.",
     input: "Póliza y versión propias",
     output: "Respuesta con citas o abstención",
     when: "Cuando usted confirma el resumen de su póliza o hace una consulta.",
@@ -67,8 +74,10 @@ export const AGENTS: readonly AgentInfo[] = [
     id: "cost_advisor",
     name: "CostAdvisor",
     title: "Estimar costos",
+    description:
+      "Calcula cuánto podría cubrir el seguro y cuánto pagaría usted.",
+    icon: "calculator",
     class: "hybrid",
-    use: "Estima un gasto según los datos confirmados de su póliza.",
     input: "Monto, deducible, copago y límites de la póliza",
     output: "Estimación o datos faltantes",
     when: "Solo cuando usted pide una estimación.",
@@ -77,9 +86,10 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "claim_assistant",
     name: "ClaimAssistant",
-    title: "Orientar trámites",
+    title: "Orientación de trámites",
+    description: "Le guía en preautorizaciones, reembolsos y otros trámites.",
+    icon: "refund",
     class: "hybrid",
-    use: "Orienta sobre los siguientes pasos de un trámite propio.",
     input: "Tipo de trámite y póliza asociada",
     output: "Pasos con citas cuando existan",
     when: "Después de la revisión documental de un trámite, o cuando usted la pide.",
@@ -88,9 +98,10 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "document_check",
     name: "DocumentCheck",
-    title: "Revisar documentos",
+    title: "Revisar mis documentos",
+    description: "Verifica sus documentos y le indica qué falta.",
+    icon: "document",
     class: "internal",
-    use: "Indica qué documentos faltan para un trámite.",
     input: "Tipo de trámite y documentos entregados",
     output: "Lista de faltantes, sin aprobar el trámite",
     when: "Al crear un trámite, adjuntar un documento o cambiar su estado, y cuando usted lo pide.",
@@ -100,8 +111,9 @@ export const AGENTS: readonly AgentInfo[] = [
     id: "financial_insights",
     name: "FinancialInsights",
     title: "Mis finanzas",
+    description: "Analiza sus gastos, reembolsos y montos pendientes.",
+    icon: "finance",
     class: "internal",
-    use: "Control de gastos y reembolsos: resume sus movimientos de gastos registrados.",
     input: "Sus gastos y filtros de período",
     output: "Resumen de datos propios o aviso de falta de datos",
     when: "Cuando usted pide el resumen de sus gastos.",
@@ -110,41 +122,24 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "seguro_chat",
     name: "SeguroChat",
-    title: "SeguroChat",
+    title: "Asistente de seguros",
+    description: "Responde sus preguntas y le orienta en todo momento.",
+    icon: "copilot",
     class: "conversational",
-    use: "Responde preguntas sobre una póliza propia.",
     input: "Pregunta y póliza seleccionada",
     output: "Respuesta con citas o abstención",
     when: "Cada vez que usted envía una consulta.",
   },
 ];
 
-export const AGENT_GROUPS: readonly {
-  class: AgentClass;
-  title: string;
-  description: string;
-}[] = [
-  {
-    class: "internal",
-    title: "Motores internos",
-    description:
-      "El sistema los activa dentro de sus procesos de póliza, trámites o finanzas.",
-  },
-  {
-    class: "hybrid",
-    title: "Híbridos guiados",
-    description:
-      "Usted aporta o confirma el contexto; los cálculos y validaciones los controla el sistema.",
-  },
-  {
-    class: "conversational",
-    title: "Conversacional",
-    description: "Usted inicia cada consulta desde la conversación.",
-  },
-];
-
 export const AGENTS_PATH = "/asegurado/agentes";
 export const CHAT_PATH = "/asegurado/copilot";
+export const OPEN_FLOATING_CHAT_EVENT = "seguria:open-floating-chat";
+export const AI_BADGE_LABEL = "✨ IA";
+/** Avisos que informan de una tarea ejecutada por un agente. */
+export const NOTIFICATION_AGENT: Partial<Record<string, AgentId>> = {
+  policy_processed: "policy_reader",
+};
 
 /** SeguroChat no tiene página propia: su pantalla es la conversación. */
 export const agentPath = (id: AgentId) =>

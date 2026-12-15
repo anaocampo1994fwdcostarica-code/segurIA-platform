@@ -14,7 +14,7 @@ export default function AgentPage() {
   return (
     <div className="insurance-page phase-page">
       <p className="private-portal__eyebrow">
-        <Link to={AGENTS_PATH}>Catálogo de agentes</Link>
+        <Link to={AGENTS_PATH}>Asistentes de IA</Link>
       </p>
       <AgentWorkspace key={agent.id} agent={agent} />
     </div>

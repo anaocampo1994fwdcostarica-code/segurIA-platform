@@ -1,7 +1,10 @@
 // Módulos del menú lateral por rol, agrupados. Solo presentación: las rutas las definen
 // roleRoutes/AppRoutes y las protege RequireRole.
 import type { UserRole } from "../../types/auth";
+develop
+import { AGENTS_PATH, AI_BADGE_LABEL } from "../agents/catalog";
 import { AGENTS, AGENTS_PATH, CHAT_PATH, agentPath } from "../agents/catalog";
+main
 import type { IconName } from "./Icon";
 
 export interface NavItem {
@@ -15,6 +18,7 @@ export interface NavItem {
     /** Texto secundario junto a la etiqueta (p. ej. el nombre técnico del agente). */
     hint?: string;
   })[];
+  badge?: string;
 }
 
 export interface NavGroup {
@@ -31,19 +35,6 @@ const home = (to: string): NavItem => ({
   ...item(to, "Inicio", "home"),
   end: true,
 });
-
-const agentsMenu: NavItem = {
-  ...item(AGENTS_PATH, "Agentes IA", "copilot"),
-  children: [
-    { to: AGENTS_PATH, label: "Catálogo de agentes", end: true },
-    ...AGENTS.map((agent) => ({
-      to: agentPath(agent.id),
-      label: agent.title,
-      // Sin texto secundario cuando el nombre corto ya es el técnico (SeguroChat).
-      hint: agent.title === agent.name ? undefined : agent.name,
-    })),
-  ],
-};
 
 /** Módulos fijos junto a la cuenta: siempre visibles aunque la lista se desplace. */
 export const PINNED: Readonly<Partial<Record<UserRole, readonly NavItem[]>>> =
@@ -82,8 +73,15 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     {
       title: "Orientación",
       items: [
+        develop
+        {
+          ...item(AGENTS_PATH, "Asistentes de IA", "sparkles"),
+          badge: AI_BADGE_LABEL,
+        },
+
         agentsMenu,
         item(CHAT_PATH, "SeguroChat", "copilot"),
+    main
         item("/asegurado/conocimiento", "Centro de ayuda", "knowledge"),
       ],
     },
