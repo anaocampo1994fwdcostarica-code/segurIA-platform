@@ -31,21 +31,10 @@ const BASE = "/api/ai/policies/p%201/versions/v1";
 
 it("usa 90 s y envía Bearer en las llamadas que consumen IA", async () => {
   await ai.analyzePolicy("t", target, true);
-  await ai.askQuestion("t", "exclusions", { ...target, question: "hola?" });
-  await ai.adviseCost("t", {
-    ...target,
-    currency: "USD",
-    amount: "1",
-    deductible: "0",
-  });
-  await ai.checkDocuments("t", { ...target, procedureType: "reimbursement" });
   await ai.sendMessage("t", "c1", "hola");
-  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(5).fill(90_000));
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(2).fill(90_000));
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
     `${BASE}/analysis`,
-    "/api/ai/exclusions",
-    "/api/ai/cost-advisor",
-    "/api/ai/document-check",
     "/api/ai/conversations/c1/messages",
   ]);
   expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({
@@ -58,10 +47,9 @@ it("usa 90 s y envía Bearer en las llamadas que consumen IA", async () => {
 it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
   await ai.getAiConsent("t");
   await ai.setAiConsent("t", "revoked");
-  await ai.getAgents("t");
   await ai.listInteractions("t");
   await ai.getAnalysis("t", target);
-  await ai.confirmAnalysis("t", target);
+  await ai.confirmAnalysis("t", target, "clause-1");
   await ai.getPolicyPage("t", target, 3);
   await ai.listConversations("t");
   await ai.createConversation("t", target);
@@ -71,7 +59,6 @@ it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
   ).toEqual([
     "GET /api/privacy/consents/ai_processing",
     "PUT /api/privacy/consents/ai_processing",
-    "GET /api/ai/agents",
     "GET /api/ai/interactions",
     `GET ${BASE}/analysis`,
     `POST ${BASE}/analysis/confirm`,
@@ -80,6 +67,12 @@ it("llama las rutas de consulta, consentimiento y conversaciones", async () => {
     "POST /api/ai/conversations",
     "GET /api/ai/conversations/c1",
   ]);
+  const confirm = fetchMock.mock.calls.find(([url]) =>
+    String(url).endsWith("/analysis/confirm"),
+  );
+  expect(JSON.parse(String(confirm?.[1].body))).toEqual({
+    clauseId: "clause-1",
+  });
 });
 
 it("elimina una conversación aceptando 204 sin cuerpo", async () => {
@@ -111,5 +104,23 @@ it("separa las rutas de Knowledge por alcance", async () => {
     "/api/admin/knowledge",
     "/api/organizations/current/knowledge",
     "/api/admin/knowledge/a1/publish",
+  ]);
+});
+
+it("consulta y elimina la memoria propia de los agentes", async () => {
+  await ai.listMemories("t");
+  fetchMock.mockResolvedValue({
+    ok: true,
+    status: 204,
+    headers: new Headers(),
+  });
+  await ai.deleteMemory("t", "m 1");
+  await ai.deleteAllMemories("t");
+  expect(
+    fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`),
+  ).toEqual([
+    "GET /api/ai/memory",
+    "DELETE /api/ai/memory/m%201",
+    "DELETE /api/ai/memory",
   ]);
 });

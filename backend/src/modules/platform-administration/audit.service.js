@@ -28,6 +28,9 @@ const ACTIONS = Object.freeze([
   'account.deletion.failed',
   'account.deletion.completed',
   'account.deletion.notice',
+  'catalog.item_created',
+  'catalog.item_updated',
+  'document.consolidated',
 ]);
 const OUTCOMES = Object.freeze(['success', 'denied', 'failure']);
 
@@ -70,6 +73,20 @@ async function list({ action, outcome, actorId, from, to, page, pageSize }) {
     }),
   };
   const { rows, count } = await AuditLog.findAndCountAll({
+    // Lista explícita: una columna nueva no se publica sin decidirlo.
+    attributes: [
+      'id',
+      'occurredAt',
+      'actorUserId',
+      'actorRole',
+      'action',
+      'outcome',
+      'resourceType',
+      'resourceId',
+      'organizationId',
+      'correlationId',
+      'detailCode',
+    ],
     where,
     order: [
       ['occurredAt', 'DESC'],

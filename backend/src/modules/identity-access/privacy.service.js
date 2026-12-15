@@ -18,10 +18,12 @@ const { ownerScope } = require('../../shared/access/access-context');
 const { evaluateRegistrationVersions, findRegistrationVersions } = require('./legal-document.service');
 const policies = require('../insurance-policies/policy.service');
 const clauses = require('../insurance-policies/clause.service');
+const profile = require('./profile.service');
 const documents = require('../document-management/document.service');
 const claims = require('../claims-tracking/claims.service');
 const finance = require('../insurance-finance/finance.service');
 const interactions = require('../insurance-intelligence/interaction.service');
+const agentMemory = require('../insurance-intelligence/agent-memory.service');
 const conversations = require('../insurance-intelligence/chat.service');
 const notifications = require('../notifications/transactional.service');
 
@@ -117,24 +119,37 @@ async function getMyData(ctx) {
 /** Exportación portable (JSON). Mismo contenido que la consulta, con fecha de generación. */
 async function exportMyData(ctx, now = new Date()) {
   ownerScope(ctx);
-  const [core, ownPolicies, ownDocuments, ownClaims, ownExpenses, ownInteractions, ownConversations, ownNotices] =
-    await Promise.all([
-      getMyData(ctx),
-      policies.exportOwn(ctx),
-      documents.exportOwn(ctx),
-      claims.exportOwn(ctx),
-      finance.exportOwn(ctx),
-      interactions.exportOwn(ctx),
-      conversations.exportOwn(ctx),
-      notifications.exportOwn(ctx),
-    ]);
+  const [
+    core,
+    ownPolicies,
+    ownDocuments,
+    ownClaims,
+    ownExpenses,
+    ownInteractions,
+    ownConversations,
+    ownNotices,
+    ownAgentMemory,
+    ownConsolidations,
+  ] = await Promise.all([
+    getMyData(ctx),
+    policies.exportOwn(ctx),
+    documents.exportOwn(ctx),
+    claims.exportOwn(ctx),
+    finance.exportOwn(ctx),
+    interactions.exportOwn(ctx),
+    conversations.exportOwn(ctx),
+    notifications.exportOwn(ctx),
+    agentMemory.exportOwn(ctx),
+    documents.exportOwnConsolidations(ctx),
+  ]);
   const policiesWithClauses = await Promise.all(
     ownPolicies.map(async (policy) => ({
       ...policy,
       versions: await Promise.all(
         policy.versions.map(async (version) => ({
           ...version,
-          clauses: await clauses.listForVersion(ctx, policy.id, version.id),
+          // Incluye el histórico (cláusulas sustituidas por reanálisis) con su estado.
+          clauses: await clauses.listForVersion(ctx, policy.id, version.id, { scope: 'all' }),
         })),
       ),
     })),
@@ -146,11 +161,13 @@ async function exportMyData(ctx, now = new Date()) {
     ...core,
     policies: policiesWithClauses,
     documents: ownDocuments,
+    documentConsolidations: ownConsolidations,
     claimTrackings: ownClaims,
     financialMovements: ownExpenses,
     aiInteractions: ownInteractions,
     conversations: ownConversations,
     notifications: ownNotices,
+    agentMemory: ownAgentMemory,
     exclusions: [
       'Credenciales, hashes de contraseñas, tokens y datos de terceros no forman parte de esta exportación.',
     ],
@@ -160,10 +177,7 @@ async function exportMyData(ctx, now = new Date()) {
 /** Rectificación: solo el nombre. El correo exige verificación y queda fuera de esta tarea. */
 async function rectifyMyData(ctx, { fullName }) {
   const account = await findOwnAccount(ctx);
-  // Solo cuentas activas: una petición en vuelo no puede restaurar el nombre tras la baja.
-  const [updated] = await User.update({ fullName }, { where: { id: account.id, status: 'active' } });
-  if (updated === 0) throw notFound();
-  await audit.record({ action: 'privacy.rectified' });
+  await profile.updateFullName(account.id, fullName);
   return serializeAccount({ ...account.get(), fullName });
 }
 

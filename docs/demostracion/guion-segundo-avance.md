@@ -8,9 +8,9 @@ La guía no contiene contraseñas, claves ni enlaces con token.
 | # | Requisito | Cómo comprobarlo |
 | - | --------- | ---------------- |
 | 1 | PostgreSQL 17 en ejecución | Servicio `postgresql-x64-17` activo |
-| 2 | `seguria_manual` con las 28 migraciones | `cd backend; npm run db:manual:migrate:status` |
+| 2 | `seguria_manual` con las 32 migraciones | `cd backend; npm run db:manual:migrate:status` |
 | 3 | Backend manual en `127.0.0.1:3001` | `cd backend; npm run manual` y `GET http://127.0.0.1:3001/api/ready` |
-| 4 | Frontend manual | `cd frontend; npm run dev:manual` → `http://localhost:5174` |
+| 4 | Frontend manual | `cd frontend; npm run dev:manual -- --port 5173 --strictPort` → `http://localhost:5173` |
 | 5 | PDF ficticio | `cd backend; node scripts/synthetic-policy-pdf.js <ruta.pdf>` |
 | 6 | Contraseñas a mano | Windows Credential Manager (ver §2); nunca en pantalla compartida |
 | 7 | Proveedores externos apagados | Ver §1.1 |
@@ -18,20 +18,27 @@ La guía no contiene contraseñas, claves ni enlaces con token.
 
 Antes del día de la presentación:
 
-- La migración `20261212000001` (R107) está aplicada solo en la base de pruebas. Aplíquela con
-  `npm run db:manual:migrate` tras hacer un respaldo, y reinicie el backend.
+- La migración `20261212000001` (R107) quedó aplicada en `seguria_manual` el 2026-12-08.
+- Ensayado el 2026-12-08 en navegador automatizado ([resultados](../auditoria/calidad/2026-12-08-ensayo-c08.md)).
+- El ensayo dejó datos sintéticos: póliza, reembolso, gasto y conversación del asegurado A, y
+  producto, proveedor, artículo y documento de la Aseguradora Norte.
+- Inicio de sesión cada 15 minutos: 30 por equipo (incluidos los correctos), 10 fallidos por equipo y
+  5 fallidos por cuenta. Reiniciar el backend reinicia los contadores.
+- Recargas de página: 30 cada 15 minutos por equipo (R131). Navegue con el menú; si la sesión no se
+  restaura tras muchas recargas, reinicie el backend manual.
+- Si Credential Manager responde `none`, está usando otra cuenta de Windows: ejecute los comandos
+  desde su PowerShell habitual.
 - `health` responde aunque el proceso sea antiguo: reinicie el backend tras actualizar el código.
 - El origen del navegador debe estar en `CORS_ALLOWED_ORIGINS` de `backend/.env.manual`.
 
 ### 1.1 IA y correo
 
 - **Correo:** `EMAIL_PROVIDER=disabled`. No se usa Resend.
-- **IA:** el entorno manual puede tener DeepSeek real configurado, con presupuesto acumulado
-  limitado. Por defecto, la demostración **no consume DeepSeek**: se muestran los resultados ya
-  guardados (historial de análisis y conversaciones). Para ejecutar un agente en vivo sin costo se
-  puede poner `LLM_PROVIDER=simulated` en `.env.manual` y reiniciar (las respuestas aparecen
-  identificadas como simuladas: dígalo). Usar DeepSeek en vivo es una decisión expresa de la
-  responsable.
+- **IA:** el 2026-12-08 el entorno manual está en `LLM_PROVIDER=simulated`: los agentes se ejecutan sin
+  costo y la interfaz lo identifica como simulado. Dígalo al presentar.
+
+**Atención:** si `.env.manual` cambiara a `LLM_PROVIDER=deepseek`, ejecutar cualquier agente consume
+presupuesto real. Usar DeepSeek en vivo es una decisión expresa de la responsable.
 
 ## 2. Cuentas sintéticas
 
@@ -39,10 +46,14 @@ Antes del día de la presentación:
 | ------ | --- | ------------ |
 | `asegurado.a@example.test` | Asegurado (principal) | — |
 | `asegurado.b@example.test` | Asegurado (prueba de aislamiento) | — |
-| `gestor.a@example.test` | Gestor | Aseguradora Ficticia Norte |
-| `gestor.b@example.test` | Gestor | Aseguradora Ficticia Sur |
-| `admin.plataforma@example.test` | Administrador | — |
+| `gestor.a@example.test` | Administrador de aseguradora | Aseguradora Altura |
+| `gestor.b@example.test` | Administrador de aseguradora | Aseguradora Brisanova |
+| `admin.plataforma@example.test` | Administrador de SegurIA | — |
 | `m16.a@example.test`, `m16.b@example.test` | Asegurados con avisos de automatización | — |
+
+Nombres visibles de demostración (ficticios; no representan clientes reales): Valeria Solís, Daniel Rojas,
+Andrés Vargas, Laura Méndez y Gabriel Navarro, en ese orden de cuentas A/B. Se aplican o revierten en
+`seguria_manual` con `npm run db:manual:identity -- status|apply|revert` (solo cambia nombres).
 
 Las cinco primeras tienen la contraseña en Windows Credential Manager; se copia sin mostrarla:
 
@@ -65,6 +76,14 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 | 6–8 | Gestor A | Productos, proveedores, Knowledge, estadísticas | Solo Norte y cifras agregadas |
 | 8–10 | Admin | Indicadores, estado técnico, auditoría, automatizaciones | Metadatos sin contenido privado |
 
+## 3 bis. Demostración de agentes (5 minutos, simulado)
+
+Seguir `docs/arquitectura/23-motor-de-agentes.md` §8: modelo (simulador, señalado en pantalla),
+herramientas, memoria entre sesiones y bucle con motivo de parada. Cerrar mostrando la memoria del Asistente en Privacidad (antes «Memoria de los
+agentes») y `cd backend; npm run eval -- --cases=SC-03,COV-08` (usa solo `seguria_test`).
+
+**Guion de defensa por procesos de negocio** (póliza → coberturas y exclusiones, trámite → revisión documental, Finanzas, estimación, Asistente, panel del motor y revocación; ADR 0034): [guion-defensa-motor-interno.md](guion-defensa-motor-interno.md). En esta versión la sección «Agentes IA» ya no existe; la memoria del Asistente está en Privacidad.
+
 ## 4. Versión completa (30 minutos)
 
 ### 4.1 Asegurado
@@ -81,16 +100,16 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 | Reembolsos | `/asegurado/reembolsos` | Registrar un trámite externo y sus montos | Pendiente = solicitado − recibido − no reconocido |
 | Finanzas | `/asegurado/finanzas` | Revisar totales y tendencias | Cálculo determinista |
 | Asistencia | `/asegurado/asistencia`, `/asegurado/proveedores` | Elegir ramo | Guías y contactos con fuente y fecha; 9-1-1 en emergencias |
-| Knowledge | `/asegurado/conocimiento` | Buscar | Fuentes fechadas |
+| Knowledge | `/asegurado/conocimiento` | Filtrar por tipo y leer un artículo | Fuentes fechadas |
 | Notificaciones | `/asegurado/notificaciones` | Marcar leída; preferencias | Estados de lectura y entrega |
 | Privacidad | `/asegurado/privacidad` | Consultar datos y solicitudes | Política versionada y solicitudes propias |
-| Baja | `/cuenta/eliminar` | **Solo con la cuenta desechable**: reautenticar y eliminar | `/cuenta-eliminada`; ya no puede entrar |
+| Baja | Mi cuenta → Seguridad y privacidad (`/cuenta/eliminar`) | **Solo con la cuenta desechable**: reautenticar y eliminar | `/cuenta-eliminada`; ya no puede entrar |
 
-### 4.2 Gestor de aseguradora
+### 4.2 Administrador de aseguradora
 
 | Paso | Ruta | Resultado esperado |
 | ---- | ---- | ------------------ |
-| Panel y estadísticas | `/aseguradora` | Cifras agregadas, sin personas |
+| Panel y estadísticas | `/aseguradora` | Totales institucionales; las estadísticas de titulares se ocultan con menos de cinco |
 | Productos | `/aseguradora/productos` | Fichas de su organización; no emite pólizas |
 | Proveedores y contactos | `/aseguradora/proveedores` | Fuente y fecha obligatorias |
 | Documentos institucionales | `/aseguradora/documentos` | Solo institucionales |
@@ -102,7 +121,10 @@ Las cuentas `m16.*` no están en ese gestor: úselas solo si conserva su contras
 | Paso | Ruta | Resultado esperado |
 | ---- | ---- | ------------------ |
 | Indicadores | `/admin` | Totales agregados |
-| Estado técnico | `/admin` | Base, proveedor IA configurado, correo, n8n y consumo informativo |
+| Estado técnico | `/admin` | Base, modos configurados y consumo informativo |
+| Integraciones (RF-26) | `/admin` → Integraciones | DeepSeek, Resend y n8n: deshabilitado, simulado o sin evidencia; último error saneado, filtros y páginas |
+| Perfil (RF-15) | `/admin/perfil` (también `/asegurado/perfil` y `/aseguradora/perfil`) | Cambiar el nombre de una cuenta desechable; la cabecera se actualiza |
+| Entrega de avisos (RF-14) | `/asegurado/notificaciones` | Cada aviso indica el estado de su correo; «aceptado» no es «entregado» |
 | Organizaciones | `/admin` | Crear una organización ficticia; activar/desactivar |
 | Usuarios | `/admin` → Asignación de acceso | Buscar por correo y asignar asegurado o gestor; se revocan sus sesiones. **No** se puede conceder administrador |
 | Privacidad | `/admin` → Solicitudes | Cambiar el estado de una solicitud sintética |
@@ -114,11 +136,13 @@ Para cambiar el acceso en vivo use la cuenta desechable, no una principal.
 
 ### 4.4 Captura manual de verificación (sin correo)
 
-Requiere `MANUAL_CAPTURE_ENABLED=true`, la clave de operador y el destinatario autorizado en
-`.env.manual`. Se llama a `POST http://127.0.0.1:3001/__manual/capture/verification` con la clave
-en el encabezado `Authorization`, sin `Origin` y **fuera de la pantalla compartida** (contrato en
-`docs/arquitectura/20-preparacion-frontend-registro-verificacion.md`). Si no está preparada, muestre
-el registro y continúe con `asegurado.a`.
+Disponible con el entorno habitual en `http://localhost:5173`. Requiere en `.env.manual`:
+`MANUAL_CAPTURE_ENABLED=true`, la clave de operador, `APP_PUBLIC_URL=http://localhost:5173` y el
+destinatario sintético `@example.test` exacto en `MANUAL_CAPTURE_RECIPIENTS`; reiniciar el 3001. Se
+llama a `POST http://127.0.0.1:3001/__manual/capture/verification` con la clave en `Authorization`,
+sin `Origin` y **fuera de la pantalla compartida**. El enlace se entrega una sola vez. Al terminar,
+volver a `MANUAL_CAPTURE_ENABLED=false`. Validado el 2026-12-08 en navegador automatizado
+(registro, consentimientos, verificación, rechazo de enlaces inválidos, vencidos y reutilizados).
 
 ## 5. Demostraciones negativas
 
@@ -141,7 +165,7 @@ La prueba de escalamiento usa `seguria_test`, no la base de la demostración.
 
 | Problema | Respuesta |
 | -------- | --------- |
-| El frontend no carga | Verificar puerto 5174 libre; reiniciar `npm run dev:manual` |
+| El frontend no carga | Verificar puerto 5173 libre; reiniciar con el comando del §1 |
 | `/api/ready` devuelve 503 | Revisar el servicio PostgreSQL |
 | «No autorizado» al registrar | Revisar `CORS_ALLOWED_ORIGINS` y usar el mismo nombre de host |
 | El login falla tras actualizar | Faltan migraciones en `seguria_manual` |

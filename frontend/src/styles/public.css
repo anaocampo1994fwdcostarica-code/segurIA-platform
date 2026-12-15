@@ -1325,3 +1325,52 @@ section[id] {
     width: 100%;
   }
 }
+
+/* Cabecera pública con sesión: mismos botones aprobados, sin cambiar el resto de la landing. */
+.home-navigation__logout,
+.home-header__retry {
+  min-height: 2.5rem;
+  padding: 0.65rem 1rem;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.home-navigation__logout:hover,
+.home-header__retry:hover {
+  color: var(--color-heading);
+  background: var(--color-accent-surface);
+}
+.home-navigation__checking {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+.home-header__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  color: var(--color-heading);
+  background: var(--color-info-surface);
+  font-size: 0.875rem;
+  text-align: center;
+}
+@media (max-width: 48rem) {
+  .home-navigation__logout {
+    width: 100%;
+  }
+}
+
+/* Sección enfocada al llegar por un enlace: no es un control. */
+[data-route-target]:focus {
+  outline: none;
+}

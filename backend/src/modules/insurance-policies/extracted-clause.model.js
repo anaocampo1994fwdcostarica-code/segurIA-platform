@@ -24,6 +24,8 @@ module.exports = (sequelize) => {
       amount: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
       currency: { type: DataTypes.STRING(3), allowNull: true },
       confirmedAt: { type: DataTypes.DATE, allowNull: true },
+      // ADR 0033: no nulo = cláusula sustituida por un reanálisis confirmado (histórico, no vigente).
+      supersededAt: { type: DataTypes.DATE, allowNull: true },
     },
     { sequelize, modelName: 'ExtractedClause', tableName: 'extracted_clauses', underscored: true },
   );

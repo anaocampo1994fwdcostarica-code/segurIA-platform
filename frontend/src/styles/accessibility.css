@@ -308,6 +308,11 @@ html[data-a11y-motion="reduced"] .a11y-button:hover {
   }
 }
 
+/* Pantallas sin pie ni portal (404, estado técnico): espacio para el botón flotante. */
+.page {
+  padding-bottom: 6rem;
+}
+
 @media (max-width: 40rem) {
   .a11y-button {
     right: max(16px, env(safe-area-inset-right));
@@ -409,6 +414,17 @@ html[data-a11y-theme="dark"] .home-brand .ds-logo {
   padding: 0.25rem 0.5rem;
   background: #fff;
   border-radius: var(--radius-sm);
+}
+html[data-a11y-theme="dark"]
+  :is(.auth-card__brand, .auth-preview__header)
+  .ds-logo {
+  padding: 0.25rem 0.5rem;
+  background: #fff;
+  border-radius: var(--radius-sm);
+}
+/* En oscuro el color de error es claro: el texto del botón peligroso pasa a oscuro. */
+html[data-a11y-theme="dark"] .ds-button--danger {
+  color: #0a111e;
 }
 html[data-a11y-theme="dark"] .skip-link {
   border: 2px solid #fff;

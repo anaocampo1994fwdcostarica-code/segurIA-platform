@@ -208,3 +208,6 @@ html[data-a11y-fit~="sm"] .home-visual-card--primary,
 html[data-a11y-fit~="sm"] .home-visual-card--secondary {
   width: 100%;
 }
+html[data-a11y-fit~="md"] .home-navigation__logout {
+  width: 100%;
+}

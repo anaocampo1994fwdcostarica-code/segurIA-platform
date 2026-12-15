@@ -1,0 +1,98 @@
+// Dibujo del gráfico (Recharts), cargado aparte para no engordar el resto del portal.
+// Los números solo sirven para dibujar: los importes visibles salen del texto del backend.
+import {
+  Bar,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { formatMoney } from "../../utils/format";
+import type { Currency, TrendPoint } from "./trendData";
+
+const SERIES = {
+  providerPaid: "Gastos médicos (pagado al proveedor)",
+  received: "Reembolsos recibidos",
+  outOfPocket: "Gasto de bolsillo",
+};
+
+const plot = (value: string | null) => (value === null ? null : Number(value));
+
+export default function TrendChart({
+  points,
+  currency,
+  showOutOfPocket,
+  width,
+}: {
+  points: TrendPoint[];
+  currency: Currency;
+  showOutOfPocket: boolean;
+  width: number;
+}) {
+  const data = points.map((point) => ({
+    label: point.label,
+    providerPaid: plot(point.providerPaid),
+    received: plot(point.received),
+    outOfPocket: plot(point.outOfPocket),
+  }));
+  const symbol = currency === "CRC" ? "₡" : "US$";
+  const tick = (value: number) => {
+    return `${symbol}${new Intl.NumberFormat("es-CR", {
+      maximumFractionDigits: 0,
+    }).format(value)}`;
+  };
+  return (
+    <ComposedChart
+      width={width}
+      height={240}
+      data={data}
+      margin={{ top: 8, right: 8, bottom: 0 }}
+    >
+      <CartesianGrid vertical={false} stroke="#e3e9ee" />
+      <XAxis dataKey="label" tickLine={false} fontSize={12} />
+      <YAxis
+        width={72}
+        tickLine={false}
+        axisLine={false}
+        fontSize={12}
+        tickFormatter={tick}
+      />
+      <Tooltip
+        formatter={(value) => formatMoney(Number(value).toFixed(2), currency)}
+      />
+      <Legend
+        iconSize={12}
+        wrapperStyle={{ fontSize: "0.8125rem" }}
+        formatter={(value) => <span className="dash-legend">{value}</span>}
+      />
+      <Bar
+        dataKey="providerPaid"
+        name={SERIES.providerPaid}
+        fill="#07075c"
+        maxBarSize={22}
+        isAnimationActive={false}
+      />
+      <Bar
+        dataKey="received"
+        name={SERIES.received}
+        fill="#00b4d4"
+        maxBarSize={22}
+        isAnimationActive={false}
+      />
+      {showOutOfPocket && (
+        <Line
+          dataKey="outOfPocket"
+          name={SERIES.outOfPocket}
+          stroke="#0077aa"
+          strokeWidth={2}
+          dot={{ r: 4, fill: "#ffffff" }}
+          connectNulls={false}
+          isAnimationActive={false}
+        />
+      )}
+    </ComposedChart>
+  );
+}

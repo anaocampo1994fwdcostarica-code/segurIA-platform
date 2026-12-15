@@ -83,15 +83,17 @@ flowchart LR
 
 ---
 
-## 5. Trazabilidad de los 16 módulos
+## 5. Trazabilidad de los módulos base y de soporte
+
+El anteproyecto organiza el alcance de producto en M01–M12. La implementación del repositorio añade M13–M16 para privacidad transversal, portal institucional, administración de SegurIA e integraciones. Esta numeración ampliada organiza responsabilidades ya necesarias para los tres perfiles; no introduce un giro a operaciones empresariales para corredurías. Ver `docs/estrategia/alcance-funcional-v1.md`.
 
 | Módulo                           | Contexto responsable                   | Apoyo                                    | Roles                                                             | Agente IA                      | n8n   |
 | -------------------------------- | -------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------- | ------------------------------ | ----- |
 | M01 Dashboard inteligente        | `dashboard`                            | policies, claims, finance, notifications | Asegurado                                                         | FinancialInsights              | —     |
 | M02 Mis seguros y pólizas        | insurance-policies                     | document-management                      | Asegurado                                                         | PolicyReader                   | WF1   |
 | M03 SegurIA Intelligence         | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | CoverageAI, ExclusionAI        | —     |
-| M04 SegurIA Copilot              | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | SeguroChat                     | —     |
-| M05 Agentes IA                   | insurance-intelligence                 | platform-administration                  | Asegurado, Admin                                                  | Los 8                          | —     |
+| M04 SegurIA Asistente             | insurance-intelligence                 | policies, knowledge                      | Asegurado                                                         | SeguroChat                     | —     |
+| M05 Agentes IA (catálogo del asegurado y panel de administración) | insurance-intelligence                 | platform-administration                  | Asegurado, Admin                                        | Los 8                          | —     |
 | M06 SegurIA Asistencia           | assistance                             | knowledge, organizations                 | Asegurado                                                         | —                              | —     |
 | M07 Reembolsos e indemnizaciones | claims-tracking                        | documents, notifications                 | Asegurado                                                         | ClaimAssistant, DocumentCheck  | WF2   |
 | M08 SegurIA Finance              | insurance-finance                      | policies, claims                         | Asegurado                                                         | CostAdvisor, FinancialInsights | —     |
@@ -303,35 +305,35 @@ erDiagram
 
 ### 10.1 Principios
 
-- Agente = **service especializado** que se ejecuta por petición. No es autónomo, no persiste, no tiene herramientas que escriban.
+- Agente = definición ejecutada por el **motor compartido**, activada por un **evento de negocio** (o por el mensaje del titular, en el Asistente; ADR 0034, aceptado el 2026-12-09 por autorización expresa de la responsable, `28-motor-interno-de-agentes.md`): el modelo elige herramientas de solo lectura en un ciclo acotado, con memoria (ADR 0032, `23-motor-de-agentes.md`). La ejecución de los eventos es posterior a la respuesta, persistente (`agent_events`, `agent_jobs`), acotada y recuperable (reconciliador y arrendamiento con fencing). No hay demonios, temporizadores propios ni procesos autónomos sin evento.
 - `deepseek.service.js` es la **única** puerta a DeepSeek (`LLM_PROVIDER` como configuración, sin otros proveedores).
-- Prompts versionados en `prompts/`; salidas validadas con Zod en `schemas/`.
+- Instrucciones versionadas y salidas validadas con Zod.
 - El texto de los PDF es **dato, nunca instrucción**.
-- Selección de contexto simple: pólizas del usuario + tipo de cláusula + búsqueda de texto completo nativa de PostgreSQL. **Sin embeddings, bases vectoriales, RAG avanzado, MCP ni agentes persistentes.**
+- Selección de contexto simple: pólizas del usuario + tipo de cláusula + búsqueda de texto completo nativa de PostgreSQL. **Sin embeddings, bases vectoriales, RAG avanzado, MCP ni agentes que permanezcan en ejecución.** La memoria persistente del ADR 0032 no implica ejecución permanente.
 
 ### 10.2 Los ocho agentes
 
 | Agente            | Disparador               | Entrada                                                                   | Límite                                                     |
 | ----------------- | ------------------------ | ------------------------------------------------------------------------- | ---------------------------------------------------------- |
-| PolicyReader      | WF1 tras subir la póliza | Texto extraído del PDF                                                    | Resultado en `needs_review` hasta confirmación del usuario |
-| CoverageAI        | Pregunta                 | Cláusulas de cobertura autorizadas                                        | No garantiza coberturas                                    |
-| ExclusionAI       | Pregunta                 | Exclusiones autorizadas                                                   | No decide                                                  |
-| CostAdvisor       | Vista de costos          | **Resultado de `insurance-finance`**                                      | No calcula                                                 |
-| ClaimAssistant    | Seguimiento propio       | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos                 |
-| DocumentCheck     | Checklist                | **Metadatos** (categoría, fecha), no contenido médico                     | Orienta; no aprueba documentos ni trámites                 |
-| FinancialInsights | Finance propio           | Agregados deterministas por moneda y periodo                              | No calcula ni suma monedas distintas                       |
-| SeguroChat        | Copilot                  | Cláusulas + Knowledge autorizados                                         | No asesora ni vende                                        |
+| PolicyReader      | Póliza o versión incorporada (evento interno) | Texto extraído del PDF                                                    | Resultado en `needs_review` hasta confirmación del usuario |
+| CoverageAI        | Análisis confirmado      | Cláusulas de cobertura autorizadas                                        | No garantiza coberturas                                    |
+| ExclusionAI       | Análisis confirmado      | Exclusiones autorizadas                                                   | No decide                                                  |
+| CostAdvisor       | Estimación solicitada    | **Resultado de `insurance-finance`**                                      | No calcula                                                 |
+| ClaimAssistant    | Tras DocumentCheck (trámite) | Cláusulas/requisitos confirmados y fuentes verificadas; citas comprobadas | No decide elegibilidad ni aprueba reclamos                 |
+| DocumentCheck     | Trámite creado, documento asociado o estado cambiado | **Metadatos** (categoría, fecha), no contenido médico                     | Orienta; no aprueba documentos ni trámites                 |
+| FinancialInsights | Análisis financiero solicitado | Agregados deterministas por moneda y periodo                              | No calcula ni suma monedas distintas                       |
+| SeguroChat        | Mensaje del titular      | Cláusulas + Knowledge autorizados                                         | No asesora ni vende                                        |
 
 ### 10.3 Flujo común
 
 1. Validar entrada (Zod), autenticación, rate limit y consentimiento `ai_processing`.
-2. `context-builder` selecciona **solo** fuentes que el `AccessContext` puede leer.
+2. El motor ofrece herramientas que alcanzan **solo** las fuentes que el `AccessContext` puede leer; el modelo decide cuáles consultar.
 3. Minimizar: sin nombres, cédulas ni números de póliza.
-4. `deepseek.service` solicita JSON.
+4. `deepseek.service` pide una decisión (llamada a función); se repite hasta finalizar o llegar a un límite.
 5. Validar la salida con Zod.
 6. Validar citas: **existencia · autorización · versión · correspondencia** del fragmento con la evidencia.
 7. Bloquear lenguaje de aprobación, garantía o diagnóstico; descartar cifras no provenientes de finance.
-8. Guardar `ai_interactions` / `ai_citations`; responder o devolver "información insuficiente".
+8. Guardar `ai_interactions` / `ai_citations`, la traza `agent_runs` y, si procede, `agent_memories`; responder o devolver "información insuficiente".
 
 > Zod y la validación de citas **reducen el riesgo** de respuestas mal formadas o sin respaldo. **No garantizan** interpretaciones correctas. Por eso se muestran las citas, se diferencian hechos de estimaciones y existe la respuesta de información insuficiente.
 
@@ -433,7 +435,7 @@ credenciales privadas; las pruebas de integración se ejecutan en serie y usan
 exclusivamente `seguria_test`. Los umbrales de cobertura son 80% para
 statements, branches, functions y lines (ADR 0016).
 
-Fuera del alcance: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (inicialmente), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios.
+Fuera del alcance actual: los 12 temas complementarios de investigación de FWD, MCP, RAG avanzado, embeddings, bases vectoriales, agentes persistentes, modelos locales, voz en tiempo real, WhatsApp, múltiples proveedores de IA, OCR (reservado para una versión futura por ADR 0013), pagos, venta, cotización, emisión, intermediación, integraciones reales con aseguradoras y microservicios. La visión de alcance se resume en `docs/estrategia/alcance-funcional-v1.md`.
 
 # Alineación de privacidad y tratamiento de datos
 

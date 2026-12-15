@@ -15,7 +15,7 @@ const { encryptPolicyNumber } = require('../../src/shared/crypto/policy-number-c
 const { sign } = require('../../src/modules/notifications/automation-signature');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -30,6 +30,7 @@ const inDays = (days) =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Costa_Rica' }).format(new Date(Date.now() + days * 86_400_000));
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(models.sequelize, async (transaction) => {
     const people = await models.User.findAll({
       where: { email: { [Op.endsWith]: DOMAIN } },

@@ -17,21 +17,6 @@ export interface AiConsent {
   document: { version: string; content: string } | null;
   decidedAt: string | null;
 }
-/** "calculation": el resultado lo calcula el código; el modelo solo lo explica. */
-export type AgentKind = "model" | "calculation";
-export interface Agent {
-  id: string;
-  name: string;
-  available: boolean;
-  kind: AgentKind;
-}
-export interface AgentCatalogReply {
-  budgetAvailable?: boolean;
-  mode: AiMode;
-  provider: "deepseek" | "simulator" | null;
-  model: string | null;
-  agents: Agent[];
-}
 export interface Interaction {
   id: string;
   agent: string;
@@ -60,17 +45,121 @@ export interface Clause {
   amount: number | null;
   currency: string | null;
   confirmed: boolean;
+  /** Comprobación automática de la cita contra el texto de la página; no implica cobertura. */
+  quoteVerified: boolean;
+  /** Columnas de la tabla del PDF; null con modelo real o si el texto no venía en tabla. */
+  row: ClauseRow | null;
+}
+export interface ClauseRow {
+  name: string;
+  values: Array<{ label: string | null; value: string }>;
+}
+/** Dato leído de la portada de la póliza, con su página. */
+export type DocumentFact = { value: string; pageNumber: number } | null;
+export interface DocumentData {
+  insurer: DocumentFact;
+  product: DocumentFact;
+  /** Llega ya enmascarado. */
+  policyNumber: DocumentFact;
+  validity: DocumentFact;
+  premium?: DocumentFact;
+}
+export type SummaryTopic = "covers" | "you_pay" | "available" | "how_to_use";
+export interface SummaryItem {
+  /** Ausente en análisis antiguos. */
+  topic?: SummaryTopic;
+  statement: string;
+  pages: number[];
+  sources?: Array<{ pageNumber: number; quote: string }>;
 }
 export interface Analysis {
   status:
     "not_started" | "processing" | "needs_review" | "succeeded" | "failed";
+  /** Control interno de costo: no se muestra al asegurado. */
   attempts: number;
+  /** Máximo de intentos de análisis automático para este documento. */
+  attemptsLimit: number;
+  /** El documento ya no admite más análisis. */
+  attemptsExhausted: boolean;
+  /** `null` si el servidor no pudo leer el PDF. */
+  documentData?: DocumentData | null;
   errorCode: string | null;
   confirmed: boolean;
   policyVersion: { id: string; versionNumber: number };
-  mode: "simulated" | "live" | null;
-  summary: Array<{ statement: string; pages: number[] }>;
+  /** Origen del resultado guardado: simulador o modelo real; null si no hay registro. */
+  mode: "simulated" | "live" | "none" | null;
+  /** VersiÃ³n del lector registrada; permite detectar resultados extraÃ­dos por lectores anteriores. */
+  readerVersion: string | null;
+  readerStale: boolean;
+  /** Modelo que produjo el resultado; solo con mode "live" y si el servidor lo registró. */
+  model: string | null;
+  /** Cuándo se produjo el resultado guardado (ISO). */
+  analyzedAt: string | null;
+  summary: SummaryItem[];
   clauses: Clause[];
+  processing: {
+    totalPages: number;
+    pagesProcessed: number;
+    pagesWithoutText: number;
+    pagesPending: number;
+    pendingPageNumbers: number[];
+    segmentsProcessed: number;
+    totalSegments: number;
+    coverageStatus: "complete" | "partial";
+    coverageReason: string | null;
+  } | null;
+}
+/** Límite de un beneficio tal como lo dice el documento: usos, dinero o texto. */
+export interface BenefitLimit {
+  kind: "count" | "money" | "text";
+  text: string;
+  quantity?: number;
+  unit?: string;
+  period?: string;
+}
+export interface BenefitCoverage {
+  /** "policy_coinsurance" y "benefit_coinsurance" se derivan del coaseguro; no son un % propio. */
+  kind:
+    | "explicit"
+    | "benefit_coinsurance"
+    | "policy_coinsurance"
+    | "no_coinsurance"
+    | "no_cost";
+  percent: number | null;
+  outOfNetworkPercent?: number | null;
+  page?: number;
+  label: string | null;
+}
+export interface BenefitOverviewItem {
+  confirmation?: "confirmed" | "pending";
+  key: string;
+  name: string;
+  page: number;
+  section: "table" | "additional";
+  optional: boolean;
+  limit: BenefitLimit | null;
+  conditions: string[];
+  coverage: BenefitCoverage | null;
+  quote: string;
+  quoteVerified: boolean;
+  usage: {
+    benefitId: string | null;
+    registeredCount: number;
+    used: number | null;
+    available: number | null;
+  };
+}
+/** Beneficios leídos del PDF vigente (sin modelo, sin confirmar el análisis). */
+export interface BenefitOverview {
+  documentData: DocumentData | null;
+  policyCoinsurance: {
+    confirmation?: "confirmed" | "pending";
+    page: number;
+    quote: string;
+    inNetwork: number;
+    outOfNetwork: number;
+  } | null;
+  benefits: BenefitOverviewItem[];
 }
 export interface PolicyPage {
   pageNumber: number;
@@ -89,8 +178,16 @@ export interface Citation {
   sourceUrl: string | null;
   verifiedAt: string | null;
 }
+/** Respaldo de un punto en las respuestas deterministas; ausente en modelo e historial antiguo. */
+export type PointBasis =
+  | "contract_confirmed"
+  | "contract_pending"
+  | "institutional"
+  | "personal"
+  | "estimate";
 export interface CitedStatement {
   statement: string;
+  basis?: PointBasis;
   citations: Citation[];
 }
 export interface GroundedResult {
@@ -98,7 +195,50 @@ export interface GroundedResult {
   notFound: string[];
   needsConfirmation: string[];
 }
+/** Acción verificable ejecutada por un agente; nunca razonamiento del modelo. */
+export interface Activity {
+  tool: string;
+  label: string;
+  agent: string;
+}
+/** Cómo terminó la ejecución. Ausente sin llamada al modelo o en historial antiguo. */
+export type StopReason =
+  | "final"
+  | "clarification"
+  | "abstention"
+  | "step_limit"
+  | "tool_limit"
+  | "time_limit"
+  | "token_limit"
+  | "repetition_limit"
+  | "invalid_decisions";
+/** Valores con los que se ejecutó la herramienta de cálculo. */
+export interface CostScenario {
+  currency: "CRC" | "USD";
+  amount: string;
+  deductible: string;
+  copayPercent: number;
+  copayFixed: string;
+  limit: string | null;
+}
+/** Estimación determinista: la calcula el código, no el modelo. */
+export interface CostCalculation {
+  currency: string;
+  amount: string;
+  deductibleApplied: string;
+  copayApplied: string;
+  excessOverLimit: string;
+  estimatedInsurer: string;
+  estimatedOutOfPocket: string;
+}
 export interface Answer {
+  /** Ausente en mensajes antiguos del historial. */
+  activity?: Activity[];
+  stopReason?: StopReason;
+  /** Pregunta del agente al titular para poder responder. */
+  clarification?: string;
+  calculation?: CostCalculation;
+  scenario?: CostScenario;
   status: ReplyStatus;
   mode: ReplyMode;
   result: GroundedResult;
@@ -109,76 +249,48 @@ export interface Target {
   policyId: string;
   versionId: string;
 }
-export interface CostInput extends Target {
-  currency: "CRC" | "USD";
-  amount: string;
-  deductible: string;
-  copayPercent?: number;
-  copayFixed?: string;
-  limit?: string | null;
-}
-export interface CostReply {
-  calculation: {
-    currency: string;
-    amount: string;
-    deductibleApplied: string;
-    copayApplied: string;
-    excessOverLimit: string;
-    estimatedInsurer: string;
-    estimatedOutOfPocket: string;
-  };
-  status: ReplyStatus;
-  mode: ReplyMode;
-  explanation: string[];
-  citations: Citation[];
-  disclaimer: string;
-  errorCode?: string;
-  notice?: string;
-}
-
-export interface DocumentCheckInput extends Target {
-  procedureType: "reimbursement" | "indemnity";
-  items?: Array<{ requirementClauseId: string; documentId: string | null }>;
-}
-export interface Requirement {
-  requirementClauseId: string;
-  title: string;
-  pageNumber: number;
-  quote: string;
-}
-export interface DocumentCheckReply {
-  status: ReplyStatus;
-  mode: ReplyMode;
-  provided: Array<
-    Requirement & {
-      document: { id: string; category: string; createdAt: string };
-    }
-  >;
-  missing: Requirement[];
-  notes: CitedStatement[];
-  disclaimer: string;
-  errorCode?: string;
-  notice?: string;
-}
-
 export type ChatRoute =
   | "coverage_ai"
   | "exclusion_ai"
   | "cost_advisor"
   | "document_check"
   | "claim_assistant"
+  | "financial_insights"
   | "general";
 export interface Conversation extends Target {
   id: string;
   createdAt: string;
   updatedAt: string;
 }
+/** Respuesta resuelta localmente, sin modelo ni cuota (saludos, temas ajenos, datos de terceros). */
+export type LocalReplyKind = "social" | "out_of_scope" | "private_refusal";
 export interface ChatReply extends Answer {
   route: ChatRoute;
+  /** Presente solo en respuestas locales (sin trazas ni aviso). */
+  kind?: LocalReplyKind;
+  /** Respuesta directa: se muestra antes que los puntos. */
+  text?: string;
+  private?: boolean;
+  /** Pantalla de SegurIA relacionada con la respuesta. */
+  module?: { label: string; path: string };
 }
 export type ChatMessage =
   | { id: string; role: "user"; createdAt: string; text: string }
   | ({ id: string; role: "assistant"; createdAt: string } & ChatReply);
+
+/** Recuerdo que un agente guarda sobre el titular (contexto, no es evidencia). */
+export interface AgentMemory {
+  id: string;
+  agent: string;
+  type: string;
+  policyId: string | null;
+  policyVersionId: string | null;
+  claimTrackingId: string | null;
+  createdAt: string;
+  expiresAt: string;
+  valid: boolean;
+  content: { topics?: string[]; statements?: string[]; data?: object };
+}
 
 function call<T>(
   token: string,
@@ -203,13 +315,13 @@ export const getAiConsent = (token: string) => call<AiConsent>(token, CONSENT);
 export const setAiConsent = (token: string, decision: "granted" | "revoked") =>
   call<AiConsent>(token, CONSENT, "PUT", { decision });
 
-export const getAgents = (token: string) =>
-  call<AgentCatalogReply>(token, "/api/ai/agents");
 export const listInteractions = (token: string) =>
   call<{ interactions: Interaction[] }>(token, "/api/ai/interactions");
 
 export const getAnalysis = (token: string, target: Target) =>
   call<Analysis>(token, `${versionPath(target)}/analysis`);
+export const getBenefitOverview = (token: string, target: Target) =>
+  call<BenefitOverview>(token, `${versionPath(target)}/benefits`);
 export const analyzePolicy = (
   token: string,
   target: Target,
@@ -222,29 +334,42 @@ export const analyzePolicy = (
     { reprocess },
     AI_TIMEOUT_MS,
   );
-export const confirmAnalysis = (token: string, target: Target) =>
-  call<Analysis>(token, `${versionPath(target)}/analysis/confirm`, "POST", {});
+export const refreshPolicyAnalysis = (token: string, target: Target) =>
+  call<Analysis>(token, `${versionPath(target)}/analysis/refresh`, "POST", {});
+export const askCoverage = (token: string, target: Target, question: string) =>
+  call<Answer>(
+    token,
+    `${versionPath(target)}/coverage`,
+    "POST",
+    { question },
+    AI_TIMEOUT_MS,
+  );
+export const askExclusions = (
+  token: string,
+  target: Target,
+  question: string,
+) =>
+  call<Answer>(
+    token,
+    `${versionPath(target)}/exclusions`,
+    "POST",
+    { question },
+    AI_TIMEOUT_MS,
+  );
+/** `clauseId`: una cláusula que se tenía a la vista; si ya no está, el servidor responde 409. */
+export const confirmAnalysis = (
+  token: string,
+  target: Target,
+  clauseId?: string,
+) =>
+  call<Analysis>(token, `${versionPath(target)}/analysis/confirm`, "POST", {
+    clauseId,
+  });
 export const getPolicyPage = (
   token: string,
   target: Target,
   pageNumber: number,
 ) => call<PolicyPage>(token, `${versionPath(target)}/pages/${pageNumber}`);
-
-export const askQuestion = (
-  token: string,
-  kind: "coverage" | "exclusions",
-  input: Target & { question: string },
-) => call<Answer>(token, `/api/ai/${kind}`, "POST", input, AI_TIMEOUT_MS);
-export const adviseCost = (token: string, input: CostInput) =>
-  call<CostReply>(token, "/api/ai/cost-advisor", "POST", input, AI_TIMEOUT_MS);
-export const checkDocuments = (token: string, input: DocumentCheckInput) =>
-  call<DocumentCheckReply>(
-    token,
-    "/api/ai/document-check",
-    "POST",
-    input,
-    AI_TIMEOUT_MS,
-  );
 
 export const listConversations = (token: string) =>
   call<{ conversations: Conversation[] }>(token, "/api/ai/conversations");
@@ -274,3 +399,10 @@ export const sendMessage = (
   );
 export const deleteConversation = (token: string, conversationId: string) =>
   call<void>(token, `/api/ai/conversations/${id(conversationId)}`, "DELETE");
+
+export const listMemories = (token: string) =>
+  call<{ memories: AgentMemory[] }>(token, "/api/ai/memory");
+export const deleteMemory = (token: string, memoryId: string) =>
+  call<void>(token, `/api/ai/memory/${id(memoryId)}`, "DELETE");
+export const deleteAllMemories = (token: string) =>
+  call<void>(token, "/api/ai/memory", "DELETE");

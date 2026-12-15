@@ -13,8 +13,12 @@ const schema = z.object({
     )
     .pipe(z.array(z.string().url()).min(1)),
   RATE_LIMIT_WINDOW_MS: z.coerce.number().int().min(1000).max(86_400_000).default(900_000),
-  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).default(100),
+  RATE_LIMIT_MAX: z.coerce.number().int().min(1).max(10_000).optional(),
 });
+
+// Límite global por IP. El entorno manual (solo loopback) concentra en una IP el recorrido de los
+// tres perfiles y agotaba 100 peticiones en pocas pantallas; los demás entornos conservan 100.
+const DEFAULT_RATE_LIMIT_MAX = process.env.APP_ENV === 'manual' ? 1000 : 100;
 
 const result = schema.safeParse(process.env);
 if (!result.success) {
@@ -25,4 +29,8 @@ if (!result.success) {
 const trustProxy = parseTrustProxy(process.env.TRUST_PROXY, process.env.APP_ENV);
 if (trustProxy.problem) throw new Error(`Configuración de seguridad inválida: ${trustProxy.problem}`);
 
-module.exports = Object.freeze({ ...result.data, TRUST_PROXY: trustProxy.value });
+module.exports = Object.freeze({
+  ...result.data,
+  RATE_LIMIT_MAX: result.data.RATE_LIMIT_MAX ?? DEFAULT_RATE_LIMIT_MAX,
+  TRUST_PROXY: trustProxy.value,
+});

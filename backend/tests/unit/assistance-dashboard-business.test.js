@@ -1,6 +1,13 @@
 jest.mock('../../src/database/models', () => ({
   AssistanceContact: { findAll: jest.fn(), findOne: jest.fn(), create: jest.fn() },
-  AssistanceProvider: { findAll: jest.fn(), findOne: jest.fn(), create: jest.fn() },
+  AssistanceProvider: {
+    findAll: jest.fn(),
+    findOne: jest.fn(),
+    create: jest.fn(),
+    rawAttributes: {},
+    // El servicio comprueba si la migración del ramo ya está aplicada.
+    sequelize: { getQueryInterface: () => ({ describeTable: async () => ({ policy_type: {}, details: {} }) }) },
+  },
   sequelize: { query: jest.fn() },
 }));
 jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
@@ -9,9 +16,9 @@ jest.mock('../../src/modules/insurance-policies/policy.service', () => ({
   listProducts: jest.fn(),
 }));
 jest.mock('../../src/modules/document-management/document.service', () => ({ list: jest.fn() }));
-jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ list: jest.fn() }));
+jest.mock('../../src/modules/claims-tracking/claims.service', () => ({ list: jest.fn(), countByStatus: jest.fn() }));
+jest.mock('../../src/modules/document-management/document-library.service', () => ({ count: jest.fn() }));
 jest.mock('../../src/modules/insurance-finance/finance.service', () => ({ summary: jest.fn() }));
-jest.mock('../../src/modules/notifications/transactional.service', () => ({ listUnread: jest.fn() }));
 jest.mock('../../src/modules/knowledge/knowledge.service', () => ({ listVisible: jest.fn(), listManaged: jest.fn() }));
 jest.mock('../../src/modules/organizations/organization.service', () => ({ getActiveOrganization: jest.fn() }));
 jest.mock('../../src/modules/assistance/assistance.service', () => ({
@@ -24,8 +31,8 @@ const models = require('../../src/database/models');
 const policies = require('../../src/modules/insurance-policies/policy.service');
 const documents = require('../../src/modules/document-management/document.service');
 const claims = require('../../src/modules/claims-tracking/claims.service');
+const library = require('../../src/modules/document-management/document-library.service');
 const finance = require('../../src/modules/insurance-finance/finance.service');
-const notices = require('../../src/modules/notifications/transactional.service');
 const knowledge = require('../../src/modules/knowledge/knowledge.service');
 const organizations = require('../../src/modules/organizations/organization.service');
 const assistance = require('../../src/modules/assistance/assistance.service');
@@ -38,9 +45,22 @@ const manager = { userId: 'manager-a', role: 'insurer_manager', organizationId: 
 beforeEach(() => {
   jest.clearAllMocks();
   organizations.getActiveOrganization.mockResolvedValue({ id: 'org-a', name: 'Org', isActive: true });
+  library.count.mockResolvedValue(3);
+  claims.countByStatus.mockResolvedValue({ total: 1, byStatus: { in_review: 1 } });
 });
 
 describe('M06/M11: asistencia y directorio', () => {
+  test('solo incluye nombres de las organizaciones vinculadas y no consulta una solicitada ajena', async () => {
+    policies.listLinkedInsurers.mockResolvedValue(['org-a']);
+    models.AssistanceProvider.findAll.mockResolvedValue([{ id: 'provider-a', organizationId: 'org-a', contacts: [] }]);
+    const rows = await assistance.listPublicProviders(insured);
+    expect(rows[0]).toMatchObject({ organizationId: 'org-a', organizationName: 'Org' });
+    jest.clearAllMocks();
+    policies.listLinkedInsurers.mockResolvedValue(['org-a']);
+    await expect(assistance.listPublicProviders(insured, { organizationId: 'org-b' })).resolves.toEqual([]);
+    expect(models.AssistanceProvider.findAll).not.toHaveBeenCalled();
+    expect(organizations.getActiveOrganization).not.toHaveBeenCalled();
+  });
   test('sin organizaciones vinculadas no consulta ni revela proveedores', async () => {
     policies.listLinkedInsurers.mockResolvedValue([]);
     await expect(assistance.listPublicProviders(insured)).resolves.toEqual([]);
@@ -133,7 +153,14 @@ describe('M01: dashboard de solo lectura', () => {
   test('compone los servicios autorizados, separa finanzas y no invoca agentes', async () => {
     const now = new Date('2026-12-07T12:00:00.000Z');
     policies.list.mockResolvedValue([
-      { id: 'p1', status: 'active', currentVersion: { status: 'active' }, renewalDate: '2026-12-20' },
+      {
+        id: 'p1',
+        policyType: 'medical',
+        status: 'active',
+        insurerName: 'Altura',
+        currentVersion: { status: 'active' },
+        renewalDate: '2026-12-20',
+      },
     ]);
     documents.list.mockResolvedValue([{ id: 'd1' }]);
     claims.list.mockResolvedValue([
@@ -145,15 +172,44 @@ describe('M01: dashboard de solo lectura', () => {
         { currency: 'USD', expenses: '2.00' },
       ],
     });
-    notices.listUnread.mockResolvedValue([{ id: 'n1' }]);
     const result = await getInsuredDashboard(insured, now);
-    expect(result.notifications).toEqual({ available: true, items: [{ id: 'n1' }], reason: '' });
     expect(result.policies).toMatchObject({ active: 1, total: 1 });
+    expect(result.policies.upcomingRenewals[0]).toMatchObject({ id: 'p1', daysRemaining: 13, status: 'active' });
     expect(result.documents.total).toBe(1);
+    expect(result.library).toEqual({ total: 3 });
+    expect(result.claimsOverview).toEqual({ total: 1, byStatus: { in_review: 1 } });
     expect(result.claims.upcomingDeadlines).toHaveLength(1);
+    expect(result.quickLinks).toHaveLength(8);
+    expect(result).not.toHaveProperty('notifications');
     expect(result.finance.currencies.map((item) => item.currency)).toEqual(['CRC', 'USD']);
     expect(result.ai.automaticRequests).toBe(false);
     expect(finance.summary).toHaveBeenCalledWith(insured);
+  });
+
+  test('excluye pólizas vencidas y usa endDate cuando falta renewalDate', async () => {
+    const now = new Date('2026-12-07T12:00:00.000Z');
+    policies.list.mockResolvedValue([
+      { id: 'expired', status: 'active', endDate: '2026-12-06', currentVersion: { status: 'active' } },
+      {
+        id: 'ending',
+        policyType: 'medical',
+        status: 'active',
+        endDate: '2026-12-10',
+        renewalDate: null,
+        currentVersion: { status: 'active' },
+      },
+      { id: 'no-date', status: 'active', endDate: null, renewalDate: null, currentVersion: { status: 'active' } },
+    ]);
+    documents.list.mockResolvedValue([]);
+    claims.list.mockResolvedValue([]);
+    finance.summary.mockResolvedValue({ currencies: [] });
+    const result = await getInsuredDashboard(insured, now);
+    expect(result.policies.active).toBe(2);
+    expect(result.policies.missingRenewalDate).toBe(1);
+    expect(result.policies.upcomingRenewals).toMatchObject([
+      { id: 'ending', renewalDate: '2026-12-10', daysRemaining: 3, status: 'active' },
+    ]);
+    expect(result.policies.upcomingRenewals.some(({ id }) => id === 'expired')).toBe(false);
   });
 });
 

@@ -36,7 +36,12 @@ const accountKeySecret = crypto.randomBytes(32);
 const accountKey = (req) =>
   crypto.createHmac('sha256', accountKeySecret).update(String(req.body.email).trim().toLowerCase()).digest('hex');
 
-const loginIpLimiter = limiter({ limit: 10, code: 'LOGIN_RATE_LIMITED' });
+// Inicio de sesión, tres barreras por ventana de 15 minutos (iguales en todos los entornos):
+//   1. 30 solicitudes por IP, correctas o no: tope total de abuso y de coste de bcrypt.
+//   2. 10 intentos FALLIDOS por IP: fuerza bruta y rociado de contraseñas.
+//   3. 5 intentos FALLIDOS por cuenta, venga de la IP que venga.
+const loginIpTotalLimiter = limiter({ limit: 30, code: 'LOGIN_RATE_LIMITED' });
+const loginIpFailureLimiter = limiter({ limit: 10, code: 'LOGIN_RATE_LIMITED', skipSuccessfulRequests: true });
 // 5 intentos FALLIDOS por cuenta: los inicios de sesión correctos no cuentan.
 const loginAccountLimiter = limiter({
   limit: 5,
@@ -52,7 +57,14 @@ const sameOriginRequired = requireTrustedOrigin({ requireOrigin: true });
 const router = express.Router();
 router.use(cookieParser());
 
-router.post('/login', sameOriginOptional, loginIpLimiter, loginAccountLimiter, controller.login);
+router.post(
+  '/login',
+  sameOriginOptional,
+  loginIpTotalLimiter,
+  loginIpFailureLimiter,
+  loginAccountLimiter,
+  controller.login,
+);
 router.post('/refresh', sameOriginRequired, limiter({ limit: 30, code: 'REFRESH_RATE_LIMITED' }), controller.refresh);
 router.post('/logout', sameOriginRequired, limiter({ limit: 30, code: 'LOGOUT_RATE_LIMITED' }), controller.logout);
 router.get('/csrf', limiter({ limit: 30, code: 'CSRF_RATE_LIMITED' }), controller.csrf);

@@ -2,6 +2,8 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+import NotificationBell from "../src/components/private/NotificationBell";
+import { NotificationsProvider } from "../src/components/private/NotificationsProvider";
 import { AuthProvider } from "../src/auth/AuthContext";
 import RequireAuth from "../src/auth/RequireAuth";
 import RequireRole from "../src/auth/RequireRole";
@@ -72,7 +74,9 @@ function renderPage() {
   };
   render(
     <AuthContext.Provider value={value as never}>
-      <NotificationsPage />
+      <MemoryRouter>
+        <NotificationsPage />
+      </MemoryRouter>
     </AuthContext.Provider>,
   );
 }
@@ -121,7 +125,7 @@ describe("bandeja", () => {
     const heading = await screen.findByRole("heading", { name: unread.title });
     const item = within(heading.closest("li")!);
     expect(item.getByText("Sin leer")).toBeInTheDocument();
-    expect(item.getByText("Plazos de trámites")).toBeInTheDocument();
+    expect(item.getByText("Seguimiento de reembolsos")).toBeInTheDocument();
     expect(screen.getByText("Leída")).toBeInTheDocument();
 
     const button = screen.getByRole("button", { name: "Marcar como leída" });
@@ -236,6 +240,86 @@ describe("bandeja", () => {
   });
 });
 
+describe("enlaces y sincronía", () => {
+  it("enlaza el título solo con destino y lo marca como leído al abrirlo", async () => {
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({
+          notifications: [{ ...unread, href: "/asegurado/reembolsos" }, read],
+        }),
+      "POST /api/notifications/n-1/read": () =>
+        reply({ notification: { ...unread, readAt: unread.createdAt } }),
+    });
+    renderPage();
+    const link = await screen.findByRole("link", { name: unread.title });
+    expect(link).toHaveAttribute("href", "/asegurado/reembolsos");
+    expect(screen.queryByRole("link", { name: read.title })).toBeNull();
+    await userEvent.click(link);
+    expect(
+      fetchMock.mock.calls.filter(([url]) => url.endsWith("/n-1/read")),
+    ).toHaveLength(1);
+  });
+
+  it("marcar en la campanita actualiza la bandeja abierta y viceversa", async () => {
+    const second = { ...unread, id: "n-3", title: "Segundo aviso" };
+    const done = new Set<string>();
+    const mark = (item: AppNotification) => () => {
+      done.add(item.id);
+      return reply({ notification: { ...item, readAt: item.createdAt } });
+    };
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({
+          notifications: [unread, second].map((item) =>
+            done.has(item.id) ? { ...item, readAt: item.createdAt } : item,
+          ),
+        }),
+      "POST /api/notifications/n-1/read": mark(unread),
+      "POST /api/notifications/n-3/read": mark(second),
+    });
+    const value = {
+      authorized: async <T,>(operation: (token: string) => Promise<T>) =>
+        operation("synthetic-token"),
+    };
+    const user = userEvent.setup();
+    render(
+      <AuthContext.Provider value={value as never}>
+        <MemoryRouter>
+          <NotificationsProvider enabled>
+            <NotificationBell />
+            <NotificationsPage />
+          </NotificationsProvider>
+        </MemoryRouter>
+      </AuthContext.Provider>,
+    );
+    await screen.findByRole("heading", { name: unread.title });
+    await user.click(
+      await screen.findByRole("button", { name: "Notificaciones: 2 sin leer" }),
+    );
+    const panel = within(
+      screen.getByRole("region", { name: "Notificaciones recientes" }),
+    );
+    await user.click(
+      panel.getAllByRole("button", { name: "Marcar como leída" })[0]!,
+    );
+    // Campanita -> bandeja.
+    const inboxItem = (title: string) =>
+      screen.getByRole("heading", { name: title }).closest("li")!;
+    expect(
+      await within(inboxItem(unread.title)).findByText("Leída"),
+    ).toBeInTheDocument();
+    // Bandeja -> campanita.
+    await user.click(
+      within(inboxItem(second.title)).getByRole("button", {
+        name: "Marcar como leída",
+      }),
+    );
+    expect(
+      await screen.findByRole("button", { name: "Notificaciones" }),
+    ).toBeInTheDocument();
+  });
+});
+
 describe("preferencias de correo", () => {
   const box = (name: string) => screen.findByRole("checkbox", { name });
 
@@ -247,12 +331,12 @@ describe("preferencias de correo", () => {
         }),
     });
     renderPage();
-    const deadline = await box("Plazos de trámites");
+    const deadline = await box("Seguimiento de reembolsos");
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     for (const checkbox of screen.getAllByRole("checkbox"))
       expect(checkbox).not.toBeChecked();
     expect(
-      screen.getByText("El envío de correo todavía no está activado"),
+      screen.getByText("El correo puede estar deshabilitado en este entorno"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/nunca incluyen datos de salud, montos ni/),
@@ -260,7 +344,7 @@ describe("preferencias de correo", () => {
     await userEvent.click(deadline);
     expect(
       await screen.findByText(
-        "Preferencia guardada: correo de Plazos de trámites activado.",
+        "Preferencia guardada: correo de Seguimiento de reembolsos activado.",
       ),
     ).toBeInTheDocument();
     expect(deadline).toBeChecked();
@@ -276,7 +360,7 @@ describe("preferencias de correo", () => {
       "POST /api/notifications/preferences": () => pending.promise,
     });
     renderPage();
-    const renewal = await box("Renovación de pólizas");
+    const renewal = await box("Vencimiento de póliza");
     expect(renewal).toBeChecked();
     await userEvent.click(renewal);
     await userEvent.click(renewal);
@@ -353,8 +437,8 @@ describe("ruta y rol", () => {
       await screen.findByRole("heading", { name: "Notificaciones" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Notificaciones" }),
-    ).toHaveAttribute("aria-current", "page");
+      screen.getByRole("button", { name: /Notificaciones/ }),
+    ).toHaveAttribute("aria-expanded", "false");
     expect(screen.getAllByRole("main")).toHaveLength(1);
   });
 
@@ -388,7 +472,7 @@ describe("resumen del panel", () => {
   it("lista las sin leer y enlaza a la página", () => {
     renderSummary(true, [unread]);
     expect(screen.getByText(unread.title)).toBeInTheDocument();
-    expect(screen.getByText(/Plazos de trámites ·/)).toBeInTheDocument();
+    expect(screen.getByText(/Seguimiento de reembolsos ·/)).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: "Ver notificaciones" }),
     ).toHaveAttribute("href", "/asegurado/notificaciones");
@@ -404,5 +488,67 @@ describe("resumen del panel", () => {
   it("explica por qué no está disponible", () => {
     renderSummary(false, [], "No disponible.");
     expect(screen.getByRole("status")).toHaveTextContent("No disponible.");
+  });
+});
+
+describe("estado del correo (RF-14)", () => {
+  const withDelivery = (
+    id: string,
+    status: string,
+    reason: string | null = null,
+  ) => ({
+    ...unread,
+    id,
+    title: `Aviso ${id}`,
+    emailDelivery: { status, reason, updatedAt: null },
+  });
+
+  it.each([
+    ["pending", null, "Correo: Pendiente"],
+    [
+      "accepted",
+      null,
+      "Correo: Aceptado por el proveedor (entrega sin confirmar)",
+    ],
+    ["delivered", null, "Correo: Entrega confirmada"],
+    ["failed", null, "Correo: Fallido"],
+    ["unknown", null, "Correo: Estado desconocido"],
+    ["not_sent", null, "Correo: No enviado"],
+    ["not_sent", "not_requested", "no se solicitó correo"],
+    ["not_sent", "provider_disabled", "está deshabilitado"],
+    ["not_sent", "simulated", "envío simulado"],
+    ["not_sent", "preference_off", "preferencia de correo está desactivada"],
+    ["not_sent", "not_eligible", "no cumple las condiciones"],
+  ])("muestra %s (%s)", async (status, reason, text) => {
+    mockApi({
+      "GET /api/notifications": () =>
+        reply({ notifications: [withDelivery("e-1", status, reason)] }),
+    });
+    renderPage();
+    expect(await screen.findByText(text, { exact: false })).toBeInTheDocument();
+  });
+
+  it("marcar como leída conserva el estado del correo", async () => {
+    const item = withDelivery("n-1", "delivered");
+    item.emailDelivery.updatedAt = "2026-12-07T12:05:00.000Z" as never;
+    mockApi({
+      "GET /api/notifications": () => reply({ notifications: [item] }),
+      // Aun si la respuesta omitiera el campo, no se pierde.
+      "POST /api/notifications/n-1/read": () =>
+        reply({
+          notification: {
+            ...unread,
+            title: item.title,
+            readAt: item.createdAt,
+          },
+        }),
+    });
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(
+      await screen.findByRole("button", { name: "Marcar como leída" }),
+    );
+    await screen.findByText("Notificación marcada como leída.");
+    expect(screen.getByText(/Entrega confirmada/)).toBeInTheDocument();
   });
 });

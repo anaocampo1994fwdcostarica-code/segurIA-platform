@@ -1,4 +1,7 @@
 import PublicLayout from "../../components/public/PublicLayout";
+import PublicLink from "../../components/public/PublicLink";
+import { Button } from "../../components/design-system";
+import { usePublicCatalog } from "../../hooks/usePublicCatalog";
 
 const sections = [
   [
@@ -27,6 +30,47 @@ const sections = [
   ],
 ] as const;
 
+/** Enlace según el dato publicado: correo, sitio web o teléfono. */
+function contactHref(value: string) {
+  if (/^https?:\/\//i.test(value)) return value;
+  if (value.includes("@")) return `mailto:${value}`;
+  const phone = value.replace(/[^\d+]/g, "");
+  return phone.length >= 4 ? `tel:${phone}` : null;
+}
+
+function BusinessContact() {
+  const { items, failed, retry } = usePublicCatalog("public_contact");
+  if (failed)
+    return (
+      <div role="alert">
+        <p>No pudimos cargar el contacto comercial.</p>
+        <Button type="button" variant="secondary" onClick={retry}>
+          Reintentar
+        </Button>
+      </div>
+    );
+  if (items === null) return <p role="status">Cargando contacto…</p>;
+  if (items.length === 0)
+    return <p>Aún no hay un medio de contacto publicado.</p>;
+  const href = contactHref(items[0]!.value ?? "");
+  return (
+    <>
+      {items.map((item) => (
+        <p key={item.code}>
+          <strong>
+            {item.label}: {item.value}
+          </strong>
+        </p>
+      ))}
+      {href && (
+        <a className="ds-button ds-button--primary" href={href}>
+          Contactar
+        </a>
+      )}
+    </>
+  );
+}
+
 function BusinessSolutionsPage() {
   return (
     <PublicLayout>
@@ -36,9 +80,9 @@ function BusinessSolutionsPage() {
           aria-labelledby="business-title"
         >
           <div className="home-container">
-            <a className="business-page__back" href="/">
+            <PublicLink className="business-page__back" to="/">
               <span aria-hidden="true">←</span> Volver a SegurIA
-            </a>
+            </PublicLink>
             <p className="home-eyebrow home-eyebrow--light">SegurIA Business</p>
             <h1 id="business-title">
               Una experiencia más clara para sus asegurados.
@@ -94,12 +138,7 @@ function BusinessSolutionsPage() {
               Conozca nuestra propuesta tecnológica y explore las posibilidades
               de incorporar SegurIA a su estrategia digital.
             </p>
-            <p>
-              <strong>Teléfono: +506 8422-9991</strong>
-            </p>
-            <a className="ds-button ds-button--primary" href="tel:+50684229991">
-              Contactar
-            </a>
+            <BusinessContact />
           </div>
         </section>
       </main>

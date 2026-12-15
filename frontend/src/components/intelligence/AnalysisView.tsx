@@ -1,33 +1,35 @@
-// Estado, resumen, cláusulas y confirmación del análisis de una versión de póliza.
-import { useCallback, useState } from "react";
+// Informe del análisis de una versión de póliza: se muestra sin confirmar nada.
+import { useCallback, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Badge, Button, Card } from "../design-system";
 import { useAction } from "../../hooks/useAction";
+import { usePolling } from "../../hooks/usePolling";
 import { useResource } from "../../hooks/useResource";
-import { AI_ERROR_MESSAGES } from "../../services/aiErrors";
 import * as ai from "../../services/intelligenceService";
-import ClauseList from "./ClauseList";
+import PolicyInsights from "../insights/PolicyInsights";
+import AnalysisOptions from "./AnalysisOptions";
+import AnalysisStatus from "./AnalysisStatus";
+import { isVerified, uniqueClauses } from "./clauseGroups";
+import KeyPolicyData from "./KeyPolicyData";
 import LoadState from "./LoadState";
-import ModeNotice from "./ModeNotice";
-import QuestionForm from "./QuestionForm";
+import ReviewBanner from "./ReviewBanner";
 
-const MAX_ATTEMPTS = 3;
-const STATUS = {
-  not_started: { label: "Sin analizar", tone: "info" },
-  processing: { label: "En proceso", tone: "info" },
-  needs_review: { label: "Pendiente de su revisión", tone: "warning" },
-  succeeded: { label: "Confirmado", tone: "success" },
-  failed: { label: "No se completó", tone: "error" },
-} as const;
+const PROCESSING_POLLS = 30;
+// Por si la pantalla se abre antes de que el servidor registre un análisis ya solicitado.
+const NOT_STARTED_POLLS = 3;
 
 export default function AnalysisView({
   target,
   mode,
   canRun,
+  startRequested = false,
+  onStartHandled,
 }: {
   target: ai.Target;
-  mode: ai.AiMode | undefined;
+  mode?: ai.AiMode;
   canRun: boolean;
+  /** El titular acaba de autorizar la IA en esta pantalla (un clic, nunca una carga). */
+  startRequested?: boolean;
+  onStartHandled?: () => void;
 }) {
   const { policyId, versionId } = target;
   const load = useCallback(
@@ -37,8 +39,44 @@ export default function AnalysisView({
   const analysis = useResource(load, "No pudimos cargar el análisis.");
   const analyze = useAction();
   const confirm = useAction();
-  const [reviewed, setReviewed] = useState(false);
   const data = analysis.data;
+
+  let polls = 0;
+  if (data?.status === "processing") polls = PROCESSING_POLLS;
+  else if (data?.status === "not_started" && canRun && !data.attemptsExhausted)
+    polls = NOT_STARTED_POLLS;
+  const pollingStopped = usePolling(
+    analysis.reload,
+    polls > 0 && !analyze.busy && !confirm.busy,
+    polls,
+  );
+
+  async function start() {
+    confirm.setError(null);
+    const ok = await analyze.run(
+      (token) =>
+        ai.analyzePolicy(
+          token,
+          target,
+          data?.status === "needs_review" || data?.status === "succeeded",
+        ),
+      "No pudimos analizar la póliza.",
+      analysis.setData,
+    );
+    // Un fallo cambia el estado en el servidor: se vuelve a consultar (sin reprocesar).
+    if (!ok) await analysis.reload();
+  }
+
+  const startRef = useRef(start);
+  useEffect(() => {
+    startRef.current = start;
+  });
+  useEffect(() => {
+    if (!startRequested || !data) return;
+    onStartHandled?.();
+    if (canRun && data.status === "not_started" && !data.attemptsExhausted)
+      void startRef.current();
+  }, [startRequested, data, canRun, onStartHandled]);
 
   if (!data)
     return (
@@ -49,162 +87,92 @@ export default function AnalysisView({
       />
     );
 
-  async function start() {
-    confirm.setError(null);
-    setReviewed(false);
-    const ok = await analyze.run(
-      (token) =>
-        ai.analyzePolicy(token, target, data?.status === "needs_review"),
-      "No pudimos analizar la póliza.",
+  async function confirmShown(clauseId: string | undefined) {
+    const ok = await confirm.run(
+      (token) => ai.confirmAnalysis(token, target, clauseId),
+      "No pudimos confirmar el análisis.",
       analysis.setData,
     );
-    // Las cláusulas pueden haber cambiado: la revisión se pide de nuevo.
-    setReviewed(false);
-    // Un fallo cambia el estado en el servidor: se vuelve a consultar (sin reprocesar).
+    // El análisis pudo cambiar en el servidor: se vuelve a consultar (GET).
     if (!ok) await analysis.reload();
   }
 
-  const canStart =
-    ["not_started", "failed", "needs_review"].includes(data.status) &&
-    data.attempts < MAX_ATTEMPTS;
-  const status = STATUS[data.status];
+  const hasResult =
+    data.status === "needs_review" ||
+    data.status === "succeeded" ||
+    (data.status !== "not_started" && data.clauses.length > 0);
 
   return (
     <>
-      <Card aria-labelledby="analysis-status-title">
-        <h2 id="analysis-status-title">Estado del análisis</h2>
-        <p role="status">
-          <Badge tone={status.tone}>{status.label}</Badge> Versión{" "}
-          {data.policyVersion.versionNumber} · Intentos: {data.attempts} de{" "}
-          {MAX_ATTEMPTS}
-        </p>
-        {/* El aviso del resultado solo se repite si la página no lo muestra ya. */}
-        {data.mode !== mode && <ModeNotice mode={data.mode} />}
-        {data.status === "not_started" && (
-          <p>
-            PolicyReader extraerá las cláusulas con su cita textual y número de
-            página.
-          </p>
-        )}
-        {data.status === "failed" && (
-          <Alert tone="error">
-            {AI_ERROR_MESSAGES[data.errorCode ?? ""] ??
-              "El análisis no se pudo completar."}
-          </Alert>
-        )}
-        {analyze.error && <Alert tone="error">{analyze.error}</Alert>}
-        {analyze.busy && (
-          <p role="status">
-            Analizando el documento. Puede tardar hasta un minuto y medio; no
-            cierre esta página.
-          </p>
-        )}
-        <div className="insurance-actions">
-          {canStart && (
-            <Button
-              type="button"
-              variant={data.status === "needs_review" ? "secondary" : "primary"}
-              loading={analyze.busy}
-              disabled={!canRun || confirm.busy}
-              onClick={() => void start()}
-            >
-              {data.status === "not_started"
-                ? "Analizar póliza"
-                : "Volver a analizar"}
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => void analysis.reload()}
-          >
-            Actualizar estado
-          </Button>
-        </div>
-        {canStart && !canRun && (
-          <p className="ds-note">
-            Para analizar se requiere su autorización y que la IA esté
-            habilitada.
-          </p>
-        )}
-        {analysis.error && <Alert tone="error">{analysis.error}</Alert>}
-      </Card>
+      <AnalysisStatus
+        data={data}
+        policyId={policyId}
+        hasResult={hasResult}
+        analyzing={analyze.busy}
+        pollingStopped={pollingStopped}
+        canRun={canRun}
+        disabled={confirm.busy}
+        onStart={() => void start()}
+        errors={[analyze.error, analysis.error]}
+      />
 
-      {data.summary.length > 0 && (
-        <Card aria-labelledby="analysis-summary-title">
-          <h2 id="analysis-summary-title">Resumen</h2>
-          <ul>
-            {data.summary.map((item, index) => (
-              <li key={index}>
-                {item.statement}{" "}
-                <span className="ds-note">
-                  (páginas: {item.pages.join(", ")})
-                </span>
-              </li>
-            ))}
-          </ul>
-        </Card>
+      {hasResult && (
+        <>
+          <ReviewBanner
+            target={target}
+            confirmed={data.confirmed}
+            canConfirm={data.status === "needs_review"}
+            unverified={
+              uniqueClauses(data.clauses).filter((c) => !isVerified(c)).length
+            }
+            simulated={data.mode === "simulated"}
+            partial={data.processing?.coverageStatus === "partial"}
+            onConfirm={() => void confirmShown(data.clauses[0]?.id)}
+            busy={confirm.busy}
+            disabled={analyze.busy}
+            error={confirm.error}
+          />
+          <KeyPolicyData analysis={data} target={target} />
+        </>
       )}
 
-      {data.status !== "not_started" && (
-        <Card aria-labelledby="analysis-clauses-title">
-          <h2 id="analysis-clauses-title">Cláusulas encontradas</h2>
-          {data.clauses.length === 0 ? (
-            <p>No hay cláusulas para esta versión.</p>
-          ) : (
-            <ClauseList clauses={data.clauses} target={target} />
-          )}
-          {data.status === "needs_review" && (
-            <div className="ai-stack ai-confirm">
-              <p>
-                Copilot y los agentes solo usan las cláusulas que usted
-                confirme. Verifíquelas contra el documento: la confirmación no
-                se puede deshacer ni permite volver a analizar.
-              </p>
-              <label className="ai-check">
-                <input
-                  type="checkbox"
-                  checked={reviewed}
-                  disabled={analyze.busy}
-                  onChange={(event) => setReviewed(event.target.checked)}
-                />
-                Revisé las cláusulas contra mi documento.
-              </label>
-              <Button
-                type="button"
-                disabled={!reviewed || analyze.busy}
-                loading={confirm.busy}
-                onClick={() =>
-                  void confirm.run(
-                    (token) => ai.confirmAnalysis(token, target),
-                    "No pudimos confirmar el análisis.",
-                    analysis.setData,
-                  )
-                }
-              >
-                Confirmar cláusulas
-              </Button>
-              {confirm.error && <Alert tone="error">{confirm.error}</Alert>}
-            </div>
-          )}
-        </Card>
-      )}
+      <PolicyInsights
+        target={target}
+        analysis={data}
+        onUpdated={analysis.setData}
+        disabled={analyze.busy || confirm.busy || data.status === "processing"}
+      />
 
       {data.confirmed && (
         <>
-          <Alert tone="success">
-            Cláusulas confirmadas. Ya puede consultarlas.
-          </Alert>
           <p>
             <Link
-              to={`/asegurado/copilot?policyId=${policyId}&versionId=${versionId}`}
+              to={`/asegurado/estimar-costos?policyId=${encodeURIComponent(target.policyId)}&versionId=${encodeURIComponent(target.versionId)}`}
             >
-              Preguntar en SegurIA Copilot
-            </Link>{" "}
-            · <Link to="/asegurado/agentes">Ir a Agentes IA</Link>
+              Estimar costos con esta póliza
+            </Link>
           </p>
-          {canRun && <QuestionForm target={target} />}
         </>
+      )}
+
+      {data.attemptsExhausted && hasResult && data.status !== "processing" && (
+        <p className="ds-note">
+          Se alcanzó el máximo de {data.attemptsLimit} intentos de análisis
+          automático para este documento. El límite no omite secciones: impide
+          nuevos intentos con IA y se conserva el último resultado. “Actualizar
+          análisis” vuelve a leer el PDF sin modelo.
+        </p>
+      )}
+      {data.status !== "not_started" && (
+        <AnalysisOptions
+          data={data}
+          mode={mode}
+          canRun={canRun}
+          analyzing={analyze.busy}
+          confirming={confirm.busy}
+          onReanalyze={() => void start()}
+          reload={analysis.reload}
+        />
       )}
     </>
   );

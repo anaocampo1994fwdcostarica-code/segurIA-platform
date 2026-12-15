@@ -8,7 +8,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 const DOMAIN = '@auditoria.example.test';
@@ -18,6 +18,7 @@ const users = {};
 const tokens = {};
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(models.sequelize, async (transaction) => {
     const rows = await models.User.findAll({ where: { email: { [Op.endsWith]: DOMAIN } }, transaction });
     const ids = rows.map((row) => row.id);

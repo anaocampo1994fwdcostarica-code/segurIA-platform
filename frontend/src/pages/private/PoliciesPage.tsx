@@ -5,7 +5,7 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
   Button,
@@ -13,10 +13,20 @@ import {
   FormField,
   Spinner,
 } from "../../components/design-system";
+import LoadState from "../../components/intelligence/LoadState";
+import PdfFilePicker from "../../components/pdf/PdfFilePicker";
+import PdfViewer from "../../components/pdf/PdfViewer";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
-import { describeApiError } from "../../services/apiErrors";
+import {
+  describeApiError,
+  describeUploadError,
+} from "../../services/apiErrors";
 import * as insurance from "../../services/insuranceService";
+import * as ai from "../../services/intelligenceService";
+import { ApiError } from "../../services/api";
+import { useResource } from "../../hooks/useResource";
+import { formatDate, formatMoney } from "../../utils/format";
 
 const TYPES: Record<insurance.PolicyType, string> = {
   medical: "Médico",
@@ -26,51 +36,23 @@ const TYPES: Record<insurance.PolicyType, string> = {
   home: "Hogar",
 };
 
+const loadPolicies = (token: string) => insurance.listPolicies(token);
 export function PoliciesPage() {
   const { authorized } = useAuth();
-  const [policies, setPolicies] = useState<insurance.PolicySummary[] | null>(
-    null,
+  const navigate = useNavigate();
+  const policiesResource = useResource(
+    loadPolicies,
+    "No pudimos cargar sus pólizas.",
   );
-  const [products, setProducts] = useState<insurance.InsuranceProductSummary[]>(
-    [],
-  );
-  const [policyType, setPolicyType] = useState<insurance.PolicyType>("medical");
+  const policies = policiesResource.data?.policies;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    setError(null);
-    try {
-      const result = await authorized(async (token) => {
-        const [policyResult, productResult] = await Promise.all([
-          insurance.listPolicies(token),
-          insurance.listInsuranceProducts(token),
-        ]);
-        return { policyResult, productResult };
-      });
-      if (mounted.current) {
-        setPolicies(result.policyResult.policies);
-        setProducts(result.productResult.products);
-      }
-    } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError)) {
-        setError(describeApiError(e, "No pudimos cargar sus pólizas."));
-        setPolicies((current) => current ?? []);
-      }
-    }
-  }, [authorized]);
-  useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
-    return () => {
-      mounted.current = false;
-    };
-  }, [load]);
+  const [saved, setSaved] = useState(false);
+  const [analyzing, setAnalyzing] = useState(false);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     const formElement = event.currentTarget;
-    const form = new FormData(formElement);
     const file = (
       formElement.elements.namedItem("file") as HTMLInputElement | null
     )?.files?.[0];
@@ -79,177 +61,215 @@ export function PoliciesPage() {
       return;
     }
     const input: insurance.PolicyInput = {
-      policyType: form.get("policyType") as insurance.PolicyType,
-      policyNumber: String(form.get("policyNumber") ?? ""),
-      ...(form.get("insuranceProductId") && {
-        insuranceProductId: String(form.get("insuranceProductId")),
-        insurerOrganizationId: products.find(
-          (product) => product.id === form.get("insuranceProductId"),
-        )?.organizationId,
-      }),
-      startDate: String(form.get("startDate") ?? ""),
-      endDate: String(form.get("endDate") ?? ""),
-      renewalDate: String(form.get("renewalDate") ?? ""),
-      notes: String(form.get("notes") ?? ""),
+      // La demostración académica actual se realiza con seguro médico.
+      policyType: "medical",
     };
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
-      await authorized((token) => insurance.createPolicy(input, file, token), {
-        safeToRepeat: false,
-      });
+      const created = await authorized(
+        (token) => insurance.createPolicy(input, file, token),
+        {
+          safeToRepeat: false,
+        },
+      );
       formElement.reset();
-      await load();
+      setSaved(true);
+      await policiesResource.reload();
+      await authorized(
+        async (token) => {
+          const consent = await ai.getAiConsent(token);
+          if (consent.available && consent.granted) {
+            setAnalyzing(true);
+            await ai.analyzePolicy(
+              token,
+              {
+                policyId: created.policy.id,
+                versionId: created.policy.versionId,
+              },
+              false,
+            );
+          }
+        },
+        { safeToRepeat: false },
+      ).catch(() => undefined);
+      navigate(
+        `/asegurado/polizas/${created.policy.id}/analisis?versionId=${encodeURIComponent(created.policy.versionId)}`,
+      );
     } catch (e) {
+      if (e instanceof ApiError && e.code === "DUPLICATE_POLICY_DOCUMENT") {
+        const details = e.detalles as {
+          policyId?: unknown;
+          versionId?: unknown;
+        } | null;
+        if (
+          typeof details?.policyId === "string" &&
+          typeof details.versionId === "string"
+        ) {
+          try {
+            const target = {
+              policyId: details.policyId,
+              versionId: details.versionId,
+            };
+            await authorized(
+              async (token) => {
+                const [consent, existing] = await Promise.all([
+                  ai.getAiConsent(token),
+                  ai.getAnalysis(token, target),
+                ]);
+                if (
+                  consent.available &&
+                  consent.granted &&
+                  existing.status === "not_started"
+                ) {
+                  setAnalyzing(true);
+                  await ai.analyzePolicy(token, target, false);
+                }
+              },
+              { safeToRepeat: false },
+            );
+            navigate(
+              `/asegurado/polizas/${target.policyId}/analisis?versionId=${encodeURIComponent(target.versionId)}`,
+            );
+            return;
+          } catch {
+            // El análisis asociado se puede abrir igualmente para ver su estado.
+            navigate(
+              `/asegurado/polizas/${details.policyId}/analisis?versionId=${encodeURIComponent(details.versionId)}`,
+            );
+            return;
+          }
+        }
+      }
       if (!(e instanceof StaleSessionError))
         setError(
-          describeApiError(
+          describeUploadError(
             e,
-            "No pudimos registrar la póliza. Revise los datos y el PDF.",
+            "No pudimos guardar el documento. Revise el PDF e intente nuevamente.",
           ),
         );
     } finally {
       setBusy(false);
+      setAnalyzing(false);
     }
   }
   return (
     <div className="insurance-page">
       <header className="insurance-page__heading">
         <div>
-          <p className="private-portal__eyebrow">Su espacio de asegurado</p>
-          <h1>Mis pólizas</h1>
+          <h1>Analizar mi póliza</h1>
           <p>
-            Consulte sus pólizas y conserve cada documento original con su
-            historial de versiones.
+            {
+              "Conozca qué cubre su seguro, cuáles son sus beneficios, cuánto debe pagar y qué condiciones debe cumplir para utilizarlo."
+            }
           </p>
         </div>
-        <Link
-          className="ds-button ds-button--primary"
-          to="/asegurado/documentos"
-        >
-          Mis documentos
-        </Link>
       </header>
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
-        <h2>Registrar una póliza</h2>
-        <p>
-          El documento original se guarda de forma privada. Puede cargar PDF de
-          hasta 15 MB.
-        </p>
+        <h2>Cargue el documento de su póliza</h2>
         <form
           className="insurance-form"
           onSubmit={(event) => void create(event)}
         >
-          <label>
-            Tipo de seguro
-            <select
-              name="policyType"
-              required
-              value={policyType}
-              onChange={(event) =>
-                setPolicyType(event.target.value as insurance.PolicyType)
-              }
-            >
-              {Object.entries(TYPES).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Producto asegurador (opcional)
-            <select name="insuranceProductId" defaultValue="">
-              <option value="">Sin producto registrado</option>
-              {products
-                .filter((product) => product.policyType === policyType)
-                .map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.organizationName} · {product.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <FormField
-            label="Número de póliza"
-            name="policyNumber"
+          <PdfFilePicker
+            label="Arrastre o seleccione su PDF"
             required
-            minLength={3}
-            maxLength={100}
-            autoComplete="off"
+            status={busy ? "saving" : saved ? "saved" : "idle"}
+            onFileChange={() => setSaved(false)}
           />
-          <FormField label="Fecha de inicio" name="startDate" type="date" />
-          <FormField label="Fecha de vencimiento" name="endDate" type="date" />
-          <FormField
-            label="Próxima renovación"
-            name="renewalDate"
-            type="date"
-          />
-          <label className="insurance-form__file">
-            PDF original
-            <input
-              name="file"
-              type="file"
-              accept="application/pdf,.pdf"
-              required
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            {busy ? "Guardando…" : "Guardar póliza"}
+          <p>
+            Su documento original se almacena de forma privada. Tamaño máximo
+            admitido: 15 MB.
+          </p>
+          <Button className="pdf-submit" type="submit" disabled={busy}>
+            {analyzing
+              ? "Analizando su póliza…"
+              : busy
+                ? "Preparando análisis…"
+                : "Analizar mi póliza"}
           </Button>
         </form>
+        <div role="status">
+          {analyzing && (
+            <p className="ai-loading">
+              <Spinner label="Analizando" />
+              <span>
+                Analizando su póliza… Al terminar verá aquí mismo su resumen.
+              </span>
+            </p>
+          )}
+        </div>
       </Card>
-      <section aria-labelledby="policy-list-title">
-        <h2 id="policy-list-title">Pólizas registradas</h2>
-        {policies === null ? (
-          <Spinner label="Cargando pólizas" />
-        ) : policies.length === 0 ? (
-          <Card>
-            <p>Aún no hay pólizas registradas.</p>
-          </Card>
-        ) : (
-          <ul className="insurance-list">
-            {policies.map((policy) => (
-              <li key={policy.id}>
-                <Card>
-                  <div>
-                    <span className="insurance-tag">
-                      {TYPES[policy.policyType]}
-                    </span>
-                    <h3>
-                      {TYPES[policy.policyType]} · {policy.policyNumberMasked}
-                    </h3>
-                    <p>{policy.insurerName ?? "Aseguradora no especificada"}</p>
-                    <p>
-                      Versión {policy.currentVersion?.versionNumber ?? 1} ·{" "}
-                      {policy.status === "active"
-                        ? "Vigente"
-                        : policy.status === "needs_review"
-                          ? "Requiere revisión"
-                          : "Pendiente de confirmar"}
-                    </p>
-                  </div>
-                  <div className="insurance-actions">
-                    <Link
-                      className="ds-button ds-button--secondary"
-                      to={`/asegurado/polizas/${policy.id}`}
-                    >
-                      Ver detalle
-                    </Link>
-                    <Link
-                      className="ds-button ds-button--ghost"
-                      to={`/asegurado/polizas/${policy.id}/analisis`}
-                    >
-                      Analizar con IA
-                    </Link>
-                  </div>
-                </Card>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Card>
+        <h2>¿Qué información podrá conocer?</h2>
+        <p>
+          Coberturas y beneficios contratados; deducibles, copagos y coaseguros;
+          límites y sublímites; exclusiones y restricciones; requisitos y
+          condiciones; procedimientos para utilizar el seguro.
+        </p>
+      </Card>
+      <details>
+        <summary>Consultar análisis anteriores</summary>
+        <section aria-labelledby="policy-list-title">
+          <h2 id="policy-list-title">Análisis anteriores</h2>
+          {(policiesResource.error || !policies) && (
+            <LoadState
+              error={policiesResource.error}
+              label="Cargando pólizas"
+              onRetry={() => void policiesResource.reload()}
+            />
+          )}
+          {!policies ? null : policies.length === 0 ? (
+            <Card>
+              <p>Aún no hay pólizas registradas.</p>
+            </Card>
+          ) : (
+            <ul className="insurance-list">
+              {policies.map((policy) => (
+                <li key={policy.id}>
+                  <Card>
+                    <div>
+                      <span className="insurance-tag">
+                        {TYPES[policy.policyType]}
+                      </span>
+                      <h3>
+                        {TYPES[policy.policyType]} · {policy.policyNumberMasked}
+                      </h3>
+                      <p>
+                        {policy.insurerName ?? "Aseguradora no especificada"}
+                      </p>
+                      <p>
+                        Versión {policy.currentVersion?.versionNumber ?? 1} ·{" "}
+                        {policy.status === "active"
+                          ? "Vigente"
+                          : policy.status === "needs_review"
+                            ? "Requiere revisión"
+                            : "Registrada"}
+                      </p>
+                    </div>
+                    <div className="insurance-actions">
+                      <Link
+                        className="ds-button ds-button--secondary"
+                        to={`/asegurado/polizas/${policy.id}`}
+                      >
+                        Ver detalle
+                      </Link>
+                      <Link
+                        className="ds-button ds-button--ghost"
+                        to={`/asegurado/polizas/${policy.id}/analisis`}
+                      >
+                        Ver resumen de mi póliza
+                      </Link>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </details>
     </div>
   );
 }
@@ -257,36 +277,65 @@ export function PoliciesPage() {
 export function PolicyDetailPage() {
   const { policyId = "" } = useParams();
   const { authorized } = useAuth();
-  const [policy, setPolicy] = useState<insurance.PolicyDetail | null>(null);
+  const loadPolicy = useCallback(
+    (token: string) => insurance.getPolicy(policyId, token),
+    [policyId],
+  );
+  const policyResource = useResource(
+    loadPolicy,
+    "No pudimos cargar esta póliza.",
+  );
+  const policy = policyResource.data?.policy;
+  const currentVersionId = policy?.currentVersion?.id ?? "";
+  const loadAnalysis = useCallback(
+    (token: string) =>
+      ai.getAnalysis(token, { policyId, versionId: currentVersionId }),
+    [policyId, currentVersionId],
+  );
+  const analysisResource = useResource(
+    currentVersionId ? loadAnalysis : null,
+    "No pudimos cargar los datos guardados del análisis.",
+  );
+  const documentData = analysisResource.data?.documentData;
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
-  const mounted = useRef(true);
-  const load = useCallback(async () => {
-    try {
-      const result = await authorized((token) =>
-        insurance.getPolicy(policyId, token),
-      );
-      if (mounted.current) setPolicy(result.policy);
-    } catch (e) {
-      if (mounted.current && !(e instanceof StaleSessionError)) {
-        setError(describeApiError(e, "No pudimos cargar esta póliza."));
-      }
-    }
-  }, [authorized, policyId]);
+  const [saved, setSaved] = useState(false);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const focusDocuments = useRef(false);
+  const [benefitResolution, setBenefitResolution] =
+    useState<insurance.BenefitResolution | null>(null);
+  const [contractClauses, setContractClauses] = useState<
+    insurance.ContractClause[]
+  >([]);
+  const [clauseResolution, setClauseResolution] =
+    useState<insurance.ContractClauseResolution | null>(null);
+  const [contractAnalysisNotice, setContractAnalysisNotice] = useState<
+    string | null
+  >(null);
   useEffect(() => {
-    mounted.current = true;
-    void Promise.resolve().then(() => load());
+    if (!advancedOpen || !focusDocuments.current) return;
+    document
+      .getElementById("advanced-documents")
+      ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    focusDocuments.current = false;
+  }, [advancedOpen]);
+  useEffect(() => {
+    if (!policyId) return;
+    let active = true;
+    void authorized((token) =>
+      insurance.listPolicyContractClauses(policyId, token),
+    )
+      .then((response) => {
+        if (active) setContractClauses(response.clauses);
+      })
+      .catch(() => {
+        if (active) setContractClauses([]);
+      });
     return () => {
-      mounted.current = false;
+      active = false;
     };
-  }, [load]);
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview);
-    },
-    [preview],
-  );
+  }, [authorized, policyId]);
   async function submitVersion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -301,8 +350,9 @@ export function PolicyDetailPage() {
     }
     setBusy(true);
     setError(null);
+    setSaved(false);
     try {
-      await authorized(
+      const added = await authorized(
         (token) =>
           insurance.addPolicyVersion(
             policyId,
@@ -313,10 +363,26 @@ export function PolicyDetailPage() {
         { safeToRepeat: false },
       );
       formElement.reset();
-      await load();
+      setSaved(true);
+      await policyResource.reload();
+      // Igual que al crear la póliza: si la IA está autorizada, la versión nueva se analiza.
+      // Si la llamada falla el error se descarta y no hay reintento (R139); el titular puede
+      // pulsar «Analizar póliza» (R138).
+      await authorized(
+        async (token) => {
+          const consent = await ai.getAiConsent(token);
+          if (consent.available && consent.granted)
+            await ai.analyzePolicy(
+              token,
+              { policyId, versionId: added.version.id },
+              false,
+            );
+        },
+        { safeToRepeat: false },
+      ).catch(() => undefined);
     } catch (e) {
       if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos agregar la versión."));
+        setError(describeUploadError(e, "No pudimos agregar la versión."));
     } finally {
       setBusy(false);
     }
@@ -329,7 +395,7 @@ export function PolicyDetailPage() {
         (token) => insurance.confirmPolicyVersion(policyId, versionId, token),
         { safeToRepeat: false },
       );
-      await load();
+      await policyResource.reload();
     } catch (e) {
       if (!(e instanceof StaleSessionError))
         setError(
@@ -342,26 +408,329 @@ export function PolicyDetailPage() {
       setBusy(false);
     }
   }
-  async function showPdf(version: insurance.PolicyVersion) {
+  async function submitContractDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const file = (
+      formElement.elements.namedItem("file") as HTMLInputElement | null
+    )?.files?.[0];
+    if (!file?.size) {
+      setError("Seleccione un PDF contractual.");
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
-      const blob = await authorized((token) =>
-        insurance.downloadPolicyVersion(policyId, version.id, token),
+      await authorized(
+        (token) =>
+          insurance.addContractDocument(
+            policyId,
+            {
+              documentType: String(form.get("documentType") ?? ""),
+              effectiveFrom:
+                String(form.get("effectiveFrom") ?? "") || undefined,
+              effectiveTo: String(form.get("effectiveTo") ?? "") || undefined,
+            },
+            file,
+            token,
+          ),
+        { safeToRepeat: false },
       );
-      setPreview(URL.createObjectURL(blob));
-    } catch (e) {
-      if (!(e instanceof StaleSessionError))
-        setError(describeApiError(e, "No pudimos abrir el documento."));
+      formElement.reset();
+      await policyResource.reload();
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeUploadError(
+            error,
+            "No pudimos agregar el documento contractual.",
+          ),
+        );
     } finally {
       setBusy(false);
     }
   }
-  if (!policy && !error) return <Spinner label="Cargando póliza" />;
+  async function confirmContractSource(
+    event: FormEvent<HTMLFormElement>,
+    documentId: string,
+  ) {
+    event.preventDefault();
+    if (busy) return;
+    const form = new FormData(event.currentTarget);
+    setBusy(true);
+    setError(null);
+    try {
+      await authorized(
+        (token) =>
+          insurance.confirmContractDocument(
+            policyId,
+            documentId,
+            Number(form.get("pageNumber")),
+            String(form.get("quote") ?? ""),
+            token,
+          ),
+        { safeToRepeat: false },
+      );
+      await policyResource.reload();
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(error, "No se pudo verificar la cita del PDF."),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function analyzeContractDocument(documentId: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setContractAnalysisNotice(null);
+    try {
+      const result = await authorized(
+        (token) =>
+          insurance.analyzePolicyContractDocument(policyId, documentId, token),
+        { safeToRepeat: false },
+      );
+      setContractClauses((current) => {
+        const byId = new Map(current.map((clause) => [clause.id, clause]));
+        result.clauses.forEach((clause) => byId.set(clause.id, clause));
+        return [...byId.values()];
+      });
+      setContractAnalysisNotice(
+        result.clauses.length
+          ? `Análisis ${result.mode}; ${result.clauses.length} propuesta(s) pendiente(s) de revisión humana.`
+          : "No se obtuvo evidencia suficiente. No se usó OCR.",
+      );
+      setClauseResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(
+            error,
+            "No se pudo analizar el texto de este documento.",
+          ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function analyzeContractExpedient() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    setContractAnalysisNotice(null);
+    try {
+      const result = await authorized(
+        (token) => insurance.analyzePolicyContractExpedient(policyId, token),
+        { safeToRepeat: false },
+      );
+      setContractClauses((current) => {
+        const byId = new Map(current.map((clause) => [clause.id, clause]));
+        result.clauses.forEach((clause) => byId.set(clause.id, clause));
+        return [...byId.values()];
+      });
+      setContractAnalysisNotice(
+        result.clauses.length
+          ? `Lectura conjunta ${result.mode} de ${result.sourceCount} documento(s); ${result.clauses.length} propuesta(s) pendientes de revisión humana.`
+          : "No se obtuvo evidencia suficiente del expediente. No se usó OCR.",
+      );
+      setClauseResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(
+            error,
+            "No se pudo analizar el expediente contractual.",
+          ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function confirmReaderClause(clauseId: string) {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await authorized(
+        (token) =>
+          insurance.confirmPolicyReaderClause(policyId, clauseId, token),
+        { safeToRepeat: false },
+      );
+      setContractClauses((current) =>
+        current.map((clause) =>
+          clause.id === clauseId ? response.clause : clause,
+        ),
+      );
+      setClauseResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(error, "No se pudo confirmar la cita propuesta."),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submitBenefit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setBusy(true);
+    setError(null);
+    try {
+      await authorized(
+        (token) =>
+          insurance.addPolicyBenefit(
+            policyId,
+            {
+              sourceContractDocumentId: String(
+                form.get("sourceContractDocumentId") ?? "",
+              ),
+              benefitKey: String(form.get("benefitKey") ?? ""),
+              name: String(form.get("name") ?? ""),
+              selectionState: String(form.get("selectionState") ?? ""),
+              plan: String(form.get("plan") ?? ""),
+              ...(form.get("limitAmount") && {
+                limitAmount: String(form.get("limitAmount")),
+              }),
+              ...(form.get("currency") && {
+                currency: String(form.get("currency")),
+              }),
+              sourcePage: Number(form.get("sourcePage")),
+              sourceQuote: String(form.get("sourceQuote") ?? ""),
+            },
+            token,
+          ),
+        { safeToRepeat: false },
+      );
+      formElement.reset();
+      setBenefitResolution(null);
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(
+            error,
+            "No se pudo verificar la evidencia del beneficio.",
+          ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function showBenefits(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const asOf = String(new FormData(event.currentTarget).get("asOf") ?? "");
+    setBusy(true);
+    setError(null);
+    try {
+      setBenefitResolution(
+        await authorized((token) =>
+          insurance.resolvePolicyBenefits(policyId, asOf, token),
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(
+            error,
+            "No se pudo resolver el contrato para esa fecha.",
+          ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function submitContractClause(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await authorized(
+        (token) =>
+          insurance.addPolicyContractClause(
+            policyId,
+            {
+              sourceContractDocumentId: String(
+                form.get("sourceContractDocumentId") ?? "",
+              ),
+              clauseKey: String(form.get("clauseKey") ?? ""),
+              clauseType: String(form.get("clauseType") ?? ""),
+              title: String(form.get("title") ?? ""),
+              ...(form.get("sectionRef") && {
+                sectionRef: String(form.get("sectionRef")),
+              }),
+              sourcePage: Number(form.get("sourcePage")),
+              sourceQuote: String(form.get("sourceQuote") ?? ""),
+              ...(form.get("effectiveFrom") && {
+                effectiveFrom: String(form.get("effectiveFrom")),
+              }),
+              ...(form.get("effectiveTo") && {
+                effectiveTo: String(form.get("effectiveTo")),
+              }),
+            },
+            token,
+          ),
+        { safeToRepeat: false },
+      );
+      setContractClauses((current) => [...current, response.clause]);
+      setClauseResolution(null);
+      formElement.reset();
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(
+            error,
+            "No se pudo verificar la cita de la cláusula.",
+          ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function showContractClauses(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const asOf = String(
+      new FormData(event.currentTarget).get("clauseAsOf") ?? "",
+    );
+    setBusy(true);
+    setError(null);
+    try {
+      setClauseResolution(
+        await authorized((token) =>
+          insurance.resolvePolicyContractClauses(policyId, asOf, token),
+        ),
+      );
+    } catch (error) {
+      if (!(error instanceof StaleSessionError))
+        setError(
+          describeApiError(
+            error,
+            "No se pudo resolver la evidencia contractual.",
+          ),
+        );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <div className="insurance-page">
       <Link to="/asegurado/polizas">← Mis pólizas</Link>
       {error && <Alert tone="error">{error}</Alert>}
+      {(policyResource.error || !policy) && (
+        <LoadState
+          error={policyResource.error}
+          label="Cargando póliza"
+          onRetry={() => void policyResource.reload()}
+        />
+      )}
       {policy && (
         <>
           <header className="insurance-page__heading">
@@ -369,133 +738,553 @@ export function PolicyDetailPage() {
               <p className="private-portal__eyebrow">
                 {TYPES[policy.policyType]}
               </p>
-              <h1>{policy.insurerName ?? "Póliza"}</h1>
+              <h1>
+                {policy.insurerName ||
+                  documentData?.insurer?.value ||
+                  "No consta en el documento"}
+              </h1>
               <p>
-                Número {policy.policyNumber} ·{" "}
-                {policy.status === "active" ? "Vigente" : "Pendiente"}
+                {"N\u00famero "}
+                {documentData?.policyNumber?.value ||
+                  policy.policyNumberMasked ||
+                  "No consta en el documento"}{" "}
+                · {policy.status === "active" ? "Vigente" : "Registrada"}
+              </p>
+              <p>
+                {policy.productName ||
+                  documentData?.product?.value ||
+                  "No consta en el documento"}
+              </p>
+              <p>
+                Vigencia:{" "}
+                {policy.startDate || policy.endDate
+                  ? `${policy.startDate ? formatDate(policy.startDate) : "No consta"} · ${policy.endDate ? formatDate(policy.endDate) : "No consta"}`
+                  : documentData?.validity?.value ||
+                    "No consta en el documento"}
+                {policy.renewalDate
+                  ? ` · Renovación ${formatDate(policy.renewalDate)}`
+                  : ""}
               </p>
             </div>
             <Link
-              className="ds-button ds-button--secondary"
-              to={`/asegurado/polizas/${policy.id}/analisis`}
+              className="ds-button ds-button--primary"
+              to={`/asegurado/polizas/${policy.id}/analisis${currentVersionId ? `?versionId=${encodeURIComponent(currentVersionId)}` : ""}`}
             >
-              Analizar con IA
+              Ver resumen de mi póliza
             </Link>
           </header>
+          {policy.currentVersion?.status === "pending_review" && (
+            <Alert tone="warning" title="Confirme el documento">
+              Para completar el registro de esta póliza, confirme la versión
+              actual.{" "}
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void confirm(policy.currentVersion!.id)}
+                disabled={busy}
+              >
+                Confirmar documento
+              </Button>
+            </Alert>
+          )}
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() => {
+              setAdvancedOpen(true);
+              focusDocuments.current = true;
+            }}
+          >
+            Agregar documento
+          </Button>
           <Card>
             <h2>Información de la póliza</h2>
             <dl className="insurance-details">
-              <dt>Inicio</dt>
-              <dd>{policy.startDate || "No indicado"}</dd>
-              <dt>Vencimiento</dt>
-              <dd>{policy.endDate || "No indicado"}</dd>
-              <dt>Renovación</dt>
-              <dd>{policy.renewalDate || "No indicada"}</dd>
+              <dt>Vigencia</dt>
+              <dd>
+                {policy.startDate
+                  ? formatDate(policy.startDate)
+                  : documentData?.validity?.value ||
+                    "No consta en el documento"}
+              </dd>
+              {policy.renewalDate && (
+                <>
+                  <dt>Renovación</dt>
+                  <dd>{formatDate(policy.renewalDate)}</dd>
+                </>
+              )}
               <dt>Prima</dt>
               <dd>
-                {policy.premiumAmount
-                  ? `${policy.currency ?? ""} ${policy.premiumAmount}`
-                  : "No indicada"}
+                {documentData?.premium?.value ||
+                  (policy.premiumAmount
+                    ? formatMoney(policy.premiumAmount, policy.currency)
+                    : "No indicada")}
               </dd>
             </dl>
           </Card>
-          <Card>
-            <h2>Versiones del documento original</h2>
-            <ol className="insurance-list">
-              {policy.versions.map((version) => (
-                <li key={version.id}>
-                  <div>
-                    <strong>Versión {version.versionNumber}</strong>
-                    <p>
-                      Vigencia: {version.effectiveFrom} ·{" "}
-                      {version.status === "active"
-                        ? "Confirmada"
-                        : version.status === "superseded"
-                          ? "Anterior"
-                          : "Pendiente de revisión"}
-                    </p>
-                    <p>
-                      SHA-256: <code>{version.document.sha256}</code>
-                    </p>
-                  </div>
-                  <div className="insurance-actions">
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      onClick={() => void showPdf(version)}
-                    >
-                      Ver PDF
-                    </Button>
-                    {version.status === "pending_review" && (
-                      <Button
-                        type="button"
-                        onClick={() => void confirm(version.id)}
-                        disabled={busy}
-                      >
-                        Confirmar versión
-                      </Button>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </Card>
-          <Card>
-            <h2>Agregar una nueva versión</h2>
-            <p>
-              La versión anterior se conserva como evidencia y no se reemplaza.
-            </p>
-            <form
-              className="insurance-form"
-              onSubmit={(event) => void submitVersion(event)}
-            >
-              <FormField
-                label="Fecha de vigencia"
-                name="effectiveFrom"
-                type="date"
-                required
-              />
-              <label className="insurance-form__file">
-                PDF original
-                <input
-                  name="file"
-                  type="file"
-                  accept="application/pdf,.pdf"
-                  required
-                />
-              </label>
-              <Button type="submit" disabled={busy}>
-                {busy ? "Cargando…" : "Agregar versión"}
-              </Button>
-            </form>
-          </Card>
-          {preview && (
-            <div
-              className="insurance-viewer"
-              role="dialog"
-              aria-modal="true"
-              aria-label="Vista del PDF original"
-            >
-              <div>
-                <h2>Documento original</h2>
+          <details
+            open={advancedOpen}
+            onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
+          >
+            <summary>Opciones avanzadas</summary>
+            <div className="insurance-advanced">
+              <Card>
+                <h2>Versiones del documento original</h2>
+                <ol className="insurance-list">
+                  {policy.versions.map((version) => (
+                    <li key={version.id}>
+                      <div>
+                        <strong>Versión {version.versionNumber}</strong>
+                        <p>
+                          Vigencia:{" "}
+                          {version.effectiveFrom
+                            ? formatDate(version.effectiveFrom)
+                            : "No indicada"}{" "}
+                          ·{" "}
+                          {version.status === "active"
+                            ? "Confirmada"
+                            : version.status === "superseded"
+                              ? "Anterior"
+                              : "Pendiente de revisión"}
+                        </p>
+                        <p>
+                          SHA-256: <code>{version.document.sha256}</code>
+                        </p>
+                      </div>
+                      <div className="insurance-actions">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => setViewing(version.id)}
+                        >
+                          Ver PDF
+                        </Button>
+                        {version.status === "pending_review" && (
+                          <Button
+                            type="button"
+                            onClick={() => void confirm(version.id)}
+                            disabled={busy}
+                          >
+                            Confirmar versión
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              </Card>
+              <Card>
+                <h2 id="advanced-documents">Expediente contractual</h2>
+                <p>
+                  Los documentos originales se conservan. La clasificación y las
+                  fechas declaradas requieren confirmación; un PDF general no
+                  acredita beneficios contratados.
+                </p>
+                <ul className="insurance-list">
+                  {(policy.contractDocuments ?? []).map((entry) => (
+                    <li key={entry.id}>
+                      <strong>
+                        {entry.documentType === "unclassified"
+                          ? "Documento anterior sin clasificar"
+                          : entry.documentType.replaceAll("_", " ")}
+                      </strong>
+                      <p>
+                        {entry.document.filename} ·{" "}
+                        {entry.confirmationStatus === "confirmed"
+                          ? "Confirmado"
+                          : "Sin confirmar"}
+                      </p>
+                      <p>
+                        Vigencia declarada: {entry.effectiveFrom ?? "No consta"}{" "}
+                        – {entry.effectiveTo ?? "No consta"}
+                      </p>
+                      <p>
+                        SHA-256: <code>{entry.document.sha256}</code>
+                      </p>
+                      {entry.documentType !== "unclassified" && (
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          onClick={() => void analyzeContractDocument(entry.id)}
+                          disabled={busy}
+                        >
+                          Analizar texto extraíble
+                        </Button>
+                      )}
+                      {entry.documentType !== "unclassified" &&
+                        entry.confirmationStatus !== "confirmed" && (
+                          <form
+                            onSubmit={(event) =>
+                              void confirmContractSource(event, entry.id)
+                            }
+                          >
+                            <FormField
+                              label={`Página de evidencia de ${entry.document.filename}`}
+                              name="pageNumber"
+                              type="number"
+                              min="1"
+                              required
+                            />
+                            <FormField
+                              label={`Cita literal de ${entry.document.filename}`}
+                              name="quote"
+                              required
+                            />
+                            <Button type="submit" disabled={busy}>
+                              Confirmar revisión del titular
+                            </Button>
+                          </form>
+                        )}
+                    </li>
+                  ))}
+                </ul>
+                <form
+                  className="insurance-form"
+                  onSubmit={(event) => void submitContractDocument(event)}
+                >
+                  <label htmlFor="contract-document-type">
+                    Tipo de documento
+                  </label>
+                  <select
+                    id="contract-document-type"
+                    name="documentType"
+                    required
+                  >
+                    <option value="general_conditions">
+                      Condiciones generales
+                    </option>
+                    <option value="particular_conditions">
+                      Condiciones particulares
+                    </option>
+                    <option value="individual_certificate">
+                      Certificado individual
+                    </option>
+                    <option value="contracted_benefits">
+                      Tabla de beneficios contratados
+                    </option>
+                    <option value="policy_schedule">Carátula de póliza</option>
+                    <option value="addendum">Adenda</option>
+                    <option value="endorsement">Endoso</option>
+                    <option value="renewal">Renovación</option>
+                    <option value="annex">Anexo</option>
+                    <option value="supplement">Documento complementario</option>
+                  </select>
+                  <FormField
+                    label="Vigencia inicial declarada"
+                    name="effectiveFrom"
+                    type="date"
+                  />
+                  <FormField
+                    label="Vigencia final declarada"
+                    name="effectiveTo"
+                    type="date"
+                  />
+                  <PdfFilePicker name="file" />
+                  <Button type="submit" disabled={busy}>
+                    Agregar documento contractual
+                  </Button>
+                </form>
+              </Card>
+              <Card>
+                <h2>Cláusulas contractuales verificables</h2>
+                <p>
+                  SegurIA compara en una sola revisión los documentos que usted
+                  clasificó y confirmó, dentro del límite de lectura. Revise
+                  cada propuesta y confírmela antes de usarla. No lee imágenes
+                  escaneadas y no determina la cobertura oficial.
+                </p>
+                {contractAnalysisNotice && (
+                  <Alert tone="success">{contractAnalysisNotice}</Alert>
+                )}
                 <Button
                   type="button"
-                  variant="secondary"
-                  onClick={() => {
-                    URL.revokeObjectURL(preview);
-                    setPreview(null);
-                  }}
+                  onClick={() => void analyzeContractExpedient()}
+                  disabled={busy}
                 >
-                  Cerrar vista
+                  Analizar expediente confirmado
                 </Button>
-              </div>
-              <iframe
-                title="Vista del documento PDF original"
-                src={preview}
-                sandbox="allow-scripts"
-              />
+                {contractClauses.length > 0 && (
+                  <ul className="insurance-list">
+                    {contractClauses.map((clause) => (
+                      <li key={clause.id}>
+                        <strong>{clause.title}</strong> ·{" "}
+                        {clause.clauseType.replaceAll("_", " ")} · página{" "}
+                        {clause.sourcePage}
+                        <p>
+                          {clause.evidenceStatus === "literal_verified"
+                            ? "Cita verificada"
+                            : "Pendiente de revisión humana"}
+                        </p>
+                        <p>{clause.sourceQuote}</p>
+                        {clause.sourceType === "policy_reader" &&
+                          clause.evidenceStatus === "needs_review" && (
+                            <Button
+                              type="button"
+                              onClick={() =>
+                                void confirmReaderClause(clause.id)
+                              }
+                              disabled={busy}
+                            >
+                              Verificar cita y confirmar
+                            </Button>
+                          )}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <form
+                  className="insurance-form"
+                  onSubmit={(event) => void submitContractClause(event)}
+                >
+                  <label htmlFor="clause-source">Documento fuente</label>
+                  <select
+                    id="clause-source"
+                    name="sourceContractDocumentId"
+                    required
+                  >
+                    <option value="">Seleccione un PDF</option>
+                    {(policy.contractDocuments ?? []).map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.document.filename}
+                      </option>
+                    ))}
+                  </select>
+                  <FormField
+                    label="Clave de cláusula"
+                    name="clauseKey"
+                    required
+                  />
+                  <label htmlFor="clause-type">Tipo de cláusula</label>
+                  <select id="clause-type" name="clauseType" required>
+                    {[
+                      "coverage",
+                      "exclusion",
+                      "exception",
+                      "requirement",
+                      "waiting_period",
+                      "territorial_restriction",
+                      "special_condition",
+                      "network_condition",
+                      "definition",
+                      "procedure",
+                      "limit",
+                      "sublimit",
+                      "deductible",
+                      "copay",
+                    ].map((type) => (
+                      <option key={type} value={type}>
+                        {type.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+                  <FormField label="Título" name="title" required />
+                  <FormField label="Sección o cláusula" name="sectionRef" />
+                  <FormField
+                    label="Página"
+                    name="sourcePage"
+                    type="number"
+                    min="1"
+                    required
+                  />
+                  <FormField label="Cita literal" name="sourceQuote" required />
+                  <FormField
+                    label="Vigencia inicial de la cláusula"
+                    name="effectiveFrom"
+                    type="date"
+                  />
+                  <FormField
+                    label="Vigencia final de la cláusula"
+                    name="effectiveTo"
+                    type="date"
+                  />
+                  <Button type="submit" disabled={busy}>
+                    Registrar cláusula verificable
+                  </Button>
+                </form>
+                <form onSubmit={(event) => void showContractClauses(event)}>
+                  <FormField
+                    label="Fecha del incidente o servicio para resolver cláusulas"
+                    name="clauseAsOf"
+                    type="date"
+                    required
+                  />
+                  <Button type="submit" disabled={busy}>
+                    Consultar cláusulas para la fecha
+                  </Button>
+                </form>
+                {clauseResolution && (
+                  <div>
+                    <p>
+                      Estado de fuentes: {clauseResolution.sources.status}. No
+                      es una decisión oficial de cobertura.
+                    </p>
+                    {clauseResolution.clauses.map((entry) => (
+                      <p key={entry.clauseKey}>
+                        {entry.clauseKey}:{" "}
+                        {entry.status === "documented"
+                          ? entry.effective
+                              .map(
+                                (clause) =>
+                                  `${clause.title} (p. ${clause.sourcePage})`,
+                              )
+                              .join(", ")
+                          : entry.status === "conflict"
+                            ? "Fuentes en conflicto"
+                            : "Evidencia insuficiente"}
+                        .
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </Card>
+              <Card>
+                <h2>Beneficios y opciones documentadas</h2>
+                <p>
+                  Registre solo cifras que aparezcan literalmente en el PDF. Una
+                  opción general no se muestra como beneficio contratado.
+                </p>
+                <form
+                  className="insurance-form"
+                  onSubmit={(event) => void submitBenefit(event)}
+                >
+                  <label htmlFor="benefit-source">Documento fuente</label>
+                  <select
+                    id="benefit-source"
+                    name="sourceContractDocumentId"
+                    required
+                  >
+                    <option value="">Seleccione un PDF</option>
+                    {(policy.contractDocuments ?? []).map((entry) => (
+                      <option key={entry.id} value={entry.id}>
+                        {entry.document.filename}
+                      </option>
+                    ))}
+                  </select>
+                  <FormField
+                    label="Clave del beneficio"
+                    name="benefitKey"
+                    required
+                  />
+                  <FormField
+                    label="Nombre del beneficio"
+                    name="name"
+                    required
+                  />
+                  <label htmlFor="benefit-state">Estado según la fuente</label>
+                  <select id="benefit-state" name="selectionState" required>
+                    <option value="offered">Opción ofrecida</option>
+                    <option value="selected">Opción seleccionada</option>
+                    <option value="contracted">
+                      Beneficio contratado según documento individual
+                    </option>
+                    <option value="not_contracted">
+                      No contratado según documento
+                    </option>
+                    <option value="unknown">No consta</option>
+                  </select>
+                  <FormField label="Plan" name="plan" />
+                  <FormField
+                    label="Límite literal"
+                    name="limitAmount"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                  />
+                  <label htmlFor="benefit-currency">Moneda</label>
+                  <select id="benefit-currency" name="currency">
+                    <option value="">No consta</option>
+                    <option value="CRC">CRC</option>
+                    <option value="USD">USD</option>
+                  </select>
+                  <FormField
+                    label="Página del beneficio"
+                    name="sourcePage"
+                    type="number"
+                    min="1"
+                    required
+                  />
+                  <FormField
+                    label="Cita literal del beneficio"
+                    name="sourceQuote"
+                    required
+                  />
+                  <Button type="submit" disabled={busy}>
+                    Registrar evidencia de beneficio
+                  </Button>
+                </form>
+                <form onSubmit={(event) => void showBenefits(event)}>
+                  <FormField
+                    label="Fecha del incidente o servicio"
+                    name="asOf"
+                    type="date"
+                    required
+                  />
+                  <Button type="submit" disabled={busy}>
+                    Consultar beneficios para la fecha
+                  </Button>
+                </form>
+                {benefitResolution && (
+                  <div>
+                    <p>
+                      Estado de fuentes: {benefitResolution.sources.status}. La
+                      cobertura oficial no se determina aquí.
+                    </p>
+                    {benefitResolution.benefits.map((entry) => (
+                      <p key={entry.benefitKey}>
+                        {entry.benefitKey}:{" "}
+                        {entry.status === "contracted_documented"
+                          ? `Contratado según documento: ${entry.contracted?.limitAmount ?? "sin límite indicado"}`
+                          : entry.status === "conflict"
+                            ? "Fuentes en conflicto"
+                            : "Contratación no acreditada"}
+                        . Opciones ofrecidas: {entry.offered.length}.
+                      </p>
+                    ))}
+                  </div>
+                )}
+              </Card>
+              <Card>
+                <h2>Agregar una nueva versión</h2>
+                <p>
+                  La versión anterior se conserva como evidencia y no se
+                  reemplaza.
+                </p>
+                <form
+                  className="insurance-form"
+                  onSubmit={(event) => void submitVersion(event)}
+                >
+                  <FormField
+                    label="Fecha de vigencia"
+                    name="effectiveFrom"
+                    type="date"
+                    required
+                  />
+                  <PdfFilePicker
+                    label="PDF original"
+                    required
+                    status={busy ? "saving" : saved ? "saved" : "idle"}
+                    onFileChange={() => setSaved(false)}
+                  />
+                  <Button className="pdf-submit" type="submit" disabled={busy}>
+                    {busy ? "Cargando…" : "Agregar versión"}
+                  </Button>
+                </form>
+              </Card>
+              {viewing && (
+                <PdfViewer
+                  title="Póliza"
+                  filename="Póliza"
+                  dialogLabel="Vista del PDF original"
+                  loadBlob={() =>
+                    authorized((token) =>
+                      insurance.downloadPolicyVersion(policyId, viewing, token),
+                    )
+                  }
+                  onClose={() => setViewing(null)}
+                />
+              )}
             </div>
-          )}
+          </details>
         </>
       )}
     </div>

@@ -1,12 +1,22 @@
 const { Op, UniqueConstraintError } = require('sequelize');
-const { sequelize, InsuranceProduct, Policy, PolicyVersion, ProductTermsVersion } = require('../../database/models');
+const {
+  sequelize,
+  InsuranceProduct,
+  Policy,
+  PolicyVersion,
+  PolicyContractDocument,
+  ProductTermsVersion,
+} = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
 const { encryptPolicyNumber, decryptPolicyNumber } = require('../../shared/crypto/policy-number-crypto');
 const documents = require('../document-management/document.service');
+const catalogs = require('../catalogs/catalog.service');
+const agentOutbox = require('../insurance-intelligence/agent-outbox.service');
 const organizations = require('../organizations/organization.service');
+const contractDocuments = require('./contract-document.service');
 const { parseCreate } = require('./policy.schema');
-const { parseCreateProduct } = require('./product.schema');
+const { parseCreateProduct, parseUpdateProduct } = require('./product.schema');
 
 const missing = () => new AppError(404, 'NOT_FOUND', 'Recurso no encontrado');
 const documentAttributes = ['id', 'category', 'originalFilename', 'sizeBytes', 'sha256', 'createdAt'];
@@ -46,15 +56,24 @@ async function serializeList(policy, version) {
   const insurer = policy.insurerOrganizationId
     ? await organizations.getOrganization(policy.insurerOrganizationId)
     : null;
-  const number = decryptPolicyNumber(policy.policyNumberEncrypted);
+  const product = policy.insuranceProductId
+    ? await InsuranceProduct.findOne({
+        where: { id: policy.insuranceProductId, organizationId: policy.insurerOrganizationId },
+        attributes: ['name'],
+      })
+    : null;
+  const number = policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null;
   return {
     id: policy.id,
     policyType: policy.policyType,
-    policyNumberMasked: `••••${number.replace(/\D/g, '').slice(-4)}`,
+    policyNumberMasked: number ? `••••${number.replace(/\D/g, '').slice(-4)}` : 'Sin confirmar',
     startDate: policy.startDate,
     endDate: policy.endDate,
     renewalDate: policy.renewalDate,
     insurerName: insurer?.name ?? null,
+    insurerOrganizationId: policy.insurerOrganizationId ?? null,
+    currency: policy.currency ?? null,
+    productName: product?.name ?? null,
     status: version?.status ?? 'pending_review',
     currentVersion: version
       ? {
@@ -87,7 +106,7 @@ async function get(ctx, policyId) {
   const summary = await serializeList(policy, policy.versions?.[0]);
   return {
     ...summary,
-    policyNumber: decryptPolicyNumber(policy.policyNumberEncrypted),
+    policyNumber: policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null,
     insurerOrganizationId: policy.insurerOrganizationId,
     insuranceProductId: policy.insuranceProductId,
     premiumAmount: policy.premiumAmount,
@@ -101,7 +120,28 @@ async function get(ctx, policyId) {
       status: version.status,
       document: metadata(version.document),
     })),
+    contractDocuments: await contractDocuments.list(ctx, policyId),
   };
+}
+
+async function updateMetadata(ctx, policyId, data) {
+  const policy = await Policy.findOne({ where: { id: policyId, ...ownerScope(ctx, 'ownerUserId') } });
+  if (!policy) throw missing();
+  const updates = { ...data };
+  if (Object.hasOwn(data, 'policyNumber')) {
+    const encrypted = encryptPolicyNumber(data.policyNumber);
+    updates.policyNumberEncrypted = encrypted.encrypted;
+    updates.policyNumberHash = encrypted.hash;
+    delete updates.policyNumber;
+  }
+  try {
+    await policy.update(updates);
+  } catch (error) {
+    if (error instanceof UniqueConstraintError)
+      throw new AppError(409, 'POLICY_NUMBER_EXISTS', 'Ya existe una póliza con ese número en su cuenta');
+    throw error;
+  }
+  return get(ctx, policyId);
 }
 
 async function exportOwn(ctx) {
@@ -117,7 +157,7 @@ async function create(ctx, body, file) {
   const parsed = parseCreate(body);
   if (!parsed.success || !file) throw new AppError(400, 'INVALID_POLICY', 'Revise los datos y adjunte un PDF válido');
   const data = parsed.data;
-  const encrypted = encryptPolicyNumber(data.policyNumber);
+  const encrypted = data.policyNumber ? encryptPolicyNumber(data.policyNumber) : null;
   const prepared = await documents.preparePdf(file);
   try {
     return await sequelize.transaction(async (transaction) => {
@@ -129,8 +169,8 @@ async function create(ctx, body, file) {
           insurerOrganizationId: data.insurerOrganizationId || null,
           insuranceProductId: data.insuranceProductId || null,
           policyType: data.policyType,
-          policyNumberEncrypted: encrypted.encrypted,
-          policyNumberHash: encrypted.hash,
+          policyNumberEncrypted: encrypted?.encrypted ?? null,
+          policyNumberHash: encrypted?.hash ?? null,
           startDate: data.startDate || null,
           endDate: data.endDate || null,
           renewalDate: data.renewalDate || null,
@@ -146,8 +186,22 @@ async function create(ctx, body, file) {
           policyId: policy.id,
           versionNumber: 1,
           documentId: document.id,
-          effectiveFrom: data.startDate || new Date().toISOString().slice(0, 10),
+          effectiveFrom: data.startDate || null,
           status: 'pending_review',
+        },
+        { transaction },
+      );
+      await PolicyContractDocument.create(
+        {
+          policyId: policy.id,
+          ownerUserId: ctx.userId,
+          documentId: document.id,
+          legacyVersionId: version.id,
+          documentType: 'unclassified',
+          effectiveFrom: version.effectiveFrom,
+          sourceType: 'legacy_version',
+          extractionStatus: prepared.pdf.status === 'succeeded' ? 'extracted' : prepared.pdf.status,
+          confirmationStatus: 'unconfirmed',
         },
         { transaction },
       );
@@ -160,6 +214,29 @@ async function create(ctx, body, file) {
     });
   } catch (error) {
     await documents.removePreparedFile(prepared.key).catch(() => {});
+    if (error.code === 'DUPLICATE_POLICY_DOCUMENT' && error.detalles?.documentId) {
+      const existingVersion = await PolicyVersion.findOne({
+        where: { documentId: error.detalles.documentId },
+        attributes: ['id', 'policyId'],
+        include: [
+          {
+            association: PolicyVersion.associations.policy,
+            where: ownerScope(ctx, 'ownerUserId'),
+            attributes: ['id'],
+          },
+        ],
+      });
+      if (existingVersion)
+        throw new AppError(
+          409,
+          'DUPLICATE_POLICY_DOCUMENT',
+          'Este documento ya está asociado a una póliza de su cuenta',
+          {
+            policyId: existingVersion.policyId,
+            versionId: existingVersion.id,
+          },
+        );
+    }
     throw error;
   }
 }
@@ -185,6 +262,20 @@ async function addVersion(ctx, policyId, effectiveFrom, file) {
           documentId: document.id,
           effectiveFrom,
           status: 'pending_review',
+        },
+        { transaction },
+      );
+      await PolicyContractDocument.create(
+        {
+          policyId,
+          ownerUserId: ctx.userId,
+          documentId: document.id,
+          legacyVersionId: version.id,
+          documentType: 'unclassified',
+          effectiveFrom,
+          sourceType: 'legacy_version',
+          extractionStatus: prepared.pdf.status === 'succeeded' ? 'extracted' : prepared.pdf.status,
+          confirmationStatus: 'unconfirmed',
         },
         { transaction },
       );
@@ -221,6 +312,31 @@ async function confirmVersion(ctx, policyId, versionId) {
       throw new AppError(409, 'DOCUMENT_NEEDS_REVIEW', 'El PDF necesita revisión antes de confirmar esta versión');
     await PolicyVersion.update({ status: 'superseded' }, { where: { policyId, status: 'active' }, transaction });
     await version.update({ status: 'active' }, { transaction });
+    await PolicyContractDocument.update(
+      { confirmationStatus: 'superseded' },
+      {
+        where: {
+          policyId,
+          ownerUserId: ctx.userId,
+          confirmationStatus: 'confirmed',
+          legacyVersionId: { [Op.ne]: null },
+        },
+        transaction,
+      },
+    );
+    await PolicyContractDocument.update(
+      { confirmationStatus: 'confirmed' },
+      {
+        where: { policyId, ownerUserId: ctx.userId, legacyVersionId: version.id },
+        transaction,
+      },
+    );
+    await agentOutbox.recordEvent(
+      ctx,
+      'analysis_confirmed',
+      { policyId, versionId: version.id },
+      { transaction, detail: { activatedAt: new Date().toISOString() } },
+    );
     return { id: version.id, versionNumber: version.versionNumber, status: version.status };
   });
 }
@@ -258,7 +374,7 @@ async function getOwnVersion(ctx, policyId, versionId) {
     versionNumber: version.versionNumber,
     documentId: version.document.id,
     // Solo para redactarlo del texto antes de enviarlo; nunca se expone.
-    policyNumber: decryptPolicyNumber(policy.policyNumberEncrypted),
+    policyNumber: policy.policyNumberEncrypted ? decryptPolicyNumber(policy.policyNumberEncrypted) : null,
   };
 }
 
@@ -298,6 +414,15 @@ async function listLinkedInsurers(ctx) {
   return [...new Set(rows.map((row) => row.insurerOrganizationId).filter(Boolean))];
 }
 
+/** Identificadores de las pólizas propias de una aseguradora (para filtrar seguimientos por aseguradora). */
+async function listOwnPolicyIdsByInsurer(ctx, insurerOrganizationId) {
+  const rows = await Policy.findAll({
+    where: { ...ownerScope(ctx, 'ownerUserId'), insurerOrganizationId },
+    attributes: ['id'],
+  });
+  return rows.map((row) => row.id);
+}
+
 async function listProducts(ctx) {
   let where;
   let insurerManager = false;
@@ -319,6 +444,7 @@ async function listProducts(ctx) {
     ],
     order: [['name', 'ASC']],
   });
+  const categories = await catalogs.labelsFor(products.map((product) => product.categoryItemId));
   return Promise.all(
     products.map(async (product) => {
       const organization = await organizations.getOrganization(product.organizationId);
@@ -329,6 +455,7 @@ async function listProducts(ctx) {
         policyType: product.policyType,
         name: product.name,
         productCode: product.productCode,
+        category: categories.get(product.categoryItemId) ?? null,
         isActive: product.isActive,
         termsVersions: product.termsVersions.map((version) => ({
           id: version.id,
@@ -347,6 +474,9 @@ async function createProduct(ctx, body) {
   const data = parseCreateProduct(body);
   if (!data) throw new AppError(400, 'INVALID_INSURANCE_PRODUCT', 'Revise los datos del producto');
   if (!(await organizations.getActiveOrganization(ctx.organizationId))) throw missing();
+  const category = data.categoryItemId
+    ? await catalogs.assertUsableItem('product_category', ctx.organizationId, data.categoryItemId)
+    : null;
   try {
     const row = await InsuranceProduct.create({ ...data, organizationId: ctx.organizationId, isActive: true });
     return {
@@ -355,6 +485,7 @@ async function createProduct(ctx, body) {
       policyType: row.policyType,
       name: row.name,
       productCode: row.productCode,
+      category,
       isActive: row.isActive,
     };
   } catch (error) {
@@ -362,6 +493,29 @@ async function createProduct(ctx, body) {
       throw new AppError(409, 'PRODUCT_CODE_EXISTS', 'Ya existe un producto con ese código en su organización');
     throw error;
   }
+}
+
+async function updateProduct(ctx, productId, body) {
+  if (ctx.role !== 'insurer_manager' || !ctx.organizationId) throw missing();
+  const data = parseUpdateProduct(body);
+  if (!data) throw new AppError(400, 'INVALID_INSURANCE_PRODUCT', 'Revise los datos del producto');
+  if (!(await organizations.getActiveOrganization(ctx.organizationId))) throw missing();
+  // El filtro por organización de la sesión impide editar productos de otra aseguradora.
+  const row = await InsuranceProduct.findOne({ where: { id: productId, organizationId: ctx.organizationId } });
+  if (!row) throw missing();
+  if (data.categoryItemId && data.categoryItemId !== row.categoryItemId)
+    await catalogs.assertUsableItem('product_category', ctx.organizationId, data.categoryItemId);
+  await row.update(data);
+  const categories = await catalogs.labelsFor([row.categoryItemId]);
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    policyType: row.policyType,
+    name: row.name,
+    productCode: row.productCode,
+    category: categories.get(row.categoryItemId) ?? null,
+    isActive: row.isActive,
+  };
 }
 
 async function addProductTerms(ctx, productId, effectiveFrom, file) {
@@ -475,17 +629,45 @@ async function listUpcomingRenewals({ from, to, afterId = null, limit }) {
   return rows.map((row) => ({ id: row.id, userId: row.ownerUserId, date: row.renewalDate ?? row.endDate }));
 }
 
+/** De los identificadores dados, las pólizas que existen y son del titular. */
+async function listOwnExistingIds(ctx, ids) {
+  const rows = await Policy.findAll({ where: { id: ids, ...ownerScope(ctx, 'ownerUserId') }, attributes: ['id'] });
+  return rows.map((row) => row.id);
+}
+
+/** Póliza y versión propias a las que pertenece cada documento (para enlazar avisos). */
+async function listOwnVersionsByDocument(ctx, documentIds) {
+  const rows = await PolicyVersion.findAll({
+    where: { documentId: documentIds },
+    attributes: ['id', 'policyId', 'documentId'],
+    include: [
+      {
+        association: PolicyVersion.associations.policy,
+        attributes: [],
+        where: ownerScope(ctx, 'ownerUserId'),
+        required: true,
+      },
+    ],
+  });
+  return rows.map((row) => ({ documentId: row.documentId, policyId: row.policyId, versionId: row.id }));
+}
+
 module.exports = {
+  listOwnExistingIds,
+  listOwnVersionsByDocument,
   listUpcomingRenewals,
   addProductTerms,
   addVersion,
   confirmVersion,
   create,
   createProduct,
+  updateProduct,
+  updateMetadata,
   get,
   exportOwn,
   getOwnVersion,
   getOwnPolicyReference,
+  listOwnPolicyIdsByInsurer,
   list,
   listLinkedInsurers,
   listProducts,
@@ -497,6 +679,10 @@ module.exports = {
 /** RF-17: borra pólizas, versiones y cláusulas extraídas (cascada). */
 async function eraseOwn(userId, transaction) {
   for (const sql of [
+    'DELETE FROM benefit_usages WHERE owner_user_id = :userId',
+    'DELETE FROM policy_benefits WHERE owner_user_id = :userId',
+    'DELETE FROM policy_contract_clauses WHERE owner_user_id = :userId',
+    'DELETE FROM policy_contract_documents WHERE owner_user_id = :userId',
     'DELETE FROM policy_versions WHERE policy_id IN (SELECT id FROM policies WHERE owner_user_id = :userId)',
     'DELETE FROM policies WHERE owner_user_id = :userId',
   ]) {

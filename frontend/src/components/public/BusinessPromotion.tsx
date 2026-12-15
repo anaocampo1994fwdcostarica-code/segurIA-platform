@@ -1,4 +1,5 @@
 import businessImage from "../../assets/imagenes/img seguridad.png";
+import PublicLink from "./PublicLink";
 
 const benefits = [
   "Mejorar la experiencia digital de sus clientes.",
@@ -32,12 +33,12 @@ function BusinessPromotion() {
               <li key={benefit}>{benefit}</li>
             ))}
           </ul>
-          <a
+          <PublicLink
             className="ds-button ds-button--secondary"
-            href="/soluciones-empresariales"
+            to="/soluciones-empresariales"
           >
             Más información
-          </a>
+          </PublicLink>
         </div>
         <div className="business-promotion__visual">
           <img

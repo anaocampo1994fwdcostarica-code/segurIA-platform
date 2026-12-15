@@ -7,7 +7,7 @@ const { hashPassword } = require('../../src/modules/identity-access/password.ser
 const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
-const { createTestUser } = require('../support/test-admin');
+const { createTestUser, releaseTestAdmins } = require('../support/test-admin');
 
 jest.setTimeout(60_000);
 
@@ -21,6 +21,7 @@ let organizationB;
 let tokens;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(models.sequelize, async (transaction) => {
     const organizations = await models.Organization.findAll({
       where: { legalId: { [Op.startsWith]: LEGAL_PREFIX } },
@@ -106,6 +107,16 @@ test('M06/M11: directorio institucional con autorización por organización y ro
     name: 'Proveedor de prueba institucional',
     dataOrigin: 'institutional',
     category: 'medical',
+    policyType: 'medical',
+    details: {
+      provinceCode: '1',
+      cantonCode: '101',
+      districtCode: '10101',
+      address: 'Dirección sintética',
+      paymentMode: 'direct',
+      appointmentRequired: true,
+      plans: ['Plan sintético'],
+    },
     specialty: null,
     services: ['orientación'],
     location: null,
@@ -120,6 +131,8 @@ test('M06/M11: directorio institucional con autorización por organización y ro
   });
   expect(created.status).toBe(201);
   const providerId = created.body.provider.id;
+  expect(created.body.provider.details).toMatchObject({ districtCode: '10101', paymentMode: 'direct' });
+  expect((await get('/api/organizations/current/providers', 'managerA')).body.providers[0].policyType).toBe('medical');
   expect((await get('/api/providers', 'managerA')).status).toBe(403);
   expect((await get('/api/organizations/current/providers', 'managerB')).body.providers).toEqual([]);
   expect(

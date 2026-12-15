@@ -2,6 +2,7 @@
 // Si alguna falta o es inválida, el servidor NO inicia (doc FWD 01 §6).
 // Las credenciales de migraciones NO se validan aquí: la aplicación no las necesita.
 const { z } = require('zod');
+const os = require('node:os');
 const path = require('node:path');
 const { checkEnvironmentTarget } = require('./environment-guard');
 const { isManualWrapperAuthorized } = require('./manual-runtime-context');
@@ -9,6 +10,7 @@ const { SSL_MODES, resolveCa } = require('./db-tls');
 const { checkDemoServerConfig } = require('./demo-config');
 const { checkRemotePassword } = require('./remote-password');
 const { PRICES } = require('./ai-pricing');
+const { checkDemoAi, checkDemoStorage } = require('./demo-features');
 
 // Secretos de firma (ADR 0010): base64url SIN relleno de 32 a 96 bytes aleatorios
 // (43 a 128 caracteres). Sin valores por defecto: si faltan, el servidor no arranca.
@@ -25,19 +27,16 @@ const signingSecret = z
   );
 const publicIdentifier = z.string().regex(/^[a-z0-9-]{3,64}$/, 'solo minúsculas, dígitos y guiones');
 
-const AI_AGENTS = [
-  'policy_reader',
-  'coverage_ai',
-  'exclusion_ai',
-  'cost_advisor',
-  'document_check',
-  'seguro_chat',
-  'claim_assistant',
-  'financial_insights',
-];
-
 // ADR 0025: lista EXACTA de direcciones de prueba autorizadas; nunca todo el dominio resend.dev.
 const RESEND_TEST_RECIPIENTS = Object.freeze(['delivered@resend.dev', 'delivered+seguria@resend.dev']);
+
+// ADR 0019: orígenes loopback EXACTOS a los que puede apuntar un enlace capturado. El 5173 es el
+// puerto habitual del entorno manual; el 5174 es el predeterminado de `npm run dev:manual`.
+const MANUAL_CAPTURE_PUBLIC_URLS = Object.freeze([
+  'http://localhost:5173',
+  'http://localhost:5174',
+  'http://127.0.0.1:5174',
+]);
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -79,6 +78,26 @@ const envSchema = z.object({
     .default('false')
     .transform((value) => value === 'true'),
   DOCUMENT_STORAGE_PATH: z.preprocess((value) => (value === '' ? undefined : value), z.string().optional()),
+  // ADR 0029: 'supabase' solo en demo; sin él, demo y producción no admiten cargas de PDF.
+  DOCUMENT_STORAGE_DRIVER: z.enum(['local', 'supabase']).default('local'),
+  SUPABASE_STORAGE_URL: z.preprocess((value) => (value === '' ? undefined : value), z.string().url().optional()),
+  SUPABASE_STORAGE_SECRET_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(20).optional(),
+  ),
+  SUPABASE_STORAGE_BUCKET: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(/^[a-z0-9-]{3,63}$/)
+      .optional(),
+  ),
+  DOCUMENT_ENCRYPTION_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
+  // ADR 0030: habilitación explícita de la IA en demo, solo con cuentas sintéticas.
+  AI_DEMO_ENABLED: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
   // Claves independientes para cifrado autenticado y búsqueda exacta de números de póliza.
   POLICY_NUMBER_ENCRYPTION_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
   POLICY_NUMBER_HMAC_KEY: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
@@ -108,21 +127,44 @@ const envSchema = z.object({
     .string()
     .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
     .default('0'),
-  // Agentes que se consultan sin razonamiento (lista separada por comas). Por defecto, los de
-  // cálculo: solo explican un resultado ya calculado (medición en el ADR 0024).
-  AI_THINKING_DISABLED_AGENTS: z
+  // Libro local de gasto de otra base (p. ej. la evaluación real en seguria_test). Se descuenta del
+  // presupuesto en cada reserva. Sin valor: activo con deepseek fuera de test; cadena vacía lo apaga.
+  AI_EXTERNAL_LEDGER_FILE: z.string().optional(),
+  // ADR 0035: autorización explícita para consumir el proveedor REAL. 'off' (predeterminado): nada;
+  // 'manual': solo lo que pide una persona; 'automatic': también eventos automáticos y recuperados.
+  AI_REAL_EXECUTION: z.enum(['off', 'manual', 'automatic']).default('off'),
+  // Libro compartido entre procesos y bases con el tope TOTAL de gasto real. Sin valor: en el perfil
+  // local con deepseek fuera de test. Cadena vacía lo apaga.
+  AI_SHARED_LEDGER_FILE: z.string().optional(),
+  AI_TOTAL_CAP_USD: z
     .string()
-    .default('cost_advisor,document_check,financial_insights')
-    .transform((value) =>
-      value
-        .split(',')
-        .map((item) => item.trim())
-        .filter(Boolean),
-    )
-    .pipe(z.array(z.enum(AI_AGENTS))),
+    .regex(/^\d{1,6}(\.\d{1,9})?$/, 'use un monto en USD, por ejemplo 0.10')
+    .default('0.10'),
+  // Intentos por llamada al proveedor real. Con 1 no hay reintento automático: se detiene al primer error.
+  AI_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(2).default(2),
+  // Llamadas al proveedor por ejecución de una consulta, delegaciones y reintentos incluidos.
+  AI_MAX_RUN_CALLS: z.coerce.number().int().min(1).max(10).default(10),
   AI_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(2),
   AI_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().min(1).max(100).default(10),
   AI_DAILY_LIMIT: z.coerce.number().int().min(1).max(1000).default(60),
+
+  // ADR 0034: orquestación interna de agentes por eventos de negocio. AGENT_JOBS_ENABLED sin valor:
+  // activo en desarrollo y pruebas, apagado en demo y producción (ver el cálculo al final).
+  AGENT_JOBS_ENABLED: z
+    .enum(['false', 'true'])
+    .optional()
+    .transform((value) => (value === undefined ? undefined : value === 'true')),
+  AGENT_JOBS_INLINE: z
+    .enum(['false', 'true'])
+    .default('false')
+    .transform((value) => value === 'true'),
+  AGENT_JOBS_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+  AGENT_JOBS_LEASE_SECONDS: z.coerce.number().int().min(60).max(900).default(90),
+  AGENT_JOBS_DRAIN_BATCH: z.coerce.number().int().min(1).max(20).default(3),
+  // Tope de activaciones AUTOMÁTICAS por titular en 24 h y fracción del presupuesto reservada para
+  // el Asistente y las solicitudes explícitas.
+  AGENT_AUTO_DAILY_LIMIT: z.coerce.number().int().min(1).max(200).default(12),
+  AGENT_AUTO_BUDGET_RESERVE_PCT: z.coerce.number().int().min(0).max(90).default(20),
 
   // M12 (ADR 0025): secreto de firma de n8n. Vacío: los endpoints internos no existen.
   AUTOMATION_HMAC_SECRET: z.preprocess((value) => (value === '' ? undefined : value), signingSecret.optional()),
@@ -186,7 +228,8 @@ if (result.data.LLM_PROVIDER === 'deepseek' && !Object.hasOwn(PRICES, result.dat
   process.exit(1);
 }
 const productionLike = result.data.NODE_ENV === 'production' || ['production', 'demo'].includes(result.data.APP_ENV);
-if (result.data.LLM_PROVIDER !== 'disabled' && productionLike) {
+const demoAi = result.data.APP_ENV === 'demo' && result.data.AI_DEMO_ENABLED;
+if (result.data.LLM_PROVIDER !== 'disabled' && productionLike && !demoAi) {
   // Sin validación jurídica y contractual del proveedor, la IA solo opera en entornos locales.
   console.error('Configuración insegura: la IA permanece deshabilitada en demo y producción.');
   process.exit(1);
@@ -243,12 +286,12 @@ if (result.data.MANUAL_CAPTURE_ENABLED) {
     result.data.NODE_ENV === 'development' &&
     result.data.HOST === '127.0.0.1' &&
     result.data.PORT === 3001 &&
-    result.data.APP_PUBLIC_URL === 'http://127.0.0.1:5174' &&
+    MANUAL_CAPTURE_PUBLIC_URLS.includes(result.data.APP_PUBLIC_URL) &&
     result.data.EMAIL_PROVIDER === 'disabled' &&
     isManualWrapperAuthorized() &&
     result.data.MANUAL_CAPTURE_TTL_MS <= result.data.EMAIL_VERIFICATION_TTL_MINUTES * 60 * 1000;
   if (!validKey || !validRecipients || !validContext) {
-    console.error('ConfiguraciÃ³n insegura: la captura manual requiere un contexto manual autorizado.');
+    console.error('Configuración insegura: la captura manual requiere un contexto manual autorizado.');
     process.exit(1);
   }
 }
@@ -285,6 +328,8 @@ if (result.data.APP_ENV === 'demo') {
   targetProblems.push(...checkRemotePassword(result.data.DB_APP_PASSWORD, 'DB_APP_PASSWORD'));
 }
 
+targetProblems.push(...checkDemoStorage(result.data), ...checkDemoAi(result.data));
+
 let DB_SSL_CA;
 if (result.data.DB_SSL_MODE === 'verify-full') {
   const ca = resolveCa({ file: result.data.DB_SSL_CA_FILE, pem: result.data.DB_SSL_CA_PEM });
@@ -296,4 +341,24 @@ if (targetProblems.length > 0) {
   process.exit(1);
 }
 
-module.exports = Object.freeze({ ...result.data, DB_SSL_CA });
+const AGENT_JOBS_ENABLED = result.data.AGENT_JOBS_ENABLED ?? !productionLike;
+const AI_EXTERNAL_LEDGER_FILE =
+  result.data.AI_EXTERNAL_LEDGER_FILE ??
+  (result.data.LLM_PROVIDER === 'deepseek' && result.data.NODE_ENV !== 'test'
+    ? path.resolve(__dirname, '../../evals/.gasto-real.json')
+    : '');
+
+// Fuera de OneDrive: la sincronización puede romper el bloqueo exclusivo del archivo.
+const AI_SHARED_LEDGER_FILE =
+  result.data.AI_SHARED_LEDGER_FILE ??
+  (result.data.LLM_PROVIDER === 'deepseek' && result.data.NODE_ENV !== 'test'
+    ? path.join(process.env.LOCALAPPDATA ?? os.homedir(), 'SegurIA', 'ai-ledger.jsonl')
+    : '');
+
+module.exports = Object.freeze({
+  ...result.data,
+  AGENT_JOBS_ENABLED,
+  AI_EXTERNAL_LEDGER_FILE,
+  AI_SHARED_LEDGER_FILE,
+  DB_SSL_CA,
+});

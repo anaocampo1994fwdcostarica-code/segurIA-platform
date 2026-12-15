@@ -72,6 +72,8 @@ pendiente de validación jurídica; no es una obligación implementada.
 
 `extracted_clauses`, `ai_interactions`, `ai_citations`, `chat_conversations` y `chat_messages` están implementadas (ADR 0022). Resultados y mensajes se guardan cifrados. La retención de 90 días propuesta para el chat **no** está automatizada; el titular puede borrar sus conversaciones. Ningún dato ha salido hacia DeepSeek: solo se ejercitó el modo simulado.
 
+Desde el ADR 0033 `extracted_clauses` conserva el histórico de cláusulas sustituidas por un reanálisis (columna `superseded_at`). Es dato personal del titular: se incluye en su exportación y se borra con la baja de cuenta.
+
 ### Actualización fases 5 y 6 (2026-12-07)
 
 Los reclamos, requisitos, adjuntos privados, abonos y gastos son datos sintéticos de titular. ClaimAssistant y FinancialInsights permanecen en modo simulado: se validan citas y métricas en el servidor; no se transmiten gastos, documentos ni preguntas a un proveedor externo. Los abonos se conservan en `claim_receipts` y se incluyen en totales sin duplicarlos como gastos. La retención definitiva y la eliminación deben seguir sujetas a validación jurídica; no se implementa borrado automático.

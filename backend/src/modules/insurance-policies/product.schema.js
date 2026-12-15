@@ -10,8 +10,25 @@ const createProductSchema = z
       .min(1)
       .max(60)
       .regex(/^[A-Za-z0-9._-]+$/),
+    categoryItemId: z.uuid().nullable().optional(),
   })
   .strict();
+
+// El tipo y el código no cambian: las pólizas y las condiciones publicadas dependen de ellos.
+const updateProductSchema = z
+  .object({
+    name: z.string().trim().min(2).max(150),
+    categoryItemId: z.uuid().nullable(),
+    isActive: z.boolean(),
+  })
+  .partial()
+  .strict()
+  .refine((value) => Object.keys(value).length > 0);
+
+function parseUpdateProduct(body) {
+  const result = updateProductSchema.safeParse(body);
+  return result.success ? result.data : null;
+}
 
 function parseCreateProduct(body) {
   const result = createProductSchema.safeParse(body);
@@ -30,4 +47,4 @@ function parseEffectiveFrom(value) {
   return parsed.data;
 }
 
-module.exports = { parseCreateProduct, parseEffectiveFrom };
+module.exports = { parseCreateProduct, parseEffectiveFrom, parseUpdateProduct };

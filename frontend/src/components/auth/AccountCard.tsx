@@ -1,13 +1,9 @@
 // Tarjeta provisional de "Mi cuenta": presenta únicamente lo que devuelve GET /api/auth/me.
+import type { ReactNode } from "react";
 import { Alert, Badge, Button, Card } from "../design-system";
-import { AuthBrand } from "./AuthParts";
+import { ROLE_LABELS } from "../../auth/roleHome";
 import type { AuthenticatedUser } from "../../types/auth";
 
-const ROLE_LABELS: Record<AuthenticatedUser["role"], string> = {
-  insured: "Asegurado",
-  insurer_manager: "Gestor de aseguradora",
-  platform_admin: "Administrador de la plataforma",
-};
 const STATUS_LABELS: Record<string, string> = { active: "Activa" };
 
 interface AccountCardProps {
@@ -18,6 +14,8 @@ interface AccountCardProps {
   loggingOut: boolean;
   onRetry: () => void;
   onLogout: () => void;
+  /** Secciones adicionales de la cuenta, antes de cerrar sesión. */
+  children?: ReactNode;
 }
 
 export default function AccountCard({
@@ -28,12 +26,14 @@ export default function AccountCard({
   loggingOut,
   onRetry,
   onLogout,
+  children,
 }: AccountCardProps) {
   return (
     <Card className="auth-card auth-card--consolidated auth-account">
-      <AuthBrand />
       <div className="auth-card__heading">
-        <h1>{name ? `Bienvenido, ${name}` : "Bienvenido"}</h1>
+        <h1>
+          {name ? `Le damos la bienvenida, ${name}` : "Le damos la bienvenida"}
+        </h1>
         <p className="auth-lead">Esta es la información de su cuenta.</p>
       </div>
       {loading && (
@@ -71,6 +71,7 @@ export default function AccountCard({
           </div>
         </dl>
       )}
+      {children}
       <Button
         type="button"
         variant="secondary"

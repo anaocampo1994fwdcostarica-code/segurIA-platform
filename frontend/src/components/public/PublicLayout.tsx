@@ -1,12 +1,14 @@
 import type { ReactNode } from "react";
-import { AccessibilityProvider } from "../../accessibility/AccessibilityProvider";
-import AccessibilityWidget from "../../accessibility/AccessibilityWidget";
+import { useInRouterContext } from "react-router-dom";
+import AccessibilityShell from "../../accessibility/AccessibilityShell";
 import PublicFooter from "./PublicFooter";
 import PublicHeader from "./PublicHeader";
+import RouteArrival from "./RouteArrival";
 
 function PublicLayout({ children }: { children: ReactNode }) {
+  const routed = useInRouterContext();
   return (
-    <AccessibilityProvider>
+    <AccessibilityShell>
       <div className="home-page">
         <a className="skip-link" href="#contenido">
           Saltar al contenido principal
@@ -14,9 +16,9 @@ function PublicLayout({ children }: { children: ReactNode }) {
         <PublicHeader />
         {children}
         <PublicFooter />
+        {routed && <RouteArrival />}
       </div>
-      <AccessibilityWidget />
-    </AccessibilityProvider>
+    </AccessibilityShell>
   );
 }
 

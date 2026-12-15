@@ -6,6 +6,7 @@ const { requireRole } = require('../../middlewares/require-role');
 const { attachAccessContext } = require('../../shared/access/access-context');
 const AppError = require('../../shared/errors/AppError');
 const service = require('./document.service');
+const { contentDisposition } = require('./document-name.service');
 const { MAX_BYTES } = require('./document-storage.service');
 
 const router = express.Router();
@@ -55,15 +56,18 @@ router.post(
 router.get(
   '/:documentId/content',
   handle(async (req, res) => {
-    const { buffer, filename } = await service.download(req.accessContext, uuid(req.params.documentId));
+    const downloaded = await service.download(req.accessContext, uuid(req.params.documentId));
     res.set({
-      'Content-Type': 'application/pdf',
-      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Type': downloaded.mimeType || 'application/pdf',
+      'Content-Disposition': contentDisposition(
+        downloaded.displayName ?? downloaded.filename.replace(/\.[^.]*$/, ''),
+        downloaded.mimeType,
+      ),
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
       'Cache-Control': 'no-store',
     });
-    return res.send(buffer);
+    return res.send(downloaded.buffer);
   }),
 );
 module.exports = router;

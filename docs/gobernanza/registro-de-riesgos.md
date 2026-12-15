@@ -320,13 +320,84 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 
 ### Roles (2026-12-08, ADR 0028)
 
-- **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` pendiente en desarrollo, manual y demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
-- **R108 (cerrado, 2026-12-08):** el login respeta la ruta pendiente aunque el rol no la permita y muestra «Acceso no autorizado» (observado en la validación manual; anterior a este trabajo).
+- **R107 (mitigado en el código, 2026-12-08; migración `20261212000001` aplicada en desarrollo y manual el 2026-12-08; pendiente en demo):** con SQL arbitrario, el rol de base de la aplicación puede insertar cuentas `platform_admin` (también recreando una existente) o degradarlas; la API no lo permite.
+- **R108 (reducido, bajo, 2026-12-08):** una gestora terminó en `/mi-cuenta` sin menú para volver a su panel. Corregido en `726f066` y `5456c44`. El mismo día se validaron las cinco cuentas sintéticas en Chrome automatizado (once pasos por cuenta, incluidos retorno, recarga, cierre de sesión y rechazo de rutas ajenas). **Sigue abierto** hasta la comprobación manual de la responsable. El `none` anterior de Credential Manager se debía a que se consultó desde otra cuenta de Windows: las cinco entradas existen.
 - **R109 (reducido, 2026-12-08: scripts de preparación y verificación actualizados y la consulta posterior probada en local; sin ejecutar en Supabase):** las migraciones 20261211000001–2 y el código de asignación deben desplegarse juntos. `verify-demo-supabase.sql` no comprueba aún los privilegios de `roles` ni `TEMPORARY`.
 
 ## Riesgos del cierre del segundo avance (2026-12-08)
 
-- **R110 (abierto, bajo):** con SQL arbitrario, el rol de la aplicación aún puede suplantar o inutilizar un administrador **existente** (contraseña, sesiones, tokens, estado). Ver ADR 0028.
-- **R111 (abierto, medio):** los respaldos no incluyen PDF privados ni claves, no son periódicos, no se cifran y permanecen en el mismo equipo. Sin las claves los campos cifrados no se recuperan (RNF-14 parcial).
+- **R110 (reducido, 2026-12-08; bajo):** con SQL arbitrario, el rol de la aplicación ya no puede borrar un administrador, cambiar su estado fuera del ciclo legítimo ni antedatar la auditoría (migración `20261213000002`). Aún puede cambiar su contraseña, crear sesiones o tokens y encadenar la baja. Ver ADR 0028.
+- **R111 (reducido, 2026-12-08; medio):** respaldo cifrado de desarrollo y manual con claves protegidas, restaurado con éxito; eliminados los seis volcados sin cifrar. Sigue sin copia externa, sin periodicidad y sin probar en infraestructura desplegada (RNF-14 parcial).
 - **R112 (cerrado, 2026-12-08):** el anteproyecto original embebe el libro de marca y los mockups, nombres de entidades reales y menciones regulatorias, y el repositorio es público. Con autorización de la responsable se versionó solo una copia abreviada y depurada (`anteproyecto-version-abreviada.md`).
 - **R113 (abierto, bajo):** `main` y `develop` no tienen protección de rama en GitHub.
+- **R114 (reducido, 2026-12-08):** el límite global de 100 peticiones por IP cada 15 minutos bloqueaba la demostración. Corregido solo para el entorno manual (1000). **Antes de desplegar** hay que fijar `RATE_LIMIT_MAX` según el uso real y el proxy.
+- **R115 (cerrado, 2026-12-08):** la carpeta de la clave de n8n quedó restringida a la cuenta propietaria y SYSTEM, y n8n reinició correctamente. También se retiró la lectura del grupo sandbox en `private-storage`, `logs` y `recovery`.
+- **R116 (cerrado, 2026-12-08):** el inicio de sesión aplica por 15 minutos 30 solicitudes por IP (incluidas las correctas), 10 fallidas por IP y 5 fallidas por cuenta, iguales en todos los entornos.
+
+## Riesgos del bloque ampliado (2026-12-08)
+
+- **R117 (abierto, medio):** detrás de Vercel → Render, con `TRUST_PROXY=false` todos los usuarios comparten la IP del proxy: el límite global y los de inicio de sesión se agotan entre todos y no distinguen al atacante. Verificar la topología real tras desplegar y configurar los saltos exactos; nunca `true`.
+- **R118 (abierto, medio):** el adaptador de Supabase Storage (ADR 0029) solo está probado con respuestas simuladas. La clave secreta del proyecto es de alto privilegio. No activar sin la prueba real y el respaldo de `DOCUMENT_ENCRYPTION_KEY`.
+- **R119 (abierto, medio):** la IA en demo (ADR 0030) está apagada; activarla requiere decisión expresa y validación del proveedor (R43/R89). La restricción a cuentas sintéticas no impide escribir datos reales a mano.
+- **R120 (abierto, bajo):** el estado de integraciones refleja la última ejecución registrada; no detecta una caída posterior ni distingue n8n del disparo manual.
+- **R121 (abierto, bajo):** los limitadores y la concurrencia de IA viven en memoria: válidos para una sola instancia.
+
+## Riesgos del motor de agentes (ADR 0032)
+
+- **R122 (abierto, alto):** el motor de agentes solo se validó con el simulador. Con DeepSeek real no se ha comprobado `tool_choice: required`, la calidad de las decisiones ni el costo. No presentarlo como validado.
+- **R123 (abierto, medio):** un bucle consume varias llamadas por consulta (PolicyReader reenvía lo leído): el presupuesto vigente puede agotarse antes. Medir en la validación real.
+- **R124 (abierto, medio):** la memoria episódica contiene respuestas derivadas de pólizas (puede incluir salud). Mitigado con cifrado, aislamiento, 90 días, invalidación y borrado; no habilita datos reales.
+- **R125 (abierto, medio):** una cita literal válida no prueba que la afirmación se siga de ella, y la memoria puede arrastrar esa interpretación. La memoria nunca es citable y se invalida al cambiar la fuente.
+- **R126 (abierto, bajo):** sin conjunto de evaluación de agentes con métricas (entregable 3 del curso).
+
+### Actualización 2026-12-08 · cierre de la dimensión de IA
+
+- **Carrera de borrado de memoria (declarada en el ADR 0032): cerrada.** Generación por titular verificada bajo bloqueo; `agents-race.test.js` reproduce borrado total, individual, de conversación, revocación, delegación y baja con ejecuciones en vuelo.
+- **R122 (abierto, alto):** sin cambios: solo simulado. Hay protocolo, estimación y tope; falta la autorización.
+- **R123 (abierto, medio):** los límites acumulados por ejecución y la reserva global están implementados y sus guardas se verificaron en modo simulado. El consumo real de los ocho agentes y PolicyReader con DeepSeek sigue sin medirse; no reducir la severidad hasta esa validación.
+- **R126 (reducido, bajo):** existe el conjunto de 64 casos con métricas y regresión en CI. Falta ejecutarlo con el modelo real, confirmar la cantidad exigida y decidir sobre el LLM como juez.
+- **R124 y R125:** sin cambios. EXC-02 de la evaluación ilustra R125.
+- **R127 (abierto, bajo):** los límites por ejecución de llamadas, salida y costo (10, 24 576 y USD 0,10) son propuestas sin medición real y podrían cortar lecturas largas de PolicyReader.
+- **R128 (cerrado en simulado, 2026-12-08):** EXC-02, CA-08 y SC-08 corregidos sin modificar el conjunto ni la línea base: 64/64 y abstención 12/12. Evidencia: `docs/arquitectura/24-evaluacion-de-agentes.md`.
+
+### Actualización 2026-12-08 · exposición de la API
+
+- **Documentación interactiva (hallazgo): cerrado.** Se cierra por `APP_ENV` o `NODE_ENV`.
+- **R129 (abierto, bajo):** no se midió si los tiempos de respuesta de recuperación, reenvío o inicio de sesión permiten enumerar cuentas; el webhook de correo (no activado) admite repetir un evento firmado durante 5 minutos.
+- Detalle y matriz por entorno: `docs/arquitectura/25-exposicion-de-la-api.md`. Nada probado desplegado.
+
+### Actualización 2026-12-08 · recuperación y cierre
+
+- **R130 (abierto, medio):** las barreras de pago garantizado y de divulgación son expresiones regulares: pueden no reconocer otras formulaciones o bloquear una consulta legítima. El aislamiento no depende de ellas. Revisar con consultas reales sintéticas.
+- **R131 (abierto, bajo):** `GET /api/auth/csrf` admite 30 solicitudes por IP cada 15 minutos y cada recarga de página gasta una; superado el límite no se restaura la sesión. Ocurrió durante la validación automatizada. No se modificó el control; evitar recargas repetidas en la demostración y revisar el valor antes de desplegar (junto con R117).
+- **R132 (abierto, bajo):** el equipo de desarrollo entra en Modern Standby y deja pruebas sin respuesta; fue la causa comprobada de un tiempo agotado en integración (82 s suspendido frente a un límite de 60 s).
+- R122 (alto), R123 (medio), R129 (bajo) y RNF-14 (parcial) **sin cambios**.
+
+### Actualización 2026-12-09 · reanálisis controlado de pólizas (ADR 0033)
+
+- **R133 (abierto, bajo):** `ai_citations.extracted_clause_id` conserva `ON DELETE CASCADE`. La conservación de las citas históricas depende de que el código nunca borre cláusulas vigentes ni sustituidas (solo el resultado pendiente y la baja de cuenta); `intelligence.test.js` lo verifica. Valorar `RESTRICT` reordenando los borrados.
+- **R134 (abierto, bajo):** el histórico de cláusulas sustituidas es dato personal y crece con cada reanálisis (máximo 3 intentos por documento). Se elimina con la baja de cuenta (verificado en `account-deletion.test.js`) y se incluye en la exportación del titular; no hay purga por antigüedad.
+- **R135 (abierto, bajo):** al agotarse los 3 intentos no hay reintento por API; la recuperación es una nueva versión de la póliza o el procedimiento operativo documentado en el ADR 0033 (restablecer el contador con respaldo previo).
+- **Pendiente de despliegue:** la migración `20261216000001` está aplicada solo en `seguria_test`; falta `seguria_dev`, `seguria_manual` y Supabase demo (con respaldo y backend detenido). La reversión se detiene si ya hay histórico.
+
+### Actualización 2026-12-09 · primer intento real con DeepSeek y corrección del protocolo del bucle
+
+- **R122 (abierto, alto; actualizado):** la primera evaluación real (COV-01, `backend/evals/reports/real-20261209T1705.json`) **falló**: 4 llamadas, 6 801 tokens de entrada, estado `insufficient_info` por `step_limit` y una llamada a herramienta inexistente. Causas halladas en el motor (no en el modelo): en el último turno se retiraban las herramientas de consulta sin avisar al modelo, que seguía viendo `buscar_clausulas` en su historial y la pedía de nuevo (`UNKNOWN_TOOL`); no se detectaban consultas equivalentes (solo firma exacta) ni se les respondía con el resultado previo; el error de herramienta inexistente no traía la lista de funciones válidas ni la forma de terminar; las instrucciones no decían cuándo detenerse ni cómo cerrar; la descripción de `buscar_clausulas` invitaba a repetirla; y un `arguments` que no era JSON se reenviaba tal cual al proveedor en el mensaje `assistant`. Corregido y probado con proveedor guionizado (`agent-real-protocol.test.js`); **sigue sin validarse con el modelo real**.
+- **R136 (abierto, medio):** los turnos de corrección (consulta repetida contestada o error de protocolo, hasta 3 por ejecución) no gastan pasos propios del agente, aunque sí cuentan en el tope global (7 decisiones, 10 llamadas, tokens y USD 0,10). El peor caso por consulta pasa de 4 a 7 llamadas de un agente puntual. Medir en la validación real; si el modelo real las usa a menudo, es señal de instrucciones insuficientes, no de que haga falta subir topes.
+- **R137 (abierto, medio):** el gasto real se limita ahora con un tope TOTAL de USD 0,10 entre `seguria_manual` y `seguria_test` (hasta esta fecha ≈ USD 0,026), verificado antes de iniciar (`backend/evals/lib/spend.js`, `npm run ai:spend`). La verificación es de planificación (peor caso extrapolado linealmente); el tope duro es la reserva atómica con el remanente. Si una base no se puede leer o falta la estimación, no se inicia. No cubre gasto hecho fuera de SegurIA.
+
+## Riesgos del control de consumo y los catálogos (2026-12-09, ADR 0035 y 0036)
+
+| ID | Riesgo | Probabilidad | Impacto | Mitigación y estado |
+|---|---|---|---|---|
+| R123 | El libro compartido de gasto solo cubre un equipo | Media | Alto | Demo y producción en `AI_REAL_EXECUTION=off`; base central propuesta. Abierto |
+| R124 | En `automatic`, el arranque procesa el atraso acumulado | Baja | Medio | `off` por defecto; los pendientes obsoletos se cierran. Abierto |
+| R125 | La autorización de una persona se pierde al reiniciar | Media | Bajo | El trabajo queda pendiente y visible; se vuelve a pedir. Aceptación pendiente |
+| R126 | Provincias sin fuente oficial y catálogos sin consumidor | Media | Bajo | Marcado en pantalla y ADR 0036. Abierto |
+
+## Riesgos del análisis al subir pólizas y versiones (2026-12-14, ADR 0034 enmienda del 14/12)
+
+| ID | Riesgo | Probabilidad | Impacto | Mitigación y estado |
+|---|---|---|---|---|
+| R138 | Una versión nueva de póliza no se analiza: desde `ec532ba` (2026-12-10) el alta y la subida de versión no emiten `policy_created` ni `policy_version_added`, y la pantalla solo pedía el análisis al crear la póliza | Alta (ocurre siempre) | Medio | El titular debe pulsar «Analizar póliza». Corregido en la pantalla (`PoliciesPage.tsx`, commit `717d31b`: la subida de versión pide el análisis si la IA está autorizada). La cola conserva el soporte de ambos eventos sin emisor en producción. Cerrado, salvo R139 |
+| R139 | Si la llamada de análisis falla tras subir una póliza o una versión, la pantalla descarta el error y no reintenta | Media | Bajo | El titular llega a la pantalla de análisis, que muestra el estado real (`not_started`) y permite «Analizar póliza». No hay reintento automático ni aviso del fallo. Aceptado; vigilar si la demostración lo exige |

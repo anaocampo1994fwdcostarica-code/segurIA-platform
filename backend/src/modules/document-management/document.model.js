@@ -16,6 +16,9 @@ module.exports = (sequelize) => {
       sha256: { type: DataTypes.STRING(64), allowNull: false },
       uploadedByUserId: { type: DataTypes.UUID, allowNull: false },
       status: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'ready' },
+      // Biblioteca «Mis documentos»: nombre y categoría elegidos por la persona (opcionales).
+      displayName: { type: DataTypes.STRING(120), allowNull: true },
+      docCategory: { type: DataTypes.STRING(20), allowNull: true },
     },
     { sequelize, modelName: 'Document', tableName: 'documents', underscored: true },
   );

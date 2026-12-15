@@ -1,5 +1,5 @@
 // Tarea 1.7: Centro de Privacidad con sesión simulada y servicio simulado (datos sintéticos).
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "../src/auth/AuthContext";
@@ -8,6 +8,7 @@ import RequireRole from "../src/auth/RequireRole";
 import PrivateLayout from "../src/components/private/PrivateLayout";
 import PrivacyCenterPage from "../src/pages/private/PrivacyCenterPage";
 import * as privacy from "../src/services/privacyService";
+import * as ai from "../src/services/intelligenceService";
 import type { UserRole } from "../src/types/auth";
 import { build, httpError, session } from "./helpers/auth";
 
@@ -16,6 +17,7 @@ jest.mock("../src/config", () => ({
   API_TIMEOUT_MS: 10_000,
 }));
 jest.mock("../src/services/privacyService");
+jest.mock("../src/services/intelligenceService");
 const api = privacy as jest.Mocked<typeof privacy>;
 
 const data = (
@@ -78,6 +80,14 @@ function renderAs(role: UserRole) {
 beforeEach(() => {
   jest.resetAllMocks();
   api.getMyData.mockResolvedValue(data());
+  jest.mocked(ai.getAiConsent).mockResolvedValue({
+    available: true,
+    granted: true,
+    document: { version: "1.0", content: "Texto sintético." },
+    decidedAt: "2026-12-01T12:00:00.000Z",
+  });
+  jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });
+  jest.mocked(ai.listMemories).mockResolvedValue({ memories: [] });
 });
 
 describe("Centro de Privacidad", () => {
@@ -95,6 +105,70 @@ describe("Centro de Privacidad", () => {
       screen.getByText("No ha registrado solicitudes."),
     ).toBeInTheDocument();
     expect(api.getMyData).toHaveBeenCalledWith("access-1");
+  });
+
+  it("incluye la sección de inteligencia artificial con historial y memoria comprensibles", async () => {
+    jest.mocked(ai.listInteractions).mockResolvedValue({
+      interactions: [
+        {
+          id: "i-1",
+          agent: "coverage_ai",
+          status: "answered",
+          mode: "simulated",
+          model: null,
+          promptVersion: "v1",
+          createdAt: "2026-12-01T12:00:00.000Z",
+        },
+      ],
+    });
+    renderAs("insured");
+    expect(
+      await screen.findByRole("heading", { name: "Historial de uso de IA" }),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText("Análisis de coberturas"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/CoverageAI/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Lo que SegurIA recuerda" }),
+    ).toBeInTheDocument();
+  });
+
+  it("indica el modo de cada registro y solo el modelo real menciona DeepSeek", async () => {
+    const record = {
+      agent: "coverage_ai",
+      status: "answered" as const,
+      model: null,
+      promptVersion: "v1",
+      createdAt: "2026-12-01T12:00:00.000Z",
+    };
+    jest.mocked(ai.listInteractions).mockResolvedValue({
+      interactions: [
+        ...(["none", "simulated", "live"] as const).map((mode) => ({
+          ...record,
+          id: mode,
+          mode,
+        })),
+        {
+          ...record,
+          id: "failed",
+          mode: "live" as const,
+          status: "provider_error" as const,
+        },
+      ],
+    });
+    renderAs("insured");
+    const list = await screen.findByRole("list", {
+      name: "Historial de uso de IA",
+    });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Sin modelo (determinista)");
+    expect(rows[0]).not.toHaveTextContent("DeepSeek");
+    expect(rows[1]).toHaveTextContent("Simulado");
+    expect(rows[1]).not.toHaveTextContent("DeepSeek");
+    expect(rows[2]).toHaveTextContent("Modelo (DeepSeek)");
+    expect(rows[3]).toHaveTextContent("No se completó");
+    expect(rows[3]).not.toHaveTextContent("DeepSeek");
   });
 
   it("no se muestra a otros roles ni consulta el backend", async () => {
@@ -278,5 +352,31 @@ describe("Centro de Privacidad", () => {
     ).toBeInTheDocument();
     expect(click).toHaveBeenCalled();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:sintetico");
+  });
+});
+
+describe("etiquetas de consentimiento", () => {
+  it("no muestra los valores internos", async () => {
+    const base = data().consents.current[0]!;
+    api.getMyData.mockResolvedValue(
+      data({
+        consents: {
+          current: [
+            {
+              ...base,
+              id: "c-ai",
+              purpose: "ai_processing",
+              decision: "revoked",
+            },
+          ],
+          history: [],
+        },
+      }),
+    );
+    renderAs("insured");
+    expect(
+      await screen.findByText("Procesamiento con inteligencia artificial"),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("ai_processing")).not.toBeInTheDocument();
   });
 });

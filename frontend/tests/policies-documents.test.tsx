@@ -8,13 +8,24 @@ import {
 import DocumentsPage from "../src/pages/private/DocumentsPage";
 import InsuranceProductsPage from "../src/pages/private/InsuranceProductsPage";
 import * as insurance from "../src/services/insuranceService";
+import * as ai from "../src/services/intelligenceService";
 import type { ReactNode } from "react";
+import { pdfBlob } from "./helpers/pdfEngineMock";
+import { ApiError } from "../src/services/api";
 
 const mockAuthHook = jest.fn();
 jest.mock("../src/auth/useAuth", () => ({
   useAuth: () => mockAuthHook(),
 }));
 jest.mock("../src/services/insuranceService");
+jest.mock("../src/services/intelligenceService");
+jest.mock("../src/services/insightsService");
+jest.mock("../src/components/pdf/pdfEngine", () => ({
+  openPdf: jest.fn(async () =>
+    jest.requireActual("./helpers/pdfEngineMock").createFakeSession(2),
+  ),
+  PdfEngineError: class PdfEngineError extends Error {},
+}));
 jest.mock("../src/config", () => ({
   API_BASE_URL: "",
   API_TIMEOUT_MS: 10_000,
@@ -108,6 +119,10 @@ function renderPage(element: ReactNode) {
     <MemoryRouter initialEntries={["/asegurado/polizas"]}>
       <Routes>
         <Route path="/asegurado/polizas" element={element} />
+        <Route
+          path="/asegurado/polizas/:policyId/analisis"
+          element={<div>análisis de póliza existente</div>}
+        />
       </Routes>
     </MemoryRouter>,
   );
@@ -128,7 +143,19 @@ beforeEach(() => {
     .mocked(insurance.listInsuranceProducts)
     .mockResolvedValue({ products: [] });
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
+  jest.mocked(ai.getAiConsent).mockResolvedValue({
+    available: false,
+    granted: false,
+    document: null,
+    updatedAt: null,
+  } as never);
+  jest
+    .mocked(ai.getAnalysis)
+    .mockResolvedValue({ documentData: null } as never);
   jest.mocked(insurance.getPolicy).mockResolvedValue({ policy: detail });
+  jest
+    .mocked(insurance.listPolicyContractClauses)
+    .mockResolvedValue({ clauses: [] });
   jest.mocked(insurance.listDocuments).mockResolvedValue({ documents: [] });
   jest.mocked(insurance.createPolicy).mockResolvedValue({
     policy: { id: policy.id, status: "pending_review" },
@@ -139,11 +166,11 @@ beforeEach(() => {
   jest.mocked(insurance.confirmPolicyVersion).mockResolvedValue({
     version: { id: "version-pending", status: "active" },
   });
-  jest.mocked(insurance.downloadPolicyVersion).mockResolvedValue(new Blob());
+  jest.mocked(insurance.downloadPolicyVersion).mockResolvedValue(pdfBlob());
   jest.mocked(insurance.uploadPrivateDocument).mockResolvedValue({
     document: doc,
   });
-  jest.mocked(insurance.downloadDocument).mockResolvedValue(new Blob());
+  jest.mocked(insurance.downloadDocument).mockResolvedValue(pdfBlob());
   jest.mocked(insurance.createInsuranceProduct).mockResolvedValue({
     product: product,
   });
@@ -158,10 +185,10 @@ beforeEach(() => {
   jest.mocked(insurance.publishProductTerms).mockResolvedValue({
     version: { id: "terms-draft", status: "active" },
   });
-  jest.mocked(insurance.downloadProductTerms).mockResolvedValue(new Blob());
+  jest.mocked(insurance.downloadProductTerms).mockResolvedValue(pdfBlob());
 });
 
-function renderDetail() {
+function renderDetail(openAdvanced = true) {
   render(
     <MemoryRouter initialEntries={[`/asegurado/polizas/${policy.id}`]}>
       <Routes>
@@ -172,7 +199,189 @@ function renderDetail() {
       </Routes>
     </MemoryRouter>,
   );
+  if (openAdvanced) {
+    void screen
+      .findByText("Opciones avanzadas")
+      .then((summary) => fireEvent.click(summary));
+  }
 }
+
+test("presenta los datos del último análisis y deja las herramientas avanzadas plegadas", async () => {
+  const latestVersion = detail.versions[0];
+  jest.mocked(insurance.getPolicy).mockResolvedValue({
+    policy: {
+      ...detail,
+      insurerName: null,
+      productName: null,
+      policyNumberMasked: "",
+      startDate: null,
+      endDate: null,
+      currentVersion: latestVersion,
+    },
+  });
+  jest.mocked(ai.getAnalysis).mockResolvedValue({
+    documentData: {
+      insurer: { value: "Aseguradora Vida Plena", pageNumber: 1 },
+      product: { value: "Vida Plena Salud", pageNumber: 1 },
+      policyNumber: { value: "••••1234", pageNumber: 1 },
+      validity: {
+        value: "Del 1 de enero de 2026 al 1 de enero de 2027",
+        pageNumber: 1,
+      },
+    },
+  } as never);
+  renderDetail(false);
+  expect(
+    await screen.findByRole("heading", { name: "Aseguradora Vida Plena" }),
+  ).toBeInTheDocument();
+  expect(screen.getByText("Vida Plena Salud")).toBeInTheDocument();
+  expect(screen.getByText(/Número ••••1234/)).toBeInTheDocument();
+  expect(
+    screen.getAllByText(/Del 1 de enero de 2026 al 1 de enero de 2027/),
+  ).toHaveLength(2);
+  expect(
+    screen.getByRole("link", { name: "Ver resumen de mi póliza" }),
+  ).toHaveAttribute(
+    "href",
+    `/asegurado/polizas/${policy.id}/analisis?versionId=${latestVersion.id}`,
+  );
+  expect(
+    screen.getByText("Opciones avanzadas").closest("details"),
+  ).not.toHaveAttribute("open");
+  expect(
+    screen.getByText("Versiones del documento original"),
+  ).not.toBeVisible();
+  expect(screen.queryByText("SYNTHETIC-1234")).not.toBeInTheDocument();
+});
+
+test("muestra el expediente contractual sin confirmar beneficios y permite agregar un PDF tipado", async () => {
+  jest.mocked(insurance.getPolicy).mockResolvedValue({
+    policy: {
+      ...detail,
+      contractDocuments: [
+        {
+          id: "contract-1",
+          documentId: "doc-old",
+          documentType: "unclassified",
+          effectiveFrom: "2026-01-01",
+          effectiveTo: null,
+          confirmationStatus: "unconfirmed",
+          sourceType: "legacy_version",
+          document: {
+            id: "doc-old",
+            filename: "original.pdf",
+            sha256: "a".repeat(64),
+            status: "ready",
+          },
+        },
+      ],
+    },
+  });
+  jest.mocked(insurance.addContractDocument).mockResolvedValue({
+    document: {
+      id: "contract-2",
+      documentId: "doc-new",
+      documentType: "individual_certificate",
+      effectiveFrom: "2026-01-01",
+      effectiveTo: null,
+      confirmationStatus: "unconfirmed",
+      sourceType: "holder_upload",
+      document: {
+        id: "doc-new",
+        filename: "certificate.pdf",
+        sha256: "b".repeat(64),
+        status: "ready",
+      },
+    },
+  });
+  renderDetail();
+  expect(
+    await screen.findByText("Documento anterior sin clasificar"),
+  ).toBeInTheDocument();
+  const file = new File(["%PDF-sintetico"], "certificate.pdf", {
+    type: "application/pdf",
+  });
+  await userEvent.setup().upload(screen.getByLabelText("Documento PDF"), file);
+  await userEvent
+    .setup()
+    .selectOptions(
+      screen.getByLabelText("Tipo de documento"),
+      "individual_certificate",
+    );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Agregar documento contractual" }),
+  );
+  await waitFor(() =>
+    expect(insurance.addContractDocument).toHaveBeenCalledWith(
+      policy.id,
+      expect.objectContaining({ documentType: "individual_certificate" }),
+      file,
+      "synthetic-access-token",
+    ),
+  );
+});
+
+test("consulta beneficios por fecha y distingue oferta de contratación documentada", async () => {
+  jest.mocked(insurance.resolvePolicyBenefits).mockResolvedValue({
+    sources: { status: "resolved_sources", conflicts: [], uncertain: [] },
+    benefits: [
+      {
+        benefitKey: "suma_asegurada",
+        status: "contracted_documented",
+        contracted: {
+          id: "b1",
+          benefitKey: "suma_asegurada",
+          name: "Suma asegurada",
+          selectionState: "contracted",
+          plan: "100 millones",
+          limitAmount: "100000000.00",
+          currency: "CRC",
+          sourceContractDocumentId: "certificate",
+          sourcePage: 1,
+          sourceQuote: "Certificado plan 100000000",
+        },
+        offered: ["100", "250", "500"].map((plan) => ({
+          id: plan,
+          benefitKey: "suma_asegurada",
+          name: "Suma asegurada",
+          selectionState: "offered",
+          plan,
+          limitAmount: null,
+          currency: "CRC",
+          sourceContractDocumentId: "general",
+          sourcePage: 1,
+          sourceQuote: "Planes ofrecidos",
+        })),
+      },
+    ],
+  });
+  renderDetail();
+  await screen.findByRole("heading", {
+    name: "Beneficios y opciones documentadas",
+  });
+  fireEvent.change(screen.getByLabelText("Fecha del incidente o servicio"), {
+    target: { value: "01/06/2026" },
+  });
+  fireEvent.submit(
+    screen
+      .getByRole("button", { name: "Consultar beneficios para la fecha" })
+      .closest("form")!,
+  );
+  await waitFor(() =>
+    expect(insurance.resolvePolicyBenefits).toHaveBeenCalledWith(
+      policy.id,
+      "2026-06-01",
+      "synthetic-access-token",
+    ),
+  );
+  expect(
+    await screen.findByText(/Estado de fuentes: resolved_sources/),
+  ).toBeInTheDocument();
+  expect(
+    screen.getByText(/Contratado según documento: 100000000.00/),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/Opciones ofrecidas: 3/)).toBeInTheDocument();
+});
 
 test("muestra pólizas solo desde el servicio autenticado", async () => {
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [policy] });
@@ -183,33 +392,64 @@ test("muestra pólizas solo desde el servicio autenticado", async () => {
   expect(insurance.listPolicies).toHaveBeenCalledWith("synthetic-access-token");
 });
 
-test("envía registro y PDF sintéticos mediante el flujo protegido", async () => {
+test("carga una p\u00f3liza sint\u00e9tica sin pedir datos que debe extraer el an\u00e1lisis", async () => {
   const user = userEvent.setup();
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
-  jest
-    .mocked(insurance.createPolicy)
-    .mockResolvedValue({ policy: { id: policy.id, status: "pending_review" } });
+  jest.mocked(insurance.createPolicy).mockResolvedValue({
+    policy: {
+      id: policy.id,
+      versionId: "version-new",
+      status: "pending_review",
+    },
+  });
   renderPage(<PoliciesPage />);
-  await screen.findByText("Aún no hay pólizas registradas.");
-  await user.selectOptions(screen.getByLabelText("Tipo de seguro"), "auto");
-  await user.type(screen.getByLabelText("Número de póliza"), "SINT-123456");
-  const fileInput = screen.getByLabelText("PDF original") as HTMLInputElement;
+  await screen.findByText("A\u00fan no hay p\u00f3lizas registradas.");
+  expect(
+    screen.getByRole("heading", { name: "Analizar mi p\u00f3liza" }),
+  ).toBeInTheDocument();
+  expect(screen.queryByLabelText("N\u00famero de p\u00f3liza")).toBeNull();
+  const fileInput = screen.getByLabelText(
+    "Arrastre o seleccione su PDF",
+  ) as HTMLInputElement;
   await user.upload(
     fileInput,
     new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
   );
-  expect(fileInput.files).toHaveLength(1);
   fireEvent.submit(fileInput.closest("form")!);
   await waitFor(() =>
     expect(insurance.createPolicy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        policyType: "auto",
-        policyNumber: "SINT-123456",
-      }),
+      { policyType: "medical" },
       expect.any(File),
       "synthetic-access-token",
     ),
   );
+});
+
+test("abre el análisis ya guardado cuando el PDF seleccionado está duplicado", async () => {
+  const user = userEvent.setup();
+  jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [] });
+  jest
+    .mocked(ai.getAnalysis)
+    .mockResolvedValue({ status: "not_started" } as never);
+  jest.mocked(insurance.createPolicy).mockRejectedValue(
+    new ApiError("http", "duplicate", {
+      status: 409,
+      code: "DUPLICATE_POLICY_DOCUMENT",
+      detalles: { policyId: policy.id, versionId: "version-existing" },
+    }),
+  );
+  renderPage(<PoliciesPage />);
+  await screen.findByText("Aún no hay pólizas registradas.");
+  const input = screen.getByLabelText("Arrastre o seleccione su PDF");
+  await user.upload(
+    input,
+    new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
+  );
+  fireEvent.submit(input.closest("form")!);
+  expect(
+    await screen.findByText("análisis de póliza existente"),
+  ).toBeInTheDocument();
+  expect(ai.analyzePolicy).not.toHaveBeenCalled();
 });
 
 test("gestor usa la vista institucional sin mostrar textos de documentos privados", async () => {
@@ -244,55 +484,32 @@ test("muestra los errores de carga y de registro, y valida la ausencia de PDF", 
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "No pudimos cargar sus pólizas.",
   );
+  // Un fallo no se presenta como lista vacía.
+  expect(screen.queryByText("Aún no hay pólizas registradas.")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Reintentar" }));
   await screen.findByText("Aún no hay pólizas registradas.");
-  fireEvent.submit(screen.getByText("Guardar póliza").closest("form")!);
+  fireEvent.submit(
+    screen
+      .getByRole("button", { name: "Analizar mi p\u00f3liza" })
+      .closest("form")!,
+  );
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Seleccione el PDF original",
+    "Seleccione el PDF original de su p\u00f3liza.",
   );
 
   jest
     .mocked(insurance.createPolicy)
     .mockRejectedValueOnce(new Error("synthetic failure"));
-  const input = screen.getByLabelText("PDF original") as HTMLInputElement;
+  const input = screen.getByLabelText(
+    "Arrastre o seleccione su PDF",
+  ) as HTMLInputElement;
   await userEvent.upload(
     input,
     new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
   );
   fireEvent.submit(input.closest("form")!);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "No pudimos registrar la póliza.",
-  );
-});
-
-test("selecciona un producto compatible con el tipo de póliza y envía su organización", async () => {
-  const user = userEvent.setup();
-  jest.mocked(insurance.listInsuranceProducts).mockResolvedValue({
-    products: [product],
-  });
-  renderPage(<PoliciesPage />);
-  await screen.findByText("Aún no hay pólizas registradas.");
-  await user.selectOptions(screen.getByLabelText("Tipo de seguro"), "auto");
-  await user.selectOptions(
-    screen.getByLabelText("Producto asegurador (opcional)"),
-    product.id,
-  );
-  await user.type(screen.getByLabelText("Número de póliza"), "SYNTH-90");
-  const input = screen.getByLabelText("PDF original") as HTMLInputElement;
-  await user.upload(
-    input,
-    new File(["%PDF-sintetico"], "synthetic.pdf", { type: "application/pdf" }),
-  );
-  fireEvent.submit(input.closest("form")!);
-  await waitFor(() =>
-    expect(insurance.createPolicy).toHaveBeenCalledWith(
-      expect.objectContaining({
-        policyType: "auto",
-        insuranceProductId: product.id,
-        insurerOrganizationId: product.organizationId,
-      }),
-      expect.any(File),
-      "synthetic-access-token",
-    ),
+    "No pudimos guardar el documento. Revise el PDF e intente nuevamente.",
   );
 });
 
@@ -308,9 +525,9 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
   });
   renderDetail();
   expect(
-    await screen.findByRole("heading", { name: "Póliza" }),
+    await screen.findByRole("heading", { name: "No consta en el documento" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("CRC 120.00")).toBeInTheDocument();
+  expect(screen.getByText("₡120,00")).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Confirmar versión" }));
   await waitFor(() =>
     expect(insurance.confirmPolicyVersion).toHaveBeenCalledWith(
@@ -324,7 +541,7 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
     await screen.findByRole("dialog", { name: "Vista del PDF original" }),
   ).toBeInTheDocument();
   await user.click(screen.getByRole("button", { name: "Cerrar vista" }));
-  expect(URL.revokeObjectURL).toHaveBeenCalledWith("blob:synthetic-policy");
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
 
   const input = screen.getByLabelText("PDF original") as HTMLInputElement;
   await user.upload(
@@ -349,56 +566,58 @@ test("gestiona detalle, confirmación, versiones, vista PDF y fallos sin perder 
   );
 });
 
-test("asegurado carga y descarga sus documentos privados, incluidos los que requieren revisión", async () => {
-  const user = userEvent.setup();
-  Object.defineProperty(URL, "createObjectURL", {
-    configurable: true,
-    value: jest.fn(() => "blob:synthetic-document"),
+// La carga del asegurado ahora es la biblioteca «Mis documentos» (documents-library.test.tsx).
+
+describe("subir una versión nueva pide su análisis (R138, ADR 0034 enmienda 2)", () => {
+  const consent = (granted: boolean) =>
+    jest.mocked(ai.getAiConsent).mockResolvedValue({
+      available: true,
+      granted,
+      document: null,
+      updatedAt: null,
+    } as never);
+  async function uploadVersion() {
+    const user = userEvent.setup();
+    renderDetail();
+    await screen.findByRole("heading", { name: "No consta en el documento" });
+    const input = screen.getByLabelText("PDF original") as HTMLInputElement;
+    await user.upload(
+      input,
+      new File(["%PDF-nueva-version"], "next.pdf", { type: "application/pdf" }),
+    );
+    fireEvent.submit(input.closest("form")!);
+    await waitFor(() => expect(insurance.addPolicyVersion).toHaveBeenCalled());
+  }
+
+  test("con IA autorizada analiza la versión recién subida", async () => {
+    consent(true);
+    jest.mocked(ai.analyzePolicy).mockResolvedValue({} as never);
+    await uploadVersion();
+    await waitFor(() =>
+      expect(ai.analyzePolicy).toHaveBeenCalledWith(
+        "synthetic-access-token",
+        { policyId: policy.id, versionId: "new-version" },
+        false,
+      ),
+    );
   });
-  Object.defineProperty(URL, "revokeObjectURL", {
-    configurable: true,
-    value: jest.fn(),
+
+  test("sin autorización de IA no llama al análisis", async () => {
+    consent(false);
+    await uploadVersion();
+    await waitFor(() => expect(ai.getAiConsent).toHaveBeenCalled());
+    expect(ai.analyzePolicy).not.toHaveBeenCalled();
   });
-  jest.mocked(insurance.listDocuments).mockResolvedValue({
-    documents: [
-      doc,
-      { ...doc, id: "private-doc", processingStatus: "needs_review" },
-    ],
+
+  test("si el análisis falla, el error se descarta sin reintento (R139) y la versión queda guardada", async () => {
+    consent(true);
+    jest.mocked(ai.analyzePolicy).mockRejectedValue(new Error("synthetic"));
+    await uploadVersion();
+    await waitFor(() => expect(ai.analyzePolicy).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(insurance.addPolicyVersion).toHaveBeenCalledTimes(1);
+    expect(ai.analyzePolicy).toHaveBeenCalledTimes(1);
   });
-  render(
-    <MemoryRouter>
-      <DocumentsPage />
-    </MemoryRouter>,
-  );
-  expect((await screen.findAllByText(/PDF sin texto/)).length).toBeGreaterThan(
-    0,
-  );
-  fireEvent.submit(screen.getByText("Guardar documento").closest("form")!);
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Seleccione un PDF",
-  );
-  const input = screen.getByLabelText("PDF personal") as HTMLInputElement;
-  await user.upload(
-    input,
-    new File(["%PDF-personal"], "private.pdf", { type: "application/pdf" }),
-  );
-  fireEvent.submit(input.closest("form")!);
-  await waitFor(() =>
-    expect(insurance.uploadPrivateDocument).toHaveBeenCalledWith(
-      "personal_private",
-      expect.any(File),
-      "synthetic-access-token",
-    ),
-  );
-  await user.click(screen.getAllByRole("button", { name: "Ver PDF" })[0]);
-  expect(
-    await screen.findByRole("dialog", { name: "Vista del PDF" }),
-  ).toBeInTheDocument();
-  await user.click(screen.getByRole("button", { name: "Cerrar vista" }));
-  expect(insurance.downloadDocument).toHaveBeenCalledWith(
-    doc.id,
-    "synthetic-access-token",
-  );
 });
 
 test("gestor crea producto, carga y publica condiciones, y consulta su PDF institucional", async () => {
@@ -476,5 +695,48 @@ test("gestor crea producto, carga y publica condiciones, y consulta su PDF insti
     product.id,
     "terms-active",
     "manager-token",
+  );
+});
+
+test("documentos institucionales: confirma 'Documento guardado' y traduce el 503 de almacenamiento", async () => {
+  const user = userEvent.setup();
+  mockAuthHook.mockReturnValue({
+    user: {
+      id: "manager-synthetic",
+      fullName: "Gestora",
+      role: "insurer_manager",
+    },
+    authorized: (operation: (token: string) => Promise<unknown>) =>
+      operation("synthetic-access-token"),
+  });
+  render(
+    <MemoryRouter>
+      <DocumentsPage />
+    </MemoryRouter>,
+  );
+  const input = (await screen.findByLabelText(
+    "PDF institucional",
+  )) as HTMLInputElement;
+  const form = input.closest("form")!;
+  await user.upload(
+    input,
+    new File(["%PDF-1.4"], "a.pdf", { type: "application/pdf" }),
+  );
+  fireEvent.submit(form);
+  expect(await screen.findByText("Documento guardado")).toBeInTheDocument();
+
+  jest.mocked(insurance.uploadPrivateDocument).mockRejectedValueOnce(
+    new ApiError("http", "crudo", {
+      status: 503,
+      code: "DOCUMENT_STORAGE_UNAVAILABLE",
+    }),
+  );
+  await user.upload(
+    screen.getByLabelText("PDF institucional"),
+    new File(["%PDF-1.4"], "b.pdf", { type: "application/pdf" }),
+  );
+  fireEvent.submit(form);
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "No pudimos guardar el documento en el almacenamiento privado. Inténtelo de nuevo; si persiste, contacte a soporte.",
   );
 });

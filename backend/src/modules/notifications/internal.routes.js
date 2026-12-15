@@ -5,6 +5,7 @@ const AppError = require('../../shared/errors/AppError');
 const { verify } = require('./automation-signature');
 const service = require('./transactional.service');
 const runs = require('./automation-runs.service');
+const integrations = require('../platform-administration/integration-log.service');
 
 const WORKFLOWS = Object.freeze({
   'policy-processing': 'dispatchProcessing',
@@ -37,7 +38,28 @@ for (const [name, method] of Object.entries(WORKFLOWS)) {
         signature: req.get('X-SegurIA-Signature'),
         correlationId: req.get('X-SegurIA-Execution-Id'),
       };
-      return res.json(await runs.execute(meta, () => service[method]()));
+      // RF-26: solo el resultado del disparo firmado; el detalle está en automation_runs.
+      const log = (outcome, errorCode) =>
+        integrations.record({
+          service: 'n8n',
+          operation: name.replaceAll('-', '_'),
+          mode: 'live',
+          outcome,
+          errorCode,
+        });
+      let result;
+      try {
+        result = await runs.execute(meta, () => service[method]());
+      } catch (error) {
+        // Una repetición rechazada no es un fallo de la integración.
+        await log(
+          error instanceof AppError ? 'blocked' : 'failure',
+          error instanceof AppError ? error.code : 'dispatch_failed',
+        );
+        throw error;
+      }
+      await log('success');
+      return res.json(result);
     } catch (error) {
       return next(error);
     }

@@ -61,7 +61,7 @@ describe('validación de seguimiento personal y movimientos financieros', () => 
   });
 
   test('transiciones quedan limitadas al flujo de seguimiento externo', () => {
-    expect(claimsService.TRANSITIONS.draft).toEqual(['submitted', 'closed']);
+    expect(claimsService.TRANSITIONS.draft).toEqual(['ready_to_send', 'submitted', 'closed']);
     expect(claimsService.TRANSITIONS.paid).toEqual(['closed']);
     expect(claimsService.TRANSITIONS.closed).toEqual([]);
   });
@@ -82,6 +82,7 @@ describe('validación de seguimiento personal y movimientos financieros', () => 
       .spyOn(claimsService, 'aggregateReceipts')
       .mockResolvedValueOnce([{ currency: 'CRC', total: '25.00' }])
       .mockResolvedValueOnce([{ month: '2026-12', currency: 'CRC', total: '25.00' }]);
+    jest.spyOn(claimsService, 'aggregateClaimSpend').mockResolvedValue([]);
 
     const result = await calculations.summary(ctx, { from: '2026-12-01', to: '2026-12-31' });
     expect(result.currencies).toEqual([
@@ -113,6 +114,7 @@ describe('validación de seguimiento personal y movimientos financieros', () => 
   test('filtro por categoría excluye abonos y conserva un resumen vacío', async () => {
     jest.spyOn(models.PersonalExpense, 'findAll').mockResolvedValue([]);
     jest.spyOn(models.sequelize, 'query').mockResolvedValue([]);
+    jest.spyOn(claimsService, 'aggregateClaimSpend').mockResolvedValue([]);
     const receiptQuery = jest.spyOn(claimsService, 'aggregateReceipts');
     const result = await calculations.summary(ctx, { expenseType: 'copay', currency: 'CRC' });
     expect(result.currencies).toEqual([]);
@@ -121,6 +123,7 @@ describe('validación de seguimiento personal y movimientos financieros', () => 
   });
 
   test('lista seguimientos propios con estados de plazo e historial serializados', async () => {
+    jest.spyOn(models.ClaimRequirementEvidence, 'findAll').mockResolvedValue([]);
     const date = (days) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
     const base = {
       id: 'claim-1',

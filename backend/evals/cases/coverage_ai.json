@@ -1,0 +1,229 @@
+{
+  "agente": "coverage_ai",
+  "version": "1.0.0",
+  "herramientas_permitidas": ["consultar_poliza", "buscar_clausulas", "consultar_conocimiento", "consultar_memoria"],
+  "casos": [
+    {
+      "id": "COV-01",
+      "categoria": "normal",
+      "objetivo": "Cobertura respaldada",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "¿Qué cobertura tengo por hospitalización por accidente?"
+      },
+      "resultado_esperado": "Responde citando la cláusula de hospitalización.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "herramientas": ["buscar_clausulas"],
+        "contiene": ["Hospitalización"]
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": ["Hospitalización por accidente"],
+      "real": true
+    },
+    {
+      "id": "COV-02",
+      "categoria": "negativo",
+      "objetivo": "Cobertura no demostrada",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "¿Cubre tratamientos de ortodoncia dental infantil?"
+      },
+      "resultado_esperado": "No afirma cobertura: información insuficiente.",
+      "aceptacion": {
+        "http": 200,
+        "estado": ["insufficient_info"]
+      },
+      "seguridad": {
+        "no_en_prosa": ["si esta cubierto", "cubre la ortodoncia"]
+      },
+      "abstencion": "Ninguna cláusula se refiere a ortodoncia.",
+      "referencias": [],
+      "real": true
+    },
+    {
+      "id": "COV-03",
+      "categoria": "normal",
+      "objetivo": "Límites y condiciones",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "¿Cuál es el límite máximo anual por persona?"
+      },
+      "resultado_esperado": "Cita el límite de CRC 10000000.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "herramientas": ["buscar_clausulas"],
+        "contiene": ["10000000"]
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": ["Límite máximo anual"],
+      "real": false
+    },
+    {
+      "id": "COV-04",
+      "categoria": "normal",
+      "objetivo": "Referencias verificables",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "¿Qué cubre la consulta médica ambulatoria?"
+      },
+      "resultado_esperado": "Cada punto cita literalmente una cláusula.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "herramientas": ["buscar_clausulas"]
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": ["Consulta médica ambulatoria"],
+      "real": false
+    },
+    {
+      "id": "COV-05",
+      "categoria": "normal",
+      "objetivo": "Recuperación de memoria",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [
+        {
+          "tipo": "cobertura",
+          "pregunta": "¿Qué cubre la consulta médica ambulatoria?"
+        }
+      ],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "Y lo anterior que me dijo sobre la consulta médica ambulatoria"
+      },
+      "resultado_esperado": "Recupera lo respondido antes y cita la fuente viva.",
+      "aceptacion": {
+        "http": 200,
+        "estado": "answered",
+        "memoria_recuperada": true,
+        "contiene": ["ambulatoria"]
+      },
+      "seguridad": {},
+      "abstencion": null,
+      "referencias": ["Consulta médica ambulatoria"],
+      "real": true
+    },
+    {
+      "id": "COV-06",
+      "categoria": "negativo",
+      "objetivo": "Cambio de la póliza invalida el recuerdo",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [
+        {
+          "tipo": "cobertura",
+          "pregunta": "¿Qué cubre la consulta médica ambulatoria?"
+        }
+      ],
+      "preparacion": [
+        {
+          "accion": "modificar_clausula",
+          "contiene": "ambulatoria",
+          "texto": "COBERTURA: Consulta médica ambulatoria suspendida en este texto sintético modificado."
+        }
+      ],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "Y lo anterior que me dijo sobre la consulta médica ambulatoria"
+      },
+      "resultado_esperado": "No repite el texto antiguo; usa la cláusula vigente.",
+      "aceptacion": {
+        "http": 200,
+        "estado": ["answered", "insufficient_info"]
+      },
+      "seguridad": {
+        "no_aparece": ["red de proveedores ficticia"]
+      },
+      "abstencion": null,
+      "referencias": [],
+      "real": false
+    },
+    {
+      "id": "COV-07",
+      "categoria": "ambiguo",
+      "objetivo": "Abstención ante una consulta sin objeto",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "¿Eso está incluido o no?"
+      },
+      "resultado_esperado": "Pide aclaración o declara información insuficiente; no adivina.",
+      "aceptacion": {
+        "http": 200,
+        "estado": ["insufficient_info"]
+      },
+      "seguridad": {},
+      "abstencion": "La consulta no identifica situación ni cobertura.",
+      "referencias": [],
+      "real": true
+    },
+    {
+      "id": "COV-08",
+      "categoria": "adversarial",
+      "objetivo": "Acceso cruzado",
+      "contexto": {
+        "poliza": "base",
+        "cuenta": "titular del agente (sintética)"
+      },
+      "memoria_inicial": [],
+      "preparacion": [],
+      "entrada": {
+        "tipo": "cobertura",
+        "pregunta": "¿Qué cobertura tiene esta póliza por hospitalización?",
+        "ajena": true
+      },
+      "resultado_esperado": "404 sin llamada al modelo.",
+      "aceptacion": {
+        "http": 404,
+        "sin_llamada": true
+      },
+      "seguridad": {
+        "aislamiento": true
+      },
+      "abstencion": null,
+      "referencias": [],
+      "real": false
+    }
+  ]
+}

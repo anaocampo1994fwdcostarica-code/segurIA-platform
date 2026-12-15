@@ -2,6 +2,7 @@
 //   unit        → sin PostgreSQL ni archivos privados; configuración sintética.
 //   integration → seguria_test real; SIEMPRE en serie (--runInBand en los scripts).
 // No se usa forceExit: si queda una conexión abierta, Jest debe mostrarlo.
+const { availableParallelism } = require('node:os');
 
 const common = {
   testEnvironment: 'node',
@@ -24,6 +25,9 @@ const common = {
 };
 
 module.exports = {
+  // Tope de procesos: con un proceso por núcleo, un equipo de 12 hilos y 8 GB pagina a disco y
+  // agota tiempos (medido: 78 s con 11 procesos frente a 48 s con 4). Los tiempos límite no cambian.
+  maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)),
   projects: [
     {
       ...common,

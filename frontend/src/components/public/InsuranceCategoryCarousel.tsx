@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { useOptionalAccessibility } from "../../accessibility/useAccessibility";
 import { Card } from "../design-system";
 import { insuranceCategories } from "../../data/insuranceCategories";
+import PublicLink from "./PublicLink";
 
 function InsuranceCategoryCarousel() {
   const [current, setCurrent] = useState(0);
@@ -81,14 +82,14 @@ function InsuranceCategoryCarousel() {
                       alt={category.alt}
                       loading="lazy"
                     />
-                    <a
-                      href={`/seguros/${category.slug}`}
+                    <PublicLink
+                      to={`/seguros/${category.slug}`}
                       tabIndex={
                         index >= insuranceCategories.length ? -1 : undefined
                       }
                     >
                       Conocer más <span aria-hidden="true">→</span>
-                    </a>
+                    </PublicLink>
                   </div>
                 </Card>
               ),

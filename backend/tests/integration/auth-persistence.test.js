@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { Op } = require('sequelize');
 const { sequelize, User, AuthSession, RefreshToken, PasswordResetToken } = require('../../src/database/models');
 const { withTestDatabase } = require('../support/assert-test-database');
+const { releaseTestAdmins } = require('../support/test-admin');
 const { sessionExpiry } = require('../../src/modules/identity-access/auth-session.service');
 
 const EMAIL_DOMAIN = '@auth-persistence.example.test';
@@ -12,6 +13,7 @@ const later = (ms) => new Date(Date.now() + ms);
 let user;
 
 async function clear() {
+  await releaseTestAdmins();
   await withTestDatabase(sequelize, async (transaction) => {
     const users = await User.findAll({ where: { email: { [Op.endsWith]: EMAIL_DOMAIN } }, transaction });
     const userIds = users.map((row) => row.id);

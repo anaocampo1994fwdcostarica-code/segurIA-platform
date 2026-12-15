@@ -9,6 +9,11 @@ import {
 } from "../../services/notificationService";
 import { Alert, Button, Card } from "../design-system";
 import LoadState from "../intelligence/LoadState";
+import {
+  announceNotificationsChanged,
+  useNotificationsChanged,
+  useOpenNotification,
+} from "./notificationEvents";
 import { notificationTitleId } from "./notificationLabels";
 import NotificationItem from "./NotificationItem";
 
@@ -20,6 +25,8 @@ export default function NotificationInbox() {
     "No pudimos cargar sus notificaciones.",
   );
   const action = useAction();
+  const open = useOpenNotification();
+  useNotificationsChanged(resource.reload, "inbox");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const notifications = resource.data?.notifications;
@@ -35,11 +42,13 @@ export default function NotificationInbox() {
       ({ notification }) => {
         resource.setData({
           notifications: notifications.map((item) =>
-            item.id === notification.id ? notification : item,
+            // Se combina para no perder datos que la respuesta no repita.
+            item.id === notification.id ? { ...item, ...notification } : item,
           ),
         });
         document.getElementById(notificationTitleId(target.id))?.focus();
         setAnnouncement("Notificación marcada como leída.");
+        announceNotificationsChanged("inbox");
       },
     );
     setPendingId(null);
@@ -55,6 +64,7 @@ export default function NotificationInbox() {
         // Se recarga para reflejar las fechas del servidor.
         void resource.reload();
         setAnnouncement("Todas las notificaciones se marcaron como leídas.");
+        announceNotificationsChanged("inbox");
         document.getElementById("inbox-title")?.focus();
       },
     );
@@ -122,6 +132,7 @@ export default function NotificationInbox() {
                     pending={pendingId === item.id}
                     busy={action.busy}
                     onMarkRead={(target) => void markRead(target)}
+                    onOpen={open}
                   />
                 ))}
               </ul>

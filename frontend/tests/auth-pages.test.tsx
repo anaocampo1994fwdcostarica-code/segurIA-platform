@@ -106,7 +106,7 @@ describe("LoginPage", () => {
     );
     expect(
       await screen.findByRole("heading", {
-        name: /Bienvenido, Persona Sintética/,
+        name: /Le damos la bienvenida, Persona Sintética/,
       }),
     ).toBeInTheDocument();
     expect(await screen.findByText(identity.email)).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe("LoginPage", () => {
     await fill(user);
     await user.click(screen.getByRole("button", { name: "Iniciar sesión" }));
     expect(
-      await screen.findByRole("heading", { name: /Bienvenido/ }),
+      await screen.findByRole("heading", { name: /Le damos la bienvenida/ }),
     ).toBeInTheDocument();
   });
 
@@ -198,7 +198,7 @@ describe("LoginPage", () => {
     ).toBeDisabled();
     gate.resolve(session());
     expect(
-      await screen.findByRole("heading", { name: /Bienvenido/ }),
+      await screen.findByRole("heading", { name: /Le damos la bienvenida/ }),
     ).toBeInTheDocument();
   });
 
