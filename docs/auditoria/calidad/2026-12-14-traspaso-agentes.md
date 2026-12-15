@@ -10,7 +10,27 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 
 - **PR #10 `fix/ci-verde` → `Ana`:** fusionado con merge commit (`99b5ca6`); contenido idéntico a `c9264b5`. Se fusionó antes de que terminara la CI del PR (#119); la #119 y la #120 (`Ana` tras el merge) terminaron en verde.
 - **Excepción al flujo de Git:** el 2026-12-14 la responsable autorizó `git push origin origin/main:refs/heads/develop`, un *fast-forward* sin contenido nuevo (`658e0fa` → `295092d`) para reconciliar `develop` con el merge del PR #9.
-- **Siguiente:** PR `Ana` → `develop` y, después, `develop` → `main`.
+- **PR #11 `Ana` → `develop`:** fusionado con merge commit (`0fb87f9`), contenido idéntico a `443787b`. CI #123 (PR) y #124 (`develop`) en verde.
+- **Siguiente:** PR `develop` → `main` (pospuesto al 15/12, junto con el despliegue) y sincronización de `Ana`.
+
+### Entorno local (noche del 14/12)
+
+- `seguria_manual`: aplicadas `20261222000001-provider-medical-details` y `20261225000001-document-consolidation-versions` (58 de 58). Sustituye lo dicho sobre migraciones pendientes más abajo.
+- Respaldo cifrado previo: `%LOCALAPPDATA%\SegurIA\backups\20261215012054-protegido`; clave en `%LOCALAPPDATA%\SegurIA\keys\20261215012054.dpapi`.
+- Aplicación levantada con `LLM_PROVIDER=simulated` solo para la sesión, sin editar archivos.
+- Recorrido automatizado y propuesta de rediseño: `docs/demostracion/recorrido-2026-12-14.md`.
+
+### Plan de correcciones aprobado (noche del 14/12)
+
+Objetivo: que los ocho agentes funcionen según el ADR 0038. Commits y push solo en ramas `fix/*`; sin merge, sin tocar `Ana`, `develop` ni `main`, y sin ejecutar nada contra Supabase. Se consulta antes de cambiar un resultado esperado o tomar una decisión de diseño. La responsable autorizó corregir después del congelamiento de las 21:00.
+
+a. Límite de renovación de sesión compartido por IP (hallazgo 5); propuesta antes de corregir.
+b. Resultado del agente visible junto a su tarjeta (hallazgo 1).
+c. CostAdvisor con los mismos datos confirmados que «Estimar costos» y faltantes en español.
+d. ExclusionAI frente a SeguroChat: causa raíz y propuesta.
+e. SeguroChat: cirugía programada / bariátrica y casos TC-001, 002, 004, 009 y 015.
+f. Revisión de los ocho agentes (vía real y tarjeta M05, citas, abstención, etiqueta, reglas de IA y casos en `backend/evals/cases`).
+g. Si queda tiempo: «Agentes IA» desplegable en el menú lateral y tipografía más compacta.
 
 ### Git y CI
 
