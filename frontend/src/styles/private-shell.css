@@ -53,6 +53,9 @@
   padding: 0;
   list-style: none;
 }
+.private-sidebar ul[hidden] {
+  display: none;
+}
 .private-sidebar__brand {
   display: flex;
   justify-content: center;
@@ -133,6 +136,41 @@
 .sidebar-item[aria-current="page"] {
   background: rgb(255 255 255 / 16%);
   font-weight: 700;
+}
+.sidebar-item--section {
+  font-weight: 700;
+  border-color: rgb(255 255 255 / 30%);
+}
+.sidebar-item--disclosure::after {
+  content: "";
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-left: auto;
+  border: solid currentcolor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.sidebar-item--disclosure[aria-expanded="true"]::after {
+  transform: rotate(225deg);
+}
+.private-sidebar .sidebar-submenu {
+  margin-top: 0.125rem;
+  margin-left: 1.35rem;
+  padding-left: 0.5rem;
+  border-left: 1px solid rgb(255 255 255 / 30%);
+}
+.private-sidebar .sidebar-submenu {
+  gap: 0;
+}
+.sidebar-item--child {
+  min-height: 2rem;
+  padding-block: 0.2rem;
+  font-size: 0.8125rem;
+}
+/* En el panel móvil se conserva un área táctil cómoda. */
+.private-layout--drawer .sidebar-item--child {
+  min-height: 2.5rem;
 }
 /* Indicador de sección activa: barra y peso, no solo color. */
 .sidebar-item[aria-current="page"]::before {

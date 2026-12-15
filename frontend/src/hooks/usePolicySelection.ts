@@ -6,11 +6,13 @@ import { useResource } from "./useResource";
 export function usePolicySelection(
   initialPolicyId = "",
   initialVersionId = "",
+  /** Con `false` no se consulta ninguna póliza. */
+  enabled = true,
 ) {
   const [chosenPolicy, setPolicyId] = useState(initialPolicyId);
   const [chosenVersion, setVersionId] = useState(initialVersionId);
   const list = useResource(
-    insurance.listPolicies,
+    enabled ? insurance.listPolicies : null,
     "No pudimos cargar sus pólizas.",
   );
   const policies = list.data?.policies ?? null;

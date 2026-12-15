@@ -163,11 +163,27 @@ describe("navegación M05 de Agentes IA", () => {
     );
     // ADR 0038 (2026-12-11): M05 es el catálogo de los ocho agentes y se presenta al asegurado.
     expect(labels).toContain("Agentes IA");
-    expect(labels).toContain("SeguroChat");
+    // SeguroChat solo figura dentro del grupo (enmienda 1 del ADR 0038).
+    expect(labels).not.toContain("SeguroChat");
     expect(labels).toContain("Mis beneficios");
     expect(labels).toContain("Estimar costos");
     expect(labels).toContain("Preanálisis de cobertura");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/agentes");
+    expect(ROLE_ROUTES.insured).toContain("/asegurado/agentes/:agentId");
+    const agents = NAVIGATION.insured
+      .flatMap((group) => group.items)
+      .find((item) => item.label === "Agentes IA");
+    expect(agents?.children?.map((child) => child.to)).toEqual([
+      "/asegurado/agentes",
+      "/asegurado/agentes/policy_reader",
+      "/asegurado/agentes/coverage_ai",
+      "/asegurado/agentes/exclusion_ai",
+      "/asegurado/agentes/cost_advisor",
+      "/asegurado/agentes/claim_assistant",
+      "/asegurado/agentes/document_check",
+      "/asegurado/agentes/financial_insights",
+      "/asegurado/copilot",
+    ]);
     expect(ROLE_ROUTES.insured).toContain("/asegurado/beneficios");
     expect(ROLE_ROUTES.insured).toContain("/asegurado/estimar-costos");
   });

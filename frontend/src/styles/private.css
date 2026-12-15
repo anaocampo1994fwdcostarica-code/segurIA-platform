@@ -1126,3 +1126,41 @@
   padding-top: var(--space-4, 1rem);
   border-top: 1px solid var(--color-border, currentcolor);
 }
+
+/* Catálogo de agentes: una columna en móvil y tantas como quepan en pantallas anchas. */
+.agent-group {
+  display: grid;
+  gap: var(--space-2);
+}
+.agent-group > h2,
+.agent-group > p {
+  margin: 0;
+}
+.agent-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: var(--space-3);
+}
+.agent-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.agent-card > h3,
+.agent-card > p {
+  margin: 0;
+}
+.agent-card__links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  margin-top: auto;
+}
+.agent-card__links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 700;
+}

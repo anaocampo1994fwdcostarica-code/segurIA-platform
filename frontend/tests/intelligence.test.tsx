@@ -1080,7 +1080,7 @@ describe("utilidades y navegación", () => {
   });
 
   it.each([
-    ["insured", ["SeguroChat", "Centro de ayuda", "Mis beneficios"]],
+    ["insured", ["Centro de ayuda", "Mis beneficios"]],
     ["insurer_manager", ["Base de conocimiento"]],
     ["platform_admin", ["Base de conocimiento"]],
   ])("añade la navegación del rol %s", (role, links) => {
@@ -1096,9 +1096,15 @@ describe("utilidades y navegación", () => {
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     // ADR 0038: el catálogo M05 es solo del asegurado.
-    const catalog = screen.queryByRole("link", { name: "Agentes IA" });
-    if (role === "insured") expect(catalog).toBeInTheDocument();
-    else expect(catalog).not.toBeInTheDocument();
+    const catalog = screen.queryByRole("button", { name: "Agentes IA" });
+    const chat = screen.queryByRole("button", { name: "Abrir SeguroChat" });
+    if (role === "insured") {
+      expect(catalog).toBeInTheDocument();
+      expect(chat).toBeInTheDocument();
+    } else {
+      expect(catalog).not.toBeInTheDocument();
+      expect(chat).not.toBeInTheDocument();
+    }
   });
 });
 

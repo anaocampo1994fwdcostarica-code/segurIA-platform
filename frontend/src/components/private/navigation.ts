@@ -1,6 +1,7 @@
 // Módulos del menú lateral por rol, agrupados. Solo presentación: las rutas las definen
 // roleRoutes/AppRoutes y las protege RequireRole.
 import type { UserRole } from "../../types/auth";
+import { AGENTS, AGENTS_PATH, agentPath } from "../agents/catalog";
 import type { IconName } from "./Icon";
 
 export interface NavItem {
@@ -9,6 +10,8 @@ export interface NavItem {
   icon: IconName;
   /** Coincidencia exacta (inicio de cada portal). */
   end?: boolean;
+  /** Subopciones: el elemento se muestra como grupo desplegable. */
+  children?: readonly Pick<NavItem, "to" | "label" | "end">[];
 }
 
 export interface NavGroup {
@@ -25,6 +28,14 @@ const home = (to: string): NavItem => ({
   ...item(to, "Inicio", "home"),
   end: true,
 });
+
+const agentsMenu: NavItem = {
+  ...item(AGENTS_PATH, "Agentes IA", "copilot"),
+  children: [
+    { to: AGENTS_PATH, label: "Catálogo de agentes", end: true },
+    ...AGENTS.map((agent) => ({ to: agentPath(agent.id), label: agent.name })),
+  ],
+};
 
 /** Módulos fijos junto a la cuenta: siempre visibles aunque la lista se desplace. */
 export const PINNED: Readonly<Partial<Record<UserRole, readonly NavItem[]>>> =
@@ -63,8 +74,7 @@ export const NAVIGATION: Readonly<Record<UserRole, readonly NavGroup[]>> = {
     {
       title: "Orientación",
       items: [
-        item("/asegurado/agentes", "Agentes IA", "copilot"),
-        item("/asegurado/copilot", "SeguroChat", "copilot"),
+        agentsMenu,
         item("/asegurado/conocimiento", "Centro de ayuda", "knowledge"),
       ],
     },
