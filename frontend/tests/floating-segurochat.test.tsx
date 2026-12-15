@@ -26,10 +26,14 @@ const setWidth = (width: number) =>
     value: width,
   });
 
-async function renderShell(path = "/pagina", role: UserRole = "insured") {
+async function renderShell(
+  path = "/pagina",
+  role: UserRole = "insured",
+  fullName = user.fullName,
+) {
   const api = makeApi();
   api.login.mockImplementation(async () =>
-    session({ user: { ...user, role } }),
+    session({ user: { ...user, role, fullName } }),
   );
   const { coordinator } = build({ api });
   await act(async () => {
@@ -91,11 +95,23 @@ it("no consulta nada hasta que se abre, y abrirlo no llama a la IA", async () =>
     panel.getByText(/La aseguradora decide coberturas y pagos/),
   ).toBeInTheDocument();
   expect(
+    panel.getByText("Tu asistente inteligente en seguros"),
+  ).toBeInTheDocument();
+  expect(
     panel.getAllByRole("button", { name: /Cerrar|Minimizar/ }),
-  ).toHaveLength(1);
+  ).toHaveLength(2);
   expect(
     panel.getByRole("button", { name: "Cerrar SeguroChat" }),
   ).toHaveFocus();
+  expect(
+    panel.getByRole("button", { name: "Minimizar SeguroChat" }),
+  ).toBeInTheDocument();
+  expect(
+    panel.getByRole("button", { name: "Mis conversaciones" }),
+  ).toBeInTheDocument();
+  expect(
+    panel.getByRole("button", { name: "Nueva conversación" }),
+  ).toBeInTheDocument();
   noTrigger();
   expect(ai.createConversation).not.toHaveBeenCalled();
   expect(ai.sendMessage).not.toHaveBeenCalled();
@@ -116,6 +132,90 @@ it("cerrar o Escape lo oculta, devuelve el foco y conserva lo cargado", async ()
   expect(dialog()).toBeNull();
   expect(trigger()).toHaveFocus();
   expect(ai.listConversations).toHaveBeenCalledTimes(1);
+});
+
+it("minimizar devuelve el foco al botón y conserva el historial cargado", async () => {
+  const actor = userEvent.setup();
+  await renderShell();
+  await openChat(actor);
+  await actor.click(
+    screen.getByRole("button", { name: "Minimizar SeguroChat" }),
+  );
+  expect(dialog()).toBeNull();
+  expect(trigger()).toHaveFocus();
+  await openChat(actor);
+  expect(ai.listConversations).toHaveBeenCalledTimes(1);
+});
+
+it("saluda con el nombre de sesión y las sugerencias solo rellenan el campo", async () => {
+  jest.mocked(insurance.listPolicies).mockResolvedValue({
+    policies: [
+      {
+        id: "p1",
+        policyType: "medical",
+        policyNumberMasked: "***1",
+        status: "active",
+        currentVersion: {
+          id: "v1",
+          versionNumber: 1,
+          effectiveFrom: "2026-12-14",
+          status: "active",
+          document: {
+            id: "d1",
+            category: "policy",
+            filename: "poliza-medica-sintetica.pdf",
+            sizeBytes: 100,
+            sha256: "synthetic",
+            createdAt: "2026-12-14T12:00:00.000Z",
+          },
+        },
+      },
+    ],
+  } as never);
+  jest.mocked(insurance.getPolicy).mockResolvedValue({
+    policy: {
+      id: "p1",
+      versions: [
+        {
+          id: "v1",
+          versionNumber: 1,
+          status: "active",
+          effectiveFrom: "2026-12-14",
+          document: {
+            id: "d1",
+            filename: "poliza-medica-sintetica.pdf",
+            createdAt: "2026-12-14T12:00:00.000Z",
+          },
+        },
+      ],
+    },
+  } as never);
+  const actor = userEvent.setup();
+  await renderShell("/pagina", "insured", "Daniela Prueba Sintética");
+  await openChat(actor);
+  const panel = within(dialog()!);
+  expect(
+    panel.getByRole("heading", { name: "¡Hola, Daniela!" }),
+  ).toBeInTheDocument();
+  expect(
+    panel.getByText(
+      "Estoy aquí para ayudarle a comprender su seguro, coberturas, costos y trámites.",
+    ),
+  ).toBeInTheDocument();
+  expect(
+    panel.getByRole("option", {
+      name: "poliza-medica-sintetica.pdf · Confirmada · 14/12/2026",
+    }),
+  ).toBeInTheDocument();
+  const suggestion = panel.getByRole("button", {
+    name: "¿Cuánto pagaría por una consulta?",
+  });
+  await actor.click(suggestion);
+  expect(panel.getByRole("textbox", { name: "Su mensaje" })).toHaveValue(
+    "¿Cuánto pagaría por una consulta?",
+  );
+  expect(ai.createConversation).not.toHaveBeenCalled();
+  expect(ai.sendMessage).not.toHaveBeenCalled();
 });
 
 it("Escape dentro del cajón de conversaciones solo cierra el cajón", async () => {
@@ -158,10 +258,14 @@ it("pide el mismo consentimiento y Escape en ese diálogo no cierra el chat", as
   await renderShell();
   await openChat(actor);
   const question = await screen.findByRole("button", {
-    name: /Mis coberturas/,
+    name: "¿Qué cubre mi seguro?",
   });
   await waitFor(() => expect(question).toBeEnabled());
   await actor.click(question);
+  expect(screen.getByRole("textbox", { name: "Su mensaje" })).toHaveValue(
+    "¿Qué cubre mi seguro?",
+  );
+  await actor.click(screen.getByRole("button", { name: "Enviar consulta" }));
   const consentName = { name: /Autorización para utilizar/ };
   expect(screen.getByRole("dialog", consentName)).toBeInTheDocument();
   await actor.keyboard("{Escape}");

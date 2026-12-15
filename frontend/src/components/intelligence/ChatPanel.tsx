@@ -99,6 +99,7 @@ export default function ChatPanel({
   startError,
   initialMessage,
   initialPrompt,
+  floating = false,
 }: {
   /** Sin conversación abierta se muestra el saludo y el primer mensaje la crea. */
   conversationId: string | null;
@@ -112,6 +113,7 @@ export default function ChatPanel({
   /** Mensaje que se envía una sola vez al abrir una conversación recién creada. */
   initialMessage?: string;
   initialPrompt?: string;
+  floating?: boolean;
 }) {
   const { user } = useAuth();
   const load = useCallback(
@@ -247,12 +249,15 @@ export default function ChatPanel({
           ) : (
             <AssistantWelcome
               fullName={user?.fullName}
+              floating={floating}
               disabled={
                 (!canRun && !canRequestConsent) ||
                 busy ||
                 (!conversationId && !canStart)
               }
-              onPick={(question) => void send(question)}
+              onPick={(question) =>
+                floating ? setText(question) : void send(question)
+              }
             />
           ))}
         <ol className="assistant-thread">
@@ -288,6 +293,7 @@ export default function ChatPanel({
           }
           busy={busy}
           error={error}
+          floating={floating}
         />
       </div>
     </div>

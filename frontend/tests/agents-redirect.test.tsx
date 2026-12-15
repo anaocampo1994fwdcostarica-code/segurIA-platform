@@ -70,7 +70,7 @@ it("abre la página propia de un agente desde su ruta", async () => {
   expect(
     await screen.findByRole("heading", { level: 1, name: "CoverageAI" }),
   ).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "CoverageAI" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: /CoverageAI/ })).toHaveAttribute(
     "aria-current",
     "page",
   );

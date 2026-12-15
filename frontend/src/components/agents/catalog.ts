@@ -15,7 +15,10 @@ export type AgentClass = "internal" | "hybrid" | "conversational";
 
 export interface AgentInfo {
   id: AgentId;
+  /** Nombre técnico del agente (texto secundario en el menú). */
   name: string;
+  /** Nombre corto en español para el menú lateral (ADR 0038, enmienda 2). */
+  title: string;
   class: AgentClass;
   use: string;
   input: string;
@@ -30,6 +33,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "policy_reader",
     name: "PolicyReader",
+    title: "Analizar mi póliza",
     class: "internal",
     use: "Resume los datos y condiciones que aparecen en su póliza.",
     input: "Póliza y versión propias",
@@ -40,6 +44,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "coverage_ai",
     name: "CoverageAI",
+    title: "Coberturas",
     class: "internal",
     use: "Consulta coberturas y límites de su póliza.",
     input: "Póliza y versión propias",
@@ -50,6 +55,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "exclusion_ai",
     name: "ExclusionAI",
+    title: "Exclusiones",
     class: "internal",
     use: "Consulta exclusiones y períodos de espera.",
     input: "Póliza y versión propias",
@@ -60,6 +66,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "cost_advisor",
     name: "CostAdvisor",
+    title: "Estimar costos",
     class: "hybrid",
     use: "Estima un gasto según los datos confirmados de su póliza.",
     input: "Monto, deducible, copago y límites de la póliza",
@@ -70,6 +77,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "claim_assistant",
     name: "ClaimAssistant",
+    title: "Orientar trámites",
     class: "hybrid",
     use: "Orienta sobre los siguientes pasos de un trámite propio.",
     input: "Tipo de trámite y póliza asociada",
@@ -80,6 +88,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "document_check",
     name: "DocumentCheck",
+    title: "Revisar documentos",
     class: "internal",
     use: "Indica qué documentos faltan para un trámite.",
     input: "Tipo de trámite y documentos entregados",
@@ -90,6 +99,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "financial_insights",
     name: "FinancialInsights",
+    title: "Mis finanzas",
     class: "internal",
     use: "Control de gastos y reembolsos: resume sus movimientos de gastos registrados.",
     input: "Sus gastos y filtros de período",
@@ -100,6 +110,7 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "seguro_chat",
     name: "SeguroChat",
+    title: "SeguroChat",
     class: "conversational",
     use: "Responde preguntas sobre una póliza propia.",
     input: "Pregunta y póliza seleccionada",

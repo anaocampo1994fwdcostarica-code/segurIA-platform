@@ -6,6 +6,7 @@ import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import { policyTypeLabel } from "../../components/intelligence/labels";
 import PreanalysisWorkspace from "../../components/preanalysis/PreanalysisWorkspace";
+import { ScreenHeader } from "../../components/design-system";
 import { useResource } from "../../hooks/useResource";
 import * as insurance from "../../services/insuranceService";
 import * as pre from "../../services/preanalysisService";
@@ -78,11 +79,11 @@ export default function PreAnalysisPage() {
 
   return (
     <main className="insurance-page phase-page pre-page">
-      <h1>Preanálisis de cobertura</h1>
-      <p className="pre-lead">
-        Antes de recibir atención médica o solicitar un reembolso, conozca las
-        condiciones, requisitos y pasos que debe seguir según su seguro.
-      </p>
+      <ScreenHeader
+        title="Preanálisis de cobertura"
+        description="Antes de recibir atención médica o solicitar un reembolso, conozca las condiciones, requisitos y pasos que debe seguir según su seguro."
+        icon="⌕"
+      />
       {setup?.demo && (
         <p className="pre-fine">
           Propuesta interactiva con información ficticia
