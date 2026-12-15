@@ -24,3 +24,5 @@ El mapa concreto de activadores se mantiene en `backend/src/modules/insurance-in
 ## Límites de la evidencia
 
 La documentación de auditoría de Fase 3 registra pruebas dirigidas y fallos existentes de suites amplias. No se afirma validación con proveedor real, aceptación jurídica ni aprobación académica del texto propuesto. Para el estado por módulo y la siguiente ventana, consultar `docs/arquitectura/10-plan-implementacion.md`.
+
+Ficha detallada por agente (objetivo, rol, entradas, salida, proveedor y protección de datos, verificada contra el código): [ficha-de-los-ocho-agentes.md](ficha-de-los-ocho-agentes.md).
