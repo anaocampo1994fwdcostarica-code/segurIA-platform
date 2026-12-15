@@ -16,6 +16,7 @@ export const ROLE_ROUTES = {
     "/asegurado/reembolsos",
     "/asegurado/finanzas",
     "/asegurado/agentes",
+    "/asegurado/agentes/:agentId",
     "/asegurado/polizas/:policyId",
     "/asegurado/polizas/:policyId/analisis",
     "/asegurado/copilot",
