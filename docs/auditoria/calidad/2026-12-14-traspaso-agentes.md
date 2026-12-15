@@ -70,6 +70,17 @@ Aparte, desde `Ana`: `fix/traspaso-nocturno-14-12` (este documento).
 - Del recorrido siguen abiertos: doble confirmación, versión nueva escondida en «Opciones avanzadas», saludo «Bienvenida» para cualquiera, textos de requisitos cortados, y la versión que se elige por defecto cuando hay una sin confirmar.
 - Ninguna ruta nueva probada con el proveedor real.
 
+#### Plan para mañana (15/12), en este orden
+
+La responsable dejó **g)** para mañana. Cada merge, push a `develop` o `main` y cualquier acción en Supabase requiere su autorización.
+
+1. PR `fix/seguro-chat-casos-tc` → `develop` (contiene las ocho ramas de código). Fusionar con *merge commit* solo con la CI en verde. Llevar también este traspaso (`fix/traspaso-nocturno-14-12`, que parte de `Ana` e incluye el informe del recorrido).
+2. **g)**: «Agentes IA» desplegable con una página por agente, propuesta para `/asegurado/agentes`, botón flotante de SeguroChat (solo el chat; revisar por qué se retiró en `f57275d`; ubicarlo sin tapar el de accesibilidad), enmienda al ADR 0038 y capturas de escritorio y móvil antes del commit. Estimación: 4 a 6 horas.
+3. PR `develop` → `main` y sincronización de `Ana`.
+4. Supabase: comprobar qué migraciones faltan, respaldo previo y preparar los mismos datos de demo.
+5. Despliegue según `docs/despliegue/render-vercel-demo.md`: verificar `TRUST_PROXY` y decidir sobre DeepSeek y Resend.
+6. Si alcanza, lo que queda de **f)** y del recorrido (ver «Pendiente»).
+
 #### Datos locales (`seguria_manual`) creados o cambiados
 
 - Daniela: póliza SegurVida con versión 2 confirmada (vigencia 01/01/2027) y número guardado; reembolso «Hospitalización» para DocumentCheck y ClaimAssistant; consultas y conversaciones.
