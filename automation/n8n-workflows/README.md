@@ -10,6 +10,8 @@ no envían correos.
 | `02-recordatorios-tramites.json`   | Diario 08:00 o manual           | Preparar → firmar → `POST …/claim-deadlines`   | Recordar plazos de reembolsos e indemnizaciones (7 días)          |
 | `03-recordatorios-renovacion.json` | Diario 08:15 o manual           | Preparar → firmar → `POST …/policy-renewals`   | Recordar vencimientos y renovaciones (30 días)                    |
 
+Descripción nodo por nodo, seguridad y pruebas: [docs/automatizaciones/workflows-n8n.md](../../docs/automatizaciones/workflows-n8n.md).
+
 La lectura de la póliza la inicia el titular desde SegurIA; el backend verifica titularidad,
 consentimiento y presupuesto. n8n actúa solo después.
 
