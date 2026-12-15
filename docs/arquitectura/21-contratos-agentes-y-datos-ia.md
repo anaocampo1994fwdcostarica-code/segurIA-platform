@@ -41,7 +41,7 @@ Prompts versionados en `prompts.js` (`<agente>.v2`).
 | `/api/claims` (GET/POST), `/api/claims/:id` (GET/PATCH), `.../requirements`, `.../documents`, `.../receipts` | asegurado titular | Seguimiento personal, requisitos, documentos privados, estados e historial de abonos |
 | `GET/POST /api/finance/expenses`, `GET /api/finance/summary` | asegurado | Movimientos pagados, filtros y totales separados por CRC/USD |
 | ~~`POST /api/ai/claims/:claimId/assistant`, `POST /api/ai/claims/:claimId/document-check`, `GET /api/ai/financial-insights`~~ | — | **Retiradas** (ADR 0034). Sustituidas por `GET/POST /api/claims/:id/insights(/refresh)` y `GET/POST /api/finance/insights` (orientación citada y explicaciones de métricas propias) |
-| `GET/POST /api/policies/:p/versions/:v/insights(/refresh)`, `POST /api/policies/:p/cost-estimate`, `GET /api/policies/:p/cost-estimates`, `GET /api/documents/insights` | asegurado titular | Resultados de agentes activados por eventos de negocio (`InsightView`, `28` §7) |
+| `GET/POST /api/policies/:p/versions/:v/insights(/refresh)`, `GET /api/documents/insights` | asegurado titular | Resultados de agentes activados por eventos de negocio (`InsightView`, `28` §7) |
 | `GET /api/admin/ai-engine` | administrador | Panel «Motor de inteligencia artificial» (agregados sin contenido) |
 | `GET/POST /api/ai/conversations`, `GET/DELETE …/:id`, `POST …/:id/messages` | asegurado | Asistente SegurIA |
 | `GET /api/knowledge`, `GET /api/knowledge/:id` | asegurado | Lectura según visibilidad |

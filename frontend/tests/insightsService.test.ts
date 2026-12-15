@@ -26,7 +26,6 @@ afterEach(() => timeout.mockRestore());
 
 it("las lecturas son GET y no usan el tiempo límite de IA", async () => {
   await insights.getPolicyInsights("t", "p 1", "v1");
-  await insights.listCostEstimates("t", "p 1");
   await insights.getClaimInsights("t", "c/1");
   await insights.getDocumentInsights("t");
   await insights.getFinanceInsights("t", {
@@ -37,7 +36,6 @@ it("las lecturas son GET y no usan el tiempo límite de IA", async () => {
     fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`),
   ).toEqual([
     "GET /api/policies/p%201/versions/v1/insights",
-    "GET /api/policies/p%201/cost-estimates",
     "GET /api/claims/c%2F1/insights",
     "GET /api/documents/insights",
     "GET /api/finance/insights?currency=USD&from=2026-01-01",
@@ -50,23 +48,17 @@ it("las lecturas son GET y no usan el tiempo límite de IA", async () => {
 
 it("las solicitudes explícitas son POST con el tiempo límite de IA", async () => {
   await insights.refreshPolicyInsights("t", "p1", "v1");
-  await insights.estimateCost("t", "p1", {
-    amount: "100.50",
-    currency: "CRC",
-    versionId: "v1",
-  });
   await insights.refreshClaimInsights("t", "c1");
   await insights.requestFinanceInsights("t", { currency: "CRC" });
   expect(
     fetchMock.mock.calls.map(([url, init]) => `${init.method} ${url}`),
   ).toEqual([
     "POST /api/policies/p1/versions/v1/insights/refresh",
-    "POST /api/policies/p1/cost-estimate",
     "POST /api/claims/c1/insights/refresh",
     "POST /api/finance/insights",
   ]);
-  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(4).fill(90_000));
-  expect(fetchMock.mock.calls[1]?.[1].body).toBe(
-    JSON.stringify({ amount: "100.50", currency: "CRC", versionId: "v1" }),
+  expect(timeout.mock.calls.map(([ms]) => ms)).toEqual(Array(3).fill(90_000));
+  expect(fetchMock.mock.calls[2]?.[1].body).toBe(
+    JSON.stringify({ currency: "CRC" }),
   );
 });

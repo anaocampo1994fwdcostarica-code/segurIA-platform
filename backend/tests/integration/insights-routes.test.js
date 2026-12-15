@@ -468,32 +468,6 @@ describe('trámites, finanzas y estimación de gasto', () => {
     });
   });
 
-  test('estimación de gasto: el escenario repetido no gasta y cada escenario nuevo es otro resultado', async () => {
-    const spy = spyProvider();
-    const estimate = (body) => as('tramites').post(`/api/policies/${policy.policyId}/cost-estimate`, body);
-    const first = await estimate({ amount: '500000.00', currency: 'CRC', scenario: 'Hospitalización' });
-    expect(first.status).toBe(200);
-    expect(first.body).toMatchObject({ cached: false, estimate: { kind: 'cost', status: 'ready', mode: 'none' } });
-    expect(first.body.estimate.data).toMatchObject({ calculation: null, missingParameters: expect.any(Array) });
-    const used = callsOf(spy, 'cost_advisor');
-    expect(used).toBe(0);
-
-    const same = await estimate({ amount: '500000.00', currency: 'CRC', scenario: '  hospitalización ' });
-    expect(same.body.cached).toBe(true);
-    expect(callsOf(spy, 'cost_advisor')).toBe(used);
-
-    expect((await estimate({ amount: '900000.00', currency: 'CRC', scenario: 'Hospitalización' })).body.cached).toBe(
-      false,
-    );
-    const list = await as('tramites').get(`/api/policies/${policy.policyId}/cost-estimates`);
-    expect(list.body.estimates).toHaveLength(2);
-    // Los importes del escenario no se duplican en metadatos; el dato personal no queda persistido aquí.
-    expect(list.body.estimates.every((item) => item.amount === null)).toBe(true);
-
-    expect((await estimate({ amount: '0', currency: 'CRC' })).status).toBe(400);
-    expect((await estimate({ amount: '10.00', currency: 'CRC', userId: users.otro })).status).toBe(400);
-  });
-
   test('ningún GET encola trabajos ni llama al modelo, aunque los datos estén obsoletos', async () => {
     const spy = spyProvider();
     const before = { titular: await countAll('tramites'), otro: await countAll('otro') };
@@ -503,7 +477,6 @@ describe('trámites, finanzas y estimación de gasto', () => {
       '/api/documents/insights',
       '/api/finance/insights',
       '/api/finance/insights?currency=USD&from=2026-01-01&to=2026-12-31',
-      `/api/policies/${policy.policyId}/cost-estimates`,
       `${base(policy)}/analysis`,
       '/api/claims',
       '/api/finance/summary',
@@ -743,15 +716,6 @@ describe('consentimiento y límites', () => {
     const refresh = await as('sin').post(`${insightsUrl(target)}/refresh`, {});
     expect(refresh.status).toBe(403);
     expect(refresh.body.error).toBe('AI_CONSENT_REQUIRED');
-    expect(
-      (
-        await as('sin').post(`/api/policies/${target.policyId}/cost-estimate`, {
-          amount: '10.00',
-          currency: 'CRC',
-          versionId: target.versionId,
-        })
-      ).status,
-    ).toBe(403);
     expect((await as('sin').post('/api/finance/insights', {})).status).toBe(403);
 
     const before = await countAll('sin');
@@ -923,8 +887,6 @@ describe('aislamiento y roles', () => {
     ['post', `${insightsUrl(policy)}/refresh`, {}],
     ['post', `${base(policy)}/coverage`, { question: '¿Qué cubre la hospitalización?' }],
     ['post', `${base(policy)}/exclusions`, { question: '¿Qué exclusiones debo revisar?' }],
-    ['post', `/api/policies/${policy.policyId}/cost-estimate`, { amount: '10.00', currency: 'CRC' }],
-    ['get', `/api/policies/${policy.policyId}/cost-estimates`],
     ['get', `/api/claims/${claimId}/insights`],
     ['post', `/api/claims/${claimId}/insights/refresh`, {}],
     ['get', `/api/finance/insights?policyId=${policy.policyId}`],

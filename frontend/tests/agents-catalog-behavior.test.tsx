@@ -656,7 +656,6 @@ describe("CostAdvisor", () => {
       target.policyId,
       expect.objectContaining({ amount: "2000000", serviceKey: "cirugia" }),
     );
-    expect(insights.estimateCost).not.toHaveBeenCalled();
   });
 
   const calculated = record({

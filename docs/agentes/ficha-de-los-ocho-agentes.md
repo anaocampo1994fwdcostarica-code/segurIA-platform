@@ -65,7 +65,7 @@ Todo el código citado está bajo `backend/src/modules/insurance-intelligence/` 
 | Campo | Contenido |
 |---|---|
 | Objetivo | Estimar un escenario de gasto y explicarlo con las condiciones de la póliza (`cost-advisor.v5`). |
-| Rol | Híbrido guiado: el asegurado aporta monto, moneda y escenario (`cost_estimate_requested`, explícito y en línea); también puede delegarse desde SeguroChat. |
+| Rol | Híbrido guiado: el asegurado aporta monto, moneda y escenario (cálculo determinista con `cost-calculations` y explicación explícita con `…/explanation`; la estimación genérica `cost-estimate` se retiró el 2026-12-15); también puede delegarse desde SeguroChat. |
 | Entradas | Escenario acotado (monto, moneda, descripción) y parámetros de la póliza propia (deducible, copago o porcentaje, límite) extraídos de cláusulas confirmadas por `parametersFor` en `handlers/cost.handler.js`. Herramientas: `consultar_poliza`, `consultar_parametros` (exige fecha ISO del titular), `calcular_estimacion`, `consultar_memoria`. |
 | Salida | Cálculo determinista desglosado, explicación (1 a 5 frases) con hasta 6 citas, y lista de datos faltantes. Si faltan parámetros, devuelve `insufficient_info` sin llamar al modelo (modo `none`). El coaseguro no se modela: se pide el dato. |
 | Proveedor | El cálculo es aritmética de código (`calcular_estimacion`, que usa `insurance-finance/cost-calculation.service.js`; la única autoridad numérica). La explicación usa `advisor.service.explainCost` a través de `deepseek.service.js`. Con `disabled` o error del proveedor, el cálculo se conserva y la explicación queda vacía (`recordDegraded`); en `simulated` la explicación es simulada. |

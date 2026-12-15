@@ -7,9 +7,6 @@ import { AI_TIMEOUT_MS } from "./intelligenceService";
 import type {
   ClaimOrientation,
   ClaimRequirementsSummary,
-  CostData,
-  CostEstimateHistoryItem,
-  CostEstimateInput,
   DocumentCheckData,
   DocumentInsightItem,
   FinanceInsightFilters,
@@ -69,10 +66,6 @@ export interface FinanceInsights {
   insights: InsightView<FinancialData>;
   cached?: boolean;
 }
-export interface CostEstimateReply {
-  estimate: InsightView<CostData>;
-  cached: boolean;
-}
 
 const policyPath = (policyId: string, versionId: string) =>
   `/api/policies/${id(policyId)}/versions/${id(versionId)}/insights`;
@@ -93,24 +86,6 @@ export const refreshPolicyInsights = (
     "POST",
     {},
     AI_TIMEOUT_MS,
-  );
-
-export const estimateCost = (
-  token: string,
-  policyId: string,
-  input: CostEstimateInput,
-) =>
-  call<CostEstimateReply>(
-    token,
-    `/api/policies/${id(policyId)}/cost-estimate`,
-    "POST",
-    input,
-    AI_TIMEOUT_MS,
-  );
-export const listCostEstimates = (token: string, policyId: string) =>
-  call<{ estimates: CostEstimateHistoryItem[] }>(
-    token,
-    `/api/policies/${id(policyId)}/cost-estimates`,
   );
 
 export const getClaimInsights = (token: string, claimId: string) =>

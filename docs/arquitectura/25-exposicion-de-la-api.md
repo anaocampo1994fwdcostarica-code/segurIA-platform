@@ -49,7 +49,7 @@ Ocultar una URL no cuenta como control: cada clase tiene una barrera verificada.
 
 ## 4. IA, memoria y herramientas
 
-- Toda ruta de `/api/ai` y de resultados de agentes (`…/insights`, `…/cost-estimate(s)`, `/api/documents/insights`, `/api/finance/insights`) exige sesión y rol asegurado; lo ajeno responde 404. Gestor y administrador reciben 403.
+- Toda ruta de `/api/ai` y de resultados de agentes (`…/insights`, `/api/documents/insights`, `/api/finance/insights`) exige sesión y rol asegurado; lo ajeno responde 404. Gestor y administrador reciben 403.
 - Los agentes **no** tienen ruta propia: `GET /api/ai/agents` y los `POST /api/ai/<agente>` se retiraron (ADR 0034). Un agente se activa por un evento de negocio; las lecturas `GET …/insights` nunca llaman al modelo ni encolan.
 - Las seis rutas con `model: true` (mensaje del Asistente, análisis de póliza, `insights/refresh` de póliza y de trámite, `cost-estimate`, `POST /api/finance/insights`) exigen además consentimiento vigente y el límite de consumo. Los trabajos automáticos revalidan el consentimiento al encolar y al ejecutar; el evento de negocio se registra en `agent_events` dentro de la transacción del servicio de dominio (ADR 0034), de modo que no se pierde si el proceso cierra antes de encolar.
 - `GET /api/admin/ai-engine` es solo del administrador y devuelve agregados sin contenido, conversaciones, memoria ni prompts.
@@ -181,8 +181,8 @@ Generado a partir de `backend/tests/support/endpoint-matrix.js` (117 rutas; las 
 | GET | `/api/policies` | asegurado |  |
 | POST | `/api/policies` | asegurado |  |
 | GET | `/api/policies/:policyId` | asegurado |  |
-| POST | `/api/policies/:policyId/cost-estimate` | asegurado | invoca IA en línea: consentimiento |
-| GET | `/api/policies/:policyId/cost-estimates` | asegurado | lectura; nunca llama al modelo |
+| ~~POST~~ | ~~`/api/policies/:policyId/cost-estimate`~~ | — | Retirada el 2026-12-15 (estimación genérica sin servicio; la interfaz usa `cost-calculations` y su `/explanation`). |
+| ~~GET~~ | ~~`/api/policies/:policyId/cost-estimates`~~ | — | Retirada junto con la anterior. |
 | POST | `/api/policies/:policyId/versions` | asegurado |  |
 | POST | `/api/policies/:policyId/versions/:versionId/confirm` | asegurado |  |
 | GET | `/api/policies/:policyId/versions/:versionId/content` | asegurado |  |

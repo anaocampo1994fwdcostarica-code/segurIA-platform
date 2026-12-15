@@ -10,7 +10,6 @@ import PrivateLayout from "../src/components/private/PrivateLayout";
 import { findQuoteRange } from "../src/components/intelligence/quoteRange";
 import * as ai from "../src/services/intelligenceService";
 import * as insurance from "../src/services/insuranceService";
-import * as insights from "../src/services/insightsService";
 import { describeAiError } from "../src/services/aiErrors";
 import { ApiError } from "../src/services/api";
 import type { ReactNode } from "react";
@@ -184,7 +183,6 @@ beforeEach(() => {
   jest
     .mocked(insurance.listDocuments)
     .mockResolvedValue({ documents: [document_] });
-  jest.mocked(insights.listCostEstimates).mockResolvedValue({ estimates: [] });
   jest.mocked(ai.getAiConsent).mockResolvedValue(consent(true));
   jest.mocked(ai.getAnalysis).mockResolvedValue(analysis());
   jest.mocked(ai.listInteractions).mockResolvedValue({ interactions: [] });

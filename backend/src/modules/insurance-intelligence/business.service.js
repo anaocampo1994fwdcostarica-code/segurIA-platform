@@ -4,7 +4,6 @@ const { QueryTypes } = require('sequelize');
 const { sequelize } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { ownerScope } = require('../../shared/access/access-context');
-const { decryptJson } = require('../../shared/crypto/field-crypto');
 const assistance = require('../assistance/assistance.service');
 const consent = require('../identity-access/ai-consent.service');
 const policies = require('../insurance-policies/policy.service');
@@ -55,31 +54,6 @@ async function claimInsights(ctx, claimId, policyId) {
 
 const financeInsights = (ctx, filters) =>
   insight(ctx, 'financial', 'finance_scope', null, canonicalKey(filters), { filters });
-
-/** Últimas 5 estimaciones vigentes o históricas de la póliza (contenido descifrado solo para el titular). */
-async function listCostEstimates(ctx, policyId) {
-  ownerScope(ctx);
-  await policies.getOwnPolicyReference(ctx, policyId); // ajeno -> 404
-  const rows = await sequelize.query(
-    `SELECT r.id, r.created_at, r.mode, i.result_encrypted
-       FROM agent_results r JOIN ai_interactions i ON i.id = r.interaction_id
-      WHERE r.user_id = :userId AND r.agent = 'cost_advisor' AND r.subject_type = 'policy'
-        AND r.subject_id = :policyId AND i.result_encrypted IS NOT NULL
-      ORDER BY r.created_at DESC LIMIT 5`,
-    { replacements: { userId: ctx.userId, policyId }, type: QueryTypes.SELECT },
-  );
-  return rows.map((row) => {
-    const calculation = row.result_encrypted ? (decryptJson(row.result_encrypted)?.calculation ?? null) : null;
-    return {
-      id: row.id,
-      createdAt: row.created_at,
-      amount: calculation?.amount ?? null,
-      currency: calculation?.currency ?? null,
-      mode: row.mode,
-      calculation,
-    };
-  });
-}
 
 const MAX_CLAIMS_PER_LIST = 50;
 
@@ -178,25 +152,6 @@ async function requestClaimRefresh(ctx, claimId, policyId) {
   return claimInsights(ctx, claimId, policyId);
 }
 
-async function resolveVersion(ctx, policyId, versionId) {
-  if (versionId) return (await policies.getOwnVersion(ctx, policyId, versionId)).versionId;
-  const reference = await policies.getOwnPolicyReference(ctx, policyId);
-  if (!reference.activeVersionId)
-    throw new AppError(409, 'POLICY_VERSION_UNAVAILABLE', 'La póliza no tiene una versión vigente para consultar');
-  return reference.activeVersionId;
-}
-
-async function estimateCost(ctx, policyId, input) {
-  const versionId = await resolveVersion(ctx, policyId, input.versionId);
-  await consent.assertGranted(ctx);
-  const { views, cached } = await jobs.runInline(ctx, 'cost_estimate_requested', {
-    policyId,
-    versionId,
-    estimate: { amount: input.amount, currency: input.currency, scenario: input.scenario },
-  });
-  return { estimate: views[0], cached };
-}
-
 async function requestFinanceInsights(ctx, filters) {
   await consent.assertGranted(ctx);
   const { views, cached } = await jobs.runInline(ctx, 'finance_insights_requested', { filters });
@@ -215,9 +170,7 @@ module.exports = {
     );
   },
   documentInsights,
-  estimateCost,
   financeInsights,
-  listCostEstimates,
   policyInsights,
   requestClaimRefresh,
   requestFinanceInsights,

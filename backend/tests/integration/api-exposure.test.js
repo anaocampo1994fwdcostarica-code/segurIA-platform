@@ -117,7 +117,6 @@ test('sin consentimiento, ninguna ruta que invoca al modelo funciona; el titular
   const runs = await models.AgentRun.count({ where: { userId: owner.id } });
   const attempts = [
     owner.post(`/api/policies/${target.policyId}/versions/${target.versionId}/insights/refresh`, {}),
-    owner.post(`/api/policies/${target.policyId}/cost-estimate`, { amount: '10', currency: 'CRC' }),
     owner.post(`/api/claims/${claim}/insights/refresh`, {}),
     owner.post('/api/finance/insights', {}),
     // El consentimiento se comprueba antes de buscar el cálculo: vale cualquier identificador.
@@ -168,8 +167,6 @@ test('otro asegurado recibe 404 en agentes, memoria, páginas y archivos ajenos'
     other.get(`/api/policies/${target.policyId}`),
     other.get(`/api/policies/${target.policyId}/versions/${target.versionId}/insights`),
     other.post(`/api/policies/${target.policyId}/versions/${target.versionId}/insights/refresh`, {}),
-    other.post(`/api/policies/${target.policyId}/cost-estimate`, { amount: '10', currency: 'CRC' }),
-    other.get(`/api/policies/${target.policyId}/cost-estimates`),
     other.get(`/api/finance/insights?policyId=${target.policyId}`),
     other.get(`/api/policies/${target.policyId}/versions/${target.versionId}/content`),
   ];
