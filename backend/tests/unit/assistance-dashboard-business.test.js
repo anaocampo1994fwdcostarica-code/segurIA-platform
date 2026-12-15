@@ -6,7 +6,7 @@ jest.mock('../../src/database/models', () => ({
     create: jest.fn(),
     rawAttributes: {},
     // El servicio comprueba si la migración del ramo ya está aplicada.
-    sequelize: { getQueryInterface: () => ({ describeTable: async () => ({ policy_type: {}, details: {} }) }) },
+    sequelize: { query: async () => [{ column_name: 'policy_type' }, { column_name: 'details' }] },
   },
   sequelize: { query: jest.fn() },
 }));
