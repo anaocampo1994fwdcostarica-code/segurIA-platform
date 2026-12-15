@@ -44,6 +44,32 @@ const PATHS = {
   health:
     "M12 20s-8-4.7-8-10.5C4 6.5 6 5 8.2 5c1.7 0 3 .9 3.8 2.2C12.8 5.9 14.1 5 15.8 5 18 5 20 6.5 20 9.5 20 15.3 12 20 12 20M6 12h3l1.5-2.5 2.5 5 1.5-2.5H18",
   car: "M5 11l2-5h10l2 5M3 11h18v6H3zM6 17v2M18 17v2M7 14h.01M17 14h.01",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16.5 16.5 21 21",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4",
+  chevronRight: "M9 6l6 6-6 6",
+  chevronLeft: "M15 6l-6 6 6 6",
+  chevronDown: "M6 9l6 6 6-6",
+  chevronUp: "M6 15l6-6 6 6",
+  plusCircle: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M12 8v8M8 12h8",
+  download: "M12 4v11M7.5 11 12 15.5 16.5 11M5 20h14",
+  external: "M14 4h6v6M20 4l-9 9M18 14v6H4V6h6",
+  paperclip:
+    "M20 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7",
+  filter: "M4 6h16M7 12h10M10 18h4",
+  "care-psychology":
+    "M12 4.5v15M12 6.5A3 3 0 0 0 6.5 7 3.2 3.2 0 0 0 5 10a3.2 3.2 0 0 0 1 4.6A3 3 0 0 0 12 17M12 6.5A3 3 0 0 1 17.5 7 3.2 3.2 0 0 1 19 10a3.2 3.2 0 0 1-1 4.6A3 3 0 0 1 12 17",
+  "care-physiotherapy": "M3 10v4M6 8v8M18 8v8M21 10v4M6 12h12",
+  "care-general":
+    "M6 3v6a4 4 0 0 0 8 0V3M10 13v2.5a4.5 4.5 0 0 0 9 0V14M19 11a2 2 0 1 0 0 4 2 2 0 0 0 0-4",
+  "care-specialist":
+    "M10 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M3.5 20c0-3.6 2.8-5.5 6.5-5.5s6.5 1.9 6.5 5.5M18 3v5M15.5 5.5h5",
+  "care-medication":
+    "M10.5 20.5a4.95 4.95 0 0 1-7-7l10-10a4.95 4.95 0 0 1 7 7zM8.5 8.5l7 7",
+  "care-laboratory":
+    "M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9",
+  "care-diagnostics": "M3 12h4l2.5-6 5 12 2.5-6h4",
+  "care-hospitalization": "M5 21V4h14v17M3 21h18M12 8v6M9 11h6M10 21v-3h4v3",
+  "care-other": "M5 12h.01M12 12h.01M19 12h.01",
 } as const;
 
 export type IconName = keyof typeof PATHS;

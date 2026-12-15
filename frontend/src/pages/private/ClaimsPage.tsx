@@ -1,11 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import {
-  Button,
-  Card,
-  Notice,
-  ScreenHeader,
-} from "../../components/design-system";
+import { Button, Notice, ScreenHeader } from "../../components/design-system";
+import Icon from "../../components/private/Icon";
+import ClaimSidePanel from "../../components/claims/ClaimSidePanel";
 import ClaimDetail from "../../components/claims/ClaimDetail";
 import ClaimsErrorBoundary from "../../components/claims/ClaimsErrorBoundary";
 import ClaimsFilters from "../../components/claims/ClaimsFilters";
@@ -15,7 +12,7 @@ import {
   hasFilters,
   type ClaimFilterState,
 } from "../../components/claims/claimRules";
-import ClaimsList from "../../components/claims/ClaimsList";
+import ClaimsTable from "../../components/claims/ClaimsTable";
 import ClaimsSummaryCards from "../../components/claims/ClaimsSummaryCards";
 import { filterFromParam } from "../../components/claims/claimGroups";
 import NewClaimDialog, {
@@ -26,9 +23,13 @@ import LoadState from "../../components/intelligence/LoadState";
 import { useResource } from "../../hooks/useResource";
 import * as claims from "../../services/claimsService";
 import "../../components/claims/claims-center.css";
+import "../../components/claims/claims-table.css";
 
 const PREFILL_KEYS = ["policyId", "title", "eventDate"];
 const DESKTOP = "(min-width: 60rem)";
+
+const isDesktop = () =>
+  typeof window.matchMedia === "function" && window.matchMedia(DESKTOP).matches;
 
 const listOwnPolicies = (token: string) => claims.listOwnPolicies(token);
 const loadSummary = (token: string) => claims.getClaimsSummary(token);
@@ -74,6 +75,13 @@ function ClaimsPageContent() {
   const [creating, setCreating] = useState(prefill !== null);
   const [notice, setNotice] = useState<string | null>(null);
   const debouncedQ = useDebounced(filters.q.trim());
+  // Reembolso cuyo trámite completo está abierto (null = panel compacto).
+  const [fullFor, setFullFor] = useState<string | null>(null);
+  const [focusPanel, setFocusPanel] = useState(false);
+  const autoOpened = useRef(false);
+  // Reembolso recién creado: puede no estar en la lista filtrada y no debe cerrarse.
+  const createdId = useRef<string | null>(null);
+  const listingRef = useRef<HTMLElement>(null);
 
   // Los datos de prellenado se consumen una sola vez y salen de la dirección.
   useEffect(() => {
@@ -166,13 +174,47 @@ function ClaimsPageContent() {
 
   // En pantallas anchas se abre el primer reembolso, como en la captura de referencia.
   useEffect(() => {
-    if (selectedId || !items?.length) return;
-    if (
-      typeof window.matchMedia === "function" &&
-      window.matchMedia(DESKTOP).matches
-    )
+    if (selectedId || !items?.length || autoOpened.current) return;
+    if (isDesktop()) {
+      autoOpened.current = true;
       select(items[0]?.id ?? null);
+    }
   }, [selectedId, items, select]);
+
+  // Si tras cambiar los filtros el seleccionado ya no está en la lista, se cierra.
+  useEffect(() => {
+    if (!selectedId || !items || selectedId === createdId.current) return;
+    if (!items.some((claim) => claim.id === selectedId)) {
+      select(null);
+    }
+  }, [selectedId, items, select]);
+
+  /** Apertura por la persona: en móvil el foco entra al panel. */
+  function open(id: string) {
+    autoOpened.current = true;
+    setFocusPanel(true);
+    setFullFor(null);
+    select(id);
+  }
+  /** Cierra el panel y devuelve el foco a la fila que lo abrió. */
+  function closePanel() {
+    const id = selectedId;
+    autoOpened.current = true;
+    setFullFor(null);
+    select(null);
+    if (id)
+      requestAnimationFrame(() => {
+        const rows =
+          listingRef.current?.querySelectorAll<HTMLElement>("[data-claim-row]");
+        const row = Array.from(rows ?? []).find(
+          (element) => element.dataset.claimRow === id,
+        );
+        // Si la fila ya no está (otra página o filtro), el foco va al contenedor de la lista.
+        (
+          row?.querySelector<HTMLElement>("button") ?? listingRef.current
+        )?.focus();
+      });
+  }
 
   async function refreshAll() {
     await Promise.all([
@@ -189,6 +231,8 @@ function ClaimsPageContent() {
   async function onCreated(claim: claims.ClaimTracking) {
     setCreating(false);
     setNotice("Reembolso registrado.");
+    setFullFor(null);
+    createdId.current = claim.id;
     select(claim.id);
     await Promise.all([listResource.reload(), summaryResource.reload()]);
   }
@@ -196,22 +240,32 @@ function ClaimsPageContent() {
   const summary = summaryResource.data?.summary ?? EMPTY_SUMMARY;
   const filtered = hasFilters(filters);
   const policy = policies?.find((p) => p.id === detail?.policyId);
+  const full = Boolean(selectedId) && fullFor === selectedId;
+  const view = full ? "full" : selectedId ? "panel" : "list";
 
   return (
-    <div className="claims-page">
+    <div className="claims-page" data-view={view}>
       <ScreenHeader
         title="Mis reembolsos"
-        description="Organice sus solicitudes, consulte sus pagos y lleve el control del dinero recuperado de su seguro."
-        icon="▤"
+        description="Consulte el estado de sus solicitudes y dé seguimiento a sus reembolsos."
+        icon={<Icon name="refund" />}
         action={
-          <Button type="button" onClick={() => setCreating(true)}>
-            + Nuevo reembolso
+          <Button
+            type="button"
+            className="claims-register"
+            onClick={() => setCreating(true)}
+          >
+            <Icon name="plusCircle" />
+            Registrar reembolso
           </Button>
         }
       />
       <p className="claims-note">
-        SegurIA no tramita ni aprueba reembolsos: usted registra aquí lo que su
-        aseguradora le comunica.
+        <Icon name="info" />
+        <span>
+          SegurIA no tramita ni aprueba reembolsos: usted registra aquí lo que
+          su aseguradora le comunica.
+        </span>
       </p>
       {notice && (
         <Notice tone="success">
@@ -225,95 +279,123 @@ function ClaimsPageContent() {
           </button>
         </Notice>
       )}
-      {summaryResource.error && !summaryResource.data ? (
-        <LoadState
-          error={summaryResource.error}
-          label="Cargando indicadores"
-          onRetry={() => void summaryResource.reload()}
-        />
-      ) : (
-        <ClaimsSummaryCards summary={summary} />
-      )}
-      <Card className="claims-toolbar">
-        <ClaimsFilters
-          filters={filters}
-          insurers={insurers}
-          onChange={setFilters}
-        />
-      </Card>
-      <div className="claims-layout" data-view={selectedId ? "detail" : "list"}>
-        <section className="claims-listing" aria-label="Reembolsos">
-          {!items ? (
+      {!full && (
+        <div className="claims-overview">
+          {summaryResource.error && !summaryResource.data ? (
             <LoadState
-              error={listResource.error}
-              label="Cargando reembolsos"
-              onRetry={() => void listResource.reload()}
+              error={summaryResource.error}
+              label="Cargando indicadores"
+              onRetry={() => void summaryResource.reload()}
             />
-          ) : items.length === 0 ? (
-            <div className="claims-empty">
-              {filtered ? (
-                <>
-                  <p>No hay reembolsos con esos filtros.</p>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    onClick={() => setFilters(NO_FILTERS)}
-                  >
-                    Limpiar filtros
-                  </Button>
-                </>
-              ) : (
-                <p>
-                  Aún no tiene reembolsos registrados. Pulse «+ Nuevo reembolso»
-                  para anotar el primero.
-                </p>
-              )}
-            </div>
           ) : (
-            <ClaimsList
-              items={items}
-              selectedId={selectedId}
-              onSelect={select}
-            />
+            <ClaimsSummaryCards summary={summary} />
           )}
-        </section>
+          <ClaimsFilters
+            filters={filters}
+            insurers={insurers}
+            onChange={setFilters}
+          />
+        </div>
+      )}
+      {full ? (
         <section
           className="claims-detail-pane"
           aria-label="Detalle del reembolso"
         >
-          {!selectedId ? (
-            <p className="claims-empty">
-              Seleccione un reembolso para ver su detalle.
-            </p>
-          ) : detail ? (
+          {detail ? (
             <ClaimDetail
               key={detail.id}
               claim={detail}
               policy={policy}
               onChanged={onChanged}
               onNotice={setNotice}
-              onBack={() => select(null)}
+              onBack={() => setFullFor(null)}
             />
           ) : (
-            <div className="claims-empty">
-              <LoadState
-                error={detailResource.error}
-                label="Cargando el reembolso"
-                onRetry={() => void detailResource.reload()}
-              />
-              {detailResource.error && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  onClick={() => select(null)}
-                >
-                  Volver a la lista
-                </Button>
-              )}
-            </div>
+            <LoadState
+              error={detailResource.error}
+              label="Cargando el reembolso"
+              onRetry={() => void detailResource.reload()}
+            />
           )}
         </section>
-      </div>
+      ) : (
+        <div className="claims-layout">
+          <section
+            ref={listingRef}
+            className="claims-listing"
+            aria-label="Reembolsos"
+          >
+            {!items ? (
+              <LoadState
+                error={listResource.error}
+                label="Cargando reembolsos"
+                onRetry={() => void listResource.reload()}
+              />
+            ) : items.length === 0 ? (
+              <div className="claims-empty">
+                {filtered ? (
+                  <>
+                    <p>No hay reembolsos con esos filtros.</p>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => setFilters(NO_FILTERS)}
+                    >
+                      Limpiar filtros
+                    </Button>
+                  </>
+                ) : (
+                  <p>
+                    Aún no tiene reembolsos registrados. Pulse «Registrar
+                    reembolso» para anotar el primero.
+                  </p>
+                )}
+              </div>
+            ) : (
+              <ClaimsTable
+                items={items}
+                selectedId={selectedId}
+                onSelect={open}
+                resetKey={JSON.stringify([
+                  debouncedQ,
+                  filters.state,
+                  filters.careType,
+                  filters.insurer,
+                  filters.from,
+                  filters.to,
+                ])}
+              />
+            )}
+          </section>
+          {selectedId &&
+            (detail ? (
+              <ClaimSidePanel
+                key={detail.id}
+                claim={detail}
+                focusOnOpen={focusPanel && !isDesktop()}
+                onClose={closePanel}
+                onFull={() => setFullFor(detail.id)}
+              />
+            ) : (
+              <aside
+                className="claims-panel-side"
+                aria-label="Detalle del reembolso"
+              >
+                <LoadState
+                  error={detailResource.error}
+                  label="Cargando el reembolso"
+                  onRetry={() => void detailResource.reload()}
+                />
+                {detailResource.error && (
+                  <Button type="button" variant="ghost" onClick={closePanel}>
+                    Volver a la lista
+                  </Button>
+                )}
+              </aside>
+            ))}
+        </div>
+      )}
       {creating && (
         <NewClaimDialog
           policies={policies ?? null}
