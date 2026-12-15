@@ -1,6 +1,86 @@
-# Traspaso entre agentes — 2026-12-14 (cierre de sesión, 15:45)
+# Traspaso entre agentes — 2026-12-14 (estado final: CI en verde)
 
 Este documento es el punto de partida de la próxima sesión. Sustituye los estados anteriores del mismo día.
+
+**Léase primero la sección 0 (estado final).** Las secciones 1 a 4 describen el estado al inicio de la sesión de corrección de la CI y se conservan como historial: sus fallos y su cobertura ya no son vigentes.
+
+## 0. Estado final (CI en verde)
+
+### Git y CI
+
+- Rama de trabajo: **`fix/ci-verde`**, publicada en `origin/fix/ci-verde` en `295fff8`. Sin merge. Árbol limpio.
+- **CI #114 (commit `295fff8`): los tres jobs en verde.**
+
+| Job | Resultado | Duración |
+|---|---|---|
+| Backend · lint, formato y unitarias | éxito | 45 s |
+| Backend · PostgreSQL, integración y cobertura combinada (con `--detectOpenHandles`) | éxito | 303 s |
+| Frontend · calidad, pruebas y build | éxito | 117 s |
+
+- Antes de publicar, los cinco pasos del job del frontend se corrieron en un checkout limpio de `HEAD` (sin archivos ignorados), en el orden de `ci.yml`: ESLint, formato, `tsc -b`, pruebas con cobertura y build; todos con salida 0.
+- Corridas intermedias: #111 (frontend rojo por cobertura 76,99 % < 80 %, esperado) y #113 (frontend rojo por formato de `agents-catalog-behavior.test.tsx`; corregido en `b0a0249`).
+
+### Pruebas y cobertura (umbrales sin tocar, sin archivos excluidos)
+
+| | Pruebas | Sentencias | Ramas | Funciones | Líneas |
+|---|---|---|---|---|---|
+| Backend combinado (unitarias + integración, umbrales 80 / 75 / 80 / 80) | 2150 (1787 unitarias + 363 integración) | 93,13 | 83,94 | 92,58 | 94,73 |
+| Frontend (umbral 80 en las cuatro) | 858 | 87,73 | **80,71** | 85,15 | 89,53 |
+
+- Frontend: el margen en ramas es de 0,71 puntos sobre el umbral.
+- Antes: backend (solo unitarias) tenía ramas 70,55 % y funciones 76,53 %; frontend tenía ramas 76,99 %.
+- La CI de backend mide ahora la cobertura combinada (`npm run test:coverage -- --detectOpenHandles`, `NODE_OPTIONS=--max-old-space-size=8192`, timeout de 30 min). Sin el heap ampliado Node agotaba la memoria al instrumentar ambos proyectos en un solo proceso. El job `backend-unit` conserva lint, formato y unitarias sin `--coverage`.
+
+### Commits de esta sesión (de `0036960` a `295fff8`, más `17156c9` previo)
+
+| Commit | Qué hace |
+|---|---|
+| `0036960` | Causa 1: restaura `section !== 'skip'` en el lector determinista |
+| `335fa58` | Causa 3: pregunta abierta en la prueba y en SC-02; comprueba que la pregunta directa responde en modo `none`; ADR 0034, enmienda 1 del 14/12 |
+| `95d5810` | Causa 4: un segmento no ofrece `consultar_documento` ni `recuperar_analisis_anterior` (decisión de `643a38f`); ajusta `agents-memory` y PR-04; prueba unitaria de disponibilidad |
+| `fe0c0e5` | `verify-demo-supabase.sql` lista `benefit_usages` y `document_consolidations` (no se ejecutó contra Supabase) |
+| `5860777` | Causa 2: subir una póliza o versión no emite eventos (`ec532ba`); ADR 0034, enmienda 2; R138 y R139 |
+| `717d31b` | La pantalla pide el análisis también al subir una versión nueva |
+| `5307e8b` | Cierra R138 y anota pendientes |
+| `96907e0` / `62f802a` | Retiro de `AgentsPage` y su **revert**: el retiro fue un error mío (ver abajo) |
+| `1ddd858` | Restaura `/asegurado/agentes` y «Agentes IA» en el menú (ADR 0038) |
+| `67f380d`, `bd68517` | CI: cobertura combinada de backend; restaura `--detectOpenHandles` |
+| `c2df971`, `5f482eb`, `8c7b877`, `73337a0`, `65b7c95`, `295fff8` | Pruebas de frontend: `PoliciesPage`, `BenefitUsageTracker`, `AgentsPage` (catálogo M05), `ClaimExpedient`, `CatalogAdminPage` y Red de atención |
+| `b0a0249` | Formato de `agents-catalog-behavior.test.tsx` |
+
+### Decisiones y correcciones que no hay que repetir
+
+- **`AgentsPage` no es código huérfano.** El ADR 0038 (aceptado el 2026-12-11) reemplaza lo que el ADR 0034 decía sobre el catálogo: M05 (`/asegurado/agentes`) es el catálogo de los ocho agentes y se presenta al asegurado. La ruta se había redirigido por `a95b88d` (asistente flotante), no por una decisión de producto; ya está restaurada. **Pendiente documental:** `CLAUDE.md` regla 2 y `AGENTS.md` aún dicen «no hay catálogo de agentes para el asegurado», y el punto 9 del ADR 0034 sigue sin remitir al 0038. Hay que reconciliarlos (decisión de la responsable).
+- Subir una póliza o una versión **no emite** `policy_created` ni `policy_version_added`; el análisis es una acción de la pantalla. La cola conserva el soporte de ambos eventos sin emisor en producción (R138 cerrado, R139 abierto).
+- Una lectura por segmentos no ofrece `consultar_documento` ni `recuperar_analisis_anterior` (intencional desde `643a38f`).
+- `.chat-evidence/` (local, ignorado por Git) hace fallar `prettier --check .` y `eslint .` en el equipo local, pero no en la CI.
+
+### Pendientes técnicos
+
+- **`auth-session` intermitente** (integración): dos pruebas fallaron por tiempo de espera (30 s) y un bloqueo al borrar `auth_sessions` en una corrida; aisladas pasan 15/15 y no volvió a fallar en las corridas siguientes ni en la CI. Sin causa identificada; no se tocó.
+- **Suspensión del equipo (R132):** en una corrida local de frontend, `auth-pages` falló 5 pruebas tras 480 s; aislada pasa 26/26 en 20 s. No ocurre en la CI.
+- Referencias documentales a actualizar: `docs/adr/0034…` punto 9 (remitir al 0038), README (32 migraciones, hay 58; línea repetida de RNF-06).
+- Cobertura de frontend con margen estrecho (0,71 puntos): al añadir código, añadir pruebas.
+
+### Pendientes de la demo
+
+- SeguroChat: TC-001, 002, 004, 009 y 015 responden «pendiente de información, requiere revisión» en lugar del resultado de la sección 31.
+- SeguroChat: las preguntas abiertas muestran citas sin texto de resumen.
+- La póliza cargada desde «Analizar mi póliza» aparece como «Médico · Sin confirmar» (y «Aseguradora no indicada») en SeguroChat, reembolsos y finanzas.
+- Sin aseguradora vinculada, Red de atención no muestra proveedores; los sembrados quedan «ramo no especificado» (completarlos es un `UPDATE` que requiere autorización).
+- Resuelto en esta sesión: las versiones nuevas de póliza ya se analizan al subirlas si la IA está autorizada (`717d31b`); si esa llamada falla, el error se descarta sin reintento (R139).
+- Migraciones pendientes en `seguria_manual`: ver sección 6. No ejecutar sin autorización.
+- Código congelado desde el 14/12 a las 21:00: después, solo correcciones que rompan la demo y con aprobación.
+
+### Plan siguiente: PR y despliegue
+
+Estado de las ramas verificado el 14/12: `Ana` local está **15 commits por delante de `origin/Ana`** (no publicada); `fix/ci-verde` está 41 por delante de `origin/Ana`; `origin/Ana` está 151 por delante de `origin/develop`; `origin/main` tiene **1 commit que `develop` no tiene**.
+
+1. **PR `fix/ci-verde` → `Ana`.** `fix/ci-verde` nació de `Ana` local, de modo que el PR (contra `origin/Ana`) incluirá también esos 15 commits aún no publicados. Decidir antes con la responsable: publicar `Ana` primero (push, requiere autorización) o aceptar que el PR los incluya. Revisar el diff completo; no hacer merge sin autorización.
+2. **PR `Ana` → `develop`** (flujo de `docs/gobernanza/flujo-git.md`): 151 commits; revisión de cambios y CI en verde en el PR.
+3. **PR `develop` → `main`** solo por PR autorizado. Antes, reconciliar el commit de `main` ausente en `develop` (revisar qué contiene).
+4. **Despliegue** (después de `main`): revisar `docs` de despliegue y el plan 10; migraciones pendientes en el entorno de destino con respaldo previo y backend detenido; `AI_REAL_EXECUTION=off` y sin DeepSeek salvo autorización explícita; sin datos reales (solo sintéticos). El ADR 0034 sigue sin validación con el proveedor real.
+5. Cada merge y cada push requieren autorización de la responsable.
 
 ## 1. Estado de Git
 
@@ -53,7 +133,7 @@ Además, `aca4c7c`: solo formato (26 archivos).
 - Antes de aplicar las causas 2 y 3: mostrar esperado frente a recibido, respaldo en anteproyecto o documentación (con archivo) y qué bug quedaría oculto (hecho; falta su respuesta).
 - Al terminar: suites como la CI (`--runInBand`), umbrales de cobertura de frontend y backend y tabla final.
 
-## 3. Fallos actuales por suite
+## 3. Fallos por suite (historial: al inicio de la sesión)
 
 | Suite | Estado en `fix/ci-verde` |
 |---|---|
@@ -84,7 +164,7 @@ Medidos con un experimento temporal. Incluyen el de `data-dictionary`, ya correg
 - `ai-engine-admin`: las 11 pruebas del panel (acceso, ventana, forma, privacidad, cifras, latencias, cola, huérfano, presupuesto, ejecuciones simuladas, lectura sin ejecución).
 - `agent-real-consumption`: evento automático pendiente sin consumo; reinicio sin consumo.
 
-## 4. Cobertura frente a umbrales (la CI seguiría en rojo)
+## 4. Cobertura frente a umbrales (historial: al inicio de la sesión la CI estaba en rojo)
 
 | | Sentencias | Ramas | Funciones | Líneas |
 |---|---|---|---|---|
@@ -94,13 +174,13 @@ Medidos con un experimento temporal. Incluyen el de `data-dictionary`, ya correg
 
 Cerrarlo exige escribir pruebas, no bajar umbrales. No está entre las causas aprobadas.
 
-## 5. Pendientes de la demo (sin corregir)
+## 5. Pendientes de la demo (al inicio de la sesión; la vigente está en la sección 0)
 
 - SeguroChat: TC-001, 002, 004, 009 y 015 responden «pendiente de información, requiere revisión» en lugar del resultado de la sección 31.
 - SeguroChat: las preguntas abiertas muestran citas sin texto de resumen.
 - La póliza cargada desde «Analizar mi póliza» aparece como «Médico · Sin confirmar» (y «Aseguradora no indicada») en SeguroChat, reembolsos y finanzas.
 - Privacidad: la frase única de la situación **no** quedó guardada en tablas, exportación ni historial, y un envío creó un solo registro. Es el comportamiento correcto; queda anotado como verificado, no como defecto.
-- **Versiones de póliza sin analizar:** al agregar una versión nueva no se lanza ninguna lectura; hay que pulsar «Analizar póliza».
+- ~~Versiones de póliza sin analizar~~ (resuelto en `717d31b`).
 - Sin aseguradora vinculada, Red de atención no muestra proveedores. Los ya sembrados quedan «ramo no especificado» (completarlos es un `UPDATE` que requiere autorización).
 
 ## 6. Entorno, migraciones y IA
@@ -115,7 +195,7 @@ Cerrarlo exige escribir pruebas, no bajar umbrales. No está entre las causas ap
 
 - Verificado en navegador (copia en `seguria_test`, proveedor simulado): lectura de la póliza oficial completa; hospitalización de ₡2.000.000 → ₡1.732.500 / ₡267.500 y ₡1.800.000 / ₡200.000; recorrido de la demo completo salvo lo anotado arriba.
 - Auditoría de solo lectura: sin fallos de seguridad críticos ni altos en lo revisado; la recuperación es léxica y las respuestas deterministas no son IA.
-- README desactualizado: dice 32 migraciones (hay 58), afirma acceso guiado M05 aunque `/asegurado/agentes` redirige, y repite la línea de RNF-06.
+- README desactualizado: dice 32 migraciones (hay 58), repite la línea de RNF-06.
 - Asegurada de prueba: Daniela Mora Rojas. Póliza oficial: `docs/demo/Poliza_SegurVida_Medico_Integral_Empresarial_v1.0_2026-12-12.pdf`. SegurIA orienta; no aprueba ni rechaza.
 - Congelamiento de código: 14/12 a las 21:00 (después, solo correcciones que rompan la demo y con aprobación).
 
@@ -132,11 +212,3 @@ Cerrarlo exige escribir pruebas, no bajar umbrales. No está entre las causas ap
 - Registro: integración focal aprobada, 7/7, con rol Asegurado por defecto y rechazo de `role` extra. El test de saldo por moneda pasó aislado, 1/1, con borrador descartado y montos decimales.
 - Se revisó otra vez el test entero `chat-data`: dos pruebas ajenas al saldo dependen del fixture de consentimiento legal y fallan si ese fixture no está preparado; no se clasifican entre los 15 fallos unitarios de baseline.
 - El test `/api/documents/insights` ya no es un fallo vigente. No se rehizo la comparación completa contra baseline.
-
-## Actualización posterior al cierre de las causas de la CI (2026-12-14)
-
-- Rama `fix/ci-verde`, sin push ni merge. Causas aplicadas: 1 (`0036960`), 3 (`335fa58`), 4 (`95d5810`), `demo-supabase-sql` (`fe0c0e5`), 2 (`5860777`) y versiones en la pantalla (`717d31b`). Backend: unitarias 1787/1787 e integración 363/363 con `--runInBand`; frontend 773/773.
-- **Pendiente · `auth-session` intermitente:** en una corrida completa de integración fallaron 2 pruebas por tiempo de espera (30 s) y un bloqueo al borrar `auth_sessions`; aisladas pasan 15/15 y en la corrida siguiente completa también pasaron. Sin causa identificada; no se tocó. Sospecha: estado o procesos compartidos entre suites.
-- **Pendiente · cobertura:** la CI seguiría en rojo por ramas y funciones de backend (unitarias) y ramas de frontend. No se bajaron umbrales.
-- **Hallazgo:** `frontend/src/pages/private/AgentsPage.tsx` (664 líneas) no la importa ninguna ruta, solo su prueba; contradice el ADR 0034 (punto 9). Decisión pendiente: retirarla o dejarla.
-- **Hallazgo:** la cobertura de backend de la CI solo cuenta las pruebas unitarias; el código cubierto solo por integración (p. ej. `document-library.service.js`, `privacy.service.js`) figura al 0 % de funciones.
