@@ -13,7 +13,7 @@ El alcance funcional de la primera versión y la proyección B2C/B2B2C se resume
 
 **Nada de la aplicación está desplegado.** Todo lo marcado como implementado funciona en local y está
 cubierto por pruebas automatizadas. El único recurso remoto es un proyecto Supabase de demostración
-con las 9 primeras de las 32 migraciones y sin datos.
+con las 58 migraciones aplicadas y verificadas (15/12/2026), sin datos de usuarios; el contenido sintético inicial se carga a mano.
 
 | Módulo | Implementado (local) | Pendiente o parcial |
 | ------ | -------------------- | ------------------- |
@@ -104,7 +104,7 @@ La lista completa, con qué hace cada variable y dónde se configura, está en
 | DeepSeek | Ocho agentes con *tool calling*, citas validadas y presupuesto (`docs/arquitectura/23-motor-de-agentes.md`) | `LLM_PROVIDER=disabled` |
 | Resend | Correo transaccional en texto | `EMAIL_PROVIDER=disabled` |
 | n8n | Procesamiento, recordatorios y vencimientos | Workflows sin publicar |
-| Supabase | PostgreSQL de demostración | Preparado; migraciones pendientes |
+| Supabase | PostgreSQL de demostración | Migraciones aplicadas (58 de 58); contenido sintético pendiente de carga |
 
 ## Pruebas
 
