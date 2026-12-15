@@ -397,6 +397,12 @@ R19 se considera mitigado y verificado únicamente para los hooks destructivos d
 | R125 | La autorización de una persona se pierde al reiniciar | Media | Bajo | El trabajo queda pendiente y visible; se vuelve a pedir. Aceptación pendiente |
 | R126 | Provincias sin fuente oficial y catálogos sin consumidor | Media | Bajo | Marcado en pantalla y ADR 0036. Abierto |
 
+## Riesgos del despliegue de demostración (2026-12-15)
+
+| ID | Riesgo | Probabilidad | Impacto | Mitigación y estado |
+|---|---|---|---|---|
+| R141 | Con `TRUST_PROXY=false` en la demo (Vercel → Render), el backend toma como IP del cliente la del proxy que le entrega la solicitud, de modo que los visitantes comparten los contadores por IP: 10 inicios de sesión fallidos y 30 totales por ventana (`loginIpFailureLimiter`, `loginIpTotalLimiter`), 5 registros cada 15 minutos (R37) y los límites de sesión. Unos pocos intentos fallidos podrían bloquear la demo a todas las personas por un rato. Deducido del código; no medido con tráfico real | Media | Medio (disponibilidad de la demo; no expone datos) | **Aceptado el 2026-12-15 por la responsable para la demo, sin cambiar la configuración.** Mitigación operativa: no hacer inicios de sesión fallidos ni pruebas de límites durante la demostración; el bloqueo (429) termina al vencer la ventana. **Alternativa:** `TRUST_PROXY=2` (un salto de Render y uno de Vercel) para contar la IP real de cada visitante. **Contrapartida:** quien llame directamente a Render, sin pasar por Vercel, podría falsear su IP con `X-Forwarded-For` y eludir o repartir los límites; además hay que comprobar el número real de saltos antes de cambiarlo. `TRUST_PROXY=true` no se admite (ADR 0020). Abierto |
+
 ## Riesgos del análisis al subir pólizas y versiones (2026-12-14, ADR 0034 enmienda del 14/12)
 
 | ID | Riesgo | Probabilidad | Impacto | Mitigación y estado |
