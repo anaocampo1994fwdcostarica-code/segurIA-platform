@@ -50,7 +50,7 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 
 ### Decisiones y correcciones que no hay que repetir
 
-- **`AgentsPage` no es código huérfano.** El ADR 0038 (aceptado el 2026-12-11) reemplaza lo que el ADR 0034 decía sobre el catálogo: M05 (`/asegurado/agentes`) es el catálogo de los ocho agentes y se presenta al asegurado. La ruta se había redirigido por `a95b88d` (asistente flotante), no por una decisión de producto; ya está restaurada. **Pendiente documental:** `CLAUDE.md` regla 2 y `AGENTS.md` aún dicen «no hay catálogo de agentes para el asegurado», y el punto 9 del ADR 0034 sigue sin remitir al 0038. Hay que reconciliarlos (decisión de la responsable).
+- **`AgentsPage` no es código huérfano.** El ADR 0038 (aceptado el 2026-12-11) reemplaza lo que el ADR 0034 decía sobre el catálogo: M05 (`/asegurado/agentes`) es el catálogo de los ocho agentes y se presenta al asegurado. La ruta se había redirigido por `a95b88d` (asistente flotante), no por una decisión de producto; ya está restaurada. `CLAUDE.md` (regla 2) y `AGENTS.md` ya están alineados con el ADR 0038 desde `9b6a11d`. **Pendiente documental:** el punto 9 del ADR 0034 sigue sin remitir al 0038.
 - Subir una póliza o una versión **no emite** `policy_created` ni `policy_version_added`; el análisis es una acción de la pantalla. La cola conserva el soporte de ambos eventos sin emisor en producción (R138 cerrado, R139 abierto).
 - Una lectura por segmentos no ofrece `consultar_documento` ni `recuperar_analisis_anterior` (intencional desde `643a38f`).
 - `.chat-evidence/` (local, ignorado por Git) hace fallar `prettier --check .` y `eslint .` en el equipo local, pero no en la CI.
@@ -74,9 +74,9 @@ Este documento es el punto de partida de la próxima sesión. Sustituye los esta
 
 ### Plan siguiente: PR y despliegue
 
-Estado de las ramas verificado el 14/12: `Ana` local está **15 commits por delante de `origin/Ana`** (no publicada); `fix/ci-verde` está 41 por delante de `origin/Ana`; `origin/Ana` está 151 por delante de `origin/develop`; `origin/main` tiene **1 commit que `develop` no tiene**.
+Estado de las ramas verificado el 14/12 **después de publicar `Ana`**: `Ana` se publicó en `origin/Ana` (`c2e0fea..bf66cad`, sin divergencia: 0 por detrás y 15 por delante antes del push; ahora 0 y 0). `fix/ci-verde` está 28 commits por delante de `origin/Ana`; `origin/Ana` está 166 por delante de `origin/develop`; `origin/main` tiene **1 commit que `develop` no tiene**.
 
-1. **PR `fix/ci-verde` → `Ana`.** `fix/ci-verde` nació de `Ana` local, de modo que el PR (contra `origin/Ana`) incluirá también esos 15 commits aún no publicados. Decidir antes con la responsable: publicar `Ana` primero (push, requiere autorización) o aceptar que el PR los incluya. Revisar el diff completo; no hacer merge sin autorización.
+1. **PR `fix/ci-verde` → `Ana`.** Con `Ana` ya publicada, el PR contiene solo los 28 commits propios de `fix/ci-verde`. Revisar el diff completo; no hacer merge sin autorización.
 2. **PR `Ana` → `develop`** (flujo de `docs/gobernanza/flujo-git.md`): 151 commits; revisión de cambios y CI en verde en el PR.
 3. **PR `develop` → `main`** solo por PR autorizado. Antes, reconciliar el commit de `main` ausente en `develop` (revisar qué contiene).
 4. **Despliegue** (después de `main`): revisar `docs` de despliegue y el plan 10; migraciones pendientes en el entorno de destino con respaldo previo y backend detenido; `AI_REAL_EXECUTION=off` y sin DeepSeek salvo autorización explícita; sin datos reales (solo sintéticos). El ADR 0034 sigue sin validación con el proveedor real.
