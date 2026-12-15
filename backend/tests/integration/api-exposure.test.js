@@ -123,6 +123,7 @@ test('sin consentimiento, ninguna ruta que invoca al modelo funciona; el titular
     // El consentimiento se comprueba antes de buscar el cálculo: vale cualquier identificador.
     owner.post(`/api/policies/${target.policyId}/cost-calculations/${target.policyId}/explanation`, {}),
     owner.post(`${base}/analysis`, { reprocess: true }),
+    owner.post(`${base}/analysis/explanation`, {}),
     owner.post(`${base}/coverage`, { question: '¿Cubre hospitalización?' }),
     owner.post(`${base}/exclusions`, { question: '¿Qué no cubre?' }),
     owner.post(`/api/ai/conversations/${conversation}/messages`, { message: '¿Cubre hospitalización?' }),

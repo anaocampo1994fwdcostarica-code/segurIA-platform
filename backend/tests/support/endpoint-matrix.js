@@ -41,6 +41,7 @@ const MATRIX = Object.fromEntries([
     [
       'POST /api/ai/conversations/:conversationId/messages',
       'POST /api/ai/policies/:policyId/versions/:versionId/analysis',
+      'POST /api/ai/policies/:policyId/versions/:versionId/analysis/explanation',
       // Preguntas dirigidas a CoverageAI y ExclusionAI: exigen consentimiento y consumen cuota.
       'POST /api/ai/policies/:policyId/versions/:versionId/coverage',
       'POST /api/ai/policies/:policyId/versions/:versionId/exclusions',

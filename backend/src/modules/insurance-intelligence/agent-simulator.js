@@ -216,10 +216,33 @@ function financial(input, tools) {
   });
 }
 
+// Explicación de una lectura ya hecha (policy-explanation.service): una frase por tema, con su cita.
+function explainPolicy({ clauses }) {
+  const topics = [
+    ['covers', ['coverage'], 'Su póliza cubre, según el documento:'],
+    ['you_pay', ['deductible', 'copay'], 'Sobre lo que paga usted, el documento dice:'],
+    ['available', ['limit'], 'Sobre los topes, el documento dice:'],
+    ['how_to_use', ['requirement', 'waiting_period'], 'Para usarla, tenga en cuenta:'],
+  ];
+  return {
+    summary: topics.flatMap(([topic, types, lead]) =>
+      clauses
+        .filter((clause) => types.includes(clause.tipo))
+        .slice(0, 3)
+        .map((clause) => ({
+          topic,
+          statement: `${lead} ${clause.cita}`.slice(0, 400),
+          clauseIndexes: [clause.indice],
+        })),
+    ),
+  };
+}
+
 function reader(input, tools) {
   const { outline, readClauses } = require('./deterministic-reader');
   const { state } = input;
   const { can, last, call } = tools;
+  if (input.input?.explainPolicy) return call('finalizar_respuesta', explainPolicy(input.input.explainPolicy));
   if (input.input?.segmentNumber) {
     const pages = input.input.pages ?? [];
     const reads = state.observations.filter((item) => item.tool === 'leer_paginas' && item.ok);

@@ -25,6 +25,7 @@ import Citations from "../../components/intelligence/Citations";
 import PointsList from "../../components/insights/PointsList";
 import { Alert, Button, Card } from "../../components/design-system";
 import { formatDateTime } from "../../utils/format";
+import PolicyExplanation from "../../components/intelligence/PolicyExplanation";
 import CostAdvisorPanel from "../../components/cost/CostAdvisorPanel";
 
 type Result = {
@@ -338,6 +339,12 @@ export default function AgentsPage() {
       </p>
       {result.agent === "policy_reader" && (
         <>
+          <PolicyExplanation
+            key={versionId}
+            policyId={policyId}
+            versionId={versionId}
+            onExplained={() => void interactions.reload()}
+          />
           {(result.data as Analysis).summary.map((item, i) => (
             <p key={i}>
               {item.statement} · Páginas{" "}

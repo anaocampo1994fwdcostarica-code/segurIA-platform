@@ -5254,6 +5254,60 @@
         }
       }
     },
+    "/api/ai/policies/{policyId}/versions/{versionId}/analysis/explanation": {
+      "post": {
+        "tags": ["IA"],
+        "summary": "Explica con IA la lectura ya hecha, sin cambiar cláusulas",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "policyId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Explicación generada o descartada por verificación"
+          },
+          "401": {
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "description": "Sin autorización de IA o rol no autorizado"
+          },
+          "404": {
+            "description": "Recurso ajeno o inexistente"
+          },
+          "422": {
+            "description": "No hay cláusulas que explicar"
+          },
+          "429": {
+            "description": "Demasiadas solicitudes o límite diario"
+          },
+          "503": {
+            "description": "IA no disponible"
+          }
+        }
+      }
+    },
     "/api/ai/policies/{policyId}/versions/{versionId}/analysis/confirm": {
       "post": {
         "tags": ["IA"],

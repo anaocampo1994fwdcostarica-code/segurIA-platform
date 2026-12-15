@@ -311,6 +311,27 @@ const versionPath = ({ policyId, versionId }: Target) =>
   `/api/ai/policies/${id(policyId)}/versions/${id(versionId)}`;
 const CONSENT = "/api/privacy/consents/ai_processing";
 
+export interface PolicyExplanationReply {
+  status: "answered" | "blocked_by_validator";
+  mode: "simulated" | "live";
+  points: Array<{
+    topic: "covers" | "you_pay" | "available" | "how_to_use" | null;
+    statement: string;
+    pages: number[];
+  }>;
+  disclaimer: string;
+}
+
+/** Explicación opcional con IA de la lectura ya hecha; no cambia cláusulas. */
+export const explainPolicy = (token: string, target: Target) =>
+  call<PolicyExplanationReply>(
+    token,
+    `${versionPath(target)}/analysis/explanation`,
+    "POST",
+    {},
+    120_000,
+  );
+
 export const getAiConsent = (token: string) => call<AiConsent>(token, CONSENT);
 export const setAiConsent = (token: string, decision: "granted" | "revoked") =>
   call<AiConsent>(token, CONSENT, "PUT", { decision });

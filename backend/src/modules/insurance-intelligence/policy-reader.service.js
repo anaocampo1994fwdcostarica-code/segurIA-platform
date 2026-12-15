@@ -559,6 +559,7 @@ async function readPolicyPages(ctx, policyId, versionId) {
 }
 
 module.exports = {
+  EXPLAIN,
   analysisStatus,
   loadPolicyFacts,
   readPolicyPages,

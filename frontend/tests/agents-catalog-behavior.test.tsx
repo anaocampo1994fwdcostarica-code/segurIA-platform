@@ -358,6 +358,34 @@ describe("PolicyReader", () => {
     ).toBeNull();
   });
 
+  test("con IA autorizada explica la lectura a pedido, por tema, con página y como simulado", async () => {
+    jest.mocked(ai.analyzePolicy).mockResolvedValue(analysis());
+    jest.mocked(ai.explainPolicy).mockResolvedValue({
+      status: "answered",
+      mode: "simulated",
+      points: [
+        { topic: "you_pay", statement: "Paga un deducible.", pages: [3] },
+      ],
+      disclaimer: "La aseguradora decide.",
+    });
+    await renderPage();
+    await run("PolicyReader", "Leer mi póliza");
+    expect(ai.explainPolicy).not.toHaveBeenCalled();
+    await userEvent.click(
+      await within(card("PolicyReader")).findByRole("button", {
+        name: "Explicar mi póliza en lenguaje sencillo (IA)",
+      }),
+    );
+    const panel = within(card("PolicyReader"));
+    expect(
+      await panel.findByRole("heading", { name: "Cuánto paga usted" }),
+    ).toBeInTheDocument();
+    expect(
+      panel.getByText("Paga un deducible. (página 3)"),
+    ).toBeInTheDocument();
+    expect(panel.getByText("Resultado simulado")).toBeInTheDocument();
+  });
+
   test("si la lectura falla avisa y no muestra resultado", async () => {
     jest.mocked(ai.analyzePolicy).mockRejectedValue(new Error("synthetic"));
     await renderPage();

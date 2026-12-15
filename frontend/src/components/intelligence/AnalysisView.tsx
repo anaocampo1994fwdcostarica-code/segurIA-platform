@@ -11,6 +11,7 @@ import AnalysisStatus from "./AnalysisStatus";
 import { isVerified, uniqueClauses } from "./clauseGroups";
 import KeyPolicyData from "./KeyPolicyData";
 import LoadState from "./LoadState";
+import PolicyExplanation from "./PolicyExplanation";
 import ReviewBanner from "./ReviewBanner";
 
 const PROCESSING_POLLS = 30;
@@ -133,6 +134,11 @@ export default function AnalysisView({
             error={confirm.error}
           />
           <KeyPolicyData analysis={data} target={target} />
+          <PolicyExplanation
+            key={target.versionId}
+            policyId={target.policyId}
+            versionId={target.versionId}
+          />
         </>
       )}
 
