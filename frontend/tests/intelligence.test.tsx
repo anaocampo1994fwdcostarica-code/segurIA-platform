@@ -1094,7 +1094,7 @@ describe("utilidades y navegación", () => {
     for (const name of links)
       expect(screen.getByRole("link", { name })).toBeInTheDocument();
     // ADR 0038: el catálogo M05 es solo del asegurado.
-    const catalog = screen.queryByRole("button", { name: "Agentes IA" });
+    const catalog = screen.queryByRole("link", { name: /Asistentes de IA/ });
     const chat = screen.queryByRole("button", { name: "Abrir SeguroChat" });
     if (role === "insured") {
       expect(catalog).toBeInTheDocument();
@@ -1141,7 +1141,7 @@ test("el Asistente saluda por su nombre y las sugerencias se envían como consul
     }),
   ).toBeInTheDocument();
   expect(
-    screen.getByRole("heading", { level: 1, name: "SeguroChat" }),
+    screen.getByRole("heading", { level: 1, name: "Asistente de seguros" }),
   ).toBeInTheDocument();
   expect(
     screen.getByText("Tu guía inteligente en seguros"),

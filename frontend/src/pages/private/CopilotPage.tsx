@@ -5,6 +5,9 @@ import ChatConsentGate from "../../components/intelligence/ChatConsentGate";
 import Conversations from "../../components/intelligence/Conversations";
 import AssistantAvatar from "../../components/intelligence/AssistantAvatar";
 import { usePolicySelection } from "../../hooks/usePolicySelection";
+import { findAgent } from "../../components/agents/catalog";
+
+const chatAgent = findAgent("seguro_chat")!;
 
 export default function CopilotPage() {
   const [params] = useSearchParams();
@@ -20,7 +23,10 @@ export default function CopilotPage() {
             <header className="assistant-header">
               <AssistantAvatar large />
               <div>
-                <h1>SeguroChat</h1>
+                <h1>{chatAgent.title}</h1>
+                <small className="agent-technical-name">
+                  Agente: {chatAgent.name}
+                </small>
                 <p>Tu guía inteligente en seguros</p>
               </div>
               {granted && (

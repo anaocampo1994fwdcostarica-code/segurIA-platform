@@ -72,3 +72,12 @@ Estado: **Aceptada** por la responsable del proyecto. Resuelve la contradicción
 - SeguroChat sigue sin ser una opción suelta del menú: está dentro del grupo «Agentes IA» y en el botón flotante.
 - Esta enmienda cubre el submenú. Los títulos de la página de cada agente y del catálogo llevarán el nombre largo comprensible (por ejemplo «Consultar coberturas y beneficios») al rediseñar el catálogo (Bloque 2 del rediseño).
 - Nota sobre el botón flotante: al cambiar de ruta se cierra y descarta la conversación abierta, por decisión de diseño; la persona puede retomarla en `/asegurado/copilot`.
+
+## Enmienda 3 (2026-12-15) · Acceso único y nombres orientados a tareas
+
+Estado: **Aceptada** por la responsable del proyecto.
+
+- Se reemplaza el desplegable «Agentes IA» por un único acceso «Asistentes de IA» al catálogo `/asegurado/agentes`. Se retiran del menú lateral sus subítems y el enlace directo a SeguroChat; el chat queda disponible en el botón flotante.
+- El catálogo presenta los ocho agentes como una lista de herramientas orientadas a tareas. Cada fila muestra nombre en español, descripción breve, nombre técnico en texto secundario, icono y acceso a la pantalla existente. El acceso de SeguroChat abre el chat flotante. No se crean rutas ni cambian los permisos.
+- Las páginas, los resultados, las ejecuciones recientes y los avisos relacionados muestran el nombre funcional en español y el nombre técnico en segundo plano visual. La fuente única de nombres, descripciones e iconos es `frontend/src/components/agents/catalog.ts`.
+- Esta presentación evita duplicar las ocho opciones en el menú y usa lenguaje orientado a las tareas del asegurado. Los identificadores, rutas, flujos de negocio, endpoints, consentimiento y permisos no cambian.

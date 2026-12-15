@@ -1286,3 +1286,118 @@
   min-height: 2.75rem;
   font-weight: 700;
 }
+.assistants-page {
+  gap: var(--space-4);
+}
+.assistant-directory {
+  padding: var(--space-2) var(--space-3);
+  border-color: #d8e3eb;
+  box-shadow: none;
+}
+.assistant-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+.assistant-row:last-child {
+  border-bottom: 0;
+}
+.assistant-row__icon {
+  display: grid;
+  width: 4.5rem;
+  height: 4.5rem;
+  place-items: center;
+  border-radius: 1rem;
+  color: var(--color-secondary);
+  background: #e9f8fb;
+}
+.assistant-row__icon .ui-icon {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+.assistant-row__copy {
+  min-width: 0;
+}
+.assistant-row__copy h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-family: var(--font-heading);
+  font-size: 1.15rem;
+}
+.assistant-row__copy p {
+  margin: 0.15rem 0;
+  color: var(--color-text);
+}
+.assistant-row__copy small,
+.agent-technical-name {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.assistant-row__use {
+  display: inline-flex;
+  min-width: 6.5rem;
+  min-height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-secondary);
+  border-radius: 0.65rem;
+  color: #fff;
+  background: var(--color-secondary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+.assistant-row__use:hover {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+.assistant-row__use:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.assistant-row__use .ui-icon {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.agent-run {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.notification-agent-name {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+}
+@media (max-width: 42rem) {
+  .assistant-directory {
+    padding-inline: var(--space-2);
+  }
+  .assistant-row {
+    grid-template-columns: 3.25rem minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .assistant-row__icon {
+    width: 3.25rem;
+    height: 3.25rem;
+    border-radius: 0.75rem;
+  }
+  .assistant-row__icon .ui-icon {
+    width: 1.8rem;
+    height: 1.8rem;
+  }
+  .assistant-row__use {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

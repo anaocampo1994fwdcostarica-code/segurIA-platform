@@ -212,8 +212,9 @@ export default function AgentWorkspace({ agent }: { agent: AgentInfo }) {
   return (
     <>
       <Card aria-labelledby={`agent-${agent.id}`}>
-        <h1 id={`agent-${agent.id}`}>{agent.name}</h1>
-        <p>{agent.use}</p>
+        <h1 id={`agent-${agent.id}`}>{agent.title}</h1>
+        <small className="agent-technical-name">Agente: {agent.name}</small>
+        <p>{agent.description}</p>
         <p>
           <strong>Entrada:</strong> {agent.input}
         </p>

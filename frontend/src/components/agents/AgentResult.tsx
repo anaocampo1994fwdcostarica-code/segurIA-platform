@@ -125,7 +125,8 @@ export default function AgentResult({
   }, []);
   return (
     <div ref={ref} className="agent-result" aria-live="polite">
-      <h2>Resultado: {agent.name}</h2>
+      <h2>Resultado: {agent.title}</h2>
+      <small className="agent-technical-name">Agente: {agent.name}</small>
       <p>
         Estado: {statusLabel(result.status)}
         {result.createdAt
