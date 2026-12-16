@@ -1,16 +1,18 @@
 // Cupo por sesión de refresh, CSRF y logout contra seguria_test (R117, R131).
 // Archivo propio: el límite global por IP no se reinicia entre pruebas de un mismo archivo.
+// Se envían más de 100 solicitudes desde una misma IP: el límite global no debe cortar antes que el de sesión.
+process.env.RATE_LIMIT_MAX = '10000';
 const { Op } = require('sequelize');
 const request = require('supertest');
 const app = require('../../src/app');
 const security = require('../../src/config/security');
 const { sequelize, User } = require('../../src/database/models');
-const { resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
+const { SESSION_LIMITS, resetAuthRateLimits } = require('../../src/modules/identity-access/auth.routes');
 const { hashPassword } = require('../../src/modules/identity-access/password.service');
 const { withTestDatabase } = require('../support/assert-test-database');
 const { deleteAuthArtifacts } = require('../support/auth-fixtures');
 
-jest.setTimeout(30_000);
+jest.setTimeout(120_000);
 
 const EMAIL = 'cupo@auth-limits.example.test';
 const ORIGIN = security.CORS_ALLOWED_ORIGINS[0];
@@ -55,7 +57,7 @@ test('una sesión agota su cupo sin afectar a otra que comparte la IP', async ()
   const first = await sessionCookie();
   const second = await sessionCookie();
   const csrf = (cookie) => request(app).get('/api/auth/csrf').set('Cookie', cookie);
-  for (let i = 0; i < 30; i += 1) expect((await csrf(first)).status).toBe(200);
+  for (let i = 0; i < SESSION_LIMITS.session; i += 1) expect((await csrf(first)).status).toBe(200);
   const limited = await csrf(first);
   expect(limited.status).toBe(429);
   expect(limited.body.error).toBe('CSRF_RATE_LIMITED');

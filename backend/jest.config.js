@@ -25,6 +25,11 @@ const common = {
 };
 
 module.exports = {
+  // Con cobertura y --detectOpenHandles una solicitud HTTP o la limpieza de la base pueden superar los 5 s
+  // predeterminados sin que haya un defecto (medido en varias corridas: cada vez fallaba otra prueba). 30 s sigue
+  // detectando cuelgues reales. Es una opción GLOBAL de Jest: dentro de un proyecto no se aplica. No cambia
+  // ninguna aserción ni umbral de cobertura.
+  testTimeout: 30_000,
   // Tope de procesos: con un proceso por núcleo, un equipo de 12 hilos y 8 GB pagina a disco y
   // agota tiempos (medido: 78 s con 11 procesos frente a 48 s con 4). Los tiempos límite no cambian.
   maxWorkers: Math.max(1, Math.min(4, availableParallelism() - 1)),
