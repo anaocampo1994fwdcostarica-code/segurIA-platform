@@ -7,14 +7,13 @@ import ClaimDetail from "../../components/claims/ClaimDetail";
 import ClaimsErrorBoundary from "../../components/claims/ClaimsErrorBoundary";
 import ClaimsFilters from "../../components/claims/ClaimsFilters";
 import {
-  EMPTY_SUMMARY,
   NO_FILTERS,
   hasFilters,
   type ClaimFilterState,
 } from "../../components/claims/claimRules";
 import ClaimsTable from "../../components/claims/ClaimsTable";
-import ClaimsSummaryCards from "../../components/claims/ClaimsSummaryCards";
 import { filterFromParam } from "../../components/claims/claimGroups";
+import { periodRange } from "../../components/claims/claimDisplay";
 import NewClaimDialog, {
   type NewClaimPrefill,
 } from "../../components/claims/NewClaimDialog";
@@ -27,6 +26,11 @@ import "../../components/claims/claims-table.css";
 
 const PREFILL_KEYS = ["policyId", "title", "eventDate"];
 const DESKTOP = "(min-width: 60rem)";
+const defaultFilters = (): ClaimFilterState => ({
+  ...NO_FILTERS,
+  period: "6m",
+  ...periodRange("6m"),
+});
 
 const isDesktop = () =>
   typeof window.matchMedia === "function" && window.matchMedia(DESKTOP).matches;
@@ -68,7 +72,7 @@ function ClaimsPageContent() {
   const selectedId = params.get("reembolso");
   // El inicio puede pedir un grupo de estados con «?estado=».
   const [filters, setFilterState] = useState<ClaimFilterState>(() => ({
-    ...NO_FILTERS,
+    ...defaultFilters(),
     state: filterFromParam(params.get("estado")),
   }));
   const [prefill] = useState(() => readPrefill(params));
@@ -117,7 +121,7 @@ function ClaimsPageContent() {
   );
   const summaryResource = useResource(
     loadSummary,
-    "No pudimos cargar los indicadores. Si el servidor se acaba de actualizar, puede que falte reiniciarlo.",
+    "No pudimos cargar los indicadores.",
   );
   const policies = policiesResource.data?.policies;
   // El servidor filtra por el identificador de la aseguradora; el selector muestra su nombre.
@@ -237,8 +241,15 @@ function ClaimsPageContent() {
     await Promise.all([listResource.reload(), summaryResource.reload()]);
   }
 
-  const summary = summaryResource.data?.summary ?? EMPTY_SUMMARY;
-  const filtered = hasFilters(filters);
+  const initialRange = periodRange("6m");
+  const filtered = hasFilters({
+    ...filters,
+    ...(filters.period === "6m" &&
+    filters.from === initialRange.from &&
+    filters.to === initialRange.to
+      ? { from: "", to: "" }
+      : {}),
+  });
   const policy = policies?.find((p) => p.id === detail?.policyId);
   const full = Boolean(selectedId) && fullFor === selectedId;
   const view = full ? "full" : selectedId ? "panel" : "list";
@@ -281,15 +292,6 @@ function ClaimsPageContent() {
       )}
       {!full && (
         <div className="claims-overview">
-          {summaryResource.error && !summaryResource.data ? (
-            <LoadState
-              error={summaryResource.error}
-              label="Cargando indicadores"
-              onRetry={() => void summaryResource.reload()}
-            />
-          ) : (
-            <ClaimsSummaryCards summary={summary} />
-          )}
           <ClaimsFilters
             filters={filters}
             insurers={insurers}
@@ -340,7 +342,7 @@ function ClaimsPageContent() {
                     <Button
                       type="button"
                       variant="secondary"
-                      onClick={() => setFilters(NO_FILTERS)}
+                      onClick={() => setFilters(defaultFilters())}
                     >
                       Limpiar filtros
                     </Button>

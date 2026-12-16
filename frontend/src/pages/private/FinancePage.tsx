@@ -1,6 +1,13 @@
 import ExpenseCategories from "../../components/dashboard/ExpenseCategories";
 import { useCallback, useState, type FormEvent } from "react";
-import { Alert, Button, Card, FormField } from "../../components/design-system";
+import {
+  Alert,
+  Button,
+  Card,
+  FormField,
+  ScreenHeader,
+} from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import { APPROVED_PENDING_FORMULA } from "../../components/claims/claimLabels";
 import FinanceInsights from "../../components/insights/FinanceInsights";
 import LoadState from "../../components/intelligence/LoadState";
@@ -216,13 +223,11 @@ export default function FinancePage() {
   }
   return (
     <div className="insurance-page phase-page">
-      <p className="private-portal__eyebrow">Su espacio de asegurado</p>
-      <h1>Finanzas</h1>
-      <p>
-        Registre pagos de primas y otros gastos. Los reembolsos se contabilizan
-        desde los abonos de cada seguimiento y no se vuelven a sumar como gasto.
-        CRC y USD se presentan por separado.
-      </p>
+      <ScreenHeader
+        title="Mis finanzas"
+        description="Registre sus gastos y consulte sus movimientos en CRC y USD."
+        icon={<Icon name="finance" />}
+      />
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
         <h2>Registrar un gasto</h2>

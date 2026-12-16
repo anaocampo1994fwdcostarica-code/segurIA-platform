@@ -208,19 +208,12 @@ describe("encabezado y franja de indicadores", () => {
     ).toBeInTheDocument();
   });
 
-  test("muestra los cinco indicadores en una sola franja con la fórmula visible", async () => {
+  test("no duplica los indicadores del inicio", async () => {
     renderPage();
-    const strip = await screen.findByRole("list", {
-      name: "Indicadores de sus reembolsos",
-    });
-    expect(within(strip).getAllByRole("listitem")).toHaveLength(5);
-    expect(within(strip).getByText("Total solicitado")).toBeInTheDocument();
     expect(
-      within(strip).getByText(
-        /Aprobado pendiente de pago = aprobado − recibido/,
-      ),
-    ).toBeInTheDocument();
-    expect(await within(strip).findByText("0 de 4")).toBeInTheDocument();
+      screen.queryByRole("list", { name: "Indicadores de sus reembolsos" }),
+    ).toBeNull();
+    expect(screen.getByLabelText("Periodo")).toHaveValue("6m");
   });
 });
 
@@ -454,9 +447,10 @@ describe("filtros", () => {
     await screen.findByRole("table");
     await user.selectOptions(screen.getByLabelText("Estado"), "rejected");
     await waitFor(() =>
-      expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
-        status: "rejected",
-      }),
+      expect(claims.listClaims).toHaveBeenLastCalledWith(
+        "synthetic-token",
+        expect.objectContaining({ status: "rejected" }),
+      ),
     );
   });
 
@@ -473,9 +467,10 @@ describe("filtros", () => {
       jest.advanceTimersByTime(350);
     });
     await waitFor(() =>
-      expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
-        q: "psico",
-      }),
+      expect(claims.listClaims).toHaveBeenLastCalledWith(
+        "synthetic-token",
+        expect.objectContaining({ q: "psico" }),
+      ),
     );
   });
 });
@@ -667,9 +662,10 @@ describe("correcciones de la revisión", () => {
     await screen.findByRole("table");
     await user.selectOptions(screen.getByLabelText("Estado"), "approved");
     await waitFor(() =>
-      expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
-        status: "approved",
-      }),
+      expect(claims.listClaims).toHaveBeenLastCalledWith(
+        "synthetic-token",
+        expect.objectContaining({ status: "approved" }),
+      ),
     );
   });
 

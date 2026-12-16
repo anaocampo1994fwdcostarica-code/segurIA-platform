@@ -94,7 +94,7 @@ describe("Centro de Privacidad", () => {
   it("muestra los datos propios y el enlace de navegación del asegurado", async () => {
     renderAs("insured");
     expect(
-      await screen.findByRole("heading", { name: "Centro de Privacidad" }),
+      await screen.findByRole("heading", { name: "Privacidad" }),
     ).toBeInTheDocument();
     expect(screen.getByText("persona@example.test")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Privacidad" })).toHaveAttribute(
@@ -177,7 +177,7 @@ describe("Centro de Privacidad", () => {
       expect(screen.queryByText("Cargando sesión")).not.toBeInTheDocument(),
     );
     expect(
-      screen.queryByRole("heading", { name: "Centro de Privacidad" }),
+      screen.queryByRole("heading", { name: "Privacidad" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Privacidad" }),
