@@ -20,6 +20,10 @@ export default function BenefitCard({
     counted && usage.used != null && counted.quantity
       ? Math.min(100, Math.round((usage.used / counted.quantity) * 100))
       : 0;
+  // Sin límite propio, la primera condición del documento (no la lista de lo que «incluye») dice algo útil.
+  const condition = benefit.conditions.find(
+    (text) => !/^incluye:/i.test(text.trim()),
+  );
   const titleId = `benefit-${benefit.key}`;
   return (
     <article className="benefit-card" aria-labelledby={titleId}>
@@ -81,7 +85,11 @@ export default function BenefitCard({
           <div>
             <dt>{limit?.kind === "money" ? "Límite" : "Condición"}</dt>
             <dd className="is-text">
-              {limit ? keepAmounts(limit.text) : NOT_IN_DOCUMENT}
+              {limit
+                ? keepAmounts(limit.text)
+                : condition
+                  ? keepAmounts(condition)
+                  : NOT_IN_DOCUMENT}
             </dd>
           </div>
         </dl>

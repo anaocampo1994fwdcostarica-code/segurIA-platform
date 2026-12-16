@@ -612,15 +612,26 @@ test("si no se puede guardar el orden, vuelve a mostrar el del servidor", async 
     .mockRejectedValue(new Error("offline"));
   renderExpedient(populatedExpedient);
   await screen.findByText("factura.pdf");
+  await waitFor(() =>
+    expect(
+      screen.getAllByRole("button", { name: "Mover documento abajo" })[0],
+    ).toBeEnabled(),
+  );
   fireEvent.click(
     screen.getAllByRole("button", { name: "Mover documento abajo" })[0]!,
   );
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "No pudimos guardar el orden.",
   );
-  await waitFor(() =>
-    expect(documentOrderShown()).toEqual(["factura.pdf", "recibo.png"]),
-  );
+  await waitFor(() => {
+    expect(documentOrderShown()).toEqual(["factura.pdf", "recibo.png"]);
+    expect(claims.reorderClaimExpedientDocuments).toHaveBeenCalledWith(
+      claimId,
+      ["doc-png", "doc-pdf"],
+      "synthetic-token",
+    );
+    expect(claims.listClaimExpedient).toHaveBeenCalledTimes(2);
+  });
 });
 
 test("las páginas se muestran y se reordenan según la posición guardada", async () => {

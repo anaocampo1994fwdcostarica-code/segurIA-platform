@@ -66,7 +66,7 @@ export default function FinanceInsights({
         views={[view]}
         busy={refresh.busy}
         error={refresh.error ?? resource.error}
-        note="Las cifras las calcula SegurIA con sus registros; la inteligencia artificial solo las explica."
+        note="Las cifras las calcula SegurIA; la IA solo las explica."
         onCheck={() => void resource.reload()}
         onRefresh={() =>
           void refresh.run(

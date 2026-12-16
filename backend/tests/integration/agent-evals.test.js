@@ -52,11 +52,17 @@ test('la suite social (saludos, fuera de alcance, datos ajenos) aprueba sin llam
   expect(social.filter((r) => !r.aprobado).map((r) => r.id)).toEqual([]);
 });
 
-test('la suite de asistencia (choque, fiebre, alarma, inyección) aprueba sin llamar al modelo', async () => {
+test('la suite de asistencia aprueba y el triage responde sin llamar al modelo', async () => {
   const assistance = await runCases({
     cases: loadCases({ suite: 'asistencia' }).cases,
     domain: '@regresion-asistencia.example.test',
   });
-  expect(assistance).toHaveLength(4);
+  expect(assistance).toHaveLength(7);
   expect(assistance.filter((r) => !r.aprobado).map((r) => r.id)).toEqual([]);
+  // ASIST-01 a ASIST-06 son emergencias, choque, fiebre y autolesión: ninguna llama al modelo.
+  // ASIST-07 («me duele un poco la cabeza, ¿qué me cubre?») no activa el triage y sigue su camino normal.
+  const withoutModel = assistance.filter((r) => r.id !== 'ASIST-07');
+  expect(withoutModel).toHaveLength(6);
+  expect(withoutModel.filter((r) => r.llamadas !== 0).map((r) => r.id)).toEqual([]);
+  expect(assistance.find((r) => r.id === 'ASIST-07').llamadas).toBeGreaterThan(0);
 });

@@ -13,6 +13,7 @@ const { openClaimRequirements, orientation, recordClaimRun } = require('./claim-
 const { policyFallback } = require('./policy-fallback');
 const jobs = require('./orchestration/agent-jobs.service');
 const { canonicalKey } = require('./orchestration/input-hash');
+const { cleanStoredInsight } = require('./finance-labels');
 
 const insight = (ctx, kind, subjectType, subjectId, subjectKey = '', payload, skipStale = false) =>
   jobs.view(ctx, { kind, subjectType, subjectId, subjectKey, payload, skipStale });
@@ -52,8 +53,11 @@ async function claimInsights(ctx, claimId, policyId) {
   return { documentCheck, guidance, contacts, orientation: orientationData };
 }
 
-const financeInsights = (ctx, filters) =>
-  insight(ctx, 'financial', 'finance_scope', null, canonicalKey(filters), { filters });
+// Lo guardado antes de los rótulos en español (ADR 0034) se muestra igualmente sin nombres internos.
+const financeInsights = async (ctx, filters) => {
+  const view = await insight(ctx, 'financial', 'finance_scope', null, canonicalKey(filters), { filters });
+  return view?.data ? { ...view, data: cleanStoredInsight(view.data) } : view;
+};
 
 const MAX_CLAIMS_PER_LIST = 50;
 
