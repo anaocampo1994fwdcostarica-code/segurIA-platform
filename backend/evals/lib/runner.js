@@ -20,11 +20,12 @@ const { summarize } = require('./metrics');
 const CASES_DIR = path.resolve(__dirname, '..', 'cases');
 // Casos conversacionales (saludos, fuera de alcance): suite aparte para no alterar los 64 de referencia.
 const SOCIAL_DIR = path.resolve(__dirname, '..', 'cases-social');
+const ASSISTANCE_DIR = path.resolve(__dirname, '..', 'cases-asistencia');
 const { STAGES } = require('./stages');
 const PRICE_MODEL = 'deepseek-flash';
 
 function loadCases({ agent, ids, onlyLive, suite = 'base' } = {}) {
-  const dir = suite === 'social' ? SOCIAL_DIR : CASES_DIR;
+  const dir = { social: SOCIAL_DIR, asistencia: ASSISTANCE_DIR }[suite] ?? CASES_DIR;
   const files = fs
     .readdirSync(dir)
     .filter((name) => name.endsWith('.json'))

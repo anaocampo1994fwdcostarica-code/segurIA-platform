@@ -15,6 +15,7 @@ npm run eval -- --agent=coverage_ai
 npm run eval -- --cases=COV-01,CA-02
 npm run eval -- --compare=evals/reports/<informe>.json
 npm run eval -- --suite=social    # 6 casos conversacionales (solo simulado), aparte de los 64
+npm run eval -- --suite=asistencia  # 4 casos de emergencias (ASIST-01 a ASIST-04, solo simulado), ADR 0041
 ```
 
 Usa exclusivamente `seguria_test` (carga `.env.test`) y cuentas `@evals.example.test`. El modo real

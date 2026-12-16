@@ -101,6 +101,14 @@ export default function AssistantAnswer({
 
   return (
     <div className="assistant-answer">
+      {answer.emergency && (
+        <Alert
+          tone={answer.emergency.urgent ? "error" : "warning"}
+          title={`Emergencias: llame al ${answer.emergency.number}`}
+        >
+          Si hay heridos o peligro inmediato, no espere.
+        </Alert>
+      )}
       {lead && <RichText text={lead} />}
       {answer.status === "provider_error" && (
         <Alert tone="warning" title="Proveedor no disponible">
@@ -169,6 +177,17 @@ export default function AssistantAnswer({
           <summary>Ver citas textuales ({citations.length})</summary>
           <Citations citations={citations} target={target} />
         </details>
+      )}
+      {answer.links && answer.links.length > 0 && (
+        <ul className="assistant-links">
+          {answer.links
+            .filter((link) => /^\/(?!\/)/.test(link.path))
+            .map((link) => (
+              <li key={link.path}>
+                <Link to={link.path}>{link.label}</Link>
+              </li>
+            ))}
+        </ul>
       )}
       {related && (
         <p>

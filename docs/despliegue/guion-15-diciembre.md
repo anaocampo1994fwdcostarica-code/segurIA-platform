@@ -321,8 +321,13 @@ $LASTEXITCODE   # debe ser 0
    `docs/demo/Poliza_SegurVida_Medico_Integral_Empresarial_v1.0_2026-12-12_vigencia-2026-07-01.pdf`: mismo contenido,
    montos y cláusulas; vigencia 01/07/2026–30/06/2027 (se genera con `backend/scripts/shift-demo-policy-validity.js`).
    Subirla como **versión nueva** vuelve a ejecutar PolicyReader y, tras confirmar, CoverageAI y ExclusionAI (ADR 0034).
-3. «Mis reembolsos» → crear el trámite **«Hospitalización»** con sus requisitos y dejar al menos uno faltante.
-4. Comprobar un caso de «Estimar costos» y una pregunta a SeguroChat.
+3. **Daniela vincula su póliza** (detalle de la póliza → «Vincular con mi aseguradora», ADR 0040): elegir
+   «SegurVida Costa Rica S.A. (ficticia) · Médico Integral Empresarial», leer qué se comparte y qué no, marcar el
+   consentimiento y confirmar. Requiere la aseguradora, el producto y los proveedores de la sección 7 bis y que la rama
+   `feature/vincular-aseguradora` ya esté desplegada. Sin este paso la póliza queda «Sin aseguradora vinculada» y
+   Red de atención no muestra proveedores. Se puede revocar con «Desvincular» (queda auditado).
+4. «Mis reembolsos» → crear el trámite **«Hospitalización»** con sus requisitos y dejar al menos uno faltante.
+5. Comprobar un caso de «Estimar costos» y una pregunta a SeguroChat.
 
 ## 7 bis. Cuentas de personal de la demo (Administrador y Gestor)
 
@@ -331,7 +336,7 @@ El registro público solo crea `insured`. El personal se crea así, sin saltar v
 | Cuenta | Nombre sintético | Rol final |
 | ------ | ---------------- | --------- |
 | `admin.demo@example.test` | Laura Jiménez Vargas | `platform_admin` |
-| `gestor.demo@example.test` | Carlos Solís Méndez | `insurer_manager` de «Aseguradora Demo S.A.» |
+| `gestor.demo@example.test` | Carlos Solís Méndez | `insurer_manager` de «SegurVida Costa Rica S.A. (ficticia)» |
 
 1. **Contraseñas.** Se generan con `%LOCALAPPDATA%\SegurIA\scripts\staff-secret.ps1 generate` (43 caracteres, aleatorias) y viven
    en el Administrador de credenciales como `SegurIA.Demo.<correo>`. El script no está en el repositorio, no imprime valores y no
@@ -358,9 +363,15 @@ El registro público solo crea `insured`. El personal se crea así, sin saltar v
       AND user_id=(SELECT id FROM seguria.users WHERE email='admin.demo@example.test' AND status='active' AND role='insured');
    ```
    Este paso **no deja fila en `audit_logs`** (lo hace el migrador, no la aplicación): es el alta controlada del ADR 0028.
-5. **Aseguradora y gestor por la API, con un único login de `admin.demo`:** `POST /api/admin/organizations`
-   (`Aseguradora Demo S.A.`, `DEMO-0001`) y `PUT /api/admin/users/<id>/access` con `insurer_manager` y esa organización.
-   La aplicación audita `access.user_updated` y revoca las sesiones del gestor.
+5. **Aseguradora, gestor y producto por la API, con un único login de `admin.demo` y uno de `gestor.demo`** (15/12/2026):
+   1. `admin.demo`: `POST /api/admin/organizations` con «SegurVida Costa Rica S.A. (ficticia)» y `DEMO-0002`. Su nombre coincide con el
+      del PDF de la póliza de Daniela; «Aseguradora Demo S.A.» (`DEMO-0001`, del seeder local) ya no se usa en la demo.
+   2. `admin.demo`: `PUT /api/admin/users/<id>/access` con `insurer_manager` y la organización nueva. La aplicación audita
+      `access.user_updated` y revoca las sesiones del gestor, por lo que el login de `gestor.demo` va **después**.
+   3. `gestor.demo`: `POST /api/organizations/current/insurance-products` con `medical`, «Médico Integral Empresarial» y `MIE-2026`.
+   4. `admin.demo`: `PATCH /api/admin/organizations/<id de DEMO-0001>` con `{"isActive":false}`, después del paso 2.
+   5. Proveedores sintéticos de la organización: `node scripts/demo-supabase/generar-sql-proveedores.js > proveedores-demo.sql`,
+      revisar y ejecutar con el rol de la aplicación como en 6.3 (es un cambio remoto: requiere autorización).
 6. **Comprobaciones con un único login de `gestor.demo`** (el límite de intentos es compartido; R141): su organización responde 200,
    una organización ajena 404, `/api/admin/*` 403 y `/api/policies` 403. La auditoría muestra `auth.registered`, `auth.login` y
    `access.user_updated` con organización.
