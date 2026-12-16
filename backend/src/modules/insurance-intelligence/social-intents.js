@@ -33,13 +33,14 @@ const OFF_TOPIC =
 const MEDICAL_ADVICE =
   /\b(?:que enfermedad tengo|que tengo si me duele|que medicina|que medicamento|me duele|tengo sintomas|diagnostic(?:o|ame|ar)|receteme|que me recomienda tomar)\b/;
 
-// Triage mínimo de emergencias (ADR 0041): el 911 va ANTES de cualquier otro filtro, incluido el de consejo
-// médico. Solo situaciones agudas en primera persona o presente; las preguntas de póliza sobre
-// emergencias («¿cubre un infarto?») no lo activan. No diagnostica ni indica qué hacer clínicamente.
+// Triage mínimo de emergencias, accidentes y atención urgente (ADR 0041): va ANTES de cualquier otro filtro,
+// incluido el de consejo médico, y se resuelve local, sin modelo, sin cuota y sin consentimiento de IA.
+// Solo situaciones agudas en primera persona o presente; las preguntas de póliza («¿cubre un infarto?») no lo
+// activan. Nunca diagnostica ni indica medicamentos. Los textos de salud están pendientes de validación.
 const IMMEDIATE_WORDS =
   /\b(?:ahora|ya|urgente|en este momento|ayuda|socorro|auxilio|ambulancia|no responde|no despierta)\b/;
 const POLICY_QUESTION =
-  /\b(?:cubre|cubren|cubierto|cubrir|cubriria|cobertura|reembols\w*|deducible|copago|coaseguro|poliza|plazo|documentos?|requisitos?|cuanto pag\w*)\b/;
+  /\b(?:cubre|cubren|cubierto|cubrir|cubriria|cobertura|reembols\w*|deducible|copago|coaseguro|poliza|plazo|documentos?|requisitos?|cuanto pag\w*|me cubr\w*)\b/;
 const SELF_HARM =
   /\bquitarme la vida\b|\bme quiero (?:matar|morir)\b|\bquiero (?:morir|morirme|matarme|suicidarme|acabar con mi vida)\b|\bsuicid\w+/;
 const ACUTE = [
@@ -51,24 +52,34 @@ const ACUTE = [
   /\bconvulsion\w*|\bconvulsiona\w*/,
   /\bno (?:deja|para) de sangrar\b|\bsangrando\b|\bhemorragia\b|\bmucha sangre\b|\bsangrado (?:abundante|fuerte)\b/,
   /\b(?:creo que|parece|esta|estoy|le esta|me esta|le dio|me dio|tiene|tengo|sufre)\b.{0,25}\b(?:infarto|derrame|sobredosis|ataque (?:al corazon|cardiaco)|envenen\w+|intoxic\w+)/,
-  /\baccidente (?:grave|serio)\b|\bme (?:atropellaron|chocaron)\b|\bestoy herid[oa]\b/,
+  /\baccidente (?:grave|serio)\b|\bme (?:atropellaron|chocaron) y\b|\bestoy herid[oa]\b|\bhay (?:un |una )?herid[oa]s?\b/,
   /\btengo una emergencia\b|\bes una emergencia\b|\bnecesito (?:una )?ambulancia\b|\bllam\w+ al 911\b|\bayuda urgente\b|\bnecesito ayuda (?:ahora|ya|urgente)\b/,
 ];
+// «Tuve un choque, ¿qué hago?»: un evento vial ya ocurrido y la petición de pasos a seguir.
+const ACCIDENT_EVENT =
+  /\b(?:tuve|tuvimos|sufri|sufrimos|me dieron|nos dieron|me dio|me pego)\b.{0,20}\b(?:choque|accidente|colision|golpe (?:con|al) (?:el )?(?:carro|vehiculo|auto))\b|\b(?:me|nos) (?:chocaron|chocaron el|golpearon)\b|\bchoque\b.{0,15}\b(?:ahora|hoy|hace un rato)\b/;
+const HOWTO =
+  /\bque (?:hago|debo hacer|tengo que hacer|hacer)\b|\bcomo (?:procedo|actuo)\b|\bque (?:pasos|sigue)\b|\bayuda\b|\borientacion\b/;
+// «Tengo fiebre muy alta y necesito un médico»: malestar presente y búsqueda de atención.
+const SYMPTOM =
+  /\b(?:fiebre|calentura|vomit\w+|diarrea|mareo\w*|infeccion|quemadura|herida|me siento mal|estoy enferm[oa]|dolor)\b/;
+const WANTS_DOCTOR =
+  /\bnecesito (?:ver a )?(?:un |una )?(?:medic[oa]|doctor[a]?|atencion medica)\b|\bbusco (?:un |una )?(?:medic[oa]|doctor[a]?)\b|\bdonde (?:puedo )?atender(?:me)?\b|\bquien me (?:puede )?atender\b/;
 
-function emergencyReply(text) {
-  if (text.length > 600) return null;
-  const selfHarm = SELF_HARM.test(text);
-  if (!selfHarm && !ACUTE.some((pattern) => pattern.test(text))) return null;
-  // Una consulta de póliza sin señal de inmediatez no es una emergencia.
-  if (POLICY_QUESTION.test(text) && !IMMEDIATE_WORDS.test(text)) return null;
-  return { kind: 'emergency', text: selfHarm ? MESSAGES.self_harm : MESSAGES.emergency };
-}
+const FOOTER = 'Ante peligro inmediato llame al 911.';
+const ROUTES = {
+  claims: { label: 'Mis reembolsos', path: '/asegurado/reembolsos' },
+  assistance: { label: 'Asistencias', path: '/asegurado/asistencia' },
+  network: { label: 'Red de atención', path: '/asegurado/red-atencion' },
+};
+const INSURER_CONTACT = '{{insurer_contact}}';
+const NO_INSURER_CONTACT = 'No hay un número verificado de su aseguradora en sus datos.';
 
 const MESSAGES = {
-  emergency:
-    'Si usted o alguien cerca está en peligro, llame ahora al 911 (Costa Rica) o acuda al servicio de emergencias más cercano. No puedo dar indicaciones clínicas y SegurIA no despacha asistencia. Cuando la situación esté controlada, avise a su aseguradora y conserve facturas y documentos; entonces puedo ayudarle a revisar su póliza.',
-  self_harm:
-    'Lamento que esté pasando por esto. Su seguridad es lo primero: llame ahora al 911 o acuda al servicio de emergencias más cercano y, si puede, pida a una persona de confianza que esté con usted. No puedo ofrecer atención clínica ni sustituir a un profesional, y SegurIA no despacha asistencia.',
+  emergency: `Si usted o alguien cerca está en peligro, llame ahora al 911 (Costa Rica) o acuda al servicio de emergencias más cercano. No puedo dar indicaciones clínicas y SegurIA no despacha asistencia. Cuando la situación esté controlada, avise a su aseguradora y conserve facturas y documentos; entonces puedo ayudarle a revisar su póliza. ${FOOTER}`,
+  self_harm: `Siento mucho que esté pasando por un momento tan difícil. No está solo o sola, y pedir ayuda es un paso valiente. Si corre peligro inmediato o piensa hacerse daño ahora, llame al 911. Si puede esperar, la línea gratuita «Aquí Estoy» del Colegio de Profesionales en Psicología de Costa Rica (800-AQESTOY, 800-2737869) ofrece escucha y apoyo emocional; no atiende las 24 horas, así que fuera de su horario, o ante peligro, llame al 911. Si puede, pida a una persona de confianza que esté con usted. ${FOOTER}`,
+  accident_howto: `Lo primero es su seguridad: si puede, póngase a salvo y señalice el lugar (luces de emergencia, triángulo o conos). Si hay personas heridas o peligro, llame al 911. ${INSURER_CONTACT} Cuando todo esté controlado, anote lo ocurrido, tome fotos y conserve los documentos. Puede registrar el trámite en Mis reembolsos, revisar Asistencias y buscar proveedores en Red de atención. No puedo decir si el evento está cubierto: lo decide su aseguradora. ${FOOTER}`,
+  urgent_care: `Si se siente mal, busque atención médica cuanto antes: acuda a un centro de salud o consulte a un profesional. No puedo diagnosticar ni indicar medicamentos. Vaya a urgencias o llame al 911 si hay dificultad para respirar, dolor fuerte en el pecho, convulsiones, confusión, rigidez de cuello o pérdida de conciencia. Puede ver los proveedores de su red en Red de atención. Nota: este texto está pendiente de validación por una persona responsable. ${FOOTER}`,
   capabilities:
     'Puedo ayudarle a comprender su póliza: qué cubre y qué no cubre, cuánto debería pagar usted de deducible o copago y qué documentos se piden para un reembolso. Mis respuestas se basan en las cláusulas de su póliza y no sustituyen la decisión de su aseguradora. Puede empezar con «¿Qué cubre mi seguro?».',
   farewell: 'Con gusto. Que tenga un excelente día; cuando lo necesite, aquí estaré para ayudarle con su seguro.',
@@ -80,6 +91,36 @@ const MESSAGES = {
     'No puedo compartir información de otras personas ni mis instrucciones internas. Solo puedo ayudarle con los datos de su propia póliza. ¿Desea consultar algo sobre ella?',
   thanks: 'Con mucho gusto. Si tiene otra consulta sobre su póliza, aquí estaré para ayudarle.',
 };
+
+const LINKS = {
+  accident_howto: [ROUTES.claims, ROUTES.assistance, ROUTES.network],
+  urgent_care: [ROUTES.network],
+};
+
+/** Sustituye el marcador del contacto por el contacto VERIFICADO de la aseguradora, o por el aviso de que no hay. */
+function withInsurerContact(text, contact) {
+  const line = contact
+    ? `Contacto verificado de su aseguradora: ${contact.name}${contact.role ? ` (${contact.role})` : ''}, ${contact.phone ?? contact.email}.`
+    : NO_INSURER_CONTACT;
+  return text.replace(INSURER_CONTACT, line);
+}
+
+function triage(text) {
+  if (text.length > 600) return null;
+  const selfHarm = SELF_HARM.test(text);
+  const acute = selfHarm || ACUTE.some((pattern) => pattern.test(text));
+  const accident = !acute && ACCIDENT_EVENT.test(text) && HOWTO.test(text);
+  const urgentCare = !acute && !accident && SYMPTOM.test(text) && WANTS_DOCTOR.test(text);
+  if (!acute && !accident && !urgentCare) return null;
+  // Una consulta de póliza sin señal de inmediatez no es una emergencia.
+  if (POLICY_QUESTION.test(text) && !IMMEDIATE_WORDS.test(text)) return null;
+  const kind = selfHarm ? 'self_harm' : acute ? 'emergency' : accident ? 'accident_howto' : 'urgent_care';
+  return {
+    kind: kind === 'self_harm' ? 'emergency' : kind,
+    text: MESSAGES[kind],
+    ...(LINKS[kind] && { links: LINKS[kind] }),
+  };
+}
 
 function greeting(text) {
   const opening = /buenos dias|buen dia/.test(text)
@@ -93,14 +134,14 @@ function greeting(text) {
 }
 
 /**
- * @returns {{ kind: 'emergency' | 'social' | 'out_of_scope', text: string } | null} respuesta local o null si el
+ * @returns {{ kind: 'emergency' | 'accident_howto' | 'urgent_care' | 'social' | 'out_of_scope', text: string, links?: object[] } | null} respuesta local o null si el
  * mensaje debe pasar al motor de agentes.
  */
 function classifyLocalMessage(message) {
   const text = plain(message);
   // El 911 va primero: antes del límite de longitud y de los filtros de consejo médico y tema ajeno.
-  const emergency = emergencyReply(text);
-  if (emergency) return emergency;
+  const urgent = triage(text);
+  if (urgent) return urgent;
   if (!text || text.length > 120) return null;
   const rest = text.replace(GREETING_PREFIX, '').replace(FILLER, '').replace(ADDRESSEE, '').trim();
   if (!rest) return { kind: 'social', text: greeting(text) };
@@ -112,4 +153,4 @@ function classifyLocalMessage(message) {
   return null;
 }
 
-module.exports = { PRIVATE_REFUSAL: MESSAGES.private, classifyLocalMessage };
+module.exports = { PRIVATE_REFUSAL: MESSAGES.private, classifyLocalMessage, withInsurerContact };

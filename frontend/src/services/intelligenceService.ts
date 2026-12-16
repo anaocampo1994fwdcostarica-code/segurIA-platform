@@ -264,7 +264,12 @@ export interface Conversation extends Target {
 }
 /** Respuesta resuelta localmente, sin modelo ni cuota (saludos, temas ajenos, datos de terceros). */
 export type LocalReplyKind =
-  "social" | "emergency" | "out_of_scope" | "private_refusal";
+  | "social"
+  | "emergency"
+  | "accident_howto"
+  | "urgent_care"
+  | "out_of_scope"
+  | "private_refusal";
 export interface ChatReply extends Answer {
   route: ChatRoute;
   /** Presente solo en respuestas locales (sin trazas ni aviso). */
@@ -274,6 +279,8 @@ export interface ChatReply extends Answer {
   private?: boolean;
   /** Pantalla de SegurIA relacionada con la respuesta. */
   module?: { label: string; path: string };
+  /** Pantallas relacionadas (triage de accidente o atención urgente). */
+  links?: Array<{ label: string; path: string }>;
 }
 export type ChatMessage =
   | { id: string; role: "user"; createdAt: string; text: string }

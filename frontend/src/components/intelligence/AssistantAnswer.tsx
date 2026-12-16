@@ -76,6 +76,9 @@ export default function AssistantAnswer({
   const related = answer.module?.path.match(/^\/(?!\/)/)
     ? answer.module
     : undefined;
+  const links = (answer.links ?? []).filter((link) =>
+    /^\/(?!\/)/.test(link.path),
+  );
   const local = Boolean(answer.kind);
   const lead = answer.text !== clarification ? answer.text : undefined;
   // Ningún aviso se repite: ni entre sí ni con lo que ya se ve en otra parte.
@@ -169,6 +172,15 @@ export default function AssistantAnswer({
           <summary>Ver citas textuales ({citations.length})</summary>
           <Citations citations={citations} target={target} />
         </details>
+      )}
+      {links.length > 0 && (
+        <ul aria-label="Pantallas relacionadas">
+          {links.map((link) => (
+            <li key={link.path}>
+              <Link to={link.path}>Ir a {link.label}</Link>
+            </li>
+          ))}
+        </ul>
       )}
       {related && (
         <p>
