@@ -13,6 +13,7 @@ const requireTrustedOrigin = require('../../middlewares/require-trusted-origin')
 const controller = require('./auth.controller');
 const cookies = require('./auth-cookies');
 const auth = require('./auth.service');
+const { isOpaqueToken } = require('./opaque-token');
 
 const WINDOW_MS = 15 * 60 * 1000;
 const stores = [];
@@ -53,15 +54,41 @@ const loginAccountLimiter = limiter({
   skipSuccessfulRequests: true,
 });
 
-// Refresh, CSRF y logout (R117, R131): detrás de un proxy todas las personas comparten IP, así que el
-// cupo es de la sesión de la cookie (estable aunque el token rote). Sin sesión reconocible se cuenta
-// por IP, y un techo por IP acota el abuso y las consultas a la base.
-async function sessionKey(req) {
-  const found = await auth.findCookieSession(cookies.readRefreshToken(req));
-  return found ? `session:${found.session.id}` : `ip:${ipKeyGenerator(req.ip)}`;
+// Refresh, CSRF y logout (R117, R131, R141). Detrás de un proxy todas las personas comparten IP (TRUST_PROXY=false),
+// así que un cupo por IP se agota entre todos los visitantes y deja a una persona con sesión válida sin poder
+// renovarla. Por eso:
+//   1. SIN cookie de formato válido no se limita nunca: no hay sesión que consultar, la solicitud no toca la
+//      base y siempre termina en 401 (o 204 en logout). El primer acceso debe llegar al inicio de sesión.
+//   2. Con una sesión reconocible el cupo es de esa sesión (estable aunque el token rote).
+//   3. Con una cookie que no corresponde a ninguna sesión (vieja o inventada) el cupo es de la IP: son las únicas
+//      que cuestan una consulta a la base sin una clave propia.
+//   4. Un techo por IP acota, solo a quien trae cookie, la suma de todo lo anterior.
+// Los cupos se miden en recargas: una recarga completa son 2 solicitudes (csrf + refresh).
+const SESSION_LIMIT = 120;
+const UNRECOGNIZED_COOKIE_LIMIT = 120;
+const COOKIE_CEILING = 3000;
+
+const hasCookie = (req) => isOpaqueToken(cookies.readRefreshToken(req));
+// Una sola búsqueda de sesión por solicitud, compartida por los limitadores.
+const lookups = new WeakMap();
+function lookupSession(req) {
+  if (!lookups.has(req)) lookups.set(req, auth.findCookieSession(cookies.readRefreshToken(req)));
+  return lookups.get(req);
 }
-const sessionIpCeiling = limiter({ limit: 600, code: 'SESSION_IP_RATE_LIMITED' });
-const sessionLimiters = (code) => [sessionIpCeiling, limiter({ limit: 30, code, keyGenerator: sessionKey })];
+const sessionKey = async (req) => `session:${(await lookupSession(req)).session.id}`;
+const noSession = async (req) => !hasCookie(req) || !(await lookupSession(req));
+const knownSession = async (req) => !hasCookie(req) || Boolean(await lookupSession(req));
+
+const cookieCeiling = limiter({
+  limit: COOKIE_CEILING,
+  code: 'SESSION_IP_RATE_LIMITED',
+  skip: (req) => !hasCookie(req),
+});
+const sessionLimiters = (code) => [
+  cookieCeiling,
+  limiter({ limit: SESSION_LIMIT, code, keyGenerator: sessionKey, skip: noSession }),
+  limiter({ limit: UNRECOGNIZED_COOKIE_LIMIT, code, skip: knownSession }),
+];
 
 const sameOriginOptional = requireTrustedOrigin({ requireOrigin: false });
 const sameOriginRequired = requireTrustedOrigin({ requireOrigin: true });
