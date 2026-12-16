@@ -78,3 +78,32 @@ test('entrega las columnas de cada fila sin cambiar las cláusulas que se guarda
     ],
   });
 });
+
+describe('writtenValidity: fechas completas de la vigencia', () => {
+  const { writtenValidity } = require('../../src/modules/insurance-intelligence/document-facts');
+  const front = (...lines) => [{ pageNumber: 1, text: lines.join('\n\n') }];
+
+  test('toma inicio y fin numéricos de la carátula', () => {
+    expect(writtenValidity(front('Inicio de vigencia\t01/02/2026', 'Finalización de vigencia\t31/01/2027'))).toEqual({
+      startDate: '2026-02-01',
+      endDate: '2027-01-31',
+    });
+  });
+
+  test('toma «Del … al …» de la línea de vigencia, con números o meses', () => {
+    expect(writtenValidity(front('Vigencia\tDel 01/01/2026 al 31/12/2026'))).toEqual({
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    });
+    expect(writtenValidity(front('Vigencia\tDel 1 de enero de 2026 al 31 de diciembre de 2026'))).toEqual({
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    });
+  });
+
+  test('sin año o con fechas imposibles u orden invertido no devuelve nada', () => {
+    expect(writtenValidity(pages)).toBeNull();
+    expect(writtenValidity(front('Vigencia\tDel 31/02/2026 al 31/12/2026'))).toBeNull();
+    expect(writtenValidity(front('Vigencia\tDel 31/12/2026 al 01/01/2026'))).toBeNull();
+  });
+});

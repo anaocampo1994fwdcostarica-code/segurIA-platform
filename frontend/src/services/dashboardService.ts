@@ -30,7 +30,7 @@ export interface InsuredDashboard {
   };
   documents: { total: number };
   /** Ausente si el backend aún no se ha actualizado. */
-  library?: { total: number };
+  library?: { total: number; policyDocuments?: number };
   /** Ausente si el backend aún no se ha actualizado. */
   claimsOverview?: { total: number; byStatus: Record<string, number> };
   claims: {

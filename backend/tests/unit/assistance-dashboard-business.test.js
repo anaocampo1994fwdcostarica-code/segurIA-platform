@@ -155,6 +155,18 @@ describe('M06/M11: asistencia y directorio', () => {
 describe('M01: dashboard de solo lectura', () => {
   beforeEach(() => finance.dashboardMedicalExpenses.mockResolvedValue([]));
 
+  test('cuenta el PDF de cada póliza propia como documento guardado', async () => {
+    policies.list.mockResolvedValue([
+      { id: 'p1', currentVersion: { status: 'active', document: { id: 'd1' } } },
+      { id: 'p2', currentVersion: null },
+    ]);
+    documents.list.mockResolvedValue([]);
+    claims.list.mockResolvedValue([]);
+    finance.summary.mockResolvedValue({ currencies: [] });
+    const result = await getInsuredDashboard(insured, new Date('2026-12-07T12:00:00.000Z'));
+    expect(result.library).toEqual({ total: 3, policyDocuments: 1 });
+  });
+
   test('compone los servicios autorizados, separa finanzas y no invoca agentes', async () => {
     const now = new Date('2026-12-07T12:00:00.000Z');
     policies.list.mockResolvedValue([
@@ -181,7 +193,8 @@ describe('M01: dashboard de solo lectura', () => {
     expect(result.policies).toMatchObject({ active: 1, total: 1 });
     expect(result.policies.upcomingRenewals[0]).toMatchObject({ id: 'p1', daysRemaining: 13, status: 'active' });
     expect(result.documents.total).toBe(1);
-    expect(result.library).toEqual({ total: 3 });
+    expect(result.library).toMatchObject({ total: 3 });
+    expect(result.library.policyDocuments).toBe(0);
     expect(result.claimsOverview).toEqual({ total: 1, byStatus: { in_review: 1 } });
     expect(result.claims.upcomingDeadlines).toHaveLength(1);
     expect(result.quickLinks).toHaveLength(8);
