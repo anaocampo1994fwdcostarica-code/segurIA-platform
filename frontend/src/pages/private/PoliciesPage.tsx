@@ -18,6 +18,7 @@ import LoadState from "../../components/intelligence/LoadState";
 import Icon from "../../components/private/Icon";
 import PdfFilePicker from "../../components/pdf/PdfFilePicker";
 import PdfViewer from "../../components/pdf/PdfViewer";
+import PolicyInsurerLink from "../../components/policies/PolicyInsurerLink";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
 import {
@@ -786,6 +787,10 @@ export function PolicyDetailPage() {
               Ver resumen de mi póliza
             </Link>
           </header>
+          <PolicyInsurerLink
+            policy={policy}
+            onChanged={() => policyResource.reload()}
+          />
           {policy.currentVersion?.status === "pending_review" && (
             <Alert tone="warning" title="Confirme el documento">
               Para completar el registro de esta póliza, confirme la versión
