@@ -33,9 +33,15 @@ describe("AssistantAnswer en emergencias", () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole("alert")).toHaveTextContent("llame al 911");
-    expect(screen.getByRole("link", { name: "Mis reembolsos" })).toHaveAttribute("href", "/asegurado/reembolsos");
-    expect(screen.getByRole("link", { name: "Red de atención" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Mis reembolsos" }),
+    ).toHaveAttribute("href", "/asegurado/reembolsos");
+    expect(
+      screen.getByRole("link", { name: "Red de atención" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Externo" })).toBeNull();
-    expect(screen.getByText("Respuesta local de SegurIA, sin consultar IA")).toBeInTheDocument();
+    expect(
+      screen.getByText("Respuesta local de SegurIA, sin consultar IA"),
+    ).toBeInTheDocument();
   });
 });

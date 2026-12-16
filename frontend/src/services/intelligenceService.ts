@@ -264,10 +264,7 @@ export interface Conversation extends Target {
 }
 /** Respuesta resuelta localmente, sin modelo ni cuota (saludos, temas ajenos, datos de terceros). */
 export type LocalReplyKind =
-  | "social"
-  | "out_of_scope"
-  | "private_refusal"
-  | "assistance";
+  "social" | "out_of_scope" | "private_refusal" | "assistance";
 export interface ChatReply extends Answer {
   route: ChatRoute;
   /** Presente solo en respuestas locales (sin trazas ni aviso). */
