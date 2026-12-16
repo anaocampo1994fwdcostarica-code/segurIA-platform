@@ -31,6 +31,8 @@ const ACTIONS = Object.freeze([
   'catalog.item_created',
   'catalog.item_updated',
   'document.consolidated',
+  'policy.insurer_linked',
+  'policy.insurer_unlinked',
 ]);
 const OUTCOMES = Object.freeze(['success', 'denied', 'failure']);
 

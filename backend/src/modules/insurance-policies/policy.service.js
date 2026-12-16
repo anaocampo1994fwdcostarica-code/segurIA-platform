@@ -14,6 +14,7 @@ const documents = require('../document-management/document.service');
 const catalogs = require('../catalogs/catalog.service');
 const agentOutbox = require('../insurance-intelligence/agent-outbox.service');
 const organizations = require('../organizations/organization.service');
+const audit = require('../platform-administration/audit.service');
 const contractDocuments = require('./contract-document.service');
 const { parseCreate } = require('./policy.schema');
 const { parseCreateProduct, parseUpdateProduct } = require('./product.schema');
@@ -143,6 +144,81 @@ async function updateMetadata(ctx, policyId, data) {
   }
   return get(ctx, policyId);
 }
+
+/**
+ * Vínculo explícito con una aseguradora registrada. El consentimiento se valida en la ruta; aquí se
+ * comprueba la póliza propia (404 si es ajena) y la aseguradora y el producto (400) y se audita en
+ * la misma transacción, sin datos personales.
+ */
+async function linkInsurer(ctx, policyId, { insurerOrganizationId, insuranceProductId }) {
+  try {
+    await sequelize.transaction(async (transaction) => {
+      const policy = await findOwnForLink(ctx, policyId, transaction);
+      await validateInsurer({ insurerOrganizationId, insuranceProductId, policyType: policy.policyType }, transaction);
+      const previous = policy.insurerOrganizationId;
+      if (previous === insurerOrganizationId && policy.insuranceProductId === insuranceProductId) return;
+      await policy.update({ insurerOrganizationId, insuranceProductId }, { transaction });
+      // Cambiar de aseguradora retira el consentimiento dado a la anterior: queda registrado.
+      if (previous && previous !== insurerOrganizationId)
+        await audit.record(
+          {
+            action: 'policy.insurer_unlinked',
+            resourceType: 'policy',
+            resourceId: policy.id,
+            organizationId: previous,
+          },
+          { transaction },
+        );
+      if (previous !== insurerOrganizationId)
+        await audit.record(
+          {
+            action: 'policy.insurer_linked',
+            resourceType: 'policy',
+            resourceId: policy.id,
+            organizationId: insurerOrganizationId,
+          },
+          { transaction },
+        );
+    });
+  } catch (error) {
+    throw numberConflict(error);
+  }
+}
+
+/** Revoca el vínculo. Sin vínculo no hay nada que revocar ni auditar. */
+async function unlinkInsurer(ctx, policyId) {
+  try {
+    await sequelize.transaction(async (transaction) => {
+      const policy = await findOwnForLink(ctx, policyId, transaction);
+      const previous = policy.insurerOrganizationId;
+      if (!previous) return;
+      await policy.update({ insurerOrganizationId: null, insuranceProductId: null }, { transaction });
+      await audit.record(
+        { action: 'policy.insurer_unlinked', resourceType: 'policy', resourceId: policy.id, organizationId: previous },
+        { transaction },
+      );
+    });
+  } catch (error) {
+    throw numberConflict(error);
+  }
+}
+
+// Fila bloqueada: un vínculo y una revocación simultáneos no pueden dejar el estado distinto de lo auditado.
+async function findOwnForLink(ctx, policyId, transaction) {
+  const policy = await Policy.findOne({
+    where: { id: policyId, ...ownerScope(ctx, 'ownerUserId') },
+    transaction,
+    lock: transaction.LOCK?.UPDATE,
+  });
+  if (!policy) throw missing();
+  return policy;
+}
+
+// Otra póliza propia con el mismo número ya ocupa esa combinación (con o sin aseguradora).
+const numberConflict = (error) =>
+  error instanceof UniqueConstraintError
+    ? new AppError(409, 'POLICY_NUMBER_EXISTS', 'Ya existe una póliza con ese número en su cuenta')
+    : error;
 
 async function exportOwn(ctx) {
   const rows = await Policy.findAll({
@@ -394,6 +470,15 @@ async function setNumberIfMissing(ctx, policyId, number) {
     if (error instanceof UniqueConstraintError) return false;
     throw error;
   }
+}
+
+/** Vigencia leída del PDF: solo se guarda si la póliza no tiene ninguna fecha registrada. */
+async function setValidityIfMissing(ctx, policyId, { startDate, endDate }) {
+  const [changed] = await Policy.update(
+    { startDate, endDate },
+    { where: { id: policyId, ...ownerScope(ctx, 'ownerUserId'), startDate: null, endDate: null } },
+  );
+  return changed === 1;
 }
 
 /** Metadatos mínimos de una póliza propia para asociar un seguimiento personal. */
@@ -681,11 +766,14 @@ module.exports = {
   createProduct,
   updateProduct,
   updateMetadata,
+  linkInsurer,
+  unlinkInsurer,
   get,
   exportOwn,
   getOwnVersion,
   getOwnPolicyReference,
   setNumberIfMissing,
+  setValidityIfMissing,
   listOwnPolicyIdsByInsurer,
   list,
   listLinkedInsurers,

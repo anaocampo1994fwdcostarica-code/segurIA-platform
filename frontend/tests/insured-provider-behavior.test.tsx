@@ -1,6 +1,12 @@
 // Red de atención del asegurado: qué proveedores ve según su póliza médica, cómo filtra, qué
 // información y medios de contacto se le muestran y qué no se inventa. Datos sintéticos.
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import InsuredProviderPage from "../src/pages/private/InsuredProviderPage";
 import { useResource } from "../src/hooks/useResource";
@@ -110,11 +116,13 @@ describe("según la póliza médica", () => {
   test("sin póliza médica lo dice y no inventa aseguradora", () => {
     mockData({ policies: [] });
     renderPage();
-    found("No hay una póliza médica registrada.");
-    found("Sin aseguradora vinculada");
+    found(/Su póliza aún no tiene una aseguradora confirmada/);
+    found(/El directorio estará disponible cuando se confirme la aseguradora/);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("En red")).toBeNull();
   });
 
-  test("al elegir una póliza sin aseguradora vinculada explica que el directorio puede no servirle", () => {
+  test("una póliza sin aseguradora esconde el directorio general", () => {
     mockData({
       policies: [linkedPolicy, unlinkedPolicy],
       providers: [
@@ -127,17 +135,14 @@ describe("según la póliza médica", () => {
       ],
     });
     renderPage();
-    found("Aseguradora sintética");
-    found("1 proveedor encontrado");
-    fireEvent.change(screen.getByLabelText("Póliza elegida"), {
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getAllByText("En red")).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Póliza"), {
       target: { value: "policy-2" },
     });
-    found("Sin aseguradora vinculada");
-    expect(
-      screen.getByText(/Vínculo con aseguradora no confirmado/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/no confirma un convenio/)).toBeInTheDocument();
-    found("2 proveedores encontrados");
+    found(/Su póliza aún no tiene una aseguradora confirmada/);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("En red")).toBeNull();
   });
 });
 
@@ -156,53 +161,48 @@ describe("filtros", () => {
       ],
     });
     renderPage();
-    found("2 proveedores encontrados");
-    fireEvent.change(screen.getByLabelText(/Buscar médico/), {
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getAllByText("En red")).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText("Buscar por nombre"), {
       target: { value: "odontolog" },
     });
-    found("2 proveedores encontrados");
-    fireEvent.click(screen.getByRole("button", { name: "Buscar proveedores" }));
-    found("1 proveedor encontrado");
-    expect(
-      screen.getByRole("heading", { name: "Clínica Dental Sonrisa" }),
-    ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/Buscar médico/), {
+    expect(screen.getByRole("table")).toHaveTextContent(
+      "Clínica Dental Sonrisa",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Buscar/ }));
+    expect(screen.getByRole("table")).toHaveTextContent(
+      "Clínica Dental Sonrisa",
+    );
+    expect(screen.getByRole("table")).not.toHaveTextContent(
+      "Centro de Psicología Bienestar",
+    );
+    fireEvent.change(screen.getByLabelText("Buscar por nombre"), {
       target: { value: "inexistente" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Buscar proveedores" }));
-    found("0 proveedores encontrados");
-    expect(
-      screen.getByText(/No hay proveedores que coincidan con los filtros/),
-    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Buscar/ }));
+    found(/No encontramos proveedores con estos filtros/);
   });
 
-  test("filtra por modalidad de pago y «Por confirmar» agrupa lo sin dato", () => {
-    mockData({
-      providers: [
-        provider(),
-        provider({
-          id: "p2",
-          name: "Sin modalidad",
-          details: { provinceCode: "3" },
-        }),
-      ],
-    });
+  test("la tabla pagina resultados y conserva la insignia para proveedores del vínculo", () => {
+    const providers = Array.from({ length: 7 }, (_, index) =>
+      provider({ id: `provider-${index}`, name: `Proveedor ${index}` }),
+    );
+    mockData({ providers });
     renderPage();
-    fireEvent.change(screen.getByLabelText("Modalidad de atención"), {
-      target: { value: "direct" },
+    const table = screen.getByRole("table", {
+      name: "Proveedores de salud y servicios disponibles",
     });
-    found("1 proveedor encontrado");
-    fireEvent.change(screen.getByLabelText("Modalidad de atención"), {
-      target: { value: "unknown" },
-    });
-    found("1 proveedor encontrado");
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(5);
+    expect(within(table).getAllByText("En red")).toHaveLength(5);
     expect(
-      screen.getByRole("heading", { name: "Sin modalidad" }),
+      screen.getByText(/Mostrando 1 – 5 de 7 proveedores/),
     ).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Modalidad de atención"), {
-      target: { value: "reimbursement" },
-    });
-    found("0 proveedores encontrados");
+    fireEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(2);
+    expect(within(table).getAllByText("En red")).toHaveLength(2);
+    expect(
+      screen.getByText(/Mostrando 6 – 7 de 7 proveedores/),
+    ).toBeInTheDocument();
   });
 
   test("provincia, cantón y distrito se habilitan en cascada y reducen los resultados", () => {
@@ -214,6 +214,7 @@ describe("filtros", () => {
           name: "Otro distrito",
           details: {
             provinceCode: "3",
+            address: "Dirección sintética",
             cantonCode: "301",
             districtCode: "30102",
           },
@@ -227,7 +228,9 @@ describe("filtros", () => {
       target: { value: "3" },
     });
     expect(screen.getByLabelText("Cantón")).toBeEnabled();
-    found("2 proveedores encontrados");
+    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(
+      2,
+    );
     fireEvent.change(screen.getByLabelText("Cantón"), {
       target: { value: "301" },
     });
@@ -235,26 +238,16 @@ describe("filtros", () => {
     fireEvent.change(screen.getByLabelText("Distrito"), {
       target: { value: "30101" },
     });
-    found("1 proveedor encontrado");
+    fireEvent.click(screen.getByRole("button", { name: /Buscar/ }));
+    expect(screen.getByRole("table").querySelectorAll("tbody tr")).toHaveLength(
+      1,
+    );
     // Cambiar de provincia reinicia cantón y distrito.
     fireEvent.change(screen.getByLabelText("Provincia"), {
       target: { value: "1" },
     });
     expect(screen.getByLabelText("Cantón")).toHaveValue("");
     expect(screen.getByLabelText("Distrito")).toBeDisabled();
-  });
-
-  test("el tipo de atención se activa y se desactiva al pulsarlo de nuevo", () => {
-    renderPage();
-    const pharmacy = screen.getByRole("button", {
-      name: /Farmacias/,
-    });
-    fireEvent.click(pharmacy);
-    expect(pharmacy).toHaveAttribute("aria-pressed", "true");
-    found("0 proveedores encontrados");
-    fireEvent.click(pharmacy);
-    expect(pharmacy).toHaveAttribute("aria-pressed", "false");
-    found("1 proveedor encontrado");
   });
 });
 
@@ -288,55 +281,21 @@ describe("información de cada proveedor", () => {
       ],
     });
     renderPage();
-    const card = screen
-      .getByRole("heading", { name: "Centro de Psicología Bienestar" })
-      .closest("article")!;
-    expect(
-      within(card).getByText(/Servicios por confirmar/),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByText("Ubicación: Zona sin código"),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByText("Modalidad: Por confirmar"),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByText("Teléfono: Por confirmar"),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByText("Cita previa: por confirmar"),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByText("Preautorización: consultar condiciones"),
-    ).toBeInTheDocument();
-  });
-
-  test("distingue la atención con cita y sin cita registrada", () => {
-    mockData({
-      providers: [
-        provider({ id: "a", name: "Con cita" }),
-        provider({
-          id: "b",
-          name: "Sin cita",
-          details: {
-            appointmentRequired: false,
-            preauthorization: "Requerida",
-          },
-        }),
-      ],
+    const table = screen.getByRole("table", {
+      name: "Proveedores de salud y servicios disponibles",
     });
-    renderPage();
-    found("Atención previa cita");
-    found("Atención sin cita registrada");
-    found("Preautorización: Requerida");
+    expect(table).toHaveTextContent("Centro de Psicología Bienestar");
+    expect(table).toHaveTextContent("Zona sin código");
+    expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
   });
 
-  test("el detalle muestra sitio web, horario, requisitos y la tarifa solo si está vigente", () => {
+  test("el panel enseña solo información disponible y enlaza dirección y teléfono", () => {
     mockData({
       providers: [
         provider({
           details: {
             provinceCode: "3",
+            address: "Dirección sintética",
             website: "https://ejemplo.test",
             hours: "L-V 8:00-17:00",
             requirements: "Cédula",
@@ -352,22 +311,24 @@ describe("información de cada proveedor", () => {
       ],
     });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Ver información" }));
-    const dialog = within(screen.getByRole("dialog"));
-    expect(dialog.getByRole("link", { name: "Visitar sitio" })).toHaveAttribute(
-      "href",
-      "https://ejemplo.test",
-    );
-    dialog.getByText("L-V 8:00-17:00");
-    dialog.getByText("Cédula");
-    dialog.getByText("No confirmados");
-    dialog.getByText("CRC 25000");
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
+    const panel = screen.getByRole("complementary", {
+      name: "Centro de Psicología Bienestar",
+    });
     expect(
-      dialog.getByRole("link", { name: "Preanálisis de cobertura" }),
-    ).toHaveAttribute("href", expect.stringContaining("providerId=provider-1"));
-    expect(
-      dialog.getByRole("link", { name: "Consultar mis beneficios" }),
+      within(panel).getByRole("heading", {
+        name: "Centro de Psicología Bienestar",
+      }),
     ).toBeInTheDocument();
+    expect(within(panel).getByText("En red")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("link", { name: "+506 2222 2222" }),
+    ).toHaveAttribute("href", "tel:+50622222222");
+    expect(within(panel).getByText("L-V 8:00-17:00")).toBeInTheDocument();
+    expect(
+      within(panel).getByRole("link", { name: "Ver en el mapa" }),
+    ).toHaveAttribute("target", "_blank");
+    expect(within(panel).queryByText("Modalidad")).toBeNull();
   });
 
   test("una tarifa vencida no se muestra como reconocida", () => {
@@ -386,50 +347,26 @@ describe("información de cada proveedor", () => {
       ],
     });
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Ver información" }));
-    const dialog = within(screen.getByRole("dialog"));
-    dialog.getByText("No registrada o no vigente");
-    expect(dialog.queryByText("CRC 25000")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Ver detalle/ }));
+    const panel = screen.getByRole("complementary", {
+      name: "Centro de Psicología Bienestar",
+    });
+    expect(within(panel).queryByText("CRC 25000")).toBeNull();
   });
 });
 
-describe("contactar y cerrar", () => {
-  test("sin medios de contacto confirmados lo avisa y no ofrece llamar ni escribir", () => {
-    mockData({
-      providers: [provider({ contacts: [contact({ isActive: false })] })],
-    });
+describe("panel de detalle", () => {
+  test("cierra con X y devuelve el foco al botón que abrió", async () => {
     renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Contactar" }));
-    const dialog = within(screen.getByRole("dialog"));
-    dialog.getByText("Este proveedor no tiene medios de contacto confirmados.");
-    expect(dialog.queryByRole("link", { name: "Llamar" })).toBeNull();
-    expect(dialog.queryByRole("link", { name: "Enviar correo" })).toBeNull();
-  });
-
-  test("con contacto vigente ofrece llamar y escribir", () => {
-    renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Contactar" }));
-    const dialog = within(screen.getByRole("dialog"));
-    expect(dialog.getByRole("link", { name: "Llamar" })).toHaveAttribute(
-      "href",
-      "tel:+50622222222",
-    );
-    expect(dialog.getByRole("link", { name: "Enviar correo" })).toHaveAttribute(
-      "href",
-      "mailto:contacto@example.test",
-    );
-  });
-
-  test("el detalle se cierra con el botón o al pulsar fuera", () => {
-    renderPage();
-    fireEvent.click(screen.getByRole("button", { name: "Ver información" }));
+    const open = screen.getByRole("button", { name: /Ver detalle/ });
+    fireEvent.click(open);
+    expect(
+      screen.getByRole("complementary", {
+        name: "Centro de Psicología Bienestar",
+      }),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cerrar detalle" }));
-    expect(screen.queryByRole("dialog")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Contactar" }));
-    const backdrop = screen.getByRole("dialog").parentElement!;
-    fireEvent.mouseDown(screen.getByRole("dialog"));
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
-    fireEvent.mouseDown(backdrop);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("complementary")).toBeNull();
+    await waitFor(() => expect(open).toHaveFocus());
   });
 });

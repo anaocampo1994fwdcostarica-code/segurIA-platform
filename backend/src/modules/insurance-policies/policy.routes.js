@@ -21,6 +21,7 @@ const {
   confirmContractDocument,
   parseVersion,
   policyMetadata,
+  policyInsurerLink,
 } = require('./policy.schema');
 const { MAX_BYTES } = require('../document-management/document-storage.service');
 const jobs = require('../insurance-intelligence/agent-events.service');
@@ -81,6 +82,29 @@ router.patch(
     return res.json({
       policy: await service.updateMetadata(req.accessContext, id(req.params.policyId), parsed.data),
     });
+  }),
+);
+router.put(
+  '/:policyId/insurer',
+  handle(async (req, res) => {
+    const parsed = policyInsurerLink.safeParse(req.body);
+    if (!parsed.success)
+      throw new AppError(
+        400,
+        'INVALID_POLICY_INSURER',
+        'Seleccione la aseguradora y el producto, y acepte compartir el vínculo',
+      );
+    const policyId = id(req.params.policyId);
+    await service.linkInsurer(req.accessContext, policyId, parsed.data);
+    return res.json({ policy: await service.get(req.accessContext, policyId) });
+  }),
+);
+router.delete(
+  '/:policyId/insurer',
+  handle(async (req, res) => {
+    const policyId = id(req.params.policyId);
+    await service.unlinkInsurer(req.accessContext, policyId);
+    return res.json({ policy: await service.get(req.accessContext, policyId) });
   }),
 );
 router.get(

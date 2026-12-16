@@ -139,7 +139,10 @@ function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
     spend?.reduce((total, row) => total + (row[key] ?? 0), 0) ?? 0;
   const withoutProvider = count("withoutProviderAmount");
   const withoutAmount = count("approvedWithoutAmount");
-  const documents = dashboard.library?.total;
+  const documents =
+    dashboard.library === undefined
+      ? undefined
+      : dashboard.library.total + (dashboard.library.policyDocuments ?? 0);
 
   return (
     <ul className="dash-kpis" aria-label="Indicadores principales">

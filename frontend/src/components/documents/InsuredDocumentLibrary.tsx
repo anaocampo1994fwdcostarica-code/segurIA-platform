@@ -14,6 +14,7 @@ import ClaimRequirementsOverview from "./ClaimRequirementsOverview";
 import DocumentEditor from "./DocumentEditor";
 import EmailPdfDialog from "./EmailPdfDialog";
 import PdfViewer from "../pdf/PdfViewer";
+import PolicyDocumentsList from "./PolicyDocumentsList";
 import PreparePanel, { PREPARE_TITLE_ID } from "./PreparePanel";
 import DocumentList, {
   type ListFilters,
@@ -471,6 +472,7 @@ export default function InsuredDocumentLibrary() {
 
         <div className="dl-workspace">
           <div className="dl-list-column">
+            <PolicyDocumentsList />
             {lib.documents === null ? (
               <section className="dl-card dl-list" aria-label="Mis documentos">
                 <LoadState

@@ -574,3 +574,23 @@ export const downloadProductTerms = (
     `/api/insurance-products/${encodeURIComponent(productId)}/terms/${encodeURIComponent(versionId)}/content`,
     token,
   );
+
+/** Vínculo explícito de una póliza con una aseguradora; exige `consent: true`. */
+export const linkPolicyInsurer = (
+  id: string,
+  input: { insurerOrganizationId: string; insuranceProductId: string },
+  token: string,
+) =>
+  apiRequest<{ policy: PolicyDetail }>(
+    `/api/policies/${encodeURIComponent(id)}/insurer`,
+    {
+      method: "PUT",
+      body: { ...input, consent: true },
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+export const unlinkPolicyInsurer = (id: string, token: string) =>
+  apiRequest<{ policy: PolicyDetail }>(
+    `/api/policies/${encodeURIComponent(id)}/insurer`,
+    { method: "DELETE", headers: { Authorization: `Bearer ${token}` } },
+  );
