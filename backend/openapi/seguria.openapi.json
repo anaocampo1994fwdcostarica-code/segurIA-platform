@@ -287,6 +287,56 @@
         }
       }
     },
+    "/api/policies/{policyId}/insurer": {
+      "put": {
+        "summary": "Vincula una póliza propia con una aseguradora, con consentimiento explícito (ADR 0040)",
+        "operationId": "linkPolicyInsurer",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["insurerOrganizationId", "insuranceProductId", "consent"],
+                "properties": {
+                  "insurerOrganizationId": { "type": "string", "format": "uuid" },
+                  "insuranceProductId": { "type": "string", "format": "uuid" },
+                  "consent": { "type": "boolean", "enum": [true] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": { "description": "Póliza vinculada" },
+          "400": { "description": "Sin consentimiento o aseguradora o producto no disponibles" },
+          "401": { "description": "Sin sesión" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Recurso inexistente o ajeno" },
+          "409": { "description": "Ya existe una póliza con ese número en su cuenta" }
+        }
+      },
+      "delete": {
+        "summary": "Revoca el vínculo de una póliza propia con su aseguradora (ADR 0040)",
+        "operationId": "unlinkPolicyInsurer",
+        "security": [{ "bearerAuth": [] }],
+        "parameters": [
+          { "name": "policyId", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }
+        ],
+        "responses": {
+          "200": { "description": "Póliza sin vínculo" },
+          "401": { "description": "Sin sesión" },
+          "403": { "description": "Rol no asegurado" },
+          "404": { "description": "Recurso inexistente o ajeno" },
+          "409": { "description": "Ya existe otra póliza sin vínculo con ese número" }
+        }
+      }
+    },
     "/api/policies/{policyId}/benefits/{benefitId}/usages": {
       "get": {
         "summary": "Lista los usos registrados por el titular de un beneficio",

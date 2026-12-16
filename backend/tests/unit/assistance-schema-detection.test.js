@@ -11,7 +11,10 @@ jest.mock('../../src/database/models', () => ({
   AssistanceProvider: {
     findAll: jest.fn(),
     rawAttributes: { id: {}, name: {}, policyType: {}, details: {} },
-    sequelize: { query: (...args) => mockQuery(...args), getQueryInterface: () => ({ describeTable: mockDescribeTable }) },
+    sequelize: {
+      query: (...args) => mockQuery(...args),
+      getQueryInterface: () => ({ describeTable: mockDescribeTable }),
+    },
   },
   sequelize: { query: jest.fn() },
 }));

@@ -153,6 +153,7 @@ describe('contrato OpenAPI inicial', () => {
       '/api/policies/{policyId}/cost-calculations/{calculationId}/explanation',
       '/api/policies/{policyId}/cost-conditions',
       '/api/policies/{policyId}/cost-setup',
+      '/api/policies/{policyId}/insurer',
       '/api/policies/{policyId}/metadata',
       '/api/policies/{policyId}/preanalysis',
       '/api/policies/{policyId}/preanalysis-setup',
