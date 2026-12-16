@@ -117,13 +117,13 @@ const AGENTS = Object.freeze({
     finalDescription: 'Entrega una nota citada por cada requisito que convenga explicar.',
   }),
   financial_insights: define('financial_insights', {
-    version: 'financial-insights.v4',
+    version: 'financial-insights.v5',
     objective: 'Explicar los indicadores de gastos y abonos propios del titular.',
     instructions:
-      'Consulta los indicadores que necesites. No hagas operaciones, no mezcles CRC y USD, no infieras causas ni des recomendaciones financieras. No agregues cifras que las herramientas no devolvieron.',
+      'Consulta los indicadores que necesites. No hagas operaciones, no mezcles CRC y USD, no infieras causas ni des recomendaciones financieras. No agregues cifras que las herramientas no devolvieron. Escribe en español claro con los rótulos de los indicadores tal como aparecen («gasto de bolsillo», «salida total de dinero», «reembolsos recibidos»); nunca nombres técnicos, claves ni palabras en inglés.',
     tools: ['obtener_indicadores', 'comparar_periodos', 'consultar_memoria'],
     finalSchema: OUTPUT_SCHEMAS.financial_insights,
-    finalDescription: 'Entrega el resumen; cada observación indica su fuente exacta (currencies o monthly).',
+    finalDescription: 'Entrega el resumen; cada observación indica su fuente exacta (por_moneda o por_mes).',
   }),
   policy_reader: define('policy_reader', {
     version: 'policy-reader.v7',

@@ -78,3 +78,43 @@ test('las herramientas financieras respetan los filtros del titular y ocultan id
   expect(both.segundo.desde).toBe('2026-02-16');
   expect(state.state.facts.indicators).toHaveLength(3);
 });
+
+test('las herramientas financieras entregan al modelo rótulos en español, sin nombres internos', async () => {
+  mockSummary.mockImplementation(async () => ({
+    from: null,
+    to: null,
+    currencies: [
+      {
+        currency: 'CRC',
+        expenses: '100.00',
+        premiums: '40.00',
+        deductible: '0.00',
+        copay: '10.00',
+        outOfPocket: '50.00',
+        other: '0.00',
+        reimbursementsReceived: '30.00',
+        totalOutflow: '100.00',
+      },
+    ],
+    monthly: [
+      {
+        month: '2026-12',
+        currency: 'CRC',
+        expenses: '100.00',
+        reimbursementsReceived: '30.00',
+        categories: { premium: '40.00', out_of_pocket: '50.00' },
+      },
+    ],
+  }));
+  const state = { ctx: {}, input: { filters: {} }, state: { facts: {} } };
+  const shown = await getTool('obtener_indicadores').run({}, state);
+  const text = JSON.stringify(shown);
+  expect(text).not.toMatch(
+    /totalOutflow|premiums|outOfPocket|reimbursementsReceived|out_of_pocket|categories|currencies|monthly|"premium"/,
+  );
+  expect(shown.por_moneda[0]['gasto de bolsillo']).toBe('50.00');
+  expect(shown.por_moneda[0]['salida total de dinero']).toBe('100.00');
+  expect(shown.por_mes[0]['por categoría']).toEqual({ primas: '40.00', 'gasto de bolsillo': '50.00' });
+  // La salida de la herramienta cumple su propio contrato.
+  expect(getTool('obtener_indicadores').output.safeParse(shown).success).toBe(true);
+});

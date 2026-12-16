@@ -3,13 +3,14 @@
 const { z } = require('zod');
 const { defineTool } = require('../tool-registry');
 const finance = require('../../../insurance-finance/finance.service');
+const { forModel } = require('../../finance-labels');
 
 const period = z.strictObject({ desde: z.iso.date(), hasta: z.iso.date() });
 const indicators = z.object({
   desde: z.string().nullable(),
   hasta: z.string().nullable(),
-  currencies: z.array(z.record(z.string(), z.unknown())),
-  monthly: z.array(z.record(z.string(), z.unknown())),
+  por_moneda: z.array(z.record(z.string(), z.unknown())),
+  por_mes: z.array(z.record(z.string(), z.unknown())),
   nota: z.string(),
 });
 
@@ -25,13 +26,12 @@ async function summaryFor(run, { moneda, desde, hasta } = {}) {
     ...(hasta && { to: within(hasta) }),
   };
   const data = await finance.summary(run.ctx, filters);
-  // Los identificadores internos no viajan al proveedor.
+  // Los identificadores y los nombres internos no viajan al proveedor: claves y categorías en español.
   const shown = {
     desde: data.from ?? null,
     hasta: data.to ?? null,
-    currencies: data.currencies,
-    monthly: data.monthly.slice(-24),
-    nota: 'Montos por moneda, sin conversión entre CRC y USD.',
+    ...forModel({ currencies: data.currencies, monthly: data.monthly.slice(-24) }),
+    nota: 'Montos por moneda, sin conversión entre CRC y USD. Use estos rótulos tal como aparecen.',
   };
   run.state.facts.indicators = [...(run.state.facts.indicators ?? []), shown];
   return shown;

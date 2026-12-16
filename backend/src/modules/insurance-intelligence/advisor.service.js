@@ -15,6 +15,7 @@ const { splitRequirements } = require('./agents/requirements');
 const sources = require('./agents/sources');
 const memories = require('./agents/memory-policies');
 const { hasForbiddenLanguage, numbersSupported, redact } = require('./text-safety');
+const { CANONICAL_SOURCE, SOURCE_LABELS, hasUnknownTechnicalName, sanitize } = require('./finance-labels');
 
 const COST_DISCLAIMER =
   'Estimación calculada por SegurIA con los valores que usted indicó. No es una liquidación ni garantiza pago.';
@@ -278,17 +279,32 @@ async function checkClaimDocuments(ctx, claimId, items) {
 const INSIGHTS_DISCLAIMER =
   'Orientación informativa. Los movimientos registrados pueden estar incompletos y no constituyen asesoría financiera.';
 
-/** Solo constan las cifras que el código calculó para esta ejecución. */
+/**
+ * Solo constan las cifras que el código calculó para esta ejecución, y el texto no puede traer nombres
+ * internos: los conocidos (totalOutflow, out_of_pocket…) se reemplazan por su rótulo en español y un
+ * identificador técnico desconocido descarta la explicación.
+ */
 function checkInsights(output, known) {
-  const knownFor = (source) => known.map((data) => JSON.stringify(data[source]));
+  // El modelo ve «por_moneda» y «por_mes»; lo guardado y la interfaz usan currencies y monthly.
+  const pick = (data, source) => data[source] ?? data[SOURCE_LABELS[source]];
+  const knownFor = (source) => known.map((data) => JSON.stringify(pick(data, source)));
+  const summary = sanitize(output.summary);
+  const observations = output.observations.map(({ statement, source }) => ({
+    statement: sanitize(statement),
+    source: CANONICAL_SOURCE[source] ?? source,
+  }));
   const clean =
-    !hasForbiddenLanguage(output.summary) &&
-    numbersSupported(output.summary, [...knownFor('currencies'), ...knownFor('monthly')]) &&
-    output.observations.every(
-      ({ statement, source }) => !hasForbiddenLanguage(statement) && numbersSupported(statement, knownFor(source)),
+    !hasForbiddenLanguage(summary) &&
+    !hasUnknownTechnicalName(output.summary) &&
+    numbersSupported(summary, [...knownFor('currencies'), ...knownFor('monthly')]) &&
+    observations.every(
+      ({ statement, source }, index) =>
+        !hasForbiddenLanguage(statement) &&
+        !hasUnknownTechnicalName(output.observations[index].statement) &&
+        numbersSupported(statement, knownFor(source)),
     );
   return clean
-    ? { status: 'answered', summary: output.summary, observations: output.observations }
+    ? { status: 'answered', summary, observations }
     : {
         status: 'blocked_by_validator',
         summary: 'La explicación se descartó porque no coincide con los indicadores.',

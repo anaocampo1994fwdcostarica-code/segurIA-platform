@@ -210,7 +210,7 @@ function financial(input, tools) {
     observations: [
       {
         statement: 'Los totales se muestran por moneda y período, sin conversión entre CRC y USD.',
-        source: 'currencies',
+        source: 'por_moneda',
       },
     ],
   });
