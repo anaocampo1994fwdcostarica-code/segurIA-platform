@@ -7,7 +7,8 @@ const { createMeter } = require('./meter');
 const AGENT_LIMITS = Object.freeze({
   seguro_chat: { decisions: 4, toolCalls: 5 },
   coverage_ai: { decisions: 4, toolCalls: 4 },
-  exclusion_ai: { decisions: 4, toolCalls: 4 },
+  // Las exclusiones son muchas (decenas de cláusulas): con 4 decisiones una de seis ejecuciones reales cerró por límite.
+  exclusion_ai: { decisions: 5, toolCalls: 5 },
   claim_assistant: { decisions: 4, toolCalls: 4 },
   cost_advisor: { decisions: 4, toolCalls: 4 },
   document_check: { decisions: 4, toolCalls: 4 },

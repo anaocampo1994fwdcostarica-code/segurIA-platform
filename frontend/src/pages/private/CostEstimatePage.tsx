@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
+import CostExplanation from "../../components/cost/CostExplanation";
 import CostWorkspace from "../../components/cost/CostWorkspace";
 import { ScreenHeader } from "../../components/design-system";
 import { policyTypeLabel } from "../../components/intelligence/labels";
@@ -138,6 +139,14 @@ export default function CostEstimatePage() {
               key={`${setup.policyId}-${setup.versionId}`}
               setup={setup}
               initialServiceKey={params.get("serviceKey") ?? ""}
+              // La explicación con IA es una acción explícita sobre un cálculo ya hecho (los montos son del cálculo).
+              renderExplanation={(calculationId) => (
+                <CostExplanation
+                  key={calculationId}
+                  policyId={setup.policyId}
+                  calculationId={calculationId}
+                />
+              )}
             />
           ) : (
             <div className="cost-card cost-missing" role="alert">

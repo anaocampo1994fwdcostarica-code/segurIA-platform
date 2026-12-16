@@ -24,6 +24,7 @@ jest.mock("../src/services/costService", () => ({
   getCostConditions: jest.fn(),
   calculateCost: jest.fn(),
   getCostHistory: jest.fn(),
+  explainCost: jest.fn(),
 }));
 jest.mock("../src/services/intelligenceService", () => ({
   getAiConsent: jest.fn(),
@@ -450,39 +451,113 @@ describe("normalizeMoney", () => {
   });
 });
 
-test("la explicación con IA se muestra como no activada, sin botón ni llamadas", async () => {
-  jest.mocked(costs.calculateCost).mockResolvedValue({
-    ...resolution({
-      calculation: {
-        currency: "CRC",
-        modality: "in",
-        amount: "100000.00",
-        recognizedAmount: "100000.00",
-        advance: null,
-        insurerPays: "90000.00",
-        patientPays: "10000.00",
-        lines: [{ key: "coinsurance", amount: "10000.00" }],
-        share: 90,
-      },
-    }),
-    id: "r3",
-    createdAt: "2026-12-11T12:00:00.000Z",
-    status: "calculated",
+describe("explicación con IA de un cálculo ya hecho", () => {
+  const calculated = () =>
+    jest.mocked(costs.calculateCost).mockResolvedValue({
+      ...resolution({
+        calculation: {
+          currency: "CRC",
+          modality: "in",
+          amount: "100000.00",
+          recognizedAmount: "100000.00",
+          advance: null,
+          reimbursement: null,
+          insurerPays: "90000.00",
+          patientPays: "10000.00",
+          lines: [{ key: "coinsurance", amount: "10000.00" }],
+          share: 90,
+        },
+      }),
+      id: "r3",
+      createdAt: "2026-12-11T12:00:00.000Z",
+      status: "calculated",
+    });
+  const calculate = async () => {
+    renderPage();
+    await screen.findByText("90 %");
+    fireEvent.change(screen.getByLabelText(/Costo del servicio/), {
+      target: { value: "100000" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Calcular estimación" }),
+    );
+  };
+  const granted = () =>
+    jest.mocked(ai.getAiConsent).mockResolvedValue({
+      available: true,
+      granted: true,
+      document: null,
+      updatedAt: null,
+    } as never);
+
+  test("con autorización de IA ofrece explicar el resultado, y el cálculo no cambia", async () => {
+    calculated();
+    granted();
+    jest.mocked(costs.explainCost).mockResolvedValue({
+      status: "answered",
+      mode: "live",
+      explanation: ["La aseguradora pagaría ₡90 000 y usted ₡10 000."],
+      citations: [
+        { quote: "Coaseguro 10 %", pageNumber: 3, title: "Coaseguro" },
+      ],
+      disclaimer: "Explicación orientativa.",
+    });
+    await calculate();
+    const button = await screen.findByRole("button", {
+      name: "Explicar en lenguaje sencillo (IA)",
+    });
+    // Nada de IA hasta que la persona lo pide.
+    expect(costs.explainCost).not.toHaveBeenCalled();
+    fireEvent.click(button);
+    expect(
+      await screen.findByText(
+        "La aseguradora pagaría ₡90 000 y usted ₡10 000.",
+      ),
+    ).toBeInTheDocument();
+    expect(costs.explainCost).toHaveBeenCalledWith("token", "p1", "r3");
+    expect(screen.getByText(/Su póliza, página 3/)).toBeInTheDocument();
   });
-  renderPage();
-  await screen.findByText("90 %");
-  fireEvent.change(screen.getByLabelText(/Costo del servicio/), {
-    target: { value: "100000" },
+
+  test("si la IA falla, el cálculo se sigue mostrando y se avisa", async () => {
+    calculated();
+    granted();
+    jest
+      .mocked(costs.explainCost)
+      .mockRejectedValue(new Error("proveedor caído"));
+    await calculate();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Explicar en lenguaje sencillo (IA)",
+      }),
+    );
+    expect(
+      await screen.findByText(
+        /No pudimos explicar el resultado. El cálculo no cambia./,
+      ),
+    ).toBeInTheDocument();
+    // El resultado determinista sigue a la vista.
+    expect(screen.getByText("90 %")).toBeInTheDocument();
   });
-  fireEvent.click(screen.getByRole("button", { name: "Calcular estimación" }));
-  expect(
-    await screen.findByText(
-      "La explicación con IA no está activada en este entorno.",
-    ),
-  ).toBeInTheDocument();
-  expect(
-    screen.queryByRole("button", { name: "Explicar con IA" }),
-  ).not.toBeInTheDocument();
-  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  expect(ai.getAiConsent).not.toHaveBeenCalled();
+
+  test("sin autorización de IA se muestra solo el cálculo, sin botón ni llamadas", async () => {
+    calculated();
+    jest.mocked(ai.getAiConsent).mockResolvedValue({
+      available: true,
+      granted: false,
+      document: null,
+      updatedAt: null,
+    } as never);
+    await calculate();
+    expect(
+      await screen.findByText(
+        /Sin autorización de IA se muestra solo el cálculo/,
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "Explicar en lenguaje sencillo (IA)",
+      }),
+    ).not.toBeInTheDocument();
+    expect(costs.explainCost).not.toHaveBeenCalled();
+  });
 });
