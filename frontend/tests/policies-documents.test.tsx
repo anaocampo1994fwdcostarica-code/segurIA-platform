@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import {
@@ -777,4 +783,125 @@ test("documentos institucionales: confirma 'Documento guardado' y traduce el 503
   expect(await screen.findByRole("alert")).toHaveTextContent(
     "No pudimos guardar el documento en el almacenamiento privado. Inténtelo de nuevo; si persiste, contacte a soporte.",
   );
+});
+
+describe("Analizar mi póliza: la póliza confirmada va primero", () => {
+  const confirmed = {
+    ...policy,
+    id: "9f3a2b1c-aaaa-4bbb-8ccc-123456789abc",
+    status: "active",
+    insurerName: "SegurVida Costa Rica S.A. (ficticia)",
+    productName: "Médico Integral Empresarial",
+    currentVersion: {
+      id: "version-confirmada",
+      versionNumber: 2,
+      effectiveFrom: "2026-01-01",
+      status: "active",
+      document: doc,
+    },
+  };
+  const pending = { ...policy, id: "pendiente-1", currentVersion: null };
+  const renderAt = () =>
+    render(
+      <MemoryRouter initialEntries={["/asegurado/polizas"]}>
+        <Routes>
+          <Route path="/asegurado/polizas" element={<PoliciesPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+  test("con una póliza confirmada se muestra primero, con «Ver análisis» y «Subir nueva versión»", async () => {
+    jest
+      .mocked(insurance.listPolicies)
+      .mockResolvedValue({ policies: [pending, confirmed] as never });
+    renderAt();
+    const heading = await screen.findByRole("heading", {
+      name: "Su póliza confirmada",
+    });
+    const region = heading.closest("section")!;
+    expect(region).toHaveTextContent("SegurVida Costa Rica S.A. (ficticia)");
+    expect(region).toHaveTextContent("Médico Integral Empresarial");
+    expect(region).toHaveTextContent("Vigente");
+    expect(
+      within(region).getByRole("link", { name: "Ver análisis" }),
+    ).toHaveAttribute(
+      "href",
+      `/asegurado/polizas/${confirmed.id}/analisis?versionId=version-confirmada`,
+    );
+    expect(
+      within(region).getByRole("link", { name: "Subir nueva versión" }),
+    ).toHaveAttribute(
+      "href",
+      `/asegurado/polizas/${confirmed.id}#nueva-version`,
+    );
+    // Va antes que la carga de un documento, que pasa a ser una acción secundaria plegada.
+    const upload = screen.getByText("Cargue el documento de su póliza");
+    expect(
+      heading.compareDocumentPosition(upload) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const secondary = upload.closest("details") as HTMLDetailsElement;
+    expect(secondary).not.toBeNull();
+    expect(secondary.open).toBe(false);
+    expect(
+      within(secondary).getByText("Cargar otra póliza", {
+        selector: "summary",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  test("sin póliza confirmada, la carga sigue siendo lo principal", async () => {
+    jest
+      .mocked(insurance.listPolicies)
+      .mockResolvedValue({ policies: [pending] as never });
+    renderAt();
+    await screen.findByRole("heading", { name: "Médico · ••••1234" });
+    expect(
+      screen.queryByRole("heading", { name: "Su póliza confirmada" }),
+    ).not.toBeInTheDocument();
+    const upload = screen.getByText("Cargue el documento de su póliza");
+    expect(upload.closest("details")).toBeNull();
+  });
+
+  test("si no se pueden cargar las pólizas, igual se puede cargar un documento", async () => {
+    jest
+      .mocked(insurance.listPolicies)
+      .mockRejectedValue(new Error("sin conexión"));
+    renderAt();
+    expect(
+      await screen.findByText("Cargue el documento de su póliza"),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("heading", { name: "Su póliza confirmada" }),
+    ).not.toBeInTheDocument();
+  });
+
+  test("«Subir nueva versión» abre el formulario de versiones en el detalle", async () => {
+    jest.mocked(insurance.getPolicy).mockResolvedValue({
+      policy: { ...detail, ...confirmed, versions: [], contractDocuments: [] },
+    } as never);
+    render(
+      <MemoryRouter
+        initialEntries={[`/asegurado/polizas/${policy.id}#nueva-version`]}
+      >
+        <Routes>
+          <Route
+            path="/asegurado/polizas/:policyId"
+            element={<PolicyDetailPage />}
+          />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const form = await screen.findByRole("heading", {
+      name: "Agregar una nueva versión",
+    });
+    expect(form).toHaveAttribute("id", "nueva-version");
+    expect(
+      (
+        screen
+          .getByText("Opciones avanzadas")
+          .closest("details") as HTMLDetailsElement
+      ).open,
+    ).toBe(true);
+  });
 });
