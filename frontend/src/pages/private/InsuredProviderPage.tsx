@@ -36,14 +36,18 @@ const locationName = (
       ? row?.canton
       : row?.district;
 };
+// A nivel de módulo: useResource vuelve a consultar cada vez que cambia su función, y una función creada
+// dentro del componente cambia en cada render (bucle infinito de consultas).
+const loadMedicalProviders = (token: string) =>
+  assistance.getProviders(token, { policyType: "medical" });
+
 export default function InsuredProviderPage() {
   const policyResource = useResource(
     insurance.listPolicies,
     "No pudimos cargar sus pólizas.",
   );
   const providerResource = useResource(
-    (token: string) =>
-      assistance.getProviders(token, { policyType: "medical" }),
+    loadMedicalProviders,
     "No pudimos cargar los proveedores.",
   );
   const policies = (policyResource.data?.policies ?? []).filter(
