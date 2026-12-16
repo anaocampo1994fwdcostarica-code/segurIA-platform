@@ -150,6 +150,69 @@ test('FinancialInsights descarta una explicación con un identificador técnico 
   await expect(advisor.financialInsights(ctx, {})).resolves.toMatchObject({ status: 'blocked_by_validator' });
 });
 
+describe('FinancialInsights: validación de cifras', () => {
+  const rich = {
+    policyId: '00000000-0000-4000-8000-000000000009',
+    currencies: [{ currency: 'CRC', expenses: '1500000.50', premiums: '250000.00', outOfPocket: '40000.00' }],
+    monthly: [
+      { month: '2026-11', currency: 'CRC', expenses: '700000.00', reimbursementsReceived: '0.00', categories: {} },
+      { month: '2026-12', currency: 'CRC', expenses: '800000.50', reimbursementsReceived: '120000.00', categories: {} },
+    ],
+  };
+  const run = async (output) => {
+    mockSummary.mockResolvedValue(rich);
+    mockRun.mockResolvedValueOnce(finished(output));
+    return advisor.financialInsights(ctx, {});
+  };
+  const answered = (reply) => expect(reply.status).toBe('answered');
+
+  test.each([
+    ['₡1 500 000,50', 'con espacios y coma decimal'],
+    ['₡1.500.000,50', 'con puntos de miles'],
+    ['1500000.50', 'tal cual el indicador'],
+    ['₡250 000', 'ceros decimales omitidos'],
+    ['250 mil', 'importe hablado'],
+    ['₡1,5 millones', 'importe hablado con decimal de millones no coincide: se descarta'],
+  ])('el monto %s (%s)', async (amount, why) => {
+    const reply = await run({ summary: `Gastó ${amount} en el período.`, observations: [] });
+    if (why.includes('se descarta')) expect(reply.status).toBe('blocked_by_validator');
+    else answered(reply);
+  });
+
+  test('una cifra citada con la fuente «equivocada» sí vale: la calculó el código', async () => {
+    const reply = await run({
+      summary: 'Resumen del período.',
+      // El mes de diciembre consta en «por_mes», pero la observación cita «por_moneda».
+      observations: [{ statement: 'En diciembre los gastos fueron ₡800 000,50.', source: 'por_moneda' }],
+    });
+    answered(reply);
+    expect(reply.observations[0].source).toBe('currencies');
+  });
+
+  test('los conteos que conoce el código (2 meses, 1 moneda) no descartan una explicación correcta', async () => {
+    answered(await run({ summary: 'En los 2 meses con movimientos hay 1 moneda: CRC.', observations: [] }));
+  });
+
+  test('una cifra inventada, un cálculo propio o un porcentaje se siguen descartando, y el motivo queda guardado', async () => {
+    for (const text of ['Ahorró ₡999 999.', 'Subió un 37 % respecto al mes anterior.', 'En total ₡2 000 000.']) {
+      mockRecord.mockClear();
+      const reply = await run({ summary: text, observations: [] });
+      expect(reply.status).toBe('blocked_by_validator');
+      expect(reply.summary).toBe('La explicación se descartó porque no coincide con los indicadores.');
+      const saved = mockRecord.mock.calls.at(-1)[1].result;
+      expect(saved.blocked.number_unsupported).toBe(1);
+      expect(saved.blocked.unsupportedNumbers.length).toBeGreaterThan(0);
+      // Nunca se guarda el texto generado.
+      expect(JSON.stringify(saved)).not.toContain(text);
+    }
+  });
+
+  test('un monto que consta, mezclado con otro que no, descarta toda la explicación', async () => {
+    const reply = await run({ summary: 'Gastó ₡1 500 000,50 y ahorró ₡12 345.', observations: [] });
+    expect(reply.status).toBe('blocked_by_validator');
+  });
+});
+
 test('FinancialInsights entrega las métricas aunque el presupuesto esté agotado', async () => {
   mockRun.mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto'));
   const reply = await advisor.financialInsights(ctx, {});

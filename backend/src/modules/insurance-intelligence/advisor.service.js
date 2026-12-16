@@ -14,7 +14,7 @@ const { validatePoints } = require('./agents/shape');
 const { splitRequirements } = require('./agents/requirements');
 const sources = require('./agents/sources');
 const memories = require('./agents/memory-policies');
-const { hasForbiddenLanguage, numbersSupported, redact } = require('./text-safety');
+const { hasForbiddenLanguage, redact, unsupportedNumbers } = require('./text-safety');
 const { CANONICAL_SOURCE, SOURCE_LABELS, hasUnknownTechnicalName, sanitize } = require('./finance-labels');
 
 const COST_DISCLAIMER =
@@ -283,32 +283,46 @@ const INSIGHTS_DISCLAIMER =
  * Solo constan las cifras que el código calculó para esta ejecución, y el texto no puede traer nombres
  * internos: los conocidos (totalOutflow, out_of_pocket…) se reemplazan por su rótulo en español y un
  * identificador técnico desconocido descarta la explicación.
+ *
+ * Una cifra es válida si consta en los indicadores calculados (por moneda o por mes, sin importar cuál
+ * fuente cite la observación: todas las cifras las calculó el código) o si es un conteo que el propio código
+ * conoce: cuántas monedas y cuántos meses hay en los indicadores. Ninguna otra cifra se admite. Si se
+ * descarta, el motivo (cuántos puntos y qué cifras no constan) queda en el resultado guardado y cifrado.
  */
 function checkInsights(output, known) {
   // El modelo ve «por_moneda» y «por_mes»; lo guardado y la interfaz usan currencies y monthly.
   const pick = (data, source) => data[source] ?? data[SOURCE_LABELS[source]];
-  const knownFor = (source) => known.map((data) => JSON.stringify(pick(data, source)));
-  const summary = sanitize(output.summary);
+  const indicators = known.flatMap((data) => [pick(data, 'currencies'), pick(data, 'monthly')]);
+  // Conteos propios del código: «seis meses» escritos con dígitos no deben descartar una explicación correcta.
+  const counts = indicators.filter(Array.isArray).map((rows) => String(rows.length));
+  const allowed = [...indicators.map((rows) => JSON.stringify(rows)), counts.join(' ')];
+  const reasons = { forbidden_language: 0, technical_name: 0, number_unsupported: 0 };
+  const unsupported = new Set();
+  const review = (original) => {
+    const text = sanitize(original);
+    if (hasForbiddenLanguage(text)) reasons.forbidden_language += 1;
+    if (hasUnknownTechnicalName(original)) reasons.technical_name += 1;
+    const missing = unsupportedNumbers(text, allowed);
+    if (missing.length) {
+      reasons.number_unsupported += 1;
+      for (const number of missing) unsupported.add(number);
+    }
+    return text;
+  };
+  const summary = review(output.summary);
   const observations = output.observations.map(({ statement, source }) => ({
-    statement: sanitize(statement),
+    statement: review(statement),
     source: CANONICAL_SOURCE[source] ?? source,
   }));
-  const clean =
-    !hasForbiddenLanguage(summary) &&
-    !hasUnknownTechnicalName(output.summary) &&
-    numbersSupported(summary, [...knownFor('currencies'), ...knownFor('monthly')]) &&
-    observations.every(
-      ({ statement, source }, index) =>
-        !hasForbiddenLanguage(statement) &&
-        !hasUnknownTechnicalName(output.observations[index].statement) &&
-        numbersSupported(statement, knownFor(source)),
-    );
+  const clean = Object.values(reasons).every((count) => count === 0);
   return clean
     ? { status: 'answered', summary, observations }
     : {
         status: 'blocked_by_validator',
         summary: 'La explicación se descartó porque no coincide con los indicadores.',
         observations: [],
+        // Solo cantidades y las cifras que no constan: nunca el texto generado.
+        blocked: { ...reasons, unsupportedNumbers: [...unsupported].slice(0, 12) },
       };
 }
 

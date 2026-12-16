@@ -103,10 +103,15 @@ function plainAmounts(text) {
     );
 }
 
+/** Cifras de la prosa generada que NO constan en la evidencia (escrita con números o con palabras). */
+function unsupportedNumbers(statement, evidence) {
+  const allowed = new Set(evidence.flatMap((text) => [...numbersIn(text), ...numbersIn(plainAmounts(text))]));
+  return numbersIn(plainAmounts(statement)).filter((n) => !allowed.has(n));
+}
+
 /** Toda cifra de la prosa generada debe constar en la evidencia citada (escrita con números o con palabras). */
 function numbersSupported(statement, evidence) {
-  const allowed = new Set(evidence.flatMap((text) => [...numbersIn(text), ...numbersIn(plainAmounts(text))]));
-  return numbersIn(plainAmounts(statement)).every((n) => allowed.has(n));
+  return unsupportedNumbers(statement, evidence).length === 0;
 }
 
 const STOPWORDS = new Set(
@@ -131,6 +136,7 @@ module.exports = {
   normalize,
   numbersIn,
   numbersSupported,
+  unsupportedNumbers,
   quoteMatches,
   redact,
   stripAccents,
