@@ -110,8 +110,8 @@ export const AGENTS: readonly AgentInfo[] = [
   {
     id: "financial_insights",
     name: "FinancialInsights",
-    title: "Mis finanzas",
-    description: "Analiza sus gastos, reembolsos y montos pendientes.",
+    title: "Resumen de mis finanzas",
+    description: "Analiza con IA sus gastos, reembolsos y montos pendientes.",
     icon: "finance",
     class: "internal",
     input: "Sus gastos y filtros de período",

@@ -44,7 +44,8 @@ export default function ClaimsFilters({
       onChange({
         ...filters,
         period,
-        ...(period === "" && { from: "", to: "" }),
+        from: "",
+        to: "",
       });
     else onChange({ ...filters, period, ...periodRange(period) });
   }

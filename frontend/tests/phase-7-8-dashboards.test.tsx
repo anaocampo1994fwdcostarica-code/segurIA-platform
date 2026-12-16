@@ -193,7 +193,7 @@ test("M06 comunica 911 y ausencia de información verificada sin inventar provee
   providersMock.mockResolvedValue({ providers: [] });
   renderWithRole("insured", <AssistancePage />);
   expect(
-    await screen.findByRole("heading", { name: "SegurIA Asistencia" }),
+    await screen.findByRole("heading", { name: "Asistencias" }),
   ).toBeInTheDocument();
   expect(
     screen.getByText(/Emergencias en Costa Rica: 911/),

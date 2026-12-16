@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import AccountCard from "../../components/auth/AccountCard";
+import { ScreenHeader } from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import SecurityPrivacySection from "../../components/auth/SecurityPrivacySection";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -55,6 +57,11 @@ export default function MyAccountPage() {
 
   return (
     <div className="private-portal account-page">
+      <ScreenHeader
+        title="Mi cuenta"
+        description="Consulte sus datos y opciones de seguridad y privacidad."
+        icon={<Icon name="account" />}
+      />
       <AccountCard
         name={identity?.fullName ?? sessionUser?.fullName ?? ""}
         identity={identity}

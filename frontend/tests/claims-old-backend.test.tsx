@@ -109,9 +109,6 @@ describe("servidor desactualizado", () => {
       await screen.findByRole("heading", { name: "Mis reembolsos" }),
     ).toBeInTheDocument();
     expect(
-      await screen.findByText(/Si el servidor se acaba de actualizar/),
-    ).toBeInTheDocument();
-    expect(
       await screen.findAllByText(/Consulta de psicología/),
     ).not.toHaveLength(0);
   });

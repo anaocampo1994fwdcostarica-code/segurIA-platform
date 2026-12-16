@@ -11,7 +11,14 @@ import {
   type FormEvent,
 } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, FormField } from "../../components/design-system";
+import {
+  Alert,
+  Button,
+  Card,
+  FormField,
+  ScreenHeader,
+} from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import LoadState from "../../components/intelligence/LoadState";
 import { policyTypeLabel } from "../../components/intelligence/labels";
 import { useAuth } from "../../auth/useAuth";
@@ -419,25 +426,15 @@ export default function AssistancePage() {
   const overview = overviewResource.data?.overview;
   return (
     <div className="phase-page dashboard-page">
-      <header>
-        <p className="phase-muted">
-          {manager
-            ? "SegurIA Business"
-            : "Orientación según información disponible"}
-        </p>
-        <h1>
-          {manager
-            ? "Proveedores y contactos"
-            : directory
-              ? "Directorio de proveedores"
-              : "SegurIA Asistencia"}
-        </h1>
-        <p>
-          {manager
+      <ScreenHeader
+        title={manager ? "Proveedores y contactos" : "Asistencias"}
+        description={
+          manager
             ? "Mantenga el directorio de su organización y sus fuentes vigentes."
-            : "Consulte guías verificadas, proveedores autorizados y referencias de sus pólizas."}
-        </p>
-      </header>
+            : "Consulte guías verificadas, proveedores autorizados y referencias de sus pólizas."
+        }
+        icon={<Icon name="assistance" />}
+      />
       {action.error && <Alert tone="error">{action.error}</Alert>}
       {message && <Alert tone="success">{message}</Alert>}
       {!manager && !directory && (

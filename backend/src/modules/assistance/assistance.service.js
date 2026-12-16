@@ -1,4 +1,4 @@
-const { Op, col, cast, where: sqlWhere } = require('sequelize');
+const { Op, QueryTypes, col, cast, where: sqlWhere } = require('sequelize');
 const { AssistanceContact, AssistanceProvider } = require('../../database/models');
 const AppError = require('../../shared/errors/AppError');
 const { organizationScope, ownerScope } = require('../../shared/access/access-context');
@@ -54,9 +54,16 @@ const providerInclude = [{ model: AssistanceContact, as: 'contacts', where: { is
 // Se calcula al usarse: el módulo se puede cargar con los modelos simulados.
 const legacyProviderAttributes = () =>
   Object.keys(AssistanceProvider.rawAttributes).filter((name) => !['policyType', 'details'].includes(name));
+// Se consulta el esquema activo (current_schema()): en el demo las tablas viven en `seguria` y
+// describeTable de Sequelize solo mira `public`, por lo que fallaba aunque las columnas existieran.
 const hasMedicalColumns = async () => {
-  const columns = await AssistanceProvider.sequelize.getQueryInterface().describeTable('assistance_providers');
-  return Boolean(columns.policy_type && columns.details);
+  const rows = await AssistanceProvider.sequelize.query(
+    `SELECT column_name FROM information_schema.columns
+      WHERE table_schema = current_schema() AND table_name = 'assistance_providers'`,
+    { type: QueryTypes.SELECT },
+  );
+  const names = new Set(rows.map((row) => row.column_name));
+  return names.has('policy_type') && names.has('details');
 };
 const migrationPending = () =>
   new AppError(503, 'PROVIDER_SCHEMA_PENDING', 'La red de atención requiere actualizar el esquema de proveedores');

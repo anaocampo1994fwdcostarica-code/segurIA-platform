@@ -43,6 +43,11 @@
   position: static;
 }
 .floating-chat__trigger-label {
+  position: absolute;
+  right: calc(100% + 0.75rem);
+  width: max-content;
+  visibility: hidden;
+  opacity: 0;
   max-width: 12rem;
   padding: 0.7rem 1rem;
   border-radius: 0.8rem;
@@ -51,6 +56,11 @@
   box-shadow: 0 3px 10px rgb(7 7 92 / 0.18);
   font-weight: 700;
   text-align: center;
+}
+.floating-chat__trigger:has(.floating-chat__button:is(:hover, :focus-visible))
+  .floating-chat__trigger-label {
+  visibility: visible;
+  opacity: 1;
 }
 .floating-chat__window {
   display: flex;

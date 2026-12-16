@@ -32,6 +32,7 @@
 .screen-header p {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--portal-font-size);
 }
 .screen-header__action {
   flex: 0 0 auto;
@@ -129,6 +130,27 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-4);
+}
+.private-main {
+  font-size: var(--portal-font-size);
+}
+.private-main .ds-card {
+  padding: var(--space-3);
+}
+.private-main :is(h2, h3) {
+  font-size: 1rem;
+}
+.insurance-page:has(.policy-list--first) {
+  display: flex;
+  flex-direction: column;
+}
+.policy-list--first {
+  order: -1;
+  scroll-margin-top: var(--space-3);
+}
+.policy-list--first:focus {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .phase-page > h1,
 .phase-page > p {
