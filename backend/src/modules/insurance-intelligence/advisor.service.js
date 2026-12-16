@@ -15,7 +15,13 @@ const { splitRequirements } = require('./agents/requirements');
 const sources = require('./agents/sources');
 const memories = require('./agents/memory-policies');
 const { hasForbiddenLanguage, redact, unsupportedNumbers } = require('./text-safety');
-const { CANONICAL_SOURCE, SOURCE_LABELS, hasUnknownTechnicalName, sanitize } = require('./finance-labels');
+const {
+  CANONICAL_SOURCE,
+  SOURCE_LABELS,
+  displayAmounts,
+  hasUnknownTechnicalName,
+  sanitize,
+} = require('./finance-labels');
 
 const COST_DISCLAIMER =
   'Estimación calculada por SegurIA con los valores que usted indicó. No es una liquidación ni garantiza pago.';
@@ -279,6 +285,9 @@ async function checkClaimDocuments(ctx, claimId, items) {
 const INSIGHTS_DISCLAIMER =
   'Orientación informativa. Los movimientos registrados pueden estar incompletos y no constituyen asesoría financiera.';
 
+// Un porcentaje sería un cálculo propio del modelo: este agente solo cita montos ya calculados.
+const PERCENTAGE = /%|\bpor\s?ciento\b|\bporcentaje\b/i;
+
 /**
  * Solo constan las cifras que el código calculó para esta ejecución, y el texto no puede traer nombres
  * internos: los conocidos (totalOutflow, out_of_pocket…) se reemplazan por su rótulo en español y un
@@ -288,20 +297,24 @@ const INSIGHTS_DISCLAIMER =
  * fuente cite la observación: todas las cifras las calculó el código) o si es un conteo que el propio código
  * conoce: cuántas monedas y cuántos meses hay en los indicadores. Ninguna otra cifra se admite. Si se
  * descarta, el motivo (cuántos puntos y qué cifras no constan) queda en el resultado guardado y cifrado.
+ *
+ * Ya validado, el texto se muestra con el formato de pantalla (₡110 000,00): cada monto que coincide con un
+ * indicador calculado se reescribe sin cambiar su valor (displayAmounts); lo demás queda tal cual.
  */
-function checkInsights(output, known) {
+function checkInsights(output, known, metrics = known[0]) {
   // El modelo ve «por_moneda» y «por_mes»; lo guardado y la interfaz usan currencies y monthly.
   const pick = (data, source) => data[source] ?? data[SOURCE_LABELS[source]];
   const indicators = known.flatMap((data) => [pick(data, 'currencies'), pick(data, 'monthly')]);
   // Conteos propios del código: «seis meses» escritos con dígitos no deben descartar una explicación correcta.
   const counts = indicators.filter(Array.isArray).map((rows) => String(rows.length));
   const allowed = [...indicators.map((rows) => JSON.stringify(rows)), counts.join(' ')];
-  const reasons = { forbidden_language: 0, technical_name: 0, number_unsupported: 0 };
+  const reasons = { forbidden_language: 0, technical_name: 0, percentage: 0, number_unsupported: 0 };
   const unsupported = new Set();
   const review = (original) => {
     const text = sanitize(original);
     if (hasForbiddenLanguage(text)) reasons.forbidden_language += 1;
     if (hasUnknownTechnicalName(original)) reasons.technical_name += 1;
+    if (PERCENTAGE.test(text)) reasons.percentage += 1;
     const missing = unsupportedNumbers(text, allowed);
     if (missing.length) {
       reasons.number_unsupported += 1;
@@ -315,8 +328,13 @@ function checkInsights(output, known) {
     source: CANONICAL_SOURCE[source] ?? source,
   }));
   const clean = Object.values(reasons).every((count) => count === 0);
+  const shown = (text) => displayAmounts(text, metrics);
   return clean
-    ? { status: 'answered', summary, observations }
+    ? {
+        status: 'answered',
+        summary: shown(summary),
+        observations: observations.map((item) => ({ ...item, statement: shown(item.statement) })),
+      }
     : {
         status: 'blocked_by_validator',
         summary: 'La explicación se descartó porque no coincide con los indicadores.',

@@ -129,9 +129,9 @@ test('FinancialInsights reemplaza los nombres internos por sus rótulos y guarda
   );
   const reply = await advisor.financialInsights(ctx, {});
   expect(reply.status).toBe('answered');
-  expect(reply.summary).toBe('Su salida total de dinero en CRC fue 1500 y el gasto de bolsillo también.');
+  expect(reply.summary).toBe('Su salida total de dinero en CRC fue 1500 y el gastos directos también.');
   expect(reply.observations).toEqual([
-    { statement: 'Los reembolsos recibidos y gasto de bolsillo constan: 1500.', source: 'currencies' },
+    { statement: 'Los reembolsos recibidos y gastos directos constan: 1500.', source: 'currencies' },
   ]);
   expect(JSON.stringify([reply.summary, reply.observations])).not.toMatch(
     /totalOutflow|outOfPocket|reimbursementsReceived|out_of_pocket/,
@@ -177,6 +177,25 @@ describe('FinancialInsights: validación de cifras', () => {
     const reply = await run({ summary: `Gastó ${amount} en el período.`, observations: [] });
     if (why.includes('se descarta')) expect(reply.status).toBe('blocked_by_validator');
     else answered(reply);
+  });
+
+  test('acepta «₡1 500 000,50» igual que «1500000.50» y lo muestra siempre con el formato de pantalla', async () => {
+    for (const written of ['1500000.50', '₡1 500 000,50', '₡1.500.000,50']) {
+      const reply = await run({ summary: `Gastó ${written} en el período.`, observations: [] });
+      expect(reply.status).toBe('answered');
+      expect(reply.summary).toBe('Gastó ₡1\u00a0500\u00a0000,50 en el período.');
+    }
+  });
+
+  test('el formato de pantalla no abre la puerta: porcentaje, suma propia y cifra inventada siguen rechazados', async () => {
+    for (const text of [
+      'Gastó ₡1 500 000,50 y subió 12 %.',
+      'Entre ambos meses suman ₡1 500 001.',
+      'Ahorró ₡110 000,00.',
+    ]) {
+      const reply = await run({ summary: text, observations: [] });
+      expect([text, reply.status]).toEqual([text, 'blocked_by_validator']);
+    }
   });
 
   test('una cifra citada con la fuente «equivocada» sí vale: la calculó el código', async () => {

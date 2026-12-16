@@ -28,8 +28,8 @@ test('el resumen y las observaciones guardados se muestran con rótulos en espa�
     },
   });
   const view = await business.financeInsights(ctx, {});
-  expect(view.data.summary).toBe('El salida total de dinero fue 100 y el gasto de bolsillo 50.');
-  expect(view.data.observations[0].statement).toBe('primas: 40 y gasto de bolsillo: 50.');
+  expect(view.data.summary).toBe('El salida total de dinero fue 100 y el gastos directos 50.');
+  expect(view.data.observations[0].statement).toBe('primas: 40 y gastos directos: 50.');
   // Las cifras y la estructura de las métricas no se tocan.
   expect(view.data.metrics.currencies[0].totalOutflow).toBe('100.00');
   expect(view.status).toBe('ready');
