@@ -145,3 +145,46 @@ describe('contacto verificado', () => {
     expect(answer.text).not.toContain('No hay un número verificado');
   });
 });
+
+describe('correcciones de la revisión', () => {
+  test.each(['Tengo dolor en el pecho', 'me duele el pecho', 'siento presión en el pecho', 'se ahogó mi hijo'])(
+    '«%s» es emergencia médica',
+    (message) => {
+      expect(triage(message)?.intent).toBe('emergency_medical');
+    },
+  );
+
+  test('«chocaron mi carro» es un choque', () => {
+    expect(triage('Chocaron mi carro, ¿qué hago?')?.intent).toBe('accident_howto');
+  });
+
+  test.each([
+    'qué documentos necesito para reclamar el choque',
+    'estado de mi reclamo por el choque',
+    'choque eléctrico en mi casa',
+  ])('la consulta de trámite «%s» no se clasifica', (message) => {
+    expect(triage(message)).toBeNull();
+  });
+
+  test('«sin heridos» no activa el aviso de heridos, pero sí el choque', () => {
+    expect(triage('Tuve un choque sin heridos')).toMatchObject({ intent: 'accident_howto', injured: false });
+  });
+
+  test('un contacto sin rol de asistencia no se presenta como contacto de emergencia', () => {
+    const sales = {
+      phone: '1111-1111',
+      role: 'Ventas',
+      source: { name: 'Sitio', updatedAt: '2026-11-02', verifiedAt: '2026-11-03' },
+    };
+    expect(pickVerifiedContact([sales])).toBeNull();
+  });
+
+  test('una fecha de fuente inválida no rompe la respuesta: el contacto no se muestra', () => {
+    const bad = {
+      phone: '2222-3333',
+      role: 'Asistencia',
+      source: { name: 'Sitio', updatedAt: 'no es fecha', verifiedAt: '2026-11-03' },
+    };
+    expect(pickVerifiedContact([bad])).toBeNull();
+  });
+});

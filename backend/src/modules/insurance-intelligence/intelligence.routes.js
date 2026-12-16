@@ -117,8 +117,18 @@ router.get(
 );
 // Emergencias sin póliza, sin consentimiento de IA y sin cuota (ADR 0041): no crea conversación y
 // no pasa por `consumption`. Devuelve `reply: null` si el mensaje no es una emergencia.
+// Límite propio y holgado: no es el de IA, pero evita inflar el registro.
+const emergencyLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  keyGenerator: (req) => req.auth.userId,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'RATE_LIMITED', message: 'Demasiadas consultas' }),
+});
 router.post(
   '/emergency-triage',
+  emergencyLimit,
   handle(async (ctx, req, res) => {
     const found = await playbook.answer(ctx, schema.parse('message', req.body).message);
     return res.json({ reply: found?.reply ?? null });

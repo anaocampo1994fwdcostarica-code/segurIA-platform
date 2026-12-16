@@ -18,10 +18,10 @@ const plain = (value) =>
 
 // Señales graves: la persona (o alguien cerca) puede estar en peligro ahora.
 const SEVERE =
-  /\b(?:no (?:puedo|logra|logro) respirar|no respira|me falta el aire|le falta el aire|dificultad (?:para|al) respirar|dolor (?:muy |bien )?(?:fuerte|intenso)(?: en| de)?(?: el)? pecho|dolor de pecho|convulsion\w*|convulsiona\w*|inconsciente|no reacciona|se desmayo|me desmaye|perdi (?:el )?conocimiento|perdida de (?:la )?conciencia|sangrado abundante|sangra mucho|hemorragia|infarto|derrame cerebral|sobredosis|envenen\w*|se esta ahogando|me estoy muriendo|se esta muriendo)\b/;
+  /\b(?:no (?:puedo|logra|logro) respirar|no respira|me falta el aire|le falta el aire|dificultad (?:para|al) respirar|dolor (?:muy |bien )?(?:fuerte |intenso )?(?:en|de)(?: el)? pecho|me duele(?: mucho)?(?: el)? pecho|presion en (?:el )?pecho|convulsion\w*|convulsiona\w*|inconsciente|no reacciona|se desmayo|me desmaye|perdi (?:el )?conocimiento|perdida de (?:la )?conciencia|sangrado abundante|sangra mucho|sangra\w* mucho|me corte mucho|hemorragia|infarto|derrame cerebral|sobredosis|envenen\w*|se esta ahogando|se ahogo|me ahogo|me estoy muriendo|se esta muriendo)\b/;
 const ACCIDENT_WORD = /\b(?:cho[cq]\w*|colision\w*|accidente|atropell\w*|volque|volcamos|se volco)\b/;
 const ACCIDENT_EVENT =
-  /\b(?:tuve|tuvimos|sufri|sufrimos|acabo de|acaban de|me paso|nos paso|hubo|me choc(?:aron|o)|nos choc(?:aron|o)|choque|choqu(?:e|amos)|atropellaron|volque|volcamos|se volco|estoy en)\b/;
+  /\b(?:tuve|tuvimos|sufri|chocaron (?:mi|el|nuestro)|choco (?:mi|el|nuestro)|sufrimos|acabo de|acaban de|me paso|nos paso|hubo|me choc(?:aron|o)|nos choc(?:aron|o)|choque|choqu(?:e|amos)|atropellaron|volque|volcamos|se volco|estoy en)\b/;
 const FEVER = /\bfiebre\b/;
 const FEVER_HIGH =
   /\b(?:muy alta|bien alta|altisima|alta|persistente|no (?:me )?baja|no cede|de 39|de 40|\d{2}(?:\.\d)? grados)\b/;
@@ -29,8 +29,9 @@ const NEEDS_CARE =
   /\b(?:necesito|busco|requiero|necesita|urge|urgente)\b.*\b(?:medico|doctor|doctora|atencion medica|urgencias|emergencias|ambulancia)\b|\b(?:medico|doctor|atencion medica|urgencias)\b.*\b(?:urgente|ya|ahora|de inmediato)\b|\bllevar(?:lo|la|me)? (?:al|a un) hospital\b/;
 // Pregunta de póliza sin urgencia: sigue su camino normal (cobertura, exclusiones, etc.).
 const COVERAGE_QUESTION =
-  /\b(?:cubre|cubren|cubierto|cubierta|cobertura|coberturas|cubrir|deducible|copago|excluy\w*|exclusion\w*|incluye|aplica|reembolsa\w*)\b/;
+  /\b(?:cubre|cubren|cubierto|cubierta|cobertura|coberturas|cubrir|deducible|copago|excluy\w*|exclusion\w*|incluye|aplica|reembolsa\w*|reclamo|reclamacion|pago|documento\w*|estado de|taller|electrico|factura\w*|cuanto tarda)\b/;
 const URGENT_CUE = /\b(?:que hago|que debo hacer|que hacemos|ayuda|urgente|ahora|acabo de|socorro|herid\w*|auxilio)\b/;
+const NO_INJURY = /\b(?:sin|no hay|no hubo|ningun)\s+(?:herid\w*|lesionad\w*|lesiones)\b/;
 const INJURY =
   /\b(?:herid\w*|lesionad\w*|sangr\w*|inconsciente|golpe\w* fuerte|no se mueve|atrapad\w*|fuego|incendio|humo)\b/;
 const MEDICATION_REQUEST =
@@ -46,7 +47,11 @@ function triage(message) {
   const medicationRequested = MEDICATION_REQUEST.test(text);
   const severe = SEVERE.test(text);
   if (ACCIDENT_WORD.test(text) && ACCIDENT_EVENT.test(text))
-    return { intent: 'accident_howto', injured: severe || INJURY.test(text), medicationRequested };
+    return {
+      intent: 'accident_howto',
+      injured: severe || (INJURY.test(text) && !NO_INJURY.test(text)),
+      medicationRequested,
+    };
   if (severe) return { intent: 'emergency_medical', injured: true, medicationRequested };
   if ((FEVER.test(text) && FEVER_HIGH.test(text)) || NEEDS_CARE.test(text))
     return { intent: 'urgent_care', injured: false, medicationRequested };
@@ -69,12 +74,17 @@ const LINKS = {
 };
 
 const CONTACT_ROLE = /asistencia|emergencia|siniestro|reclam|cabina|24/i;
-const plainDate = (value) => (value ? new Date(value).toISOString().slice(0, 10) : null);
+const plainDate = (value) => {
+  const date = new Date(value);
+  return value && !Number.isNaN(date.getTime()) ? date.toISOString().slice(0, 10) : null;
+};
 
 /** Un contacto solo se muestra si está activo, tiene teléfono, fuente y fecha de verificación. */
 function pickVerifiedContact(contacts = []) {
-  const usable = contacts.filter((c) => c?.phone && c.source?.name && c.source?.verifiedAt && c.source?.updatedAt);
-  return usable.find((c) => CONTACT_ROLE.test(`${c.role ?? ''} ${c.name ?? ''}`)) ?? usable[0] ?? null;
+  const usable = contacts.filter(
+    (c) => c?.phone && c.source?.name && c.source?.verifiedAt && plainDate(c.source?.updatedAt),
+  );
+  return usable.find((c) => CONTACT_ROLE.test(`${c.role ?? ''} ${c.name ?? ''}`)) ?? null;
 }
 
 function contactLine(contact) {
