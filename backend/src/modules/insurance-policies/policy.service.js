@@ -396,6 +396,15 @@ async function setNumberIfMissing(ctx, policyId, number) {
   }
 }
 
+/** Vigencia leída del PDF: solo se guarda si la póliza no tiene ninguna fecha registrada. */
+async function setValidityIfMissing(ctx, policyId, { startDate, endDate }) {
+  const [changed] = await Policy.update(
+    { startDate, endDate },
+    { where: { id: policyId, ...ownerScope(ctx, 'ownerUserId'), startDate: null, endDate: null } },
+  );
+  return changed === 1;
+}
+
 /** Metadatos mínimos de una póliza propia para asociar un seguimiento personal. */
 async function getOwnPolicyReference(ctx, policyId) {
   const policy = await Policy.findOne({
@@ -686,6 +695,7 @@ module.exports = {
   getOwnVersion,
   getOwnPolicyReference,
   setNumberIfMissing,
+  setValidityIfMissing,
   listOwnPolicyIdsByInsurer,
   list,
   listLinkedInsurers,

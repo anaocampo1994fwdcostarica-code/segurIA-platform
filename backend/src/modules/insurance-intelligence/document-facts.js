@@ -43,7 +43,7 @@ function pair(entry) {
 const mask = (value) => `••••${value.replace(/[^\p{L}\p{N}]/gu, '').slice(-4)}`;
 
 /** Solo las dos primeras páginas (allí van las condiciones particulares); manda la portada. */
-function frontFacts(pages) {
+function scanFront(pages) {
   const found = { insurer: null, product: null, policyNumber: null, validity: null, premium: null };
   const dates = {};
   const put = (key, value, pageNumber) => {
@@ -69,12 +69,58 @@ function frontFacts(pages) {
       value: dates.end ? `Del ${dates.start.value} al ${dates.end.value}` : `Desde el ${dates.start.value}`,
       pageNumber: dates.start.pageNumber,
     };
-  return found;
+  return { found, dates };
 }
+const frontFacts = (pages) => scanFront(pages).found;
 
 /** Número escrito en la portada, o null. Sin enmascarar: solo para mostrar su final o cifrarlo. */
 const writtenNumber = (value) => value?.split(' ').find((word) => /\d/.test(word)) ?? null;
 const writtenPolicyNumber = (pages) => writtenNumber(frontFacts(pages).policyNumber?.value);
+
+const MONTHS = Object.fromEntries(
+  [
+    'enero',
+    'febrero',
+    'marzo',
+    'abril',
+    'mayo',
+    'junio',
+    'julio',
+    'agosto',
+    'septiembre',
+    'octubre',
+    'noviembre',
+    'diciembre',
+  ].map((name, index) => [name, index + 1]),
+);
+MONTHS.setiembre = 9;
+/** «01/02/2026» o «1 de febrero de 2026» a AAAA-MM-DD; null si no es una fecha real con año. */
+function isoDate(text) {
+  const numeric = /(\d{1,2})\/(\d{1,2})\/(\d{4})/.exec(text);
+  const named = /(\d{1,2}) de (\p{L}+) de (\d{4})/u.exec(plain(text));
+  const parts = numeric
+    ? [numeric[3], numeric[2], numeric[1]]
+    : named && MONTHS[named[2]]
+      ? [named[3], MONTHS[named[2]], named[1]]
+      : null;
+  if (!parts) return null;
+  const [year, month, day] = parts.map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const real = date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return real ? date.toISOString().slice(0, 10) : null;
+}
+
+/**
+ * Inicio y fin de la vigencia con fecha completa (día, mes y año), o null. Sin año o con una
+ * fecha imposible no se infiere nada: la póliza conserva lo que tenga registrado.
+ */
+function writtenValidity(pages) {
+  const { found, dates } = scanFront(pages);
+  const range = /^del? (.+?) al? (.+)$/.exec(plain(found.validity?.value ?? '').replace(/^desde el /, 'del '));
+  const startDate = isoDate(dates.start?.value ?? range?.[1] ?? '');
+  const endDate = isoDate(dates.end?.value ?? range?.[2] ?? '');
+  return startDate && endDate && startDate <= endDate ? { startDate, endDate } : null;
+}
 
 /** Datos de la portada para mostrar, con el número enmascarado. */
 function policyData(pages, { policyNumber } = {}) {
@@ -97,4 +143,4 @@ function tableRows(pages) {
   return (clause) => rows.get(key(clause)) ?? null;
 }
 
-module.exports = { policyData, tableRows, writtenPolicyNumber };
+module.exports = { policyData, tableRows, writtenPolicyNumber, writtenValidity };

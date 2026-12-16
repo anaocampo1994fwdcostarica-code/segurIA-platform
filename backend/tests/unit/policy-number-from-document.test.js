@@ -35,3 +35,19 @@ test('si otra póliza propia ya tiene ese número, no falla y queda sin él', as
   Policy.update.mockRejectedValue(new UniqueConstraintError({}));
   await expect(policies.setNumberIfMissing(ctx, 'p1', 'SV-1')).resolves.toBe(false);
 });
+
+test('la vigencia leída se guarda solo en la póliza propia que no tiene ninguna fecha', async () => {
+  Policy.update.mockResolvedValue([1]);
+  const validity = { startDate: '2026-01-01', endDate: '2026-12-31' };
+  await expect(policies.setValidityIfMissing(ctx, 'p1', validity)).resolves.toBe(true);
+  const [values, options] = Policy.update.mock.calls[0];
+  expect(values).toEqual(validity);
+  expect(options.where).toMatchObject({ id: 'p1', ownerUserId: 'u1', startDate: null, endDate: null });
+});
+
+test('si la póliza ya tenía vigencia registrada no se sobrescribe', async () => {
+  Policy.update.mockResolvedValue([0]);
+  await expect(
+    policies.setValidityIfMissing(ctx, 'p1', { startDate: '2026-01-01', endDate: '2026-12-31' }),
+  ).resolves.toBe(false);
+});

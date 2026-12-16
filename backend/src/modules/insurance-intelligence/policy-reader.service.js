@@ -15,7 +15,7 @@ const { hasForbiddenLanguage, numbersSupported, quoteMatches, redact } = require
 const { segmentPages } = require('./policy-reader-segments');
 const deterministic = require('./deterministic-reader');
 const { confirmationOf } = require('./confirmation');
-const { policyData, tableRows, writtenPolicyNumber } = require('./document-facts');
+const { policyData, tableRows, writtenPolicyNumber, writtenValidity } = require('./document-facts');
 const benefitUsage = require('../insurance-policies/benefit.service');
 const { withUsage } = require('./benefit-overview');
 const { SCHEMA: FACTS_SCHEMA, extractFacts } = require('./policy-facts');
@@ -446,13 +446,15 @@ async function refreshDeterministic(ctx, policyId, versionId) {
  * selectores la distingan. Es un complemento: si falla, la confirmación se mantiene.
  */
 async function rememberPolicyNumber(ctx, version) {
-  if (version.policyNumber) return;
   try {
     const { pages } = await readRedactedPages(ctx, version);
-    const number = writtenPolicyNumber(pages);
+    const number = version.policyNumber ? null : writtenPolicyNumber(pages);
     if (number) await policies.setNumberIfMissing(ctx, version.policyId, number);
+    // La vigencia con fecha completa también se guarda; sin ella Inicio dice «Vigencia sin registrar».
+    const validity = writtenValidity(pages);
+    if (validity) await policies.setValidityIfMissing(ctx, version.policyId, validity);
   } catch {
-    // Sin número guardado la póliza se sigue mostrando como «Sin confirmar».
+    // Sin estos datos la póliza se sigue mostrando como «Sin confirmar» y sin vigencia.
   }
 }
 

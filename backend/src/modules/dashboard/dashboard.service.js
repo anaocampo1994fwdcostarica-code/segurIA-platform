@@ -80,7 +80,11 @@ async function getInsuredDashboard(ctx, now = new Date()) {
     },
     documents: { total: ownDocuments.length },
     // Solo «Mis documentos» (sin pólizas) y conteo de trámites sin el tope de los listados.
-    library: { total: libraryTotal },
+    // El PDF de cada póliza propia es un documento guardado más, aunque no viva en «Mis documentos».
+    library: {
+      total: libraryTotal,
+      policyDocuments: ownPolicies.filter((policy) => policy.currentVersion?.document).length,
+    },
     claimsOverview,
     claims: {
       total: ownClaims.length,
