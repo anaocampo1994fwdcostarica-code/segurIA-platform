@@ -488,3 +488,18 @@ test('el consumo de un intento fallido queda en la traza de la ejecución', asyn
   const error = await run().catch((caught) => caught);
   expect(error.agentRun.usage).toEqual({ input: 40, output: 9 });
 });
+
+test('ExclusionAI tiene un tope de pasos que cubre más de tres búsquedas y sigue acotado', () => {
+  const { exhausted, createSharedBudget } = require('../../src/modules/insurance-intelligence/agents/limits');
+  const limits = AGENT_LIMITS.exclusion_ai;
+  // En la demo, 5 de 6 ejecuciones cerraron con ≤ 3 decisiones y 1 llegó al tope de 4: ahora hay un paso más.
+  expect(limits).toEqual({ decisions: 5, toolCalls: 5 });
+  const shared = createSharedBudget('exclusion_ai');
+  expect(exhausted(shared, { decisions: 4 }, limits, 0)).toBeNull();
+  expect(exhausted(shared, { decisions: 5 }, limits, 0)).toBe('step_limit');
+  // El tope global de la ejecución no se amplía: ninguna delegación puede superarlo.
+  expect(shared.maxDecisions).toBe(GLOBAL.decisions);
+  // El resto de los agentes conserva sus topes.
+  for (const id of ['coverage_ai', 'claim_assistant', 'document_check', 'financial_insights', 'cost_advisor'])
+    expect(AGENT_LIMITS[id]).toEqual({ decisions: 4, toolCalls: 4 });
+});
