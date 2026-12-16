@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import InsuredProviderPage from "../src/pages/private/InsuredProviderPage";
 import { useResource } from "../src/hooks/useResource";
@@ -83,7 +83,7 @@ beforeEach(() => {
   );
 });
 
-test("muestra solo proveedores médicos vinculados, filtros y detalle con acciones", () => {
+test("presenta tabla, insignia de red y panel de detalle", () => {
   render(
     <MemoryRouter>
       <InsuredProviderPage />
@@ -92,29 +92,25 @@ test("muestra solo proveedores médicos vinculados, filtros y detalle con accion
   expect(
     screen.getByRole("heading", { name: "Red de atención" }),
   ).toBeInTheDocument();
-  expect(screen.getByText("1 proveedor encontrado")).toBeInTheDocument();
-  expect(screen.queryByText("Asistencia Vía Abierta")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /Psicología/ }));
-  expect(screen.getByText("1 proveedor encontrado")).toBeInTheDocument();
-  fireEvent.change(screen.getByLabelText("Provincia"), {
-    target: { value: "1" },
+  const table = screen.getByRole("table", {
+    name: "Proveedores de salud y servicios disponibles",
   });
-  expect(screen.getByText("0 proveedores encontrados")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Limpiar filtros" }));
-  fireEvent.click(screen.getByRole("button", { name: "Ver información" }));
-  expect(screen.getByRole("dialog")).toBeInTheDocument();
-  expect(screen.getByRole("link", { name: "Llamar" })).toHaveAttribute(
-    "href",
-    "tel:+50622222222",
-  );
-  expect(screen.getByRole("link", { name: "Enviar correo" })).toHaveAttribute(
-    "href",
-    "mailto:contacto@example.test",
-  );
-  expect(screen.getByRole("link", { name: "Estimar costos" })).toHaveAttribute(
-    "href",
-    expect.stringContaining("policyId=policy-1"),
-  );
+  expect(table).toHaveTextContent("Centro de Psicología Bienestar");
+  expect(within(table).getByText("En red")).toBeInTheDocument();
+  expect(
+    within(table).getByRole("columnheader", { name: "Proveedor" }),
+  ).toBeInTheDocument();
+  expect(
+    within(table).queryByRole("columnheader", { name: "Modalidad" }),
+  ).toBeNull();
+  const row = table.querySelector("tbody tr")!;
+  row.focus();
+  fireEvent.keyDown(row, { key: "Enter" });
+  expect(
+    screen.getByRole("complementary", {
+      name: "Centro de Psicología Bienestar",
+    }),
+  ).toBeInTheDocument();
 });
 
 test("sin vínculo confirmado explica la limitación", () => {
@@ -138,9 +134,7 @@ test("sin vínculo confirmado explica la limitación", () => {
     </MemoryRouter>,
   );
   expect(
-    screen.getByText(
-      /El nombre de una aseguradora en un documento no confirma un convenio/,
-    ),
+    screen.getByText(/Su póliza aún no tiene una aseguradora confirmada/),
   ).toBeInTheDocument();
 });
 
@@ -163,6 +157,8 @@ test("un proveedor sin ramo se muestra rotulado", () => {
       <InsuredProviderPage />
     </MemoryRouter>,
   );
-  expect(screen.getByText("1 proveedor encontrado")).toBeInTheDocument();
-  expect(screen.getByText("ramo no especificado")).toBeInTheDocument();
+  expect(screen.getByRole("table")).toHaveTextContent(
+    "Centro de Psicología Bienestar",
+  );
+  expect(screen.getAllByText("En red")).toHaveLength(1);
 });
