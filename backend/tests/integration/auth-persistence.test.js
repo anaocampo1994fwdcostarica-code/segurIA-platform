@@ -7,6 +7,9 @@ const { withTestDatabase } = require('../support/assert-test-database');
 const { releaseTestAdmins } = require('../support/test-admin');
 const { sessionExpiry } = require('../../src/modules/identity-access/auth-session.service');
 
+// La limpieza de la base con cobertura y --detectOpenHandles puede superar los 5 s predeterminados.
+jest.setTimeout(30_000);
+
 const EMAIL_DOMAIN = '@auth-persistence.example.test';
 const hash = () => crypto.randomBytes(32).toString('hex');
 const later = (ms) => new Date(Date.now() + ms);

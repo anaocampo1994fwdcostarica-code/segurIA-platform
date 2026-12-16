@@ -64,9 +64,7 @@ const loginAccountLimiter = limiter({
 //      que cuestan una consulta a la base sin una clave propia.
 //   4. Un techo por IP acota, solo a quien trae cookie, la suma de todo lo anterior.
 // Los cupos se miden en recargas: una recarga completa son 2 solicitudes (csrf + refresh).
-const SESSION_LIMIT = 120;
-const UNRECOGNIZED_COOKIE_LIMIT = 120;
-const COOKIE_CEILING = 3000;
+const SESSION_LIMITS = Object.freeze({ session: 120, unrecognizedCookie: 120, ceiling: 3000 });
 
 const hasCookie = (req) => isOpaqueToken(cookies.readRefreshToken(req));
 // Una sola búsqueda de sesión por solicitud, compartida por los limitadores.
@@ -79,16 +77,20 @@ const sessionKey = async (req) => `session:${(await lookupSession(req)).session.
 const noSession = async (req) => !hasCookie(req) || !(await lookupSession(req));
 const knownSession = async (req) => !hasCookie(req) || Boolean(await lookupSession(req));
 
-const cookieCeiling = limiter({
-  limit: COOKIE_CEILING,
-  code: 'SESSION_IP_RATE_LIMITED',
-  skip: (req) => !hasCookie(req),
-});
-const sessionLimiters = (code) => [
-  cookieCeiling,
-  limiter({ limit: SESSION_LIMIT, code, keyGenerator: sessionKey, skip: noSession }),
-  limiter({ limit: UNRECOGNIZED_COOKIE_LIMIT, code, skip: knownSession }),
-];
+// Los cupos son parámetros para que las pruebas usen valores pequeños en lugar de miles de solicitudes.
+function buildSessionLimiters({ session, unrecognizedCookie, ceiling } = SESSION_LIMITS) {
+  const cookieCeiling = limiter({
+    limit: ceiling,
+    code: 'SESSION_IP_RATE_LIMITED',
+    skip: (req) => !hasCookie(req),
+  });
+  return (code) => [
+    cookieCeiling,
+    limiter({ limit: session, code, keyGenerator: sessionKey, skip: noSession }),
+    limiter({ limit: unrecognizedCookie, code, skip: knownSession }),
+  ];
+}
+const sessionLimiters = buildSessionLimiters();
 
 const sameOriginOptional = requireTrustedOrigin({ requireOrigin: false });
 const sameOriginRequired = requireTrustedOrigin({ requireOrigin: true });
@@ -139,4 +141,4 @@ async function resetAuthRateLimits() {
   await Promise.all(stores.map((store) => store.resetAll()));
 }
 
-module.exports = { resetAuthRateLimits, sessionRouter: router };
+module.exports = { SESSION_LIMITS, buildSessionLimiters, resetAuthRateLimits, sessionRouter: router };

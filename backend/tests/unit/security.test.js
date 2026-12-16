@@ -1,4 +1,8 @@
 const express = require('express');
+
+// Con cobertura y --detectOpenHandles la primera solicitud y las 101 del límite superan los 5 s predeterminados.
+jest.setTimeout(60_000);
+
 const request = require('supertest');
 const { createSecurityMiddleware } = require('../../src/middlewares/security');
 
