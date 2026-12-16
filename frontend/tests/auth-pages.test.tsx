@@ -554,6 +554,79 @@ describe("RequireAuth y Mi cuenta", () => {
     expect(await screen.findByText("Contenido privado")).toBeInTheDocument();
   });
 
+  describe("indisponibilidad con espera indicada por el servidor (429)", () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+    const advance = (ms: number) =>
+      act(async () => {
+        await jest.advanceTimersByTimeAsync(ms);
+      });
+
+    it("reintenta solo tras la espera, sin cerrar la sesión ni mandar al inicio de sesión", async () => {
+      const built = renderApp("/privada");
+      built.api.getCsrfToken.mockRejectedValueOnce(
+        httpError(429, "CSRF_RATE_LIMITED", 5),
+      );
+      expect(
+        await screen.findByRole("heading", { name: "Servicio no disponible" }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(/Reintentaremos automáticamente/),
+      ).toBeInTheDocument();
+      expect(screen.queryByText("Contenido privado")).not.toBeInTheDocument();
+      expect(built.api.getCsrfToken).toHaveBeenCalledTimes(1);
+      // Antes de la espera no reintenta.
+      await advance(4_000);
+      expect(built.api.getCsrfToken).toHaveBeenCalledTimes(1);
+      await advance(1_500);
+      expect(await screen.findByText("Contenido privado")).toBeInTheDocument();
+      expect(built.api.getCsrfToken).toHaveBeenCalledTimes(2);
+      expect(built.api.logout).not.toHaveBeenCalled();
+    });
+
+    it("tras varios reintentos fallidos se detiene y deja el botón manual", async () => {
+      const built = renderApp("/privada");
+      built.api.getCsrfToken.mockRejectedValue(
+        httpError(429, "CSRF_RATE_LIMITED", 3),
+      );
+      await screen.findByRole("heading", { name: "Servicio no disponible" });
+      for (let i = 0; i < 6; i += 1) await advance(4_000);
+      // 1 intento inicial + 4 reintentos automáticos, y ninguno más.
+      expect(built.api.getCsrfToken).toHaveBeenCalledTimes(5);
+      expect(
+        screen.queryByText(/Reintentaremos automáticamente/),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "Reintentar" }),
+      ).toBeInTheDocument();
+    });
+
+    it("sin espera indicada (503) no reintenta solo", async () => {
+      const built = renderApp("/privada");
+      built.api.getCsrfToken.mockRejectedValue(
+        httpError(503, "SERVICE_UNAVAILABLE"),
+      );
+      await screen.findByRole("heading", { name: "Servicio no disponible" });
+      await advance(300_000);
+      expect(built.api.getCsrfToken).toHaveBeenCalledTimes(1);
+      expect(
+        screen.queryByText(/Reintentaremos automáticamente/),
+      ).not.toBeInTheDocument();
+    });
+
+    it("si al reintentar el servidor responde 401, se va al inicio de sesión (no hay sesión)", async () => {
+      const built = renderApp("/privada");
+      built.api.getCsrfToken
+        .mockRejectedValueOnce(httpError(429, "CSRF_RATE_LIMITED", 2))
+        .mockRejectedValueOnce(httpError(401, "UNAUTHENTICATED"));
+      await screen.findByRole("heading", { name: "Servicio no disponible" });
+      await advance(2_500);
+      expect(
+        await screen.findByRole("heading", { name: "Iniciar sesión" }),
+      ).toBeInTheDocument();
+    });
+  });
+
   it("las páginas públicas no consultan ni renuevan la sesión", () => {
     const built = renderApp("/iniciar-sesion");
     expect(built.api.getCsrfToken).not.toHaveBeenCalled();
