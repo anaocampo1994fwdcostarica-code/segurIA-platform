@@ -68,6 +68,23 @@ const claim: claims.ClaimTracking = {
   amountReceived: "0.00",
   currency: "CRC",
   externalReference: null,
+  careType: "general",
+  careLabel: "Consulta general",
+  providerName: "Consultorio sintético",
+  amountPaidProvider: "20.00",
+  submittedOn: null,
+  trackingNumber: null,
+  finance: {
+    costOriginal: "20.00",
+    costSource: "provider",
+    amountRequested: "20.00",
+    amountApproved: null,
+    amountReceived: "0.00",
+    approvedPending: null,
+    unrecovered: "20.00",
+    unrecoveredIsFinal: false,
+    recoveredPercent: 0,
+  },
   requirements: [],
   documents: [],
   receipts: [],
@@ -139,10 +156,6 @@ const colones = {
 };
 
 /** Valor mostrado junto a un término de las tarjetas de totales. */
-const total = (term: string, scope: HTMLElement = document.body) =>
-  within(scope).getByText(term, { selector: "dt" }).nextElementSibling;
-const card = (heading: string) =>
-  within(screen.getByRole("heading", { name: heading }).closest("section")!);
 const change = (element: HTMLElement, value: string) =>
   fireEvent.change(element, { target: { value } });
 
@@ -172,6 +185,7 @@ beforeEach(() => {
     ],
   });
   jest.mocked(insurance.listPolicies).mockResolvedValue({ policies: [policy] });
+  jest.mocked(claims.listClaims).mockResolvedValue({ claims: [claim] });
   jest
     .mocked(finance.getFinanceSummary)
     .mockResolvedValue({ summary: emptySummary });
@@ -181,16 +195,86 @@ beforeEach(() => {
 });
 
 test("finanzas carga el resumen sin solicitar una explicación automáticamente", async () => {
+  jest.mocked(claims.listClaims).mockResolvedValue({ claims: [] });
   renderFinance();
   expect(
     await screen.findByText("No hay movimientos en el período seleccionado."),
   ).toBeInTheDocument();
-  expect(
-    await screen.findByText("No hay gastos pagados registrados."),
-  ).toBeInTheDocument();
-  expect(finance.getFinanceSummary).toHaveBeenCalledWith("synthetic-token", {});
-  expect(insights.getFinanceInsights).toHaveBeenCalled();
+  expect(finance.getFinanceSummary).toHaveBeenCalledWith(
+    "synthetic-token",
+    expect.objectContaining({
+      from: expect.any(String),
+      to: expect.any(String),
+    }),
+  );
+  expect(insights.getFinanceInsights).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("tab", { name: "Resumen inteligente" }));
+  await waitFor(() => expect(insights.getFinanceInsights).toHaveBeenCalled());
   expect(insights.requestFinanceInsights).not.toHaveBeenCalled();
+});
+
+test("los movimientos muestran estados con insignia y abren el detalle accesible", async () => {
+  renderFinance();
+  const table = await screen.findByRole("table", {
+    name: "Movimientos financieros de su período seleccionado",
+  });
+  expect(within(table).getByText("Consulta general")).toBeInTheDocument();
+  expect(within(table).getByText("En preparación")).toBeInTheDocument();
+  fireEvent.click(
+    within(table).getByRole("button", {
+      name: "Ver detalle de Consulta general",
+    }),
+  );
+  const detail = screen.getByRole("dialog", { name: "Consulta general" });
+  expect(within(detail).getByText("Consultorio sintético")).toBeInTheDocument();
+  fireEvent.click(
+    within(detail).getByRole("button", { name: "Cerrar detalle" }),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Ver detalle de Consulta general" }),
+    ).toHaveFocus(),
+  );
+});
+
+test("la tabla de movimientos pagina los registros", async () => {
+  jest.mocked(claims.listClaims).mockResolvedValue({
+    claims: Array.from({ length: 9 }, (_, index) => ({
+      ...claim,
+      id: `claim-${index}`,
+      careLabel: `Consulta ${index}`,
+    })),
+  });
+  renderFinance();
+  const table = await screen.findByRole("table", {
+    name: "Movimientos financieros de su período seleccionado",
+  });
+  expect(table.querySelectorAll("tbody tr")).toHaveLength(8);
+  fireEvent.click(screen.getByRole("button", { name: "Página siguiente" }));
+  expect(table.querySelectorAll("tbody tr")).toHaveLength(1);
+  expect(
+    screen.getByText(/Mostrando 9 – 9 de 9 movimientos/),
+  ).toBeInTheDocument();
+});
+
+test("los filtros admiten moneda, póliza y período personalizado", async () => {
+  renderFinance();
+  await screen.findByRole("tab", { name: "Movimientos" });
+  change(screen.getByLabelText("Póliza"), policy.id);
+  change(screen.getByLabelText("Moneda"), "CRC");
+  change(screen.getByLabelText("Período"), "range");
+  change(screen.getByLabelText("Desde"), "01/09/2026");
+  change(screen.getByLabelText("Hasta"), "15/12/2026");
+  await waitFor(() =>
+    expect(finance.getFinanceSummary).toHaveBeenLastCalledWith(
+      "synthetic-token",
+      expect.objectContaining({
+        from: "2026-09-01",
+        to: "2026-12-15",
+        currency: "CRC",
+      }),
+    ),
+  );
 });
 
 test("muestra finanzas por moneda, registra un pago y filtra sin pedir explicaciones", async () => {
@@ -213,21 +297,18 @@ test("muestra finanzas por moneda, registra un pago y filtra sin pedir explicaci
   jest.mocked(finance.createExpense).mockReturnValue(create);
   renderFinance();
 
-  const crc = await screen.findByRole("heading", { name: "CRC", level: 3 });
-  const usd = screen.getByRole("heading", { name: "USD", level: 3 });
-  expect(total("Gastos registrados", crc.parentElement!)).toHaveTextContent(
-    /₡\s?120,00/,
-  );
-  expect(total("Gastos registrados", usd.parentElement!)).toHaveTextContent(
-    /USD\s?7,00/,
-  );
-  expect(screen.getByLabelText(/Comparación mensual/)).toBeInTheDocument();
+  expect(await screen.findAllByText("Total registrado")).toHaveLength(2);
+  expect(screen.getByLabelText(/Evolución mensual en CRC/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/Evolución mensual en USD/)).toBeInTheDocument();
 
-  const form = card("Registrar un gasto");
+  fireEvent.click(screen.getByRole("button", { name: "Registrar gasto" }));
+  const form = within(
+    screen.getByRole("dialog", { name: "Registrar un gasto" }),
+  );
   change(form.getByLabelText("Descripción"), "Prima sintética");
   change(form.getByLabelText("Monto pagado"), "10.20");
   change(form.getByLabelText("Fecha del movimiento"), "04122026");
-  fireEvent.click(screen.getByRole("button", { name: "Registrar pago" }));
+  fireEvent.click(form.getByRole("button", { name: "Registrar gasto" }));
   await waitFor(() =>
     expect(finance.getFinanceSummary).toHaveBeenCalledTimes(2),
   );
@@ -246,16 +327,23 @@ test("muestra finanzas por moneda, registra un pago y filtra sin pedir explicaci
     safeToRepeat: false,
   });
 
-  change(card("Resumen financiero").getByLabelText("Moneda"), "USD");
+  change(screen.getByLabelText("Moneda"), "USD");
   await waitFor(() =>
     expect(finance.getFinanceSummary).toHaveBeenLastCalledWith(
       "synthetic-token",
-      { currency: "USD" },
+      expect.objectContaining({
+        currency: "USD",
+        from: expect.any(String),
+        to: expect.any(String),
+      }),
     ),
   );
   expect(finance.listExpenses).toHaveBeenLastCalledWith("synthetic-token", {
+    from: expect.any(String),
+    to: expect.any(String),
     currency: "USD",
   });
+  fireEvent.click(screen.getByRole("tab", { name: "Resumen inteligente" }));
   await waitFor(() =>
     expect(insights.getFinanceInsights).toHaveBeenLastCalledWith(
       "synthetic-token",
@@ -290,22 +378,18 @@ test("muestra el saldo pendiente por moneda con su explicación", async () => {
     },
   });
   renderFinance();
-  await screen.findByRole("heading", { level: 3, name: "Saldo pendiente" });
+  fireEvent.click(screen.getByRole("tab", { name: "Detalle por categoría" }));
+  await screen.findByRole("heading", {
+    level: 3,
+    name: "Saldos de reembolsos",
+  });
   expect(
     screen.getByText(
       /^Saldo pendiente = solicitado − recibido − no reconocido \(estimado\)/,
     ),
   ).toBeInTheDocument();
-  expect(
-    screen.getByText(/^Pendiente de presentar = monto solicitado/),
-  ).toBeInTheDocument();
-  expect(
-    screen.getByText(/SegurIA no registra este dato de la aseguradora/),
-  ).toBeInTheDocument();
   expect(screen.getAllByText("No reconocido (estimado)")).toHaveLength(2);
-  expect(
-    screen.getByRole("heading", { level: 3, name: "Pendiente de presentar" }),
-  ).toBeInTheDocument();
+  expect(screen.getAllByText("Pendiente de presentar")).toHaveLength(2);
   const pending = screen.getAllByText("Saldo pendiente", { selector: "dt" });
   expect(pending.map((term) => term.nextElementSibling?.textContent)).toEqual([
     expect.stringMatching(/350,00/),
@@ -321,6 +405,7 @@ test("muestra aparte lo aprobado pendiente de pago, con su fórmula", async () =
     },
   });
   renderFinance();
+  fireEvent.click(screen.getByRole("tab", { name: "Detalle por categoría" }));
   await screen.findByRole("heading", {
     level: 3,
     name: "Aprobado pendiente de pago",
@@ -328,9 +413,7 @@ test("muestra aparte lo aprobado pendiente de pago, con su fórmula", async () =
   expect(
     screen.getByText(/^Aprobado pendiente de pago = aprobado − recibido/),
   ).toBeInTheDocument();
-  expect(
-    screen.getByText("Aprobado por recibir").nextElementSibling,
-  ).toHaveTextContent(/125,00/);
+  expect(screen.getByText(/CRC:.*125,00/)).toBeInTheDocument();
 });
 
 test("muestra Otros gastos por separado de los gastos de bolsillo", async () => {
@@ -341,12 +424,24 @@ test("muestra Otros gastos por separado de los gastos de bolsillo", async () => 
     },
   });
   renderFinance();
-  await screen.findByRole("heading", { name: "CRC", level: 3 });
-  expect(total("Otros gastos")).toHaveTextContent(/^₡\s?3,25$/);
-  expect(total("Gasto directo")).toHaveTextContent(/^₡\s?7,75$/);
+  fireEvent.click(screen.getByRole("tab", { name: "Detalle por categoría" }));
+  await screen.findAllByRole("heading", {
+    name: "Gastos por tipo de movimiento",
+  });
+  const categoryPanel = screen
+    .getAllByRole("heading", { name: "Gastos por tipo de movimiento" })[1]!
+    .closest("section")!;
+  expect(within(categoryPanel).getByRole("table")).toBeInTheDocument();
+  expect(
+    within(categoryPanel).getByRole("row", { name: /Otros gastos/ }),
+  ).toHaveTextContent(/3,25/);
+  expect(
+    within(categoryPanel).getByRole("row", { name: /Gastos directos/ }),
+  ).toHaveTextContent(/7,75/);
 });
 
 async function requestExplanation() {
+  fireEvent.click(screen.getByRole("tab", { name: "Resumen inteligente" }));
   const button = await screen.findByRole("button", {
     name: "Solicitar análisis",
   });
@@ -383,7 +478,10 @@ test("pide la explicación solo con el botón y rotula su origen y fuente", asyn
   expect(insights.requestFinanceInsights).toHaveBeenCalledTimes(1);
   expect(insights.requestFinanceInsights).toHaveBeenCalledWith(
     "synthetic-token",
-    {},
+    expect.objectContaining({
+      from: expect.any(String),
+      to: expect.any(String),
+    }),
   );
   expect(mockAuthorized).toHaveBeenCalledWith(expect.any(Function), {
     safeToRepeat: false,
