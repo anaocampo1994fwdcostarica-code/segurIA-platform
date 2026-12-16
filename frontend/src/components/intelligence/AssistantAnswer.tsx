@@ -76,9 +76,6 @@ export default function AssistantAnswer({
   const related = answer.module?.path.match(/^\/(?!\/)/)
     ? answer.module
     : undefined;
-  const links = (answer.links ?? []).filter((link) =>
-    /^\/(?!\/)/.test(link.path),
-  );
   const local = Boolean(answer.kind);
   const lead = answer.text !== clarification ? answer.text : undefined;
   // Ningún aviso se repite: ni entre sí ni con lo que ya se ve en otra parte.
@@ -104,6 +101,14 @@ export default function AssistantAnswer({
 
   return (
     <div className="assistant-answer">
+      {answer.emergency && (
+        <Alert
+          tone={answer.emergency.urgent ? "error" : "warning"}
+          title={`Emergencias: llame al ${answer.emergency.number}`}
+        >
+          Si hay heridos o peligro inmediato, no espere.
+        </Alert>
+      )}
       {lead && <RichText text={lead} />}
       {answer.status === "provider_error" && (
         <Alert tone="warning" title="Proveedor no disponible">
@@ -173,13 +178,15 @@ export default function AssistantAnswer({
           <Citations citations={citations} target={target} />
         </details>
       )}
-      {links.length > 0 && (
-        <ul aria-label="Pantallas relacionadas">
-          {links.map((link) => (
-            <li key={link.path}>
-              <Link to={link.path}>Ir a {link.label}</Link>
-            </li>
-          ))}
+      {answer.links && answer.links.length > 0 && (
+        <ul className="assistant-links">
+          {answer.links
+            .filter((link) => /^\/(?!\/)/.test(link.path))
+            .map((link) => (
+              <li key={link.path}>
+                <Link to={link.path}>{link.label}</Link>
+              </li>
+            ))}
         </ul>
       )}
       {related && (

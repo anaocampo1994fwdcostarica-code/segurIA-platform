@@ -55,6 +55,7 @@ describe('contrato OpenAPI inicial', () => {
       '/api/ai/conversations',
       '/api/ai/conversations/{conversationId}',
       '/api/ai/conversations/{conversationId}/messages',
+      '/api/ai/emergency-triage',
       '/api/ai/interactions',
       '/api/ai/memory',
       '/api/ai/memory/{memoryId}',
