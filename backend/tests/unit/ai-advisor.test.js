@@ -120,6 +120,36 @@ test('FinancialInsights no envía identificadores y descarta cifras que no const
   expect(blocked).toMatchObject({ status: 'blocked_by_validator', observations: [] });
 });
 
+test('FinancialInsights reemplaza los nombres internos por sus rótulos y guarda la fuente canónica', async () => {
+  mockRun.mockResolvedValueOnce(
+    finished({
+      summary: 'Su totalOutflow en CRC fue 1500 y el outOfPocket también.',
+      observations: [{ statement: 'Los reimbursementsReceived y out_of_pocket constan: 1500.', source: 'por_moneda' }],
+    }),
+  );
+  const reply = await advisor.financialInsights(ctx, {});
+  expect(reply.status).toBe('answered');
+  expect(reply.summary).toBe('Su salida total de dinero en CRC fue 1500 y el gasto de bolsillo también.');
+  expect(reply.observations).toEqual([
+    { statement: 'Los reembolsos recibidos y gasto de bolsillo constan: 1500.', source: 'currencies' },
+  ]);
+  expect(JSON.stringify([reply.summary, reply.observations])).not.toMatch(
+    /totalOutflow|outOfPocket|reimbursementsReceived|out_of_pocket/,
+  );
+});
+
+test('FinancialInsights descarta una explicación con un identificador técnico que no sabe traducir', async () => {
+  mockRun.mockResolvedValueOnce(finished({ summary: 'Revise el campo claimTrackingId: 1500.', observations: [] }));
+  await expect(advisor.financialInsights(ctx, {})).resolves.toMatchObject({
+    status: 'blocked_by_validator',
+    observations: [],
+  });
+  mockRun.mockResolvedValueOnce(
+    finished({ summary: 'Resumen.', observations: [{ statement: 'Vea expense_type: 1500.', source: 'por_mes' }] }),
+  );
+  await expect(advisor.financialInsights(ctx, {})).resolves.toMatchObject({ status: 'blocked_by_validator' });
+});
+
 test('FinancialInsights entrega las métricas aunque el presupuesto esté agotado', async () => {
   mockRun.mockRejectedValueOnce(new AppError(429, 'AI_BUDGET_EXHAUSTED', 'Se agotó el presupuesto'));
   const reply = await advisor.financialInsights(ctx, {});

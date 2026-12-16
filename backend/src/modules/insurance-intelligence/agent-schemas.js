@@ -51,7 +51,7 @@ const OUTPUT_SCHEMAS = Object.freeze({
   claim_assistant: answer,
   financial_insights: z.strictObject({
     summary: text(1000),
-    observations: z.array(z.strictObject({ statement: text(500), source: z.enum(['currencies', 'monthly']) })).max(8),
+    observations: z.array(z.strictObject({ statement: text(500), source: z.enum(['por_moneda', 'por_mes']) })).max(8),
   }),
 });
 
