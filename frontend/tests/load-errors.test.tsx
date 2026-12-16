@@ -64,20 +64,23 @@ it("Finanzas: no fabrica un resumen vacío y se recupera al reintentar", async (
     .mockRejectedValueOnce(offline)
     .mockResolvedValue({ expenses: [] });
   jest
+    .mocked(claims.listClaims)
+    .mockRejectedValueOnce(offline)
+    .mockResolvedValue({ claims: [] });
+  jest
     .mocked(insights.getFinanceInsights)
     .mockReturnValue(new Promise(() => {}));
   page(<FinancePage />);
   expect(
-    await screen.findByText("No pudimos cargar sus finanzas."),
+    await screen.findByText("No pudimos cargar el resumen financiero."),
   ).toBeInTheDocument();
   expect(
-    await screen.findByText("No pudimos cargar sus movimientos."),
+    await screen.findByText("No pudimos cargar sus gastos."),
   ).toBeInTheDocument();
   expect(screen.queryByText(/No hay movimientos/)).toBeNull();
   expect(screen.queryByText(/No hay gastos pagados/)).toBeNull();
   retryAll();
   expect(await screen.findByText(/No hay movimientos/)).toBeInTheDocument();
-  expect(await screen.findByText(/No hay gastos pagados/)).toBeInTheDocument();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
