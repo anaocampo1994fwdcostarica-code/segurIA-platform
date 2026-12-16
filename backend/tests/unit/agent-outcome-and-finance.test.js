@@ -112,9 +112,9 @@ test('las herramientas financieras entregan al modelo rótulos en español, sin 
   expect(text).not.toMatch(
     /totalOutflow|premiums|outOfPocket|reimbursementsReceived|out_of_pocket|categories|currencies|monthly|"premium"/,
   );
-  expect(shown.por_moneda[0]['gasto de bolsillo']).toBe('50.00');
-  expect(shown.por_moneda[0]['salida total de dinero']).toBe('100.00');
-  expect(shown.por_mes[0]['por categoría']).toEqual({ primas: '40.00', 'gasto de bolsillo': '50.00' });
+  expect(shown.por_moneda[0]['gastos directos']).toBe('₡50,00');
+  expect(shown.por_moneda[0]['salida total de dinero']).toBe('₡100,00');
+  expect(shown.por_mes[0]['por categoría']).toEqual({ primas: '₡40,00', 'gastos directos': '₡50,00' });
   // La salida de la herramienta cumple su propio contrato.
   expect(getTool('obtener_indicadores').output.safeParse(shown).success).toBe(true);
 });

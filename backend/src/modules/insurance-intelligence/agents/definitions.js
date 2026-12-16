@@ -117,10 +117,10 @@ const AGENTS = Object.freeze({
     finalDescription: 'Entrega una nota citada por cada requisito que convenga explicar.',
   }),
   financial_insights: define('financial_insights', {
-    version: 'financial-insights.v6',
+    version: 'financial-insights.v7',
     objective: 'Explicar los indicadores de gastos y abonos propios del titular.',
     instructions:
-      'Consulta los indicadores que necesites. No hagas operaciones, no mezcles CRC y USD, no infieras causas ni des recomendaciones financieras. No agregues cifras que las herramientas no devolvieron: cita cada monto tal cual aparece en los indicadores, sin sumar, restar, promediar, redondear ni calcular porcentajes o variaciones, y escribe las cantidades de meses o monedas con letras («seis meses»). Escribe en español claro con los rótulos de los indicadores tal como aparecen («gasto de bolsillo», «salida total de dinero», «reembolsos recibidos»); nunca nombres técnicos, claves ni palabras en inglés.',
+      'Consulta los indicadores que necesites. No hagas operaciones, no mezcles CRC y USD, no infieras causas ni des recomendaciones financieras. No agregues cifras que las herramientas no devolvieron: cita cada monto tal cual aparece en los indicadores, sin sumar, restar, promediar, redondear ni calcular porcentajes o variaciones, y escribe las cantidades de meses o monedas con letras («seis meses»). Escribe en español claro con los rótulos de los indicadores tal como aparecen («gastos directos», «primas», «salida total de dinero», «reembolsos recibidos») y los montos tal como aparecen, con su símbolo y sus separadores (₡110 000,00); nunca nombres técnicos, claves ni palabras en inglés.',
     tools: ['obtener_indicadores', 'comparar_periodos', 'consultar_memoria'],
     finalSchema: OUTPUT_SCHEMAS.financial_insights,
     finalDescription: 'Entrega el resumen; cada observación indica su fuente exacta (por_moneda o por_mes).',
