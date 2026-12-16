@@ -11,6 +11,7 @@ const memory = require('./agent-memory.service');
 const { DISCLAIMER } = require('./answer.service');
 const { execute } = require('./agents/execute');
 const { answerFromData } = require('./chat-answers');
+const playbook = require('./assistance-playbook.service');
 const { hintFor, routeQuestion } = require('./agents/routing');
 const { redact } = require('./text-safety');
 const { requestsPrivateDisclosure } = require('./safety-intents');
@@ -184,6 +185,17 @@ async function exchange(ctx, conversation, message) {
   const { id } = conversation;
   const version = await policies.getOwnVersion(ctx, conversation.policyId, conversation.policyVersionId);
   let previous = await history(id);
+  const policyVersion = { id: version.versionId, versionNumber: version.versionNumber };
+  // Emergencias primero: antes del límite de la conversación, del filtro médico y de lo social.
+  // Sin modelo, sin consentimiento y sin cuota (ADR 0041).
+  const emergency = await playbook.answer(ctx, message, {
+    policyId: conversation.policyId,
+    policyVersionId: conversation.policyVersionId,
+  });
+  if (emergency) {
+    await saveExchange(ctx, conversation, message, emergency.reply, emergency.interactionId);
+    return { ...emergency.reply, policyVersion };
+  }
   if (previous.length >= MAX_MESSAGES)
     throw new AppError(409, 'CONVERSATION_FULL', 'La conversación alcanzó su límite; cree una nueva');
   const local = classifyLocalMessage(message);

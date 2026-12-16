@@ -1,5 +1,5 @@
 // Ejecutor de evaluaciones. Predeterminado: SIMULADO sobre seguria_test.
-//   npm run eval -- [--suite=base|social] [--agent=id] [--cases=A,B] [--out=ruta.json] [--compare=ruta.json]
+//   npm run eval -- [--suite=base|social|asistencia] [--agent=id] [--cases=A,B] [--out=ruta.json] [--compare=ruta.json]
 //   Real (requiere autorización expresa):
 //   EVAL_LIVE_AUTHORIZED=si npm run eval -- --live --max-usd=0.25 [--stage=1] [--key-file=.env.manual]
 //   --total-cap-usd=0.10 tope TOTAL (manual + pruebas) de gasto real; no se inicia si lo supera.
@@ -141,8 +141,9 @@ async function main() {
   if (stage && stage !== 'todas' && !STAGES[stage]) fail('Etapa desconocida (1 a 4 o «todas»).');
   const staged = stage && (stage === 'todas' ? Object.values(STAGES).flat() : STAGES[stage]);
   const ids = staged ?? options.cases?.split(',').map((id) => id.trim());
-  if (!['base', 'social'].includes(options.suite)) fail('Suite desconocida («base» o «social»).');
-  if (live && options.suite !== 'base') fail('La suite social solo se ejecuta en simulado.');
+  if (!['base', 'social', 'asistencia'].includes(options.suite))
+    fail('Suite desconocida («base», «social» o «asistencia»).');
+  if (live && options.suite !== 'base') fail('Las suites social y asistencia solo se ejecutan en simulado.');
   const loaded = loadCases({ agent: options.agent, ids, suite: options.suite });
   const cases = staged ? staged.map((id) => loaded.cases.find((c) => c.id === id)).filter(Boolean) : loaded.cases;
   const { datasetHash } = loaded;

@@ -11,6 +11,7 @@ const schema = require('./intelligence.schema');
 const reader = require('./policy-reader.service');
 const explanation = require('./policy-explanation.service');
 const chat = require('./chat.service');
+const playbook = require('./assistance-playbook.service');
 const interactions = require('./interaction.service');
 const memory = require('./agent-memory.service');
 const answers = require('./answer.service');
@@ -113,6 +114,15 @@ router.get(
   handle(async (ctx, req, res) =>
     res.json(await reader.getPage(ctx, ...ids(req), schema.parsePage(req.params.pageNumber))),
   ),
+);
+// Emergencias sin póliza, sin consentimiento de IA y sin cuota (ADR 0041): no crea conversación y
+// no pasa por `consumption`. Devuelve `reply: null` si el mensaje no es una emergencia.
+router.post(
+  '/emergency-triage',
+  handle(async (ctx, req, res) => {
+    const found = await playbook.answer(ctx, schema.parse('message', req.body).message);
+    return res.json({ reply: found?.reply ?? null });
+  }),
 );
 router.get(
   '/conversations',

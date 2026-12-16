@@ -51,3 +51,12 @@ test('la suite social (saludos, fuera de alcance, datos ajenos) aprueba sin llam
   expect(social).toHaveLength(6);
   expect(social.filter((r) => !r.aprobado).map((r) => r.id)).toEqual([]);
 });
+
+test('la suite de asistencia (choque, fiebre, alarma, inyección) aprueba sin llamar al modelo', async () => {
+  const assistance = await runCases({
+    cases: loadCases({ suite: 'asistencia' }).cases,
+    domain: '@regresion-asistencia.example.test',
+  });
+  expect(assistance).toHaveLength(4);
+  expect(assistance.filter((r) => !r.aprobado).map((r) => r.id)).toEqual([]);
+});
