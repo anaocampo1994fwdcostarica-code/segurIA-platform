@@ -38,6 +38,14 @@ const fields = z
     notes: z.string().max(1000).optional().or(z.literal('')),
   })
   .strict();
+// Vincular una póliza con una aseguradora es una decisión explícita del titular: sin consentimiento no hay vínculo.
+const policyInsurerLink = z
+  .object({
+    insurerOrganizationId: z.string().uuid(),
+    insuranceProductId: z.string().uuid(),
+    consent: z.literal(true),
+  })
+  .strict();
 function parseCreate(body) {
   const parsed = fields.safeParse(body);
   if (!parsed.success) return { success: false };
@@ -184,4 +192,5 @@ module.exports = {
   parseCreate,
   parseVersion,
   policyMetadata,
+  policyInsurerLink,
 };
