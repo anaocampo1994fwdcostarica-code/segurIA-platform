@@ -175,6 +175,43 @@ test("límite en dinero: muestra el monto y no la barra; sin porcentaje no lo in
   expect(within(card).getByText(/página 4/)).toBeInTheDocument();
 });
 
+test("sin límite propio: muestra la primera condición del documento y no «No consta»", async () => {
+  jest.mocked(ai.getBenefitOverview).mockResolvedValue({
+    ...overview,
+    benefits: [
+      {
+        ...overview.benefits[1],
+        key: "cirugia-p4",
+        name: "Cirugía",
+        limit: null,
+        conditions: [
+          "Incluye: Honorarios de cirujano y anestesiólogo",
+          "Autorización previa para cirugía programada.",
+        ],
+      },
+      {
+        ...overview.benefits[1],
+        key: "sin-datos-p4",
+        name: "Beneficio sin datos",
+        limit: null,
+        conditions: ["Incluye: Algo que el documento solo describe"],
+      },
+    ],
+  });
+  renderPage();
+  const surgery = (await screen.findByText("Cirugía")).closest("article")!;
+  expect(within(surgery).getByText("Condición")).toBeInTheDocument();
+  expect(
+    within(surgery).getByText("Autorización previa para cirugía programada."),
+  ).toBeInTheDocument();
+  expect(within(surgery).queryByText(/Honorarios/)).not.toBeInTheDocument();
+  // Sin ninguna condición propia, lo que no consta se dice tal cual.
+  const empty = screen.getByText("Beneficio sin datos").closest("article")!;
+  expect(
+    within(empty).getByText("No consta en el documento"),
+  ).toBeInTheDocument();
+});
+
 test("indicadores calculados con los beneficios leídos y abre las condiciones", async () => {
   jest.mocked(ai.getBenefitOverview).mockResolvedValue(overview);
   renderPage();
