@@ -104,6 +104,27 @@ const PROVIDERS = [
   },
 ];
 
+// Central de asistencia 24/7 FICTICIA: es el contacto «verificado» que SeguroChat muestra en «tuve un choque».
+// El rol contiene «asistencia» y «siniestros», que es lo que busca el triage. El número es inventado.
+const CENTER = {
+  key: 'asistencia',
+  name: 'Central de Asistencia SegurVida 24/7 (ficticia)',
+  category: 'Asistencia',
+  specialty: 'Asistencia y siniestros 24/7 (ficticio)',
+  services: ['Reporte de siniestros (ficticio)', 'Orientación en carretera (ficticia)'],
+  place: { province: 'San José', canton: 'San José', district: 'Carmen', codes: ['1', '101', '10101'] },
+  address: 'Central ficticia, sin atención presencial',
+  hours: 'Las 24 horas, todos los días (ficticio)',
+  paymentMode: 'unknown',
+  appointmentRequired: false,
+  source: 'SegurIA · directorio de demostración v1 · número FICTICIO, no es una línea real',
+  contact: {
+    name: 'Central de asistencia 24/7 (ficticia)',
+    role: 'Asistencia y siniestros 24/7 (ficticio)',
+    phone: '+50655500199',
+  },
+};
+
 function details(provider) {
   const [provinceCode, cantonCode, districtCode] = provider.place.codes;
   return {
@@ -118,7 +139,7 @@ function details(provider) {
   };
 }
 
-function statements() {
+function statements(list = [...PROVIDERS, CENTER]) {
   const out = [];
   // Si falta la organización o el verificador, se aborta: sin esto el INSERT … SELECT no insertaría nada en silencio.
   out.push(`DO $$ BEGIN
@@ -127,7 +148,8 @@ function statements() {
     RAISE EXCEPTION 'Falta la organización activa ${ORGANIZATION_LEGAL_ID} o el usuario verificador; no se insertó nada';
   END IF;
 END $$`);
-  for (const provider of PROVIDERS) {
+  for (const provider of list) {
+    const source = provider.source ?? SOURCE;
     const { province, canton, district } = provider.place;
     const location = `${district}, ${canton}, ${province}`;
     out.push(`INSERT INTO assistance_providers
@@ -135,7 +157,7 @@ END $$`);
    source_updated_at, verified_at, verified_by_user_id, effective_from, effective_until, visibility, status, policy_type, details)
 SELECT ${literal(id(provider.key))}, o.id, 'synthetic', ${literal(provider.name)}, ${literal(provider.category)},
   ${literal(provider.specialty)}, ${literal(JSON.stringify(provider.services))}::jsonb, ${literal(location)}, ${literal(province)},
-  ${literal(SOURCE)}, '2026-12-15', '2026-12-15T12:00:00Z', u.id, '2026-01-01', '2030-12-31', 'insured', 'active', 'medical',
+  ${literal(source)}, '2026-12-15', '2026-12-15T12:00:00Z', u.id, '2026-01-01', '2030-12-31', 'insured', 'active', 'medical',
   ${literal(JSON.stringify(details(provider)))}::jsonb
 FROM organizations o, users u
 WHERE o.legal_id = ${literal(ORGANIZATION_LEGAL_ID)} AND u.email = ${literal(VERIFIER_EMAIL)}
@@ -145,7 +167,7 @@ ON CONFLICT DO NOTHING`);
    verified_by_user_id, is_active)
 SELECT ${literal(id(`${provider.key}:contact`))}, p.id, p.organization_id, p.data_origin, ${literal(provider.contact.name)},
   ${literal(provider.contact.role)}, ${literal(provider.contact.phone)}, ${literal(`directorio.${provider.key}@example.test`)},
-  ${literal(SOURCE)}, '2026-12-15', '2026-12-15T12:00:00Z', p.verified_by_user_id, true
+  ${literal(source)}, '2026-12-15', '2026-12-15T12:00:00Z', p.verified_by_user_id, true
 FROM assistance_providers p
 WHERE p.id = ${literal(id(provider.key))}
 ON CONFLICT DO NOTHING`);
@@ -153,13 +175,14 @@ ON CONFLICT DO NOTHING`);
   return out;
 }
 
-function render() {
-  const body = statements()
+function render({ only } = {}) {
+  const body = statements(only === 'asistencia' ? [CENTER] : undefined)
     .map((sql) => `${sql};`)
     .join('\n');
-  return `-- Red de atención SINTÉTICA de SegurVida Costa Rica S.A. (ficticia). Sin convenios ni datos reales. Revisar antes de ejecutar.\nBEGIN;\nSET LOCAL search_path = seguria;\n${body}\nCOMMIT;\n`;
+  return `-- Red de atención SINTÉTICA de SegurVida Costa Rica S.A. (ficticia). Sin convenios ni datos reales. Revisar antes de ejecutar.${only === 'asistencia' ? '\n-- Solo la central de asistencia 24/7 FICTICIA (el resto ya se ejecutó).' : ''}\nBEGIN;\nSET LOCAL search_path = seguria;\n${body}\nCOMMIT;\n`;
 }
 
-if (require.main === module) process.stdout.write(render());
+if (require.main === module)
+  process.stdout.write(render({ only: process.argv.includes('--solo=asistencia') ? 'asistencia' : undefined }));
 
-module.exports = { PROVIDERS, render, statements };
+module.exports = { CENTER, PROVIDERS, render, statements };
