@@ -161,11 +161,14 @@ const rootsOf = (value) =>
     .filter((word) => word.length > 2)
     .map((word) => word.slice(0, 6));
 
+// Palabras de encabezado de una fila de sumas: «Máximo por hospitalización» nombra a Hospitalización.
+const LIMIT_WORDS = new Set(['maximo', 'limite', 'suma', 'sublim', 'tope', 'por']);
+
 /** Fila «Beneficio ⇥ ₡ …» de la tabla de sumas: empieza como el beneficio y nombra lo mismo. */
 function limitRow(rows, name) {
   const wanted = rootsOf(name);
   return rows.find((row) => {
-    const own = rootsOf(row.label);
+    const own = rootsOf(row.label).filter((root) => !LIMIT_WORDS.has(root));
     // Un límite para el extranjero no es el límite local del beneficio.
     const abroad = /extranjero|internacional/.test(row.label) && !/extranjero|internacional/.test(plain(name));
     return !abroad && own[0] === wanted[0] && wanted.every((root) => own.includes(root)) && /₡\s?\d/.test(row.value);
@@ -191,6 +194,61 @@ function withPlanLimit(item, rows) {
 }
 
 const complement = (percent) => (percent >= 0 && percent <= 100 ? 100 - percent : null);
+
+const PERCENT = /(\d{1,3})\s*%/;
+const ABROAD = /extranjero|internacional/;
+const OUT_OF_NETWORK = /fuera de (?:la )?red/;
+// Palabras de la fila que no nombran al beneficio: «Coaseguro hospitalario en red» nombra a Hospitalización.
+const COST_WORDS = new Set(['coaseg', 'copago', 'deduci']);
+
+/**
+ * Cobertura derivada de las filas «Concepto ⇥ N % de coaseguro» de la tabla de participación que nombran al
+ * beneficio. Solo con un coaseguro en la red (o general): una fila «fuera de red» sola, o de otro ámbito
+ * (internacional), no es la cobertura del beneficio. Siempre rotulada como derivada, con las filas que cita.
+ */
+function costSharing(item, rows) {
+  const [head] = rootsOf(item.name);
+  if (!head) return null;
+  const abroadName = ABROAD.test(plain(item.name));
+  const matches = rows.filter((row) => {
+    const percent = PERCENT.exec(row.value)?.[1];
+    return (
+      percent !== undefined &&
+      // La fila debe EMPEZAR nombrando al beneficio: «Medicamentos ambulatorios» no es «Ambulancia terrestre».
+      rootsOf(row.label).filter((root) => !COST_WORDS.has(root))[0] === head &&
+      (abroadName || !ABROAD.test(row.label)) &&
+      /coaseguro|a cargo del asegurado/.test(plain(`${row.label} ${row.value}`))
+    );
+  });
+  const inside = matches.find((row) => !OUT_OF_NETWORK.test(row.label));
+  if (!inside) return null;
+  const outside = matches.find((row) => OUT_OF_NETWORK.test(row.label));
+  const percent = complement(Number(PERCENT.exec(inside.value)[1]));
+  if (percent === null) return null;
+  const outPercent = outside ? complement(Number(PERCENT.exec(outside.value)[1])) : null;
+  const sources = [inside, outside].filter(Boolean).map(({ page, quote }) => ({ page, quote }));
+  if (outPercent !== null)
+    return {
+      coverage: {
+        kind: 'policy_coinsurance',
+        percent,
+        outOfNetworkPercent: outPercent,
+        page: inside.page,
+        label: 'según el coaseguro de su póliza',
+      },
+      sources,
+    };
+  const inNetwork = /\ben red\b/.test(inside.label) ? ' en la red' : '';
+  const afterDeductible = /despues del deducible/.test(plain(inside.value)) ? ', después del deducible' : '';
+  return {
+    coverage: {
+      kind: 'benefit_coinsurance',
+      percent,
+      label: `según el coaseguro indicado para este beneficio${inNetwork}${afterDeductible}`,
+    },
+    sources,
+  };
+}
 
 /** Porcentaje de cobertura: el propio del beneficio o, rotulado como tal, el derivado del coaseguro. */
 function coverageOf(item, policy) {
@@ -231,7 +289,9 @@ function buildBenefitOverview(pages, version = {}) {
   const benefits = readBenefits(pages)
     .filter((item) => item.quoteVerified)
     .map((item) => ({ item, plan: item.describes ? withPlanLimit(item, rows) : null }))
-    .map(({ item, plan }) => ({
+    // Las tablas «Incluye» no traen cobertura propia: sale del coaseguro de la tabla de participación.
+    .map(({ item, plan }) => ({ item, plan, sharing: plan ? costSharing(item, rows) : null }))
+    .map(({ item, plan, sharing }) => ({
       key: `${slug(item.name)}-p${item.page}`,
       name: item.name,
       page: item.page,
@@ -240,8 +300,8 @@ function buildBenefitOverview(pages, version = {}) {
       limit: plan ? plan.limit : parseLimit(item.limitText),
       conditions: plan ? plan.conditions : item.conditions,
       // Citas adicionales del límite cuando viene de otra tabla.
-      ...(plan && { extraSources: plan.extra }),
-      coverage: plan ? null : coverageOf(item, policy),
+      ...(plan && { extraSources: [...plan.extra, ...(sharing?.sources ?? [])] }),
+      coverage: plan ? (sharing?.coverage ?? null) : coverageOf(item, policy),
       quote: flat(item.quotes.join(' ')),
       quoteVerified: true,
     }))
