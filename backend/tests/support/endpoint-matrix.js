@@ -125,6 +125,8 @@ const MATRIX = Object.fromEntries([
     'POST /api/policies',
     'GET /api/policies/:policyId',
     'PATCH /api/policies/:policyId/metadata',
+    'PUT /api/policies/:policyId/insurer',
+    'DELETE /api/policies/:policyId/insurer',
     'GET /api/policies/:policyId/benefits/:benefitId/usages',
     'POST /api/policies/:policyId/benefits/:benefitId/usages',
     'PATCH /api/policies/:policyId/benefits/:benefitId/usages/:usageId',
