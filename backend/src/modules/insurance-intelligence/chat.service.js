@@ -169,8 +169,8 @@ function routeOf(outcome, question) {
 
 /** Respuesta local: sin modelo, sin cuota y sin citas. `kind` la identifica ante la interfaz. */
 const localReply = (kind, text) => ({
-  // Solo lo social cuenta como respondido; rechazos y temas ajenos no tienen respaldo en la póliza.
-  status: kind === 'social' ? 'answered' : 'insufficient_info',
+  // Lo social y el aviso del 911 cuentan como respondidos; rechazos y temas ajenos no tienen respaldo en la póliza.
+  status: kind === 'social' || kind === 'emergency' ? 'answered' : 'insufficient_info',
   mode: 'none',
   route: 'general',
   kind,

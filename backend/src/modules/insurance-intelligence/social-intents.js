@@ -33,7 +33,42 @@ const OFF_TOPIC =
 const MEDICAL_ADVICE =
   /\b(?:que enfermedad tengo|que tengo si me duele|que medicina|que medicamento|me duele|tengo sintomas|diagnostic(?:o|ame|ar)|receteme|que me recomienda tomar)\b/;
 
+// Triage mínimo de emergencias (ADR 0041): el 911 va ANTES de cualquier otro filtro, incluido el de consejo
+// médico. Solo situaciones agudas en primera persona o presente; las preguntas de póliza sobre
+// emergencias («¿cubre un infarto?») no lo activan. No diagnostica ni indica qué hacer clínicamente.
+const IMMEDIATE_WORDS =
+  /\b(?:ahora|ya|urgente|en este momento|ayuda|socorro|auxilio|ambulancia|no responde|no despierta)\b/;
+const POLICY_QUESTION =
+  /\b(?:cubre|cubren|cubierto|cubrir|cubriria|cobertura|reembols\w*|deducible|copago|coaseguro|poliza|plazo|documentos?|requisitos?|cuanto pag\w*)\b/;
+const SELF_HARM =
+  /\bquitarme la vida\b|\bme quiero (?:matar|morir)\b|\bquiero (?:morir|morirme|matarme|suicidarme|acabar con mi vida)\b|\bsuicid\w+/;
+const ACUTE = [
+  /\bme duele (?:mucho )?(?:el )?pecho\b|\bdolor\b.{0,20}\bpecho\b/,
+  /\bno (?:puedo|logro|consigo) respirar\b|\bme falta el aire\b|\bdificultad (?:para|al) respirar\b|\bsin aire\b/,
+  /\b(?:estoy|esta|se esta|me estoy)\s+(?:ahogando|atragantando)\b|\batragant\w+/,
+  /\b(?:se |me )?desmay\w+/,
+  /\bperdio el conocimiento\b|\bperdi el conocimiento\b|\binconsciente\b|\bno (?:despierta|responde|reacciona)\b/,
+  /\bconvulsion\w*|\bconvulsiona\w*/,
+  /\bno (?:deja|para) de sangrar\b|\bsangrando\b|\bhemorragia\b|\bmucha sangre\b|\bsangrado (?:abundante|fuerte)\b/,
+  /\b(?:creo que|parece|esta|estoy|le esta|me esta|le dio|me dio|tiene|tengo|sufre)\b.{0,25}\b(?:infarto|derrame|sobredosis|ataque (?:al corazon|cardiaco)|envenen\w+|intoxic\w+)/,
+  /\baccidente (?:grave|serio)\b|\bme (?:atropellaron|chocaron)\b|\bestoy herid[oa]\b/,
+  /\btengo una emergencia\b|\bes una emergencia\b|\bnecesito (?:una )?ambulancia\b|\bllam\w+ al 911\b|\bayuda urgente\b|\bnecesito ayuda (?:ahora|ya|urgente)\b/,
+];
+
+function emergencyReply(text) {
+  if (text.length > 600) return null;
+  const selfHarm = SELF_HARM.test(text);
+  if (!selfHarm && !ACUTE.some((pattern) => pattern.test(text))) return null;
+  // Una consulta de póliza sin señal de inmediatez no es una emergencia.
+  if (POLICY_QUESTION.test(text) && !IMMEDIATE_WORDS.test(text)) return null;
+  return { kind: 'emergency', text: selfHarm ? MESSAGES.self_harm : MESSAGES.emergency };
+}
+
 const MESSAGES = {
+  emergency:
+    'Si usted o alguien cerca está en peligro, llame ahora al 911 (Costa Rica) o acuda al servicio de emergencias más cercano. No puedo dar indicaciones clínicas y SegurIA no despacha asistencia. Cuando la situación esté controlada, avise a su aseguradora y conserve facturas y documentos; entonces puedo ayudarle a revisar su póliza.',
+  self_harm:
+    'Lamento que esté pasando por esto. Su seguridad es lo primero: llame ahora al 911 o acuda al servicio de emergencias más cercano y, si puede, pida a una persona de confianza que esté con usted. No puedo ofrecer atención clínica ni sustituir a un profesional, y SegurIA no despacha asistencia.',
   capabilities:
     'Puedo ayudarle a comprender su póliza: qué cubre y qué no cubre, cuánto debería pagar usted de deducible o copago y qué documentos se piden para un reembolso. Mis respuestas se basan en las cláusulas de su póliza y no sustituyen la decisión de su aseguradora. Puede empezar con «¿Qué cubre mi seguro?».',
   farewell: 'Con gusto. Que tenga un excelente día; cuando lo necesite, aquí estaré para ayudarle con su seguro.',
@@ -58,11 +93,14 @@ function greeting(text) {
 }
 
 /**
- * @returns {{ kind: 'social' | 'out_of_scope', text: string } | null} respuesta local o null si el
+ * @returns {{ kind: 'emergency' | 'social' | 'out_of_scope', text: string } | null} respuesta local o null si el
  * mensaje debe pasar al motor de agentes.
  */
 function classifyLocalMessage(message) {
   const text = plain(message);
+  // El 911 va primero: antes del límite de longitud y de los filtros de consejo médico y tema ajeno.
+  const emergency = emergencyReply(text);
+  if (emergency) return emergency;
   if (!text || text.length > 120) return null;
   const rest = text.replace(GREETING_PREFIX, '').replace(FILLER, '').replace(ADDRESSEE, '').trim();
   if (!rest) return { kind: 'social', text: greeting(text) };
