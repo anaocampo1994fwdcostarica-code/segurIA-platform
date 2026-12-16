@@ -3,7 +3,8 @@ import { Link } from "react-router-dom";
 import { useAuth } from "../../auth/useAuth";
 import { ROLE_LABELS } from "../../auth/roleHome";
 import { SECURITY_SECTION_PATH } from "../../components/auth/securitySection";
-import { Card } from "../../components/design-system";
+import { Card, ScreenHeader } from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import LoadState from "../../components/intelligence/LoadState";
 import ProfileForm from "../../components/profile/ProfileForm";
 import { useResource } from "../../hooks/useResource";
@@ -16,8 +17,12 @@ export default function ProfilePage() {
   const profile = resource.data?.profile;
   return (
     <div className="private-portal">
+      <ScreenHeader
+        title="Mi cuenta"
+        description="Actualice su nombre y sus preferencias de correo."
+        icon={<Icon name="profile" />}
+      />
       <Card>
-        <h1>Mi perfil</h1>
         <p>
           Puede actualizar su nombre y las preferencias de correo disponibles.
           El correo y el rol no se modifican desde esta página.

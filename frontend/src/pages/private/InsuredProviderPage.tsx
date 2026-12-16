@@ -1,6 +1,12 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card } from "../../components/design-system";
+import {
+  Alert,
+  Button,
+  Card,
+  ScreenHeader,
+} from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import LoadState from "../../components/intelligence/LoadState";
 import { useResource } from "../../hooks/useResource";
 import * as insurance from "../../services/insuranceService";
@@ -168,14 +174,11 @@ export default function InsuredProviderPage() {
 
   return (
     <div className="phase-page dashboard-page provider-network">
-      <header>
-        <h1>Red de atención</h1>
-        <p>
-          Encuentre médicos, especialistas, clínicas y hospitales relacionados
-          con su seguro. Consulte sus servicios, ubicación, modalidades de pago
-          y medios de contacto.
-        </p>
-      </header>
+      <ScreenHeader
+        title="Red de atención"
+        description="Encuentre proveedores, servicios, ubicaciones y medios de contacto relacionados con su seguro."
+        icon={<Icon name="providers" />}
+      />
       <Card className="provider-network__policy">
         <span>MI SEGURO MÉDICO</span>
         <h2>

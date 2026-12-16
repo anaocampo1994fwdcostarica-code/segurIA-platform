@@ -8,12 +8,14 @@ import {
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
+  ScreenHeader,
   Button,
   Card,
   FormField,
   Spinner,
 } from "../../components/design-system";
 import LoadState from "../../components/intelligence/LoadState";
+import Icon from "../../components/private/Icon";
 import PdfFilePicker from "../../components/pdf/PdfFilePicker";
 import PdfViewer from "../../components/pdf/PdfViewer";
 import { useAuth } from "../../auth/useAuth";
@@ -45,10 +47,11 @@ export function PoliciesPage() {
   // Quien llega desde «Ver mis pólizas» espera ver la lista, no solo el formulario de carga.
   const showList = useLocation().hash === `#${POLICY_LIST_ID}`;
   useEffect(() => {
-    if (showList)
-      document
-        .getElementById(POLICY_LIST_ID)
-        ?.scrollIntoView?.({ block: "start" });
+    if (showList) {
+      const list = document.getElementById(POLICY_LIST_ID);
+      list?.scrollIntoView?.({ block: "start" });
+      list?.focus({ preventScroll: true });
+    }
   }, [showList]);
   const policiesResource = useResource(
     loadPolicies,
@@ -166,16 +169,11 @@ export function PoliciesPage() {
   }
   return (
     <div className="insurance-page">
-      <header className="insurance-page__heading">
-        <div>
-          <h1>Analizar mi póliza</h1>
-          <p>
-            {
-              "Conozca qué cubre su seguro, cuáles son sus beneficios, cuánto debe pagar y qué condiciones debe cumplir para utilizarlo."
-            }
-          </p>
-        </div>
-      </header>
+      <ScreenHeader
+        title="Analizar mi póliza"
+        description="Conozca qué cubre su seguro, sus beneficios, costos y condiciones."
+        icon={<Icon name="policy" />}
+      />
       {error && <Alert tone="error">{error}</Alert>}
       <Card>
         <h2>Cargue el documento de su póliza</h2>
@@ -220,10 +218,15 @@ export function PoliciesPage() {
           condiciones; procedimientos para utilizar el seguro.
         </p>
       </Card>
-      <details id={POLICY_LIST_ID} open={showList}>
-        <summary>Consultar análisis anteriores</summary>
+      <details
+        id={POLICY_LIST_ID}
+        open={showList}
+        tabIndex={-1}
+        className={showList ? "policy-list--first" : undefined}
+      >
+        <summary>Mis pólizas</summary>
         <section aria-labelledby="policy-list-title">
-          <h2 id="policy-list-title">Análisis anteriores</h2>
+          <h2 id="policy-list-title">Mis pólizas</h2>
           {(policiesResource.error || !policies) && (
             <LoadState
               error={policiesResource.error}

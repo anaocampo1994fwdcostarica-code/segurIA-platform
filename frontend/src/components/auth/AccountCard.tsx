@@ -31,9 +31,9 @@ export default function AccountCard({
   return (
     <Card className="auth-card auth-card--consolidated auth-account">
       <div className="auth-card__heading">
-        <h1>
+        <h2>
           {name ? `Le damos la bienvenida, ${name}` : "Le damos la bienvenida"}
-        </h1>
+        </h2>
         <p className="auth-lead">Esta es la información de su cuenta.</p>
       </div>
       {loading && (

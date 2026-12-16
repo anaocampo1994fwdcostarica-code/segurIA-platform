@@ -403,7 +403,7 @@ describe("lista de pólizas desde el inicio (#mis-polizas)", () => {
     );
   const details = () =>
     screen
-      .getByText("Consultar análisis anteriores")
+      .getByText("Mis pólizas", { selector: "summary" })
       .closest("details") as HTMLDetailsElement;
 
   test("con el ancla, la lista llega abierta y con su identificador", async () => {
@@ -416,6 +416,8 @@ describe("lista de pólizas desde el inicio (#mis-polizas)", () => {
     ).toBeVisible();
     expect(details()).toHaveAttribute("id", "mis-polizas");
     expect(details().open).toBe(true);
+    expect(details()).toHaveFocus();
+    expect(details()).toHaveClass("policy-list--first");
   });
 
   test("sin el ancla, la lista sigue plegada como antes", async () => {
@@ -423,7 +425,7 @@ describe("lista de pólizas desde el inicio (#mis-polizas)", () => {
       .mocked(insurance.listPolicies)
       .mockResolvedValue({ policies: [policy] });
     renderAt("/asegurado/polizas");
-    await screen.findByText("Consultar análisis anteriores");
+    await screen.findByText("Mis pólizas", { selector: "summary" });
     expect(details().open).toBe(false);
   });
 });

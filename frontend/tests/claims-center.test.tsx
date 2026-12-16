@@ -256,22 +256,11 @@ describe("indicadores y lista", () => {
     }
   });
 
-  test("muestra una línea por moneda y «2 de 4» sin sumar CRC con USD", async () => {
+  test("muestra el aviso sin duplicar los indicadores del inicio", async () => {
     renderPage();
-    const list = await screen.findByRole("list", {
-      name: "Indicadores de sus reembolsos",
-    });
-    expect(within(list).getByText("Total solicitado")).toBeInTheDocument();
-    expect(await within(list).findByText(/108\s?000,00/)).toBeInTheDocument();
     expect(
-      within(list).getAllByText(/USD\s?100,00/, { selector: "strong" }),
-    ).toHaveLength(2);
-    expect(within(list).getByText("2 de 4")).toBeInTheDocument();
-    expect(
-      within(list).getByText(
-        "No incluye montos ya aprobados pendientes de pago",
-      ),
-    ).toBeInTheDocument();
+      screen.queryByRole("list", { name: "Indicadores de sus reembolsos" }),
+    ).toBeNull();
     expect(
       screen.getByText(/SegurIA no tramita ni aprueba reembolsos/),
     ).toBeInTheDocument();
@@ -291,14 +280,12 @@ describe("indicadores y lista", () => {
     expect(within(paid).getByText("12/01/2026")).toBeInTheDocument();
   });
 
-  test("sin reembolsos: ₡0,00, «0 de 0» y mensaje para crear el primero", async () => {
+  test("sin reembolsos muestra el mensaje para crear el primero", async () => {
     jest.mocked(claims.listClaims).mockResolvedValue({ claims: [] });
     jest.mocked(claims.getClaimsSummary).mockResolvedValue({
       summary: { totalCount: 0, paidCount: 0, openCount: 0, byCurrency: [] },
     });
     renderPage();
-    expect(await screen.findByText("0 de 0")).toBeInTheDocument();
-    expect(screen.getAllByText(/₡\s?0,00/).length).toBeGreaterThan(0);
     expect(
       await screen.findByText(
         /Pulse «Registrar reembolso» para anotar el primero/,
@@ -315,9 +302,10 @@ describe("indicadores y lista", () => {
     expect(
       await screen.findByText("No hay reembolsos con esos filtros."),
     ).toBeInTheDocument();
-    expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
-      group: "paid",
-    });
+    expect(claims.listClaims).toHaveBeenLastCalledWith(
+      "synthetic-token",
+      expect.objectContaining({ group: "paid" }),
+    );
     jest
       .mocked(claims.listClaims)
       .mockResolvedValue({ claims: [claimFixture()] });
@@ -335,9 +323,10 @@ describe("indicadores y lista", () => {
       "RE-2026",
     );
     await waitFor(() =>
-      expect(claims.listClaims).toHaveBeenLastCalledWith("synthetic-token", {
-        q: "RE-2026",
-      }),
+      expect(claims.listClaims).toHaveBeenLastCalledWith(
+        "synthetic-token",
+        expect.objectContaining({ q: "RE-2026" }),
+      ),
     );
     const withQuery = jest
       .mocked(claims.listClaims)

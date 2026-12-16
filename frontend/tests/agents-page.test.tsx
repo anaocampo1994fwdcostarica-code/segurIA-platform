@@ -75,8 +75,8 @@ test("muestra el catálogo de ocho asistentes con su descripción, agente y dest
       "DocumentCheck",
     ],
     [
-      "Mis finanzas",
-      "Analiza sus gastos, reembolsos y montos pendientes.",
+      "Resumen de mis finanzas",
+      "Analiza con IA sus gastos, reembolsos y montos pendientes.",
       "FinancialInsights",
     ],
     [

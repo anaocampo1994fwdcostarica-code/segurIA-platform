@@ -203,7 +203,11 @@ test("muestra bienvenida, indicadores y enlaces con una sola consulta", async ()
     "/asegurado/copilot",
   );
   expect(dashboardMock).toHaveBeenCalledTimes(1);
-  expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  expect(
+    screen.getByRole("button", {
+      name: "Cómo se calcula el aprobado pendiente de pago",
+    }),
+  ).toHaveAttribute("aria-describedby", "approved-pending-help");
 });
 
 test("la leyenda suma el total y cada categoría abre su filtro", async () => {

@@ -194,7 +194,18 @@ function Indicators({ dashboard }: { dashboard: InsuredDashboard }) {
         }
       >
         <Amounts rows={amounts("approvedPending")} />
-        <p className="dash-note">{APPROVED_PENDING_FORMULA}</p>
+        <span className="dash-kpi__info">
+          <button
+            type="button"
+            aria-label="Cómo se calcula el aprobado pendiente de pago"
+            aria-describedby="approved-pending-help"
+          >
+            ⓘ
+          </button>
+          <span id="approved-pending-help" role="tooltip">
+            {APPROVED_PENDING_FORMULA}
+          </span>
+        </span>
       </Indicator>
     </ul>
   );

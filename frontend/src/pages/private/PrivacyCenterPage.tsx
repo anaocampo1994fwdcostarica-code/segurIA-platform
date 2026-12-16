@@ -11,7 +11,9 @@ import {
   Card,
   FormField,
   Spinner,
+  ScreenHeader,
 } from "../../components/design-system";
+import Icon from "../../components/private/Icon";
 import AiPrivacySection from "../../components/intelligence/AiPrivacySection";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -173,8 +175,12 @@ export default function PrivacyCenterPage() {
 
   return (
     <div className="private-portal privacy-center">
+      <ScreenHeader
+        title="Privacidad"
+        description="Consulte, corrija y exporte sus datos personales y gestione su consentimiento."
+        icon={<Icon name="privacy" />}
+      />
       <Card>
-        <h1>Centro de Privacidad</h1>
         <p>
           Consulte, corrija y exporte sus datos personales, gestione su
           consentimiento y registre solicitudes sobre sus derechos. Solo usted
