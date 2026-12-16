@@ -18,6 +18,8 @@ import LoadState from "../../components/intelligence/LoadState";
 import Icon from "../../components/private/Icon";
 import PdfFilePicker from "../../components/pdf/PdfFilePicker";
 import PdfViewer from "../../components/pdf/PdfViewer";
+import ConfirmedPolicySummary from "../../components/policies/ConfirmedPolicySummary";
+import { isConfirmed } from "../../components/policies/policyState";
 import PolicyInsurerLink from "../../components/policies/PolicyInsurerLink";
 import { useAuth } from "../../auth/useAuth";
 import { StaleSessionError } from "../../auth/sessionCoordinator";
@@ -168,6 +170,42 @@ export function PoliciesPage() {
       setAnalyzing(false);
     }
   }
+  // Lo que el titular viene a consultar: su póliza confirmada, antes que cargar otro documento.
+  const confirmed = policies?.find(isConfirmed);
+  const upload = (
+    <Card>
+      <h2>Cargue el documento de su póliza</h2>
+      <form className="insurance-form" onSubmit={(event) => void create(event)}>
+        <PdfFilePicker
+          label="Arrastre o seleccione su PDF"
+          required
+          status={busy ? "saving" : saved ? "saved" : "idle"}
+          onFileChange={() => setSaved(false)}
+        />
+        <p>
+          Su documento original se almacena de forma privada. Tamaño máximo
+          admitido: 15 MB.
+        </p>
+        <Button className="pdf-submit" type="submit" disabled={busy}>
+          {analyzing
+            ? "Analizando su póliza…"
+            : busy
+              ? "Preparando análisis…"
+              : "Analizar mi póliza"}
+        </Button>
+      </form>
+      <div role="status">
+        {analyzing && (
+          <p className="ai-loading">
+            <Spinner label="Analizando" />
+            <span>
+              Analizando su póliza… Al terminar verá aquí mismo su resumen.
+            </span>
+          </p>
+        )}
+      </div>
+    </Card>
+  );
   return (
     <div className="insurance-page">
       <ScreenHeader
@@ -176,41 +214,16 @@ export function PoliciesPage() {
         icon={<Icon name="policy" />}
       />
       {error && <Alert tone="error">{error}</Alert>}
-      <Card>
-        <h2>Cargue el documento de su póliza</h2>
-        <form
-          className="insurance-form"
-          onSubmit={(event) => void create(event)}
-        >
-          <PdfFilePicker
-            label="Arrastre o seleccione su PDF"
-            required
-            status={busy ? "saving" : saved ? "saved" : "idle"}
-            onFileChange={() => setSaved(false)}
-          />
-          <p>
-            Su documento original se almacena de forma privada. Tamaño máximo
-            admitido: 15 MB.
-          </p>
-          <Button className="pdf-submit" type="submit" disabled={busy}>
-            {analyzing
-              ? "Analizando su póliza…"
-              : busy
-                ? "Preparando análisis…"
-                : "Analizar mi póliza"}
-          </Button>
-        </form>
-        <div role="status">
-          {analyzing && (
-            <p className="ai-loading">
-              <Spinner label="Analizando" />
-              <span>
-                Analizando su póliza… Al terminar verá aquí mismo su resumen.
-              </span>
-            </p>
-          )}
-        </div>
-      </Card>
+      {confirmed && <ConfirmedPolicySummary policy={confirmed} />}
+      {confirmed ? (
+        // La póliza confirmada va primero; cargar otro documento queda como acción secundaria.
+        <details>
+          <summary>Cargar otra póliza</summary>
+          {upload}
+        </details>
+      ) : (
+        upload
+      )}
       <Card>
         <h2>¿Qué información podrá conocer?</h2>
         <p>
@@ -300,6 +313,8 @@ export function PolicyDetailPage() {
     "No pudimos cargar esta póliza.",
   );
   const policy = policyResource.data?.policy;
+  // «Subir nueva versión» (desde Analizar mi póliza) llega con #nueva-version: abre y muestra ese formulario.
+  const wantsNewVersion = useLocation().hash === "#nueva-version";
   const currentVersionId = policy?.currentVersion?.id ?? "";
   const loadAnalysis = useCallback(
     (token: string) =>
@@ -315,7 +330,7 @@ export function PolicyDetailPage() {
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [viewing, setViewing] = useState<string | null>(null);
-  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(wantsNewVersion);
   const focusDocuments = useRef(false);
   const [benefitResolution, setBenefitResolution] =
     useState<insurance.BenefitResolution | null>(null);
@@ -327,6 +342,12 @@ export function PolicyDetailPage() {
   const [contractAnalysisNotice, setContractAnalysisNotice] = useState<
     string | null
   >(null);
+  useEffect(() => {
+    if (wantsNewVersion && advancedOpen && policy)
+      document
+        .getElementById("nueva-version")
+        ?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  }, [wantsNewVersion, advancedOpen, policy]);
   useEffect(() => {
     if (!advancedOpen || !focusDocuments.current) return;
     document
@@ -1262,7 +1283,9 @@ export function PolicyDetailPage() {
                 )}
               </Card>
               <Card>
-                <h2>Agregar una nueva versión</h2>
+                <h2 id="nueva-version" tabIndex={-1}>
+                  Agregar una nueva versión
+                </h2>
                 <p>
                   La versión anterior se conserva como evidencia y no se
                   reemplaza.
