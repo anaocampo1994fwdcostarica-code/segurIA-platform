@@ -11,11 +11,12 @@ const schema = require('./intelligence.schema');
 const reader = require('./policy-reader.service');
 const explanation = require('./policy-explanation.service');
 const chat = require('./chat.service');
+const playbook = require('./assistance-playbook.service');
 const interactions = require('./interaction.service');
 const memory = require('./agent-memory.service');
 const answers = require('./answer.service');
 const jobs = require('./orchestration/agent-jobs.service');
-const { consumption } = require('./consumption-limit');
+const { consumption, consumptionChat } = require('./consumption-limit');
 
 const handle = (fn) => async (req, res, next) => {
   res.set('Cache-Control', 'no-store');
@@ -114,6 +115,25 @@ router.get(
     res.json(await reader.getPage(ctx, ...ids(req), schema.parsePage(req.params.pageNumber))),
   ),
 );
+// Emergencias sin póliza, sin consentimiento de IA y sin cuota (ADR 0041): no crea conversación y
+// no pasa por `consumption`. Devuelve `reply: null` si el mensaje no es una emergencia.
+// Límite propio y holgado: no es el de IA, pero evita inflar el registro.
+const emergencyLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 60,
+  keyGenerator: (req) => req.auth.userId,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'RATE_LIMITED', message: 'Demasiadas consultas' }),
+});
+router.post(
+  '/emergency-triage',
+  emergencyLimit,
+  handle(async (ctx, req, res) => {
+    const found = await playbook.answer(ctx, schema.parse('message', req.body).message);
+    return res.json({ reply: found?.reply ?? null });
+  }),
+);
 router.get(
   '/conversations',
   handle(async (ctx, req, res) => res.json({ conversations: await chat.list(ctx) })),
@@ -130,7 +150,7 @@ router.get(
 );
 router.post(
   '/conversations/:conversationId/messages',
-  consumption,
+  consumptionChat,
   handle(async (ctx, req, res) => {
     const id = conversationId(req);
     return res.json({ reply: await chat.send(ctx, id, schema.parse('message', req.body).message) });

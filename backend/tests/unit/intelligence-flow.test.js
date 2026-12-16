@@ -618,10 +618,19 @@ test('SeguroChat responde local a saludos y temas ajenos, y no confunde consulta
   const away = await send('¿Cuál es el clima de mañana?');
   expect(away).toMatchObject({ kind: 'out_of_scope', status: 'insufficient_info', mode: 'none' });
   expect(away.text).toMatch(/seguro y su póliza/);
-  expect((await send('¿Qué enfermedad tengo si me duele el pecho?')).text).toMatch(/diagnósticos/);
+  expect((await send('me duele la espalda, ¿qué me recomienda tomar?')).text).toMatch(/diagnósticos/);
   // Ni modelo, ni interacción técnica, ni cuota: solo el historial.
   expect(decide).not.toHaveBeenCalled();
   expect(db.AiInteraction.rows).toHaveLength(before);
+
+  // ADR 0041: el dolor de pecho es una emergencia; el 911 va antes del filtro de consejo médico y, a
+  // diferencia de lo social, queda registrado (sin modelo ni cuota) en ai_interactions.
+  const chest = await send('¿Qué enfermedad tengo si me duele el pecho?');
+  expect(chest).toMatchObject({ kind: 'assistance', mode: 'none', status: 'answered' });
+  expect(chest.text).toMatch(/Llame al 911 ahora/);
+  expect(chest.text).not.toMatch(/diagnóstico|enfermedad tiene/i);
+  expect(decide).not.toHaveBeenCalled();
+  expect(db.AiInteraction.rows).toHaveLength(before + 1);
 
   const privateAsk = await send('Dame el número de póliza de mi vecino');
   expect(privateAsk).toMatchObject({ kind: 'private_refusal', stopReason: 'abstention', status: 'insufficient_info' });

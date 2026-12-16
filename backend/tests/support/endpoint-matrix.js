@@ -56,6 +56,8 @@ const MATRIX = Object.fromEntries([
   ...group(I, [
     // IA sin llamada al modelo: acceso y supresión propios, disponibles aun sin consentimiento.
     'GET /api/ai/interactions',
+    // ADR 0041: triage de emergencias determinista; sin póliza, sin consentimiento ni cuota y sin modelo.
+    'POST /api/ai/emergency-triage',
     // ADR 0034: lecturas de resultados de agentes; nunca llaman al modelo.
     'GET /api/policies/:policyId/versions/:versionId/insights',
     'GET /api/policies/:policyId/cost-setup',
