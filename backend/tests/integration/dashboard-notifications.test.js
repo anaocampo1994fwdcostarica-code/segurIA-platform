@@ -190,7 +190,8 @@ test('el panel separa monedas y cuenta biblioteca y trámites sin mezclar póliz
   const response = await get('titular', '/api/dashboard');
   expect(response.status).toBe(200);
   const { dashboard } = response.body;
-  expect(dashboard.library).toEqual({ total: 2 });
+  // La biblioteca cuenta los 2 documentos personales; el PDF de la única póliza propia se suma aparte.
+  expect(dashboard.library).toEqual({ total: 2, policyDocuments: 1 });
   expect(dashboard.documents).toEqual({ total: 3 });
   expect(dashboard.claimsOverview).toEqual({
     total: 7,
@@ -223,7 +224,7 @@ test('el panel separa monedas y cuenta biblioteca y trámites sin mezclar póliz
 
 test('otro asegurado ve ceros', async () => {
   const { dashboard } = (await get('otro', '/api/dashboard')).body;
-  expect(dashboard.library).toEqual({ total: 0 });
+  expect(dashboard.library).toEqual({ total: 0, policyDocuments: 0 });
   expect(dashboard.claimsOverview).toEqual({ total: 0, byStatus: {} });
   expect(dashboard.finance.claimSpend).toEqual([]);
 });
